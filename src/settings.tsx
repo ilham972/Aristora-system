@@ -87,7 +87,7 @@ const SETTINGS_TABS: [Tab, string, () => boolean][] = [
   // Photos from the family app (4 Nov 2026): the owner and people with Photos mark them from home.
   ["photos", "Photos", () => may("photos")],
   // Bookings from the website (26 Nov 2026, temporary: the O/L Prediction Paper 2026 until 30 November): the owner.
-  ["bookings", "Bookings", () => may("owner")],
+  ["bookings", "Bookings", () => may("bookings")],
   ["account", "Account", () => true],
 ];
 
@@ -1459,6 +1459,7 @@ const EXTRA_NAMES: Record<Extra, string> = {
   consult: "Consultation",
   community: "Community",
   money: "Money",
+  bookings: "Bookings",
 };
 /** What each job opens (everyone has the Class tab and the Register). */
 const TAB_HELP: Record<Job, string> = {
@@ -1476,6 +1477,7 @@ const EXTRA_HELP: Record<Extra, string> = {
   consult: "the top bar's Consultation: calls any student here to her, one to one, and explains or teaches his questions",
   community: "writes posts in the students' Us tab, pins and removes lines (every teacher cheers and gives shout-outs)",
   money: "the Fees and Books pages: takes the students' fees and book money, gives books, records printing (never the business numbers or staff pay: the owner's)",
+  bookings: "Settings → Bookings: messages each family on WhatsApp, marks paid, posted and arrived (never the bank details or the message words: the owner's)",
 };
 
 function canWords(p: { role: string; tabs: Job[]; can: Extra[]; dept?: Dept | null; lead?: boolean; pages?: PageId[] | null }): string {

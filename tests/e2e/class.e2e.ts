@@ -5987,14 +5987,16 @@ test("the AI marks by itself: the owner's switch in Settings → Photos, the tea
   await F.context().close();
 });
 
-test("Settings → Bookings (26 Nov 2026, temporary): website bookings on the owner's gear; he confirms one after his call; a new one says who; who brought them; 390/360/320 px", async () => {
+test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website bookings on the gear; each family's next message filled in for WhatsApp; the family's own link (details, what to pay); Paid, Posted, labels; who brought them; 390/360/320 px", async () => {
   const backend = await newClass();
   const t = backend.t;
   await t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
-  // Two bookings from the website (no sign-in): one a friend told, one nobody. Made-up names and numbers.
+  // Two bookings from the website (no sign-in): one a friend told, one nobody. Made-up names, numbers and addresses.
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Test Student", phone: "077 000 0001", ref: "Test Friend", code: "OL26-AB2C" });
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Other Student", phone: "+94 77 000 0002", ref: NOBODY, code: "OL26-CD3E" });
+  await t.mutation(api.bookings.setCfg, { token: OWNER_TOKEN, post: 150, bank: "Test Bank\nAccount 000111", wa: "077 000 0009", place: "எங்கட வகுப்பில்" });
   const F = await phone(backend, "focus");
+  await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
   await contains(F.locator(".gear-n"), "2");
   await F.getByRole("button", { name: /Settings/ }).click();
   // Settings opens on Bookings (new ones first); the newest at the top; the count goes once read.
@@ -6005,10 +6007,63 @@ test("Settings → Bookings (26 Nov 2026, temporary): website bookings on the ow
   await contains(F.locator(".bkg-item").nth(1), "from Test Friend");
   await contains(F.locator(".bkg-refs"), "Test Friend 1");
   await until(async () => (await F.locator(".gear-n").count()) === 0, "the count goes once read");
-  // After his WhatsApp call: Confirm; the friend's line counts it.
-  await F.locator(".bkg-item").nth(1).getByRole("button", { name: "Confirm" }).click();
-  await contains(F.locator(".bkg-item").nth(1), "✓ Confirmed");
+  // Every family gets its secret link (made on this phone); then M1 is a WhatsApp link with its words filled in.
+  const m1 = F.locator(".bkg-item").nth(1).locator("a.bkg-next");
+  await until(async () => (await m1.count()) === 1, "M1 becomes a WhatsApp link once the family's link is made");
+  const href = decodeURIComponent((await m1.getAttribute("href")) ?? "");
+  expect(href).toContain("https://wa.me/94770000001?text=");
+  expect(href).toContain("Test Friend சொல்லித்தான்");
+  expect(href).toContain("Reference: OL26-AB2C");
+  const key = /app\.aristora\.org\/b\/#([A-Za-z0-9_-]+)/.exec(href)?.[1];
+  expect(key).toBeTruthy();
+  const wa = F.context().waitForEvent("page");
+  await m1.click();
+  await (await wa).close();
+  await contains(F.locator(".bkg-item").nth(1), "Messaged");
+  // The family's own page: their details, then what to pay, his bank account and the code as the reference.
+  const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${key}`);
+  await contains(B.locator("h1"), "வணக்கம் Test Student");
+  await B.locator('input[name="school"]').fill("Test School");
+  await B.getByRole("button", { name: "அனுப்பு (Send)" }).click();
+  await contains(B.locator(".err"), "மாவட்ட");
+  await B.locator('select[name="district"]').selectOption("Batticaloa");
+  await B.locator('textarea[name="addr"]').fill("No 1, Test Road\nTest Town");
+  await B.getByRole("button", { name: "+ தம்பி / தங்கச்சி" }).click();
+  await B.locator(".sib input").fill("Test Brother");
+  await B.locator(".sib select").selectOption("7");
+  await B.getByRole("button", { name: "அனுப்பு (Send)" }).click();
+  await contains(B.locator(".card.pay"), "Rs 650");
+  await contains(B.locator(".card.pay"), "Test Bank");
+  await contains(B.locator(".card.pay"), "OL26-AB2C");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, `bkg02-family-${w}`);
+  }
+  // Back on his phone: the details came in; Paid (he saw the money in his bank); the receipt is next.
+  await contains(F.locator(".bkg-item").nth(1), "மட்டக்களப்பு");
+  await contains(F.locator(".bkg-item").nth(1), "1 younger");
+  await F.locator(".bkg-item").nth(1).getByRole("button", { name: "Paid", exact: true }).click();
+  await expect(F.locator(".sheet input").inputValue()).resolves.toBe("650");
+  await F.locator(".sheet").getByRole("button", { name: "Paid Rs 650" }).click();
+  await contains(F.locator(".bkg-item").nth(1), "✓ Paid Rs 650");
+  await contains(F.locator(".bkg-item").nth(1).locator("a.bkg-next"), "M3");
   await contains(F.locator(".bkg-refs"), "1 ✓");
+  const m3 = F.context().waitForEvent("page");
+  await F.locator(".bkg-item").nth(1).locator("a.bkg-next").click();
+  await (await m3).close();
+  await until(async () => (await F.locator(".bkg-item").nth(1).locator(".bkg-next").count()) === 0, "nothing to send until it is posted");
+  // The labels of everyone paid by post, then Posted with the registered number: M4 is next.
+  await contains(F.getByRole("button", { name: /Labels/ }), "Labels (1)");
+  await F.locator(".bkg-item").nth(1).getByRole("button", { name: "Posted", exact: true }).click();
+  await F.locator(".sheet input").fill("RR 123 LK");
+  await F.locator(".sheet").getByRole("button", { name: "Posted", exact: true }).click();
+  await contains(F.locator(".bkg-item").nth(1), "📮 RR 123 LK");
+  await contains(F.locator(".bkg-item").nth(1).locator(".bkg-next"), "M4");
+  // The family's link now says posted, with the number.
+  await B.reload();
+  await contains(B.locator(".card.done"), "RR 123 LK");
+  await B.context().close();
   // A booking while the page is open: a note says who and from whom.
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Third Student", phone: "0770000003", ref: "Test Friend", code: "OL26-EF4G" });
   await backend.push(); // the phone sees what came from the website

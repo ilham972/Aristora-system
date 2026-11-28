@@ -276,7 +276,7 @@ function RoleSheet(props: { p: RolePerson; onClose: () => void; onPreview: () =>
       name: p.name,
       role: owner ? "owner" : "teacher",
       tabs: owner ? (["correction", "theory", "evaluation", "manager"] as Job[]) : r.tabs,
-      can: owner ? (["students", "books", "reports", "feedback", "photos", "consult", "community", "money"] as Extra[]) : r.can,
+      can: owner ? (["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings"] as Extra[]) : r.can,
       ...(dept ? { dept } : {}),
       ...(isTeachDept(dept) && lead ? { lead: true } : {}),
       pages,

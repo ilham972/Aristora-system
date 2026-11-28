@@ -185,7 +185,7 @@ export function withNeeds(pages: readonly PageId[], tabs: readonly Tab[], can: r
   if (pages.includes("fees") || pages.includes("books")) c.add("money");
   return {
     tabs: (["correction", "theory", "evaluation", "manager"] as Tab[]).filter((x) => t.has(x)),
-    can: (["students", "books", "reports", "feedback", "photos", "consult", "community", "money"] as Extra[]).filter((x) => c.has(x)),
+    can: (["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings"] as Extra[]).filter((x) => c.has(x)),
   };
 }
 

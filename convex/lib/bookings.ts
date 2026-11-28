@@ -76,3 +76,381 @@ export function referrals(rows: { ref: string; ok?: number }[]): { nobody: numbe
   }
   return { nobody, byRef: [...by.values()].sort((x, y) => y.n - x.n || y.ok - x.ok || x.ref.localeCompare(y.ref)) };
 }
+
+// ---- After the booking (28 Nov 2026, the founder: "build the complete system"; the plan "ARISTORA O/L 2026: the plan
+// after booking"). His message with a personal link, the family's details on that link (src/order/), the bank payment,
+// the post (or the class, for the village), arrived, and the messages of each step. Pure: the server, the class app and
+// the family's link page read the same rules.
+
+/** The family's link: a secret made on his phone (22+ letters). Never only the OL26 code: 4 letters can be guessed. */
+export const BOOK_KEY = /^[A-Za-z0-9_-]{22,64}$/;
+/** The family's own page (this repo's /b/, on the family app's address). */
+export const orderLink = (key: string) => `https://app.aristora.org/b/#${key}`;
+
+/** Sri Lanka's 25 districts: kept in English, shown in Tamil. */
+export const DISTRICTS: readonly [string, string][] = [
+  ["Ampara", "அம்பாறை"],
+  ["Anuradhapura", "அனுராதபுரம்"],
+  ["Badulla", "பதுளை"],
+  ["Batticaloa", "மட்டக்களப்பு"],
+  ["Colombo", "கொழும்பு"],
+  ["Galle", "காலி"],
+  ["Gampaha", "கம்பஹா"],
+  ["Hambantota", "அம்பாந்தோட்டை"],
+  ["Jaffna", "யாழ்ப்பாணம்"],
+  ["Kalutara", "களுத்துறை"],
+  ["Kandy", "கண்டி"],
+  ["Kegalle", "கேகாலை"],
+  ["Kilinochchi", "கிளிநொச்சி"],
+  ["Kurunegala", "குருநாகல்"],
+  ["Mannar", "மன்னார்"],
+  ["Matale", "மாத்தளை"],
+  ["Matara", "மாத்தறை"],
+  ["Monaragala", "மொனராகலை"],
+  ["Mullaitivu", "முல்லைத்தீவு"],
+  ["Nuwara Eliya", "நுவரெலியா"],
+  ["Polonnaruwa", "பொலன்னறுவை"],
+  ["Puttalam", "புத்தளம்"],
+  ["Ratnapura", "இரத்தினபுரி"],
+  ["Trincomalee", "திருகோணமலை"],
+  ["Vavuniya", "வவுனியா"],
+];
+
+export type BookWay = "post" | "collect";
+/** A younger brother or sister (grade 6 to 11): the family app after the exam. */
+export type BookKid = { name: string; grade: number };
+export type BookDetails = { kid: string; school: string; district: string; way: BookWay; addr: string; tel: string; sibs: BookKid[] };
+
+export const ADDR_MAX = 300;
+export const SIBS_MAX = 4;
+
+/** An address as kept: its lines (the label prints them, 6 at most), no other control characters, single spaces. */
+export function bookAddr(s: unknown): string {
+  if (typeof s !== "string") return "";
+  return s
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    // eslint-disable-next-line no-control-regex
+    .map((l) => l.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .slice(0, 6)
+    .join("\n")
+    .slice(0, ADDR_MAX);
+}
+
+/**
+ * The family's details as kept, or what is wrong (Tamil first: parents read it; the page checks the same before it
+ * sends, so they rarely see these). The address is needed only for the post.
+ */
+export function cleanDetails(d: {
+  kid: string;
+  school: string;
+  district: string;
+  way: string;
+  addr: string;
+  tel: string;
+  sibs: { name: string; grade: number }[];
+}): BookDetails | string {
+  const kid = bookText(d.kid);
+  if (kid.length < 2) return "மாணவரின் பெயர் தேவை (the student's name).";
+  const school = bookText(d.school);
+  if (school.length < 2) return "பாடசாலையின் பெயர் தேவை (the school).";
+  if (!DISTRICTS.some(([en]) => en === d.district)) return "மாவட்டத்தைத் தெரிவு செய்யுங்க (the district).";
+  if (d.way !== "post" && d.way !== "collect") return "Post அல்லது வகுப்பில் எடுப்பது: ஒன்றைத் தெரிவு செய்யுங்க.";
+  const addr = bookAddr(d.addr);
+  if (d.way === "post" && addr.length < 10) return "Post-க்கு முழு முகவரி தேவை (the full address).";
+  const tel = typeof d.tel === "string" && d.tel.trim() ? bookPhone(d.tel) : "";
+  if (typeof d.tel === "string" && d.tel.trim() && !tel) return "Phone number சரியில்லை (a mobile number, like 077 123 4567).";
+  if (!Array.isArray(d.sibs) || d.sibs.length > SIBS_MAX) return `தம்பி, தங்கச்சி: ${SIBS_MAX} பேர் வரை.`;
+  const sibs: BookKid[] = [];
+  for (const s of d.sibs) {
+    const name = bookText(s?.name);
+    if (!name) continue;
+    const grade = Number(s?.grade);
+    if (!Number.isInteger(grade) || grade < 6 || grade > 11) return `${name}: தரம் 6 முதல் 11 வரை (grade 6 to 11).`;
+    sibs.push({ name, grade });
+  }
+  return { kid, school, district: d.district, way: d.way, addr: d.way === "post" ? addr : "", tel, sibs };
+}
+
+/** What he set in Settings → Bookings (meta `bookingsCfg`). Bank details and names live only in the database. */
+export type BookCfg = {
+  /** The book (rupees). */
+  price: number;
+  /** The post for one packed book (rupees; 0 = not weighed yet: the page says so). */
+  post: number;
+  /** His bank account as the family should see it (bank, branch, name, number), several lines. */
+  bank: string;
+  /** His WhatsApp number for the slips (0771234567), or "". */
+  wa: string;
+  /** His name in the messages ("I am …"), or "". */
+  me: string;
+  /** Where and when the village families collect (Tamil), or "" (then the page offers only the post). */
+  place: string;
+  /** The Pay video's link (M1), and the Use video's (M6). */
+  video: string;
+  video2: string;
+  /** The last moment to pay for a posted book (ms). */
+  lastAt: number;
+  /** The money-back promise's date (ms), or 0: no promise (M4 and the page leave it out). */
+  backAt: number;
+  /** The 3-question taste picture on the family's page (a storage id), or null. */
+  taste: string | null;
+  /** His own words for a message (by its id); missing = the default below. */
+  msgs: Record<string, string>;
+};
+export const BOOK_CFG_KEY = "bookingsCfg";
+export const BOOK_CFG: BookCfg = {
+  price: 500,
+  post: 0,
+  bank: "",
+  wa: "",
+  me: "",
+  place: "",
+  video: "",
+  video2: "",
+  lastAt: Date.parse("2026-12-03T21:00:00+05:30"),
+  backAt: 0,
+  taste: null,
+  msgs: {},
+};
+export const BANK_MAX = 300;
+export const MSG_MAX = 1500;
+const num = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.round(x) : d);
+const str = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
+
+/** The settings as kept (anything missing or odd = the default). */
+export function readCfg(v: unknown): BookCfg {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const msgs: Record<string, string> = {};
+  if (o.msgs && typeof o.msgs === "object") {
+    for (const [k, t] of Object.entries(o.msgs as Record<string, unknown>)) if (MSG_IDS.includes(k as MsgId) && typeof t === "string" && t.trim()) msgs[k] = t.slice(0, MSG_MAX);
+  }
+  return {
+    price: num(o.price, BOOK_CFG.price),
+    post: num(o.post, BOOK_CFG.post),
+    bank: str(o.bank, BANK_MAX),
+    wa: typeof o.wa === "string" ? bookPhone(o.wa) : "",
+    me: bookText(o.me),
+    place: str(o.place, 120),
+    video: str(o.video, 300),
+    video2: str(o.video2, 300),
+    lastAt: num(o.lastAt, BOOK_CFG.lastAt) || BOOK_CFG.lastAt,
+    backAt: num(o.backAt, 0),
+    taste: typeof o.taste === "string" && o.taste ? o.taste : null,
+    msgs,
+  };
+}
+
+/** What the family pays: the book, and the post when it is posted. */
+export const totalOf = (cfg: BookCfg, way: BookWay | null | undefined) => cfg.price + (way === "post" ? cfg.post : 0);
+
+/** One booking's progress, as the steps need it. */
+export type BookState = {
+  sent?: Record<string, number>;
+  det?: { way: BookWay } | null;
+  paidAt?: number | null;
+  postAt?: number | null;
+  collAt?: number | null;
+  arrAt?: number | null;
+  refAt?: number | null;
+};
+export const BOOK_STEPS = ["new", "messaged", "address", "paid", "posted", "done", "closed", "refund"] as const;
+export type BookStep = (typeof BOOK_STEPS)[number];
+export const STEP_WORDS: Record<BookStep, string> = {
+  new: "Booked",
+  messaged: "Messaged",
+  address: "Address in",
+  paid: "Paid",
+  posted: "Posted",
+  done: "Done",
+  closed: "Closed",
+  refund: "Refunded",
+};
+
+/** The furthest step: refunded, done (arrived or collected), posted, paid, closed (too late), address in, messaged, new. */
+export function stepOf(b: BookState): BookStep {
+  if (b.refAt) return "refund";
+  if (b.arrAt || b.collAt) return "done";
+  if (b.postAt) return "posted";
+  if (b.paidAt) return "paid";
+  if (b.sent?.m9) return "closed";
+  if (b.det) return "address";
+  if (b.sent?.m1) return "messaged";
+  return "new";
+}
+
+export const MSG_IDS = ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9"] as const;
+export type MsgId = (typeof MSG_IDS)[number];
+
+/** From these moments (Sri Lanka) the later messages come up as the next one. */
+export const M6_FROM = Date.parse("2026-12-09T00:00:00+05:30");
+export const M7_FROM = Date.parse("2026-12-14T16:00:00+05:30");
+export const M8_FROM = Date.parse("2026-12-18T00:00:00+05:30");
+
+/**
+ * The messages (the plan's M1 to M9, drafts in his spoken Tamil; he changes the words in Settings → Bookings). {name}
+ * and the other braces are filled in; a line whose brace is empty is left out (no video link yet: that line goes). A
+ * line starting [post], [collect], [app], [paid] or [unpaid] is kept only for such a family.
+ */
+export const MSGS: { id: MsgId; label: string; text: string }[] = [
+  {
+    id: "m1",
+    label: "M1 · First message + link",
+    text: [
+      "வணக்கம் {name},",
+      "நான் {me}, ARISTORA கணித வகுப்பு.",
+      "O/L Prediction Paper 2026 book பண்ணினதுக்கு நன்றி. {ref} சொல்லித்தான் வந்தீங்க.",
+      "Book-ல என்ன இருக்கு, எப்படி உங்க கைக்கு வரும் எல்லாம் இந்த 1 நிமிஷ video-ல: {video}",
+      "அடுத்தது 2 நிமிஷ வேலை:",
+      "1. இந்த link-ல உங்கட address-ஐக் குடுங்க: {link}",
+      "2. அங்க காட்டுற bank account-க்கு காசு போடுங்க. Reference: {code}. Slip-ஐ இங்க அனுப்புங்க.",
+      "Post பண்ணக் கடைசி நாள்: {deadline}.",
+      "இந்த number-ஐ ARISTORA என்று save பண்ணுங்க. Post number, video எல்லாம் இதுலதான் வரும்.",
+    ].join("\n"),
+  },
+  {
+    id: "m2",
+    label: "M2 · Reminder",
+    text: [
+      "{name}, ஒரு ஞாபகம். உங்கட book இன்னும் ready ஆகல்ல.",
+      "Address-உம் காசும் {deadline}-க்குள்ள வந்தா, அடுத்த நாள் post பண்ணுவோம்.",
+      "{link}",
+      "சந்தேகம் இருந்தா இதுக்கே reply பண்ணுங்க, அல்லது மாலை 6 முதல் 8 மணி வரை call பண்ணுங்க.",
+    ].join("\n"),
+  },
+  {
+    id: "m3",
+    label: "M3 · Paid: receipt (+ app)",
+    text: [
+      "காசு வந்துட்டு, நன்றி {name}!",
+      "Receipt: {code} · Rs {amount} · {date}",
+      "[post] உங்கட book அடுத்த வேலை நாளில் post ஆகும். Post number இங்க வரும்.",
+      "[app] இப்பவே உங்களுக்கு ARISTORA app (tap பண்ணினா போதும்): {join}",
+      "[app] அல்லது app.aristora.org · Index {index} · Code {pin}",
+      "[app] App-ல O/L ஸகராத் புத்தகம்: O/L-க்குத் தேவையான எல்லா skill-உம். உடனே marks, பிழை எண்டா ARISTORA AI விளக்கம்.",
+      "உங்கட நிலை எப்பவும் இந்த link-ல: {link}",
+    ].join("\n"),
+  },
+  {
+    id: "m4",
+    label: "M4 · Posted: registered number",
+    text: [
+      "{name}, உங்கட book இன்று post ஆகிட்டு!",
+      "Registered post number: {post}",
+      "3 முதல் 4 நாளுக்குள்ள உங்க கைக்கு வரும்.",
+      "{back}-க்குள்ள வராட்டி சொல்லுங்க: முழுக் காசும் திரும்பத் தருவோம்.",
+    ].join("\n"),
+  },
+  {
+    id: "m5",
+    label: "M5 · Ready to collect",
+    text: ["{name}, உங்கட book ready! {place} வந்து எடுங்க.", "[unpaid] Rs {total} அங்கேயே குடுக்கலாம்."].join("\n"),
+  },
+  {
+    id: "m6",
+    label: "M6 · Arrived? + the plan",
+    text: [
+      "{name}, book கைக்கு வந்துட்டா? 1 = வந்துட்டு, 2 = இன்னும் இல்ல.",
+      "கடைசி நாட்களுக்கு ஒரு plan:",
+      "- இன்று முதல் சனி வரை: ஒவ்வொரு இரவும் 30 நிமிஷம், மூணு star கேள்விகள் மட்டும்.",
+      "- ஞாயிறு 13: முழு paper, நேரம் வைச்சு. பிறகு பிழையான கேள்விகளுக்கு மட்டும் video.",
+      "- திங்கள் 14 காலை: புதுசா எதுவும் படிக்க வேணாம். All the best!",
+      "2 நிமிஷ video: {video2}",
+    ].join("\n"),
+  },
+  {
+    id: "m7",
+    label: "M7 · After maths",
+    text: [
+      "{name}, கணக்கு paper எப்படி? 1 = நல்லா எழுதினேன், 2 = பரவாயில்ல, 3 = கஷ்டம்.",
+      "எங்கட book-ல இருந்து எது வந்தது என்று நாளைக்கு ஒரு video போடுவோம்.",
+    ].join("\n"),
+  },
+  {
+    id: "m8",
+    label: "M8 · Founding Family: gift passes",
+    text: [
+      "{name} குடும்பத்துக்கு நன்றி. நீங்க ARISTORA-வின் Founding Family: எங்கட முதல் குடும்பங்களில் ஒன்று.",
+      "உங்களுக்கு {n} gift pass. ஒவ்வொன்றும் = தரம் 6 முதல் 11 வரை ஒரு பிள்ளைக்கு ARISTORA app, {until} வரை இலவசம்.",
+      "உங்கட தம்பி, தங்கச்சி, cousins, நண்பர்களின் பிள்ளைகளுக்கு அனுப்புங்க:",
+      "{passes}",
+      "அவங்க ஒரு Level முடிச்சா, உங்க குடும்பத்துக்கு இன்னொரு மாதம் இலவசம், இன்னொரு pass-உம்.",
+    ].join("\n"),
+  },
+  {
+    id: "m9",
+    label: "M9 · Too late for post",
+    text: [
+      "{name}, மன்னிக்கவும்: post பண்ணும் நேரம் முடிஞ்சுது. இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால உங்க கைக்கு வராது, அதனால காசு வாங்க மாட்டோம்.",
+      "O/L முடிஞ்ச பிறகு, உங்கட வீட்டுல தரம் 6 முதல் 11 பிள்ளைகள் இருந்தா, அவங்களுக்கு ARISTORA app பற்றிச் சொல்லுவோம்.",
+    ].join("\n"),
+  },
+];
+export const msgText = (cfg: BookCfg, id: MsgId) => cfg.msgs[id] ?? MSGS.find((m) => m.id === id)!.text;
+
+export type MsgFlags = { post: boolean; collect: boolean; app: boolean; paid: boolean };
+
+/** A message filled in: tagged lines kept only when they fit, a line with an empty brace left out, the rest as written. */
+export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFlags): string {
+  const out: string[] = [];
+  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+    let line = raw;
+    let keep = true;
+    for (;;) {
+      const m = /^\s*\[(post|collect|app|paid|unpaid)\]\s*/.exec(line);
+      if (!m) break;
+      const t = m[1];
+      if ((t === "post" && !flags.post) || (t === "collect" && !flags.collect) || (t === "app" && !flags.app) || (t === "paid" && !flags.paid) || (t === "unpaid" && flags.paid)) keep = false;
+      line = line.slice(m[0].length);
+    }
+    if (!keep) continue;
+    let empty = false;
+    line = line.replace(/\{(\w+)\}/g, (all, k: string) => {
+      if (!Object.prototype.hasOwnProperty.call(vars, k)) return all;
+      if (!vars[k]) empty = true;
+      return vars[k];
+    });
+    if (!empty) out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** "Who told you", when it is a person (Facebook, the WhatsApp Status or nobody are not: M1 leaves the line out). */
+const CHANNELS = /^(fb|face ?book|insta(gram)?|ig|you ?tube|yt|whats ?app( status)?|wa|status|tik ?tok|google|ads?|advertisement|online|internet|social media|poster|web ?site|web)$/i;
+export const personRef = (ref: string) => (ref === NOBODY || CHANNELS.test(bookText(ref)) ? "" : bookText(ref));
+
+const MONTH_TA = ["ஜனவரி", "பெப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "ஒக்டோபர்", "நவம்பர்", "டிசம்பர்"];
+const DAY_TA = ["ஞாயிறு", "திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி"];
+const SL_MS = 330 * 60_000;
+
+/** A Sri Lankan day in Tamil ("டிசம்பர் 3, வியாழன்"), with the time if asked ("… இரவு 9 மணி"). */
+export function taDate(at: number, time = false): string {
+  const d = new Date(at + SL_MS);
+  const day = `${MONTH_TA[d.getUTCMonth()]} ${d.getUTCDate()}, ${DAY_TA[d.getUTCDay()]}`;
+  if (!time) return day;
+  const h = d.getUTCHours();
+  const m = d.getUTCMinutes();
+  const part = h < 12 ? "காலை" : h < 16 ? "மதியம்" : h < 19 ? "மாலை" : "இரவு";
+  return `${day} ${part} ${h % 12 || 12}${m ? `.${String(m).padStart(2, "0")}` : ""} மணி`;
+}
+
+/** The message that comes next for this family (null: nothing to send now; the next thing is a tap: Paid, Posted). */
+export function nextMsg(b: BookState, now: number, cfg: BookCfg, hasPasses = false): MsgId | null {
+  const s = b.sent ?? {};
+  if (b.refAt) return null;
+  if (!s.m1) return "m1";
+  const way = b.det?.way;
+  if (!b.paidAt) {
+    if (way === "collect") return s.m5 ? null : "m5";
+    if (now > cfg.lastAt) return s.m9 ? null : "m9";
+    return s.m2 ? null : "m2";
+  }
+  if (!s.m3) return "m3";
+  if (way === "post" && b.postAt && !s.m4) return "m4";
+  if (way === "collect" && !b.collAt && !s.m5) return "m5";
+  if (b.postAt && !b.arrAt && now >= M6_FROM && !s.m6) return "m6";
+  if ((b.postAt || b.collAt) && now >= M7_FROM && !s.m7) return "m7";
+  if (hasPasses && now >= M8_FROM && !s.m8) return "m8";
+  return null;
+}

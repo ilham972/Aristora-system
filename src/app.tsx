@@ -455,8 +455,8 @@ export function App() {
   const asks = useAskCount(!!me?.user && may("students"));
   // Gifts from the centre waiting to be given (7 Nov 2026; the owner and the Manager): Settings → Race.
   const gifts = useGiftsWaiting(!!me?.user && may("manager"));
-  // Bookings from the website (26 Nov 2026, temporary; the owner): on the same gear, and a chime when one comes in.
-  const bkNew = useBookingsNew(!!me?.user && may("owner"));
+  // Bookings from the website (26 Nov 2026; the owner and the Bookings extra since 28 Nov): on the same gear, and a chime when one comes in.
+  const bkNew = useBookingsNew(!!me?.user && may("bookings"));
   const gearN = photos.n + fbNew + asks + gifts + bkNew;
   // Her private chats in Us with a message she hasn't read (8 Nov 2026): a number on the Us tab while she is elsewhere.
   const chatNew = useChatNew(!!me?.user);

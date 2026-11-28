@@ -310,3 +310,24 @@ if (after > FAMILY_LATER_KB * 1024) {
   console.error(`The family app's later parts (the level screen, Me) are ${(after / 1024).toFixed(1)} KB: over their ${FAMILY_LATER_KB} KB budget. Make them lighter before they ship.`);
   process.exit(1);
 }
+
+// ---- The families' page for the O/L book (28 Nov 2026, the plan after booking): app.aristora.org/b/#<their secret>,
+// the link in his WhatsApp message (src/order/main.ts; plain DOM, no framework). ----
+await mkdir("dist/b/assets", { recursive: true });
+const ord = await build({
+  entryPoints: { order: "src/order/main.ts" },
+  bundle: true,
+  minify: true,
+  format: "esm",
+  target: ["es2020"],
+  outdir: "dist/b/assets",
+  entryNames: "[name]-[hash]",
+  define: { __CONVEX_URL__: JSON.stringify(url.replace(/\/$/, "")) },
+  legalComments: "none",
+  metafile: true,
+  logLevel: "warning",
+});
+const ordJs = Object.keys(ord.metafile.outputs).find((f) => ord.metafile.outputs[f].entryPoint === "src/order/main.ts");
+if (!ordJs) throw new Error("Build did not produce the families' O/L book page (src/order/main.ts)");
+await writeFile("dist/b/index.html", (await readFile("public/order/index.html", "utf8")).replace("%ORDER_JS%", `/b/assets/${basename(ordJs)}`));
+console.log(`Built the families' O/L book page: ${basename(ordJs)} ${(ord.metafile.outputs[ordJs].bytes / 1024).toFixed(1)} KB`);

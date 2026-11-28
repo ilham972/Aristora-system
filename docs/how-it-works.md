@@ -3688,28 +3688,60 @@ unit ... so the AI can read this and read that easily"; `convex/lib/gov.ts`, `co
   volume he uploaded) and **U29 சமனிலிகள்** has none (the Grade 8 textbook has no Inequalities chapter: its unit 29 is
   Probability and its 30 Tessellation, which are the app's U30 and U31).
 
-## Bookings from the website (Settings → Bookings; 26 Nov 2026, temporary)
+## Bookings from the website (Settings → Bookings; 26 Nov 2026; the steps after it since 28 Nov 2026)
 
 The founder's ask: students book the O/L Prediction Paper 2026 on **aristora.org/ol-prediction-2026** (the posters say
 `/Ol-Prediction-2026`; the website redirects every spelling) until 30 November, with their name, WhatsApp number and
-who told them (his students earn a commission once he confirms the sale on a WhatsApp call). "Instead of Google Form ...
-in our Aristora system app ... this is just for temporary."
+who told them (his students earn a commission). "Instead of Google Form ... in our Aristora system app". On 28 Nov
+2026 (his "build the complete system", the plan "ARISTORA O/L 2026: the plan after booking"): every step after it.
 
 - **The website** (no sign-in) calls `bookings.add` through Convex's HTTP API: item `ol-2026`, name, phone, ref, code
   (`OL26-XXXX`, made on the student's phone), and a hidden field `hp` that only robots fill. The server checks every
   field (`lib/bookings.ts`: a Sri Lankan mobile number in any usual form becomes `0771234567`; names single-spaced, 60
   letters at most), keeps the same number and name once (the first code comes back, `again: true`; a sister on the same
   phone is her own booking), takes at most `BOOK_DAY_CAP` (1500) in 24 hours, and answers only with the code. A robot
-  is told all went well and nothing is kept.
-- **The owner** (only him): Settings → Bookings. Each booking (name, code, number with Call and WhatsApp, who told
-  them, when), **Confirm** after his call (and back), **Remove** a test or a mistake. "Who brought them": one chip per
-  referrer, spellings that differ only in case or spaces counted together, the confirmed ones as ✓ (the commission),
-  "Nobody" apart. All / To call / Confirmed.
+  is told all went well and nothing is kept. A WhatsApp booking is typed in with **+ Add a booking** (`addHand`, the
+  code made on the phone, "typed in").
+- **Who**: the owner, and the people he gives the **Bookings** extra (Settings → People): the list, the messages, Paid,
+  Posted, collected, arrived, refunded, the details. His settings (price, post, bank, his number and name, the place,
+  the dates, the videos, the taste picture, the messages' words) and Remove are the owner's.
+- **The steps** (`stepOf`): Booked → Messaged (M1 sent) → Address in (the family's details) → Paid → Posted (the
+  registered number) → Done (arrived, or collected at the class); Closed (M9: too late for the post) and Refunded
+  apart. Each booking shows its step, the details (student, school, district in Tamil, post or the class, younger
+  ones), paid / posted. Filters: All, **To send** (a next message waits), and each step; a search box.
+- **The next message** (`nextMsg`): M1 (first message + their link) → M2 (reminder, once, before the last day) or M9
+  (too late, once) → after Paid M3 (receipt; the family app's code when he has one) → after Posted M4 (the registered
+  number, the money-back date when set) → M5 (village: ready to collect) → M6 from 9 Dec (arrived? + the plan) → M7
+  from 14 Dec 4 pm (after maths). The green button opens WhatsApp (`wa.me/94…?text=`) with that family's words filled
+  in and marks it sent (`mark`; ⋯ → undo); ⋯ lists every message. The words: `MSGS` (drafts in his spoken Tamil), his
+  own per message in Settings (`setCfg` `msg`). Braces (`{name}`, `{ref}` = a person's name only, never "Facebook",
+  `{link}`, `{code}`, `{deadline}`, `{amount}`, `{total}`, `{date}`, `{place}`, `{post}`, `{back}`, `{video}`,
+  `{video2}`, `{me}`): a line with an empty brace is left out; a line starting `[post]`, `[collect]`, `[app]`, `[paid]`
+  or `[unpaid]` is kept only for such a family (`fillMsg`). M8 (gift passes) is the after-exam step.
+- **The family's link** (`orderLink`: `app.aristora.org/b/#<secret>`): the list's phone makes a secret for every
+  booking without one (`randomKey(18)` → `setKeys`; kept for good, never by the server: Convex's random numbers are
+  seeded). The page (src/order/main.ts + public/order/index.html → dist/b/; plain DOM, ~29 KB, Tamil first) reads
+  `bookings.order` and saves `bookings.orderSave`: the student's name, school, district (25, in Tamil), post or the
+  class (only when he set the place), the full address (post), a phone for the postman, younger brothers and sisters
+  (grade 6–11, 4 at most). Then: what to pay (the book, + the post when posted; "+ post" until he weighs it), his bank
+  text, the code as the reference (copy), "send the slip on WhatsApp" (his number), the last day, the money-back date
+  when set; later paid, posted with the number, collected, the family app's index and code. Changeable until posted.
+  The 3-question taste picture (his, in storage; `photos.sweep` keeps it) under it.
+- **Paid** (`pay`: the amount, prefilled with their total; only when he sees the money in his bank app, never a slip
+  photo alone), **Posted** (`setPost`: the registered number; paid first), **Collected** (`setCollected`: the cash taken
+  then, when unpaid), **Arrived / Not yet** (`setArrived`), **Refunded** (`setRefund`), **Called** (`confirm`, the old
+  "confirmed" field `ok`), every one with its take-back.
+- **Labels**: everyone paid, by post, not posted yet: 14 to an A4 page (2 × 7, 38.1 mm rows), printed from this page
+  (`#bkg-print` + `body.printing-labels` in the print style).
+- **Who brought them**: one chip per referrer (spellings that differ only in case or spaces counted together), the
+  **paid** ones as ✓ (the commission), "Nobody" apart.
 - **Telling him**: a new booking adds to the count on the Settings gear (Settings opens on Bookings first), and while
   the app is open it chimes (`ring("coming")`) with "📚 New booking: name · from referrer". No phone alerts: the class
-  app has no service worker (on purpose); the student can also send the booking to his WhatsApp from the website.
-- **Temporary**: when the campaign is over, the tab can go (`settings.tsx`, `app.tsx`, `bookingsList.tsx`); the table
-  keeps the bookings for his records until he says remove them.
+  app has no service worker (on purpose).
+- **His settings** (meta `bookingsCfg`, `readCfg`): price 500, post 0 (= not weighed), bank text, his WhatsApp, his
+  name, the place (empty = post only), the last moment to pay for the post (3 Dec 2026, 9 pm), the money-back date (0 =
+  no promise), the two videos' links, the taste picture, his words per message. Names, numbers and bank details live
+  only in the database (the repo is public).
 
 ## Accounts and security (built 2026-10-28)
 

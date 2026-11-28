@@ -81,6 +81,7 @@ export const extra = v.union(
   v.literal("consult"),
   v.literal("community"),
   v.literal("money"),
+  v.literal("bookings"),
 );
 /**
  * One line of the Us tab (7 Nov 2026): the owl's own (a birthday, a Stage finished, a first level at home, back in
@@ -2035,8 +2036,41 @@ export default defineSchema({
     ref: v.string(),
     code: v.string(),
     at: v.number(),
+    /** Before 28 Nov 2026 "confirmed after his call"; since then "called" (the commission counts Paid). */
     ok: v.optional(v.number()),
+    /**
+     * After the booking (28 Nov 2026, the plan after booking): the family's link (a secret made on his phone), added by
+     * hand (a WhatsApp booking), the messages opened (M1 to M9: when), the details from the link (or typed by him), paid
+     * (when, how much), posted (when, the registered number), collected, arrived or not yet, refunded, and the online
+     * student made for the family app (Paid → his app code).
+     */
+    key: v.optional(v.string()),
+    hand: v.optional(v.boolean()),
+    sent: v.optional(v.record(v.string(), v.number())),
+    det: v.optional(
+      v.object({
+        kid: v.string(),
+        school: v.string(),
+        district: v.string(),
+        way: v.union(v.literal("post"), v.literal("collect")),
+        addr: v.string(),
+        tel: v.string(),
+        sibs: v.array(v.object({ name: v.string(), grade: v.number() })),
+        at: v.number(),
+        by: v.union(v.literal("family"), v.literal("staff")),
+      }),
+    ),
+    paidAt: v.optional(v.number()),
+    paid: v.optional(v.number()),
+    postAt: v.optional(v.number()),
+    post: v.optional(v.string()),
+    collAt: v.optional(v.number()),
+    arrAt: v.optional(v.number()),
+    missAt: v.optional(v.number()),
+    refAt: v.optional(v.number()),
+    sid: v.optional(v.id("students")),
   })
     .index("by_at", ["at"])
-    .index("by_phone", ["phone"]),
+    .index("by_phone", ["phone"])
+    .index("by_key", ["key"]),
 });
