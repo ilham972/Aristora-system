@@ -12,7 +12,7 @@
 import { v } from "convex/values";
 import { internalQuery, query } from "./_generated/server";
 import { internalMutation, mutation } from "./lib/fn";
-import { DEVICE_IDLE_MS, FAMILY_SIGNED_OUT, familyOf, familyViewer, viewer } from "./lib/auth";
+import { DEVICE_IDLE_MS, FAMILY_SIGNED_OUT, familyOf, familyViewer, ONLINE_OK, viewer } from "./lib/auth";
 import { fail } from "./lib/backend";
 import { pushPayload, PUSH_PHONES, PUSH_TEST_EVERY_MS, PUSH_TEST_TEXT, PUSH_TEST_WAIT_MS, VAPID_KEY } from "./lib/push";
 import { internal } from "./_generated/api";
@@ -27,7 +27,7 @@ const MAKING_MS = 60_000;
 export const key = query({
   args: { token },
   handler: async (ctx, args): Promise<string | null> => {
-    await familyViewer(ctx, args.token);
+    await familyViewer(ctx, args.token, ONLINE_OK);
     const row = await ctx.db
       .query("meta")
       .withIndex("by_key", (q) => q.eq("key", VAPID_KEY))

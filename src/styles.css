@@ -15589,3 +15589,7 @@ span.vs-play {
     font-size: 9pt;
   }
 }
+.bkg-nums {
+  display: block;
+  font-weight: 700;
+}

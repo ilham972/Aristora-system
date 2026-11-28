@@ -450,6 +450,18 @@ from Node signs the links); the run-through "Videos on the road" plays nothing (
 mux.com is aborted): it dispatches the video's `playing` and `ended` events and checks the stops' places, the sheet, the
 counts and START. On a real phone, open a Stage with a ready video: ▶ should start in about a second on 4G.
 
+## Online students: what to keep in mind (28 Nov 2026)
+
+- An online student is `archived: true` + `online: true` (docs/how-it-works.md, "Online students"): every class list
+  leaves him out by being archived. Anything new that lists **archived** students (a removed list, "left this month")
+  must leave out `s.online`.
+- `familyViewer` / `familyActor` refuse an online student unless called with `ONLINE_OK` (default closed). A new family
+  function an online student should use gets `ONLINE_OK`, and must never hand him another student's data (a name, a
+  face, a mark): `road` drops `mates`, `me` drops the class's parts. A function that reads `familyOf` directly lets him
+  in: check it.
+- A file of tests named after the feature: `tests/online.test.ts` is the online dots and app time (`convex/online.ts`);
+  online students are `tests/onlineStudents.test.ts`.
+
 ## Security audit
 
 After adding functions, every function must print GUARD except the open ones on purpose: `auth.me`, `auth.setupOwner`,
@@ -469,7 +481,10 @@ and `bookings.orderSave` (28 Nov 2026, the family's own link, src/order/): open 
 secret (`BOOK_KEY`: 22+ letters made on his phone, never the 4-letter OL26 code), only that booking (its name, code,
 details, paid / posted, its family app index and code, and his public settings: price, post, bank text, his WhatsApp,
 the place, the dates, the taste picture), and its details checked by `cleanDetails`; a posted, collected or refunded
-booking can't be changed. Everything else of `bookings.*` needs the owner or the Bookings extra (`STAFF`); `setCfg`,
+booking can't be changed. And `bookings.orderPasses` and `orderKids` (the family's link, only with its secret, only a
+paid family, only from 18 Dec; the secrets and codes made on their phone) and `bookings.pass` and `claimPass` (a gift
+pass's page, only with its secret, once, a new number). Everything else of `bookings.*` needs the owner or the
+Bookings extra (`STAFF`); `setCfg`,
 `tasteUrl`, `setTaste` and `remove` the owner only (`tests/bookings.test.ts` tries them as a helper, a teacher and
 signed out).
 

@@ -152,7 +152,8 @@ export function App() {
   levelSource("road", (id) => me?.worlds.find((w) => w.unitId === id)?.levels);
   const [tabNow, setTab] = useState<Tab>(() => keep<Tab>("tab") ?? "home");
   // Us and Chat show once the owner opened Us (a phone that kept the tab from before falls back to Home).
-  const tab: Tab = (tabNow === "us" || tabNow === "chat") && !me?.us ? "home" : tabNow;
+  // An online student (28 Nov 2026: a family that bought the O/L book, far from the class) has the map only.
+  const tab: Tab = me?.online ? "learn" : (tabNow === "us" || tabNow === "chat") && !me?.us ? "home" : tabNow;
   const tabRef = useRef(tab);
   tabRef.current = tab;
   // The tab he was on before his face opened Me: the phone's Back returns there.
@@ -841,7 +842,7 @@ export function App() {
           )}
         </main>
         {parts && me && <parts.AlertNudge onBell={openBell} />}
-        <BottomBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={pickTab} />
+        {!me?.online && <BottomBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={pickTab} />}
         <Surprises active={sheet === null} />
       </>
     );

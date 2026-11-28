@@ -267,6 +267,16 @@ describe("the Sakarath book and exam mode", () => {
     expect(me.worlds.some((w) => w.sk)).toBe(false);
   });
 
+
+  test("OL: an online student (the O/L book's paid families, 28 Nov 2026) has the book's own map, all open, with exam mode OL off", async () => {
+    await olBook();
+    const sk2 = (await unitByKey("OLS-U02-SK"))!;
+    const worlds = await t.run(async (ctx) => {
+      const sid = await ctx.db.insert("students", { name: "Online T", archived: true, online: true, present: false, grade: 11, olMap: true, idleMs: 0 });
+      return await worldsOf(ctx, (await ctx.db.get(sid))!);
+    });
+    expect(worlds.filter((w) => !w.other).map((w) => [w.unitId, w.sk, w.open])).toEqual([[sk2._id, true, true]]);
+  });
   test("Grade 10's revision unit (U00): in the syllabus, and added once to an app from before", async () => {
     const u00 = (await unitByKey("G10-U00"))!;
     expect(u00).toMatchObject({ grade: 10, code: "U00", term: 0 });

@@ -1,0 +1,137 @@
+// Online students (28 Nov 2026, the plan after booking): a paid O/L book family gets the family app (his answer:
+// "minutes after paying"). Kept archived + online: never on a class list, the removed list, the race or Us; his phone
+// gets in by the join link or index + code, and only to the parts marked for him (the map, levels, profile, feedback,
+// videos). Made-up names and numbers only.
+
+import { convexTest } from "convex-test";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { api } from "../convex/_generated/api";
+import { ONLINE_NOT, secretHash } from "../convex/lib/auth";
+import { classList } from "../convex/lib/roster";
+import { FREE_UNTIL, rewardGift, shortName } from "../convex/lib/onlineStudent";
+import { M8_FROM, MONTH_MS } from "../convex/lib/bookings";
+import schema from "../convex/schema";
+import { asOwner } from "./helpers";
+
+const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
+const LINK = "online-join-link-made-on-phone-0001";
+const FAM = "family-phone-token-online-0123456789abcdefghijklmn";
+const KEY = "Fam1lyL1nk_made-on-phone_0001";
+const det = { kid: "Test Online Student", school: "Test School", district: "Jaffna", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] };
+
+async function paidBooking(raw: ReturnType<typeof fresh>) {
+  const owner = await asOwner(raw);
+  await raw.mutation(api.bookings.add, { item: "ol-2026", name: "Test Online", phone: "077 000 0011", ref: "Test Friend", code: "OL26-ONEN" });
+  const id = await raw.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
+  await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+  await raw.mutation(api.bookings.orderSave, { key: KEY, ...det });
+  return { owner, id };
+}
+
+describe("online students: the O/L book's paid families in the family app", () => {
+  test("first name and initial only", () => {
+    expect(shortName("  test   online student ")).toBe("test S");
+    expect(shortName("Hana")).toBe("Hana");
+  });
+
+  test("Paid → the app: an online student (grade 11, the O/L map, free till April), his index and code on the list and the family's link; again = a new link, the same code", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await expect(owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) })).rejects.toThrow(/paid first/);
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    const made = await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) });
+    expect(made.code).toBe("4821");
+    const s = await raw.run(async (ctx) => (await ctx.db.query("students").collect())[0]);
+    expect(s).toMatchObject({ name: "Test S", archived: true, online: true, grade: 11, olMap: true, until: FREE_UNTIL, index: made.index });
+    expect((await owner.query(api.bookings.list, {})).items[0].app).toEqual({ index: made.index, code: "4821" });
+    expect((await raw.query(api.bookings.order, { key: KEY }))?.app).toEqual({ index: made.index, pin: "4821" });
+    const again = await owner.mutation(api.bookings.makeApp, { id, code: "7395", linkHash: secretHash("family-link", LINK + "x") });
+    expect(again).toEqual({ index: made.index, code: "4821" });
+    expect(await raw.run(async (ctx) => (await ctx.db.query("students").collect()).length)).toBe(1);
+    const links = await raw.run(async (ctx) => await ctx.db.query("familyLinks").collect());
+    expect(links.filter((l) => l.cancelledAt === undefined)).toHaveLength(1);
+  });
+
+  test("never in the class: not on the roster, not on the removed list, can't be brought back into the class", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) });
+    const sid = await raw.run(async (ctx) => (await ctx.db.query("students").first())!._id);
+    expect((await raw.run(async (ctx) => await classList(ctx))).ids).not.toContain(sid);
+    expect(await owner.query(api.state.archived, {})).toEqual([]);
+    await expect(owner.mutation(api.students.setArchived, { id: sid, archived: false })).rejects.toThrow(/online student/);
+  });
+
+  test("his phone: in by the join link (or index + code); the map, the main screen with nothing of the class; the race and Us closed to him", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    const made = await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) });
+    await raw.mutation(api.family.join, { code: LINK, token: FAM, label: "Android" });
+    const me = await raw.query(api.family.me, { token: FAM });
+    expect(me).toMatchObject({ online: true, until: FREE_UNTIL, us: false, gifts: [], cheers: { n: 0, from: [] } });
+    expect(me.coins).toBeUndefined();
+    expect(me.ever).toBeUndefined();
+    await expect(raw.query(api.family.board, { token: FAM })).rejects.toThrow(ONLINE_NOT);
+    await expect(raw.query(api.us.feed, { token: FAM } as never)).rejects.toThrow(ONLINE_NOT);
+    // index + code on another phone
+    const other = "family-phone-token-online-other-0123456789abcdefgh";
+    expect(await raw.mutation(api.family.signIn, { index: made.index, code: "4821", token: other, label: "iPhone" })).toMatchObject({ ok: true });
+    expect((await raw.query(api.family.me, { token: other })).online).toBe(true);
+    // feedback from an online family reaches the owner
+    await raw.mutation(api.family.feedback, { token: FAM, mood: 5, text: "Good", named: true });
+    expect((await owner.query(api.families.feedback, {})).items.length).toBe(1);
+  });
+});
+
+describe("after the exam (from 18 Dec): gift passes, the younger children's accounts, the family thanked", () => {
+  afterEach(() => vi.useRealTimers());
+  const keys = (n: number, tag: string) => Array.from({ length: n }, (_, i) => `PassKey_made_on_phone_${tag}${i}xx`);
+
+  test("3 passes with secrets from their phone; a pass used once, by a new number, makes the child's app; his first Level gives the family a pass and a month", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...det, sibs: [{ name: "Test Brother", grade: 7 }] });
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) });
+    await expect(raw.mutation(api.bookings.orderPasses, { key: KEY, keys: keys(3, "a") })).rejects.toThrow(/18 December/);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(M8_FROM + 60_000);
+    await raw.mutation(api.bookings.orderPasses, { key: KEY, keys: keys(6, "a") });
+    let v = (await raw.query(api.bookings.order, { key: KEY }))!;
+    expect(v.passes).toHaveLength(3);
+    expect(v.passes.every((p) => p.key && !p.used)).toBe(true);
+    // again: no more passes, the same secrets
+    await raw.mutation(api.bookings.orderPasses, { key: KEY, keys: keys(6, "b") });
+    expect((await raw.query(api.bookings.order, { key: KEY }))!.passes.map((p) => p.key)).toEqual(v.passes.map((p) => p.key));
+    const pk = v.passes[0].key!;
+    expect(await raw.query(api.bookings.pass, { key: pk })).toMatchObject({ from: "Test Online Student", used: false });
+    const claim = { key: pk, name: "Test Cousin", grade: 8, code: "5930", linkHash: secretHash("family-link", "cousin-link-0001") };
+    await expect(raw.mutation(api.bookings.claimPass, { ...claim, phone: "077 000 0011" })).rejects.toThrow(/already with ARISTORA/);
+    await expect(raw.mutation(api.bookings.claimPass, { ...claim, grade: 5, phone: "077 000 0022" })).rejects.toThrow(/Grade 6 to 11/);
+    const got = await raw.mutation(api.bookings.claimPass, { ...claim, phone: "077 000 0022" });
+    expect(got.code).toBe("5930");
+    await expect(raw.mutation(api.bookings.claimPass, { ...claim, phone: "077 000 0033" })).rejects.toThrow(/Already used/);
+    const cousin = await raw.run(async (ctx) => (await ctx.db.query("students").collect()).find((x) => x.name === "Test C")!);
+    expect(cousin).toMatchObject({ online: true, archived: true, grade: 8, until: FREE_UNTIL });
+    expect(cousin.gift).toBeTruthy();
+    // the younger brother's app, made on their link
+    const kids = await raw.mutation(api.bookings.orderKids, { key: KEY, items: [{ i: 0, code: "6142", linkHash: secretHash("family-link", "brother-link-0001") }] });
+    expect(kids[0]).toMatchObject({ i: 0, code: "6142" });
+    v = (await raw.query(api.bookings.order, { key: KEY }))!;
+    expect(v.kids[0]).toEqual({ index: kids[0].index, pin: "6142" });
+    expect(v.passes[0]).toMatchObject({ used: true, child: "Test", grade: 8, done: false });
+    // the cousin's first Level: the family gets a 4th pass (no secret until their page gives it one) and a month
+    await raw.run(async (ctx) => await rewardGift(ctx, (await ctx.db.get(cousin._id))!, Date.now()));
+    await raw.run(async (ctx) => await rewardGift(ctx, (await ctx.db.get(cousin._id))!, Date.now())); // once only
+    v = (await raw.query(api.bookings.order, { key: KEY }))!;
+    expect(v.bonus).toBe(1);
+    expect(v.passes).toHaveLength(4);
+    expect(v.passes[3]).toMatchObject({ key: null, earned: true });
+    expect(v.passes[0].done).toBe(true);
+    const family = await raw.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.bk === id));
+    expect(family.map((x) => x.until)).toEqual([FREE_UNTIL + MONTH_MS, FREE_UNTIL + MONTH_MS]);
+    expect((await owner.query(api.bookings.list, {})).stats).toEqual({ apps: 1, inApp: 0, kids: 1, passes: 3, used: 1, done: 1 });
+  });
+});

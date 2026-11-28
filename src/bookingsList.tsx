@@ -10,7 +10,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import type { BookingRow, CfgView } from "../convex/bookings";
+import type { BookingRow, BookStats, CfgView } from "../convex/bookings";
 import {
   BOOK_STEPS,
   DISTRICTS,
@@ -35,7 +35,9 @@ import {
   type MsgId,
 } from "../convex/lib/bookings";
 import { slClock, slDate, slDayNo } from "../convex/lib/day";
+import { secretHash } from "../convex/lib/auth";
 import { mutate, randomKey, subscribe, upload } from "./backend";
+import { familyUrl, newFamilyCode } from "./familySheet";
 import { useQuery } from "./live";
 import { ring } from "./sound";
 import { toast } from "./store";
@@ -83,6 +85,16 @@ const wa = (phone: string, text?: string) => `https://wa.me/94${phone.slice(1)}$
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
 const districtTa = (en: string) => DISTRICTS.find(([e]) => e === en)?.[1] ?? en;
 
+/** The join links made on this phone (a family app link is kept only as its SHA-256 on the server): booking → link. */
+const JOINS = new Map<string, string>();
+
+/** The family app for a paid family: the online student, his code, and a one-time join link kept here for M3. */
+async function makeAppFor(x: BookingRow): Promise<void> {
+  const link = randomKey(24);
+  await mutate(api.bookings.makeApp, { id: x.id, code: newFamilyCode(), linkHash: secretHash("family-link", link) });
+  JOINS.set(x.id, familyUrl(link));
+}
+
 /** The braces of a message for one family (empty = that line is left out). */
 export function varsOf(b: BookingRow, cfg: BookCfg): Record<string, string> {
   const way = b.det?.way ?? null;
@@ -101,9 +113,9 @@ export function varsOf(b: BookingRow, cfg: BookCfg): Record<string, string> {
     place: cfg.place,
     post: b.post ?? "",
     back: cfg.backAt ? taDate(cfg.backAt) : "",
-    join: "",
-    index: "",
-    pin: "",
+    join: JOINS.get(b.id) ?? "",
+    index: b.app ? String(b.app.index) : "",
+    pin: b.app?.code ?? "",
     n: "",
     until: "",
     passes: "",
@@ -114,13 +126,13 @@ export function varsOf(b: BookingRow, cfg: BookCfg): Record<string, string> {
 export function msgFor(b: BookingRow, cfg: BookCfg, id: MsgId): string {
   const way = b.det?.way;
   const vars = varsOf(b, cfg);
-  return fillMsg(msgText(cfg, id), vars, { post: way === "post", collect: way === "collect", app: !!vars.join, paid: !!b.paidAt });
+  return fillMsg(msgText(cfg, id), vars, { post: way === "post", collect: way === "collect", app: !!(vars.join || vars.index), paid: !!b.paidAt });
 }
 
 const shortLabel = (id: MsgId) => MSGS.find((m) => m.id === id)!.label.split(" · ")[0];
 
 export function BookingsList() {
-  const data = useQuery<{ seenAt: number; items: BookingRow[] }>(api.bookings.list, {});
+  const data = useQuery<{ seenAt: number; items: BookingRow[]; stats: BookStats }>(api.bookings.list, {});
   const cfg = useQuery<CfgView>(api.bookings.cfg, {});
   // What was new when the page opened stays marked while it is open (the server's mark moves at once).
   const [before, setBefore] = useState<number | null>(null);
@@ -151,7 +163,8 @@ export function BookingsList() {
   const all = data.items;
   const seen = before ?? data.seenAt;
   const steps = new Map(all.map((x) => [x.id, stepOf(x)]));
-  const nexts = new Map(all.map((x) => [x.id, nextMsg(x, now, cfg)]));
+  // After the exam M8 (Founding Family): every paid family's passes live on its own link.
+  const nexts = new Map(all.map((x) => [x.id, nextMsg(x, now, cfg, !!x.paidAt && !x.refAt)]));
   const n = (s: BookStep) => all.filter((x) => steps.get(x.id) === s).length;
   const paidRows = all.filter((x) => x.paidAt && !x.refAt);
   const money = paidRows.reduce((a, x) => a + (x.paid ?? 0), 0);
@@ -178,6 +191,11 @@ export function BookingsList() {
         </b>
         <small class="muted">
           Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for posted books: {taDate(cfg.lastAt, true)}.
+        </small>
+        <small class="bkg-nums">
+          {n("posted") + n("done")} posted or collected · {data.stats.apps} apps made, {data.stats.inApp} signed in
+          {data.stats.passes > 0 ? ` · ${data.stats.passes} gift passes, ${data.stats.used} used, ${data.stats.done} started` : ""}
+          {data.stats.kids > 0 ? ` · ${data.stats.kids} younger children's apps` : ""}
         </small>
         {!cfg.bank && <small class="bkg-warn">{cfg.owner ? "Your bank details aren't set: Settings below." : "The owner hasn't set the bank details yet."}</small>}
         {cfg.post === 0 && <small class="bkg-warn">The post isn't set: families see "Rs {cfg.price} + post".</small>}
@@ -377,7 +395,7 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
       <section class="mn-sec" aria-label="Messages">
         <h3 class="mn-h">Messages</h3>
         <ul class="bkg-msgs">
-          {MSG_IDS.filter((id) => id !== "m8").map((id) => {
+          {MSG_IDS.map((id) => {
             const m = MSGS.find((y) => y.id === id)!;
             const at = x.sent[id];
             return (
@@ -494,6 +512,20 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
           </div>
         )}
       </section>
+
+      {x.paidAt && !x.refAt && (
+        <section class="mn-sec" aria-label="The app">
+          <h3 class="mn-h">
+            The ARISTORA app <small>{x.app ? `Index ${x.app.index} · Code ${x.app.code}` : "not made yet"}</small>
+          </h3>
+          <div class="bkg-acts">
+            <button type="button" class="btn small" onClick={() => void act(() => makeAppFor(x), x.app ? "A new join link: send M3 again." : "The app is made: send M3.")}>
+              {x.app ? "New join link" : "Make the app"}
+            </button>
+          </div>
+          <small class="muted">The join link works once, for 7 days, and only from this phone's M3 (the index and code always work).</small>
+        </section>
+      )}
 
       <section class="mn-sec" aria-label="Other">
         <div class="bkg-acts">
@@ -621,7 +653,12 @@ function PaySheet(props: { x: BookingRow; cfg: BookCfg; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    if (await act(() => mutate(api.bookings.pay, { id: x.id, amount: Number(a) }), `Paid: ${x.name}. Now send M3.`)) props.onClose();
+    if (await act(() => mutate(api.bookings.pay, { id: x.id, amount: Number(a) }))) {
+      // His answer: the app "minutes after paying": made now, so M3 carries the join link, the index and the code.
+      const made = await act(() => makeAppFor(x));
+      toast(made ? `Paid: ${x.name}. The app is made: now send M3.` : `Paid: ${x.name}. The app wasn't made: ⋯ → Make the app.`);
+      props.onClose();
+    }
     setBusy(false);
   };
   return (
@@ -845,7 +882,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
           The messages' words <small>{"{name} {link} {code}… are filled in; a line whose brace is empty is left out"}</small>
         </h3>
         <ul class="bkg-msgs">
-          {MSGS.filter((m) => m.id !== "m8").map((m) => (
+          {MSGS.map((m) => (
             <li key={m.id}>
               <button type="button" class="btn small ghost" onClick={() => setMsg(m.id)}>
                 {m.label}

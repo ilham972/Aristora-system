@@ -648,6 +648,18 @@ export default defineSchema({
     /** His index number (1001, 1002…, never reused): he types it with his code in the family app. Not secret. */
     index: v.optional(v.number()),
     /**
+     * An online student (28 Nov 2026, the plan after booking): a family who paid for the O/L book (or got a gift pass)
+     * uses the family app from far away. Kept with `archived: true` so no class list, roster, race, fee or count ever
+     * has him; the family app lets him in (familyOf) to the parts marked for him (familyViewer/familyActor `online`):
+     * the map (his grade's Sakarath book, all open), levels, Check, his profile, feedback, the videos. Never Us, the
+     * race, the chats, photos, the Shop. `until` = free until (ms); `bk` = the booking that made him.
+     */
+    online: v.optional(v.boolean()),
+    until: v.optional(v.number()),
+    bk: v.optional(v.id("bookings")),
+    /** The gift pass that brought him (after the exam: a Founding Family gave it); his first Level rewards the giver. */
+    gift: v.optional(v.id("passes")),
+    /**
      * A test student: the simulation's made-up students (1 Nov 2026; before it, the test class of 31 Oct), a class of
      * its own. Only phones showing the simulation see test students (state.get `test`); the real class never does, and
      * they never count (demo is set too). copyOf / testCase: the old test class's copies and cases (no longer made; the
@@ -2069,8 +2081,31 @@ export default defineSchema({
     missAt: v.optional(v.number()),
     refAt: v.optional(v.number()),
     sid: v.optional(v.id("students")),
+    /** After the exam: the younger brothers and sisters' online students (by their place in `det.sibs`). */
+    kids: v.optional(v.array(v.union(v.id("students"), v.null()))),
+    /** Free months earned after April (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
+    bonus: v.optional(v.number()),
   })
     .index("by_at", ["at"])
     .index("by_phone", ["phone"])
     .index("by_key", ["key"]),
+  /**
+   * Gift passes (28 Nov 2026, the plan: a Founding Family, a family that paid for the O/L book, gives ARISTORA to a child
+   * it loves, grade 6 to 11, free till 30 April 2027). PASSES per family from 18 Dec, made on the family's own link
+   * (the secret made on their phone), one more each time a gifted child finishes his first Level (`earned`, no secret
+   * until their page gives it one). Claimed once, by a new number: `sid` the online student made, `doneAt` his first Level.
+   */
+  passes: defineTable({
+    bk: v.id("bookings"),
+    key: v.optional(v.string()),
+    at: v.number(),
+    earned: v.optional(v.boolean()),
+    usedAt: v.optional(v.number()),
+    sid: v.optional(v.id("students")),
+    phone: v.optional(v.string()),
+    doneAt: v.optional(v.number()),
+  })
+    .index("by_key", ["key"])
+    .index("by_bk", ["bk"])
+    .index("by_phone", ["phone"]),
 });

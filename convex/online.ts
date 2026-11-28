@@ -8,7 +8,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { familyActor, familyViewer } from "./lib/auth";
+import { familyActor, familyViewer, ONLINE_OK } from "./lib/auth";
 import { fail } from "./lib/backend";
 import { DAY_MS, slDayNo } from "./lib/day";
 import { internalMutation, mutation } from "./lib/fn";
@@ -88,7 +88,7 @@ export const beat = mutation({
     w: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<{ show: boolean; on: string[]; study: Record<string, number> }> => {
-    const me = await familyActor(ctx, args.token);
+    const me = await familyActor(ctx, args.token, ONLINE_OK);
     const now = Date.now();
     const last = await lastStay(ctx, me._id);
     const st = args.st !== undefined && Number.isInteger(args.st) && args.st > 0 && args.st < 100 ? args.st : undefined;
@@ -96,7 +96,7 @@ export const beat = mutation({
     if ("add" in r) await ctx.db.insert("appTime", { sid: me._id, ...r.add });
     else if (last) await ctx.db.patch(last._id, r.patch);
     const show = await seenOn(ctx);
-    if (args.bye || !show || args.w === false) return { show, on: [], study: {} };
+    if (args.bye || !show || args.w === false || me.online) return { show: show && !me.online, on: [], study: {} };
     return { show, ...(await onlineNow(ctx, me, now)) };
   },
 });

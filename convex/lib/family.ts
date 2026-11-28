@@ -307,7 +307,7 @@ async function unitsOf(ctx: QueryCtx, grade: number): Promise<Doc<"units">[]> {
 export async function worldsOf(ctx: QueryCtx, student: Doc<"students">, opts: { exam?: boolean } = {}): Promise<World[]> {
   if (typeof student.grade !== "number") return [];
   const ol = olMapOn(student);
-  const exam = opts.exam ?? (await examOn(ctx, ol ? OL : student.grade));
+  const exam = opts.exam ?? (student.online ? true : await examOn(ctx, ol ? OL : student.grade));
   // O/L books are for Grade 10 and 11 students only (students.checkOl): no one else has an O/L side.
   const olUnits = student.grade === 10 || student.grade === 11 ? await unitsOf(ctx, OL) : [];
   const gradeUnits = await unitsOf(ctx, student.grade);

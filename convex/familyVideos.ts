@@ -13,7 +13,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { familyActor, familyViewer } from "./lib/auth";
+import { familyActor, familyViewer, ONLINE_OK } from "./lib/auth";
 import { bookFor, fail } from "./lib/backend";
 import { mutation } from "./lib/fn";
 import { hostLinks, placeVideos, resumeAt, viewNext } from "./lib/videos";
@@ -38,7 +38,7 @@ export type StageVideos = { at: { n: number; v: StageVideo[] }[] };
 export const stage = query({
   args: { token, unitId: v.id("units") },
   handler: async (ctx, args): Promise<StageVideos> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const vids = (
       await ctx.db
         .query("videos")
@@ -112,7 +112,7 @@ async function viewOf(ctx: QueryCtx, videoId: Id<"videos">, studentId: Id<"stude
 export const links = mutation({
   args: { token, videoId: v.id("videos") },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const r = await ctx.db.get(args.videoId);
     if (!r || r.state !== "ready" || !r.live) fail("This video isn't here any more.");
     const l = hostLinks(r.host, await signKeys(ctx), Date.now(), r.sec);
@@ -128,7 +128,7 @@ export const links = mutation({
 export const seen = mutation({
   args: { token, videoId: v.id("videos"), pos: v.number(), dur: v.number(), start: v.optional(v.boolean()), end: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const r = await ctx.db.get(args.videoId);
     if (!r || r.state !== "ready") return null;
     const now = Date.now();

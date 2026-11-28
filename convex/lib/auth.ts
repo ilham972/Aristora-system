@@ -204,21 +204,28 @@ export async function familyOf(
   if (!device || device.revokedAt !== undefined) return null;
   if (Date.now() - device.lastSeenAt > DEVICE_IDLE_MS) return null;
   const student = await ctx.db.get(device.studentId);
-  if (!student || student.archived) return null;
+  if (!student || (student.archived && !student.online)) return null;
   return { device, student };
 }
 
-/** Family queries: the student this phone belongs to. */
-export async function familyViewer(ctx: QueryCtx, token: string | undefined): Promise<Doc<"students">> {
+/** What an online student is told where the app is the class's only (Us, the race, the chats, photos, the Shop). */
+export const ONLINE_NOT = "This part of ARISTORA is for the class's students.";
+/** A family function an online student may use too (28 Nov 2026: the map, levels, Check, his profile, feedback, videos). */
+export const ONLINE_OK = { online: true } as const;
+
+/** Family queries: the student this phone belongs to (an online student only where `opts.online` says so). */
+export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
+  if (s.student.online && !opts.online) fail(ONLINE_NOT);
   return s.student;
 }
 
 /** Family mutations: the student this phone belongs to; keeps the phone's "last used" time. */
-export async function familyActor(ctx: MutationCtx, token: string | undefined): Promise<Doc<"students">> {
+export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
+  if (s.student.online && !opts.online) fail(ONLINE_NOT);
   const now = Date.now();
   if (now - s.device.lastSeenAt > SEEN_EVERY_MS) await ctx.db.patch(s.device._id, { lastSeenAt: now });
   rememberActor(ctx, `family of ${s.student.name}`);

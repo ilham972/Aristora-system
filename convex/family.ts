@@ -38,11 +38,12 @@
 // token of the child on screen.
 
 import { v } from "convex/values";
+import { rewardGift } from "./lib/onlineStudent";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { mutation } from "./lib/fn";
 import { feedbackTopic } from "./schema";
-import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, secretHash } from "./lib/auth";
+import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_OK, secretHash } from "./lib/auth";
 import { asMaster, bookFor, cleanName, currentSession, ensureProgress, fail, keyRow, log, masterState, progressFor, refresh } from "./lib/backend";
 import { outOf, partOf, type MasterData, type MasterLevel } from "./lib/book";
 import { freeRow, isFree } from "./lib/free";
@@ -127,7 +128,7 @@ async function linkOf(ctx: QueryCtx, code: string): Promise<Doc<"familyLinks"> |
 }
 
 function linkProblem(link: Doc<"familyLinks"> | null, student: Doc<"students"> | null, now: number): string | null {
-  if (!link || !student || student.archived) return "This link doesn't work. Ask the class for a new one.";
+  if (!link || !student || (student.archived && !student.online)) return "This link doesn't work. Ask the class for a new one.";
   if (link.usedAt !== undefined) return "This link was already used. Ask the class for a new one.";
   if (link.cancelledAt !== undefined) return "This link was stopped (a newer one was sent, or the phones were signed out). Ask the class for a new one.";
   if (now > link.expiresAt) return "This link is too old. Ask the class for a new one.";
@@ -184,7 +185,7 @@ export const signIn = mutation({
           .withIndex("by_index", (q) => q.eq("index", args.index))
           .first()
       : null;
-    const row = s && !s.archived && !s.demo && !s.test ? await codeRow(ctx, s._id) : null;
+    const row = s && (!s.archived || s.online) && !s.demo && !s.test ? await codeRow(ctx, s._id) : null;
     if (!s || !row) return wrong;
     if (row.lockedUntil !== undefined && now < row.lockedUntil) {
       return { ok: false as const, why: "locked" as const, minutes: Math.ceil((row.lockedUntil - now) / 60_000) };
@@ -215,7 +216,7 @@ export const signIn = mutation({
 export const hello = mutation({
   args: { token },
   handler: async (ctx, args) => {
-    await familyActor(ctx, args.token);
+    await familyActor(ctx, args.token, ONLINE_OK);
     return true;
   },
 });
@@ -224,7 +225,7 @@ export const hello = mutation({
 export const signOut = mutation({
   args: { token },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const hash = secretHash("family-token", args.token!);
     const d = await ctx.db
       .query("familyDevices")
@@ -261,6 +262,9 @@ export type FamilyMe = {
    * (Paper I A … II B) instead of by term.
    */
   ol: boolean;
+  /** An online student (28 Nov 2026): the map and levels only (no Home, Us, race, chats, Shop); free until `until`. */
+  online?: boolean;
+  until?: number | null;
   /**
    * Every unit of his map, in book order (the phone groups them by term, or by paper part on the O/L map: its Worlds),
    * then the other syllabus's books he has (`other`: one more World).
@@ -371,7 +375,7 @@ async function asksOf(ctx: QueryCtx, studentId: Id<"students">) {
 export const me = query({
   args: { token },
   handler: async (ctx, args): Promise<FamilyMe> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const now = Date.now();
     const rows = await xpRows(ctx, s._id);
     const worlds = await worldsOf(ctx, s);
@@ -410,7 +414,7 @@ export const me = query({
     const inbox = await inboxOf(ctx, s._id, now);
     const usOpen = (await usCfg(ctx)).open;
     const waiting = asks.photo && asks.photo.no === undefined ? asks.photo.photoId : undefined;
-    return {
+    const out: FamilyMe = {
       bday: s.bday ?? null,
       photo: waiting ? { key: waiting, wait: true } : s.photo ? { key: s.photo.id, wait: false } : null,
       photoNo: told(asks.photo) && asks.photo!.no !== undefined,
@@ -457,6 +461,8 @@ export const me = query({
       ...(await feesLine(ctx, s._id)),
       worlds,
     };
+    // An online student (28 Nov 2026): nothing of the class reaches his phone (no classmates, Us, chats, the Shop).
+    return s.online ? { ...out, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined } : out;
   },
 });
 
@@ -603,7 +609,7 @@ async function ladderPlayable(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"uni
 export const learn = query({
   args: { token, unitId: v.id("units"), n: v.number(), q: v.number() },
   handler: async (ctx, args): Promise<{ steps: string[] }> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     if (args.n >= 0) fail("That level is not in this Stage.");
     const { lad, sec } = await ladderPlayable(ctx, s, args.unitId, args.n);
     if (!sec.teach.includes(args.q)) fail("Only a teacher question has Learn.");
@@ -620,7 +626,7 @@ export const learn = query({
 export const level = query({
   args: { token, unitId: v.id("units"), n: v.number() },
   handler: async (ctx, args): Promise<FamilyLevel> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     if (args.n < 0) {
       const { world, lad, sec } = await ladderPlayable(ctx, s, args.unitId, args.n);
       const qs: FamilyLevel["qs"] = [];
@@ -746,7 +752,7 @@ export const check = mutation({
     typed: v.array(v.object({ q: v.number(), a: v.array(v.string()), b: v.optional(v.number()) })),
   },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const now = Date.now();
     // The questions he checked one by one (`checkOne`): marked from what he typed then, never from what the phone sends
     // now (he saw ✓ or ✗ for them). Their row goes with this Check (a Check that fails writes nothing: it stays).
@@ -860,7 +866,10 @@ export const check = mutation({
     // What he typed (for the most common wrong answers per question) and the photos this Check asks of him.
     await ctx.db.insert("familyAnswers", { studentId: s._id, unitId: unit._id, n: l.n, at: now, qs: answers, owe: { part: teacher, working: [], pm, pg } });
     // His typed reasons go to the teachers' queue at once, as a part to mark with nothing to send (`said`).
-    for (const q of said) await sayReason(ctx, s._id, unit._id, l.n, q, now);
+    // (An online student's reasons stay with him: the teachers mark only the class's.)
+    if (!s.online) for (const q of said) await sayReason(ctx, s._id, unit._id, l.n, q, now);
+    // A gifted child's first Level: the family that gave him the pass is thanked (one more pass, one more free month).
+    if (s.gift) await rewardGift(ctx, s, now);
     await log(ctx, null, now, {
       kind: "level-home",
       studentId: s._id,
@@ -988,7 +997,7 @@ function markParts(k: KeyQ, a: string[], ps: number[]): { ok: (boolean[] | null)
 export const checkOne = mutation({
   args: { token, unitId: v.id("units"), n: v.number(), q: v.number(), a: v.array(v.string()), b: v.optional(v.number()), ps: v.optional(v.array(v.number())) },
   handler: async (ctx, args): Promise<FamilyLock> => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     if (!(await checkEach(ctx))) fail("Check this level at its end.");
     if (typedTooLong([{ a: args.a }])) fail("Those answers are too long.");
     const now = Date.now();
@@ -1179,7 +1188,7 @@ async function checkLadder(
 export const book = query({
   args: { token, unitId: v.id("units"), n: v.number() },
   handler: async (ctx, args): Promise<LevelBook> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const b = await bookOf(ctx, s, args.unitId, args.n);
     if (!b) fail("This level isn't marked on the phone.");
     return b;
@@ -1270,7 +1279,7 @@ export const photoSend = mutation({
 export const seen = mutation({
   args: { token, unitId: v.id("units"), n: v.number() },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const now = Date.now();
     const rows = await ctx.db
       .query("homePhotos")
@@ -1423,7 +1432,7 @@ const ROAD_FACES = 3;
 export const road = query({
   args: { token, unitId: v.string() },
   handler: async (ctx, args): Promise<FamilyRoad> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const unitId = ctx.db.normalizeId("units", args.unitId);
     if (!unitId) return { mates: [], chests: [], rc: 0 };
     const m = masterState(await progressFor(ctx, s._id, unitId, "master"));
@@ -1454,7 +1463,7 @@ export const road = query({
       if (g.f.length < ROAD_FACES) g.f.push({ id: p.sid, n: r.n.split(" ")[0], ...(r.pic ? { pic: r.pic } : {}) });
       by.set(p.on, g);
     }
-    return { mates: [...by.values()].sort((a, b) => a.n - b.n), chests, rc: set.r };
+    return { mates: s.online ? [] : [...by.values()].sort((a, b) => a.n - b.n), chests, rc: set.r };
   },
 });
 
@@ -1559,7 +1568,7 @@ export type FamilyQuestions = {
 export const questions = query({
   args: { token, unitId: v.id("units"), n: v.number(), css: v.optional(v.boolean()) },
   handler: async (ctx, args): Promise<FamilyQuestions> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const world = (await worldsOf(ctx, s)).find((w) => w.unitId === args.unitId);
     if (!world) fail("This Stage is not on your map.");
     if (!world.open) fail("This Stage is locked. Finish the Stage before it.");
@@ -1837,7 +1846,7 @@ export type FamilyProfile = {
 export const profile = query({
   args: { token },
   handler: async (ctx, args): Promise<FamilyProfile> => {
-    const s = await familyViewer(ctx, args.token);
+    const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const rows = await xpRows(ctx, s._id);
     return await profileOf(ctx, s, rows, await worldsOf(ctx, s), Date.now());
   },
@@ -1925,7 +1934,7 @@ export const setPhoto = mutation({
 export const dropPhoto = mutation({
   args: { token },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const asks = await asksOf(ctx, s._id);
     if (asks.photo) {
       if (asks.photo.photoId) await ctx.db.delete(asks.photo.photoId);
@@ -1987,7 +1996,7 @@ export const askName = mutation({
 export const forget = mutation({
   args: { token, kind: v.union(v.literal("photo"), v.literal("name")) },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     const a = (await asksOf(ctx, s._id))[args.kind];
     if (!a) return true;
     if (a.photoId && a.photoId !== s.photo?.id) await ctx.db.delete(a.photoId);
@@ -2003,7 +2012,7 @@ export const forget = mutation({
 export const setBday = mutation({
   args: { token, bday: v.string() },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_OK);
     if (s.bday) fail("Your birthday is already in. To change it, ask your teacher.");
     const bday = cleanBday(args.bday);
     if (!bday) fail("Pick the day and the month.");

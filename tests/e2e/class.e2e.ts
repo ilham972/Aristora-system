@@ -4,7 +4,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import { normalizeCode, secretHash } from "../../convex/lib/auth";
 import { KNOWN_WORKBOOKS, lvLabel, outOf, type MasterData } from "../../convex/lib/book";
@@ -16,7 +16,7 @@ import U01_BOOK from "../fixtures/workbook-g8-u01.html?raw";
 import TUTE_BOOK from "../fixtures/tute-skeleton.html?raw";
 import TUTE_JSON from "../fixtures/tute-skeleton.json?raw";
 import { makeCases } from "../cases";
-import { NOBODY } from "../../convex/lib/bookings";
+import { M8_FROM, NOBODY } from "../../convex/lib/bookings";
 import { addPerson, OWNER_TOKEN } from "../helpers";
 import { makeBackend, playwright, serveDist } from "./harness";
 
@@ -6049,6 +6049,21 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   await contains(F.locator(".bkg-item").nth(1), "✓ Paid Rs 650");
   await contains(F.locator(".bkg-item").nth(1).locator("a.bkg-next"), "M3");
   await contains(F.locator(".bkg-refs"), "1 ✓");
+  // Paid makes the family app at once (his answer: "minutes after paying"): M3 carries the join link, the index and code.
+  await contains(F.locator(".toasts"), "The app is made");
+  const m3href = decodeURIComponent((await F.locator(".bkg-item").nth(1).locator("a.bkg-next").getAttribute("href")) ?? "");
+  expect(m3href).toContain("Receipt: OL26-AB2C · Rs 650");
+  expect(m3href).toMatch(/Index \d+ · Code \d{4}/);
+  const join = /(\S+#join=[A-Za-z0-9_-]+)/.exec(m3href)?.[1];
+  expect(join).toBeTruthy();
+  // The family's phone: in by the join link, the map only (no Home, Us, race or chats for an online student).
+  const A = await phone(backend, "focus", PHONE, null, join!.replace(/^https?:\/\/[^/]+/, site.url));
+  await contains(A.locator("body"), "வணக்கம், Test!"); // first name only (his rule for students)
+  await A.getByRole("button", { name: "START" }).click();
+  await until(async () => (await A.locator(".f-toprow").count()) > 0, "the family app opens for the online student");
+  expect(await A.locator(".f-tabs").count()).toBe(0);
+  await shot(A, "bkg03-online-app");
+  await A.context().close();
   const m3 = F.context().waitForEvent("page");
   await F.locator(".bkg-item").nth(1).locator("a.bkg-next").click();
   await (await m3).close();
@@ -6076,6 +6091,56 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
     await shot(F, `bkg01-bookings-${w}`);
   }
   await F.context().close();
+});
+
+test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp buttons, the thank-you card, the younger brother's app; a pass makes a cousin's app", async () => {
+  const backend = await newClass();
+  const t = backend.t;
+  await t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  await t.mutation(api.bookings.add, { item: "ol-2026", name: "Gift Student", phone: "077 000 0041", ref: "Test Friend", code: "OL26-GF4G" });
+  const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
+  const KEY = "Gift_family_link_made_on_phone_01";
+  await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
+  await t.mutation(api.bookings.orderSave, { key: KEY, kid: "Gift Student", school: "Test School", district: "Kandy", way: "post", addr: "No 2, Test Road\nTest Town", tel: "", sibs: [{ name: "Test Brother", grade: 7 }] });
+  await t.mutation(api.bookings.pay, { token: OWNER_TOKEN, id, amount: 650 });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(M8_FROM + 60_000);
+  try {
+    const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
+    await B.clock.setFixedTime(new Date(M8_FROM + 60_000));
+    await B.reload();
+    await contains(B.locator(".card.app").first(), "Founding Family");
+    await until(async () => (await B.getByRole("link", { name: "WhatsApp-ல அனுப்ப" }).count()) === 3, "3 passes, each with its WhatsApp button");
+    const words = decodeURIComponent((await B.getByRole("link", { name: "WhatsApp-ல அனுப்ப" }).first().getAttribute("href")) ?? "");
+    const pk = /#p=([A-Za-z0-9_-]+)/.exec(words)?.[1];
+    expect(words).toContain("Gift Student குடும்பம்");
+    expect(pk).toBeTruthy();
+    await B.getByRole("button", { name: /Thank-you card/ }).click();
+    await until(async () => (await B.locator("img.thanks").count()) === 1, "the thank-you card is drawn");
+    await B.getByRole("button", { name: /Make their app/ }).click();
+    await contains(B.locator(".card.app").nth(1), "Index");
+    await until(async () => (await B.getByRole("link", { name: /Open here/ }).count()) === 1, "the brother's app opens on this phone");
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, "bkg04-founding-family", true);
+    await B.context().close();
+    // The pass, sent on WhatsApp to a cousin's family: the child's name, grade, number → his app.
+    const P = await phone(backend, "focus", PHONE, null, `${site.url}/b/#p=${pk}`);
+    await P.clock.setFixedTime(new Date(M8_FROM + 60_000));
+    await contains(P.locator("h1"), "Gift Student குடும்பத்தின் பரிசு");
+    await P.locator('input[name="name"]').fill("Test Cousin");
+    await P.locator('select[name="grade"]').selectOption("8");
+    await P.locator('input[name="tel"]').fill("077 000 0042");
+    await P.getByRole("button", { name: /Get the app/ }).click();
+    await contains(P.locator(".card.done"), "Index");
+    await shot(P, "bkg05-pass-claimed");
+    await P.context().close();
+    expect(await t.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.online).map((x) => [x.name, x.grade]))).toEqual([
+      ["Test B", 7],
+      ["Test C", 8],
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("Update: an older copy of the app says so at the upload, and Update opens Settings → Books again", async () => {

@@ -3738,10 +3738,47 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
 - **Telling him**: a new booking adds to the count on the Settings gear (Settings opens on Bookings first), and while
   the app is open it chimes (`ring("coming")`) with "📚 New booking: name · from referrer". No phone alerts: the class
   app has no service worker (on purpose).
+- **The app at Paid** (his answer: "minutes after paying"): Paid makes the family app at once (`makeApp`: an online
+  student, below; his 4-digit code and a one-time join link made on that phone, only its SHA-256 sent): M3 carries the
+  join link (only from the phone that made it: `JOINS`), the index and the code; ⋯ → Make the app / New join link. The
+  family's link shows the index and code for good.
+- **After the exam** (from `M8_FROM`, 18 Dec 2026, his "free till April, then a fee"): M8 sends each paid family to its
+  own link, which then shows **3 gift passes** (made the first time, their secrets made on the family's phone:
+  `orderPasses`), each with "send on WhatsApp" and Copy, a **thank-you card** (a 1080 × 1350 picture drawn on the phone:
+  "{name} குடும்பம் … Founding Family · O/L 2026", Share / Save), and their **younger brothers and sisters' apps**
+  (`orderKids`: an online student each, from the details' `sibs`; index, code, "open here"). A pass's page
+  (`app.aristora.org/b/#p=<secret>`: `pass`, `claimPass`): the child's name, grade 6–11 and a new WhatsApp number (not a
+  booking's, not another pass's) → an online student with `gift` = the pass; his index, code and join link. His first
+  Level (`family.check` → `rewardGift`, once per pass): the giving family gets one more pass (earned; its secret given by
+  their page) and one more free month after April for its own online students (`bonus`, `BONUS_MAX` 6).
+- **The numbers line** (`list` `stats`): posted or collected, apps made and signed in, gift passes given / used /
+  started, younger children's apps.
 - **His settings** (meta `bookingsCfg`, `readCfg`): price 500, post 0 (= not weighed), bank text, his WhatsApp, his
   name, the place (empty = post only), the last moment to pay for the post (3 Dec 2026, 9 pm), the money-back date (0 =
   no promise), the two videos' links, the taste picture, his words per message. Names, numbers and bank details live
   only in the database (the repo is public).
+
+## Online students (28 Nov 2026; the O/L book's families, far from the class)
+
+A family that paid for the O/L book (and, after the exam, their younger children and the children their gift passes
+reach) uses the family app from home. An online student is a `students` row with **`archived: true` and `online: true`**
+(`lib/onlineStudent.ts` `makeOnline`; first name and initial only, `shortName`; grade 11 with the O/L map, or 6–10;
+`until` = free till 30 April 2027, `FREE_UNTIL`; `bk` = his booking; `gift` = his pass). Being archived, he is on no
+class list, the roster, the race (his race row is `gone`), the fees, the attendance, the Manager, Consultation or any
+count; the Settings → Students removed list leaves him out (`state.archived`), and he can't be brought into the class
+(`students.setArchived`). Us never has a line about him (`lib/us.ts` `once`).
+
+- **His phone**: in by the join link or index + code (`family.join` / `signIn` accept an online student; `familyOf`
+  lets him in). Every family function refuses him (`ONLINE_NOT`) unless it is marked `ONLINE_OK`: `family.hello`,
+  `signOut`, `me`, `learn`, `level`, `check`, `checkOne`, `book`, `questions`, `seen`, `road` (no classmates' faces),
+  `feedback`, `profile`, `dropPhoto`, `forget`, `setBday`; `familyVideos.*`; `pushSubs.key`; `online.beat` (never who of
+  the class is online). Closed to him: the race, a classmate's profile, cheers, Us, the chats and threads, photos from
+  home, the Shop and coins, the class days, his profile photo and name asks. His typed reasons never reach the
+  teachers' Photos queue.
+- **What he sees**: `family.me` with `online: true` (no cheers, gifts, coins, quests, all-time place, Us, inbox, chats,
+  fees); the app opens on Learn with no bottom bar (`src/family/app.tsx`); his map is his grade's Sakarath book, all
+  open, whatever the class's exam switch says (`worldsOf`: `exam` true for an online student; Grade 11 = the O/L book's
+  own map).
 
 ## Accounts and security (built 2026-10-28)
 

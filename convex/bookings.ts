@@ -17,11 +17,16 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { mutation } from "./lib/fn";
+import { FREE_UNTIL, makeOnline } from "./lib/onlineStudent";
 import { actor, viewer, type Perm } from "./lib/auth";
 import { fail } from "./lib/backend";
 import {
   BOOK_CFG_KEY,
   BOOK_DAY_CAP,
+  bookPhone,
+  bookText,
+  M8_FROM,
+  PASSES,
   BOOK_KEY,
   BANK_MAX,
   cleanBooking,
@@ -146,8 +151,10 @@ export type BookingRow = {
   missAt: number | null;
   refAt: number | null;
   sid: Id<"students"> | null;
+  /** The family app made for them: his index and 4-digit code (the join link lives only on the phone that made it). */
+  app: { index: number; code: string } | null;
 };
-const row = (r: Doc<"bookings">): BookingRow => ({
+const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => ({
   id: r._id,
   item: r.item,
   name: r.name,
@@ -169,15 +176,54 @@ const row = (r: Doc<"bookings">): BookingRow => ({
   missAt: r.missAt ?? null,
   refAt: r.refAt ?? null,
   sid: r.sid ?? null,
+  app,
 });
+
+/** The numbers line (the plan's last step): accounts made and used, passes given, used, and gifted children who started. */
+export type BookStats = { apps: number; inApp: number; kids: number; passes: number; used: number; done: number };
+
+async function statsOf(ctx: QueryCtx, rows: Doc<"bookings">[]): Promise<BookStats> {
+  const s: BookStats = { apps: 0, inApp: 0, kids: 0, passes: 0, used: 0, done: 0 };
+  const signedIn = async (sid: Id<"students">) =>
+    !!(await ctx.db
+      .query("familyDevices")
+      .withIndex("by_student", (q) => q.eq("studentId", sid))
+      .first());
+  for (const r of rows) {
+    if (r.sid) {
+      s.apps++;
+      if (await signedIn(r.sid)) s.inApp++;
+    }
+    s.kids += (r.kids ?? []).filter(Boolean).length;
+  }
+  for (const p of await ctx.db.query("passes").take(5000)) {
+    if (p.key) s.passes++;
+    if (p.usedAt) s.used++;
+    if (p.doneAt) s.done++;
+  }
+  return s;
+}
+
+async function appOf(ctx: QueryCtx, sid: Id<"students"> | undefined): Promise<BookingRow["app"]> {
+  if (!sid) return null;
+  const s = await ctx.db.get(sid);
+  if (!s || !s.online || typeof s.index !== "number") return null;
+  const c = await ctx.db
+    .query("familyCodes")
+    .withIndex("by_student", (q) => q.eq("studentId", sid))
+    .first();
+  return c ? { index: s.index, code: c.code } : null;
+}
 
 /** Settings → Bookings: every booking, the newest first. `seenAt` = the newest this person had seen before. */
 export const list = query({
   args: { token },
-  handler: async (ctx, args): Promise<{ seenAt: number; items: BookingRow[] }> => {
+  handler: async (ctx, args): Promise<{ seenAt: number; items: BookingRow[]; stats: BookStats }> => {
     const me = await viewer(ctx, args.token, ...STAFF);
     const rows = await ctx.db.query("bookings").withIndex("by_at").order("desc").take(2000);
-    return { seenAt: me.bookingsSeenAt ?? 0, items: rows.map(row) };
+    const items: BookingRow[] = [];
+    for (const r of rows) items.push(row(r, await appOf(ctx, r.sid)));
+    return { seenAt: me.bookingsSeenAt ?? 0, items, stats: await statsOf(ctx, rows) };
   },
 });
 
@@ -365,6 +411,23 @@ export const setRefund = mutation({
   },
 });
 
+/**
+ * The family app for a paid family (28 Nov 2026; his answer: "minutes after paying"): an online student (grade 11, the
+ * O/L map; the O/L Sakarath book, all open), his index, a 4-digit code and a one-time join link made on this phone
+ * (only its SHA-256 comes here). Again = the same student and code, a new link (the old unused one stops).
+ */
+export const makeApp = mutation({
+  args: { token, id: v.id("bookings"), code: v.string(), linkHash: v.string() },
+  handler: async (ctx, args): Promise<{ index: number; code: string }> => {
+    const me = await actor(ctx, args.token, STAFF);
+    const r = await getBooking(ctx, args.id);
+    if (!r.paidAt || r.refAt) fail("Mark it paid first.");
+    const made = await makeOnline(ctx, { existing: r.sid, name: r.det?.kid ?? r.name, grade: 11, bk: r._id, code: args.code, linkHash: args.linkHash, by: me._id });
+    if (r.sid !== made.sid) await ctx.db.patch(r._id, { sid: made.sid });
+    return { index: made.index, code: made.code };
+  },
+});
+
 // ---- His settings (the owner): the price, the post, his bank, his number and name, the place, the videos, the dates,
 // the taste picture and his own words for the messages. ----
 
@@ -505,6 +568,12 @@ export type OrderView = {
   taste: string | null;
   /** The family app, once his account is made (index and code; the join link comes in his WhatsApp message). */
   app: { index: number; pin: string } | null;
+  /** After the exam (from `giftsFrom`): their gift passes, their younger children's accounts, free months earned. */
+  giftsFrom: number;
+  passes: { key: string | null; earned: boolean; used: boolean; child: string | null; grade: number | null; done: boolean }[];
+  kids: ({ index: number; pin: string } | null)[];
+  bonus: number;
+  until: number;
 };
 
 export const order = query({
@@ -520,7 +589,7 @@ export const order = query({
         .query("familyCodes")
         .withIndex("by_student", (q) => q.eq("studentId", r.sid!))
         .first();
-      if (s && !s.archived && typeof s.index === "number" && code) app = { index: s.index, pin: code.code };
+      if (s && s.online && typeof s.index === "number" && code) app = { index: s.index, pin: code.code };
     }
     const det = r.det ? { kid: r.det.kid, school: r.det.school, district: r.det.district, way: r.det.way, addr: r.det.addr, tel: r.det.tel, sibs: r.det.sibs } : null;
     return {
@@ -545,7 +614,148 @@ export const order = query({
       closed: !!r.sent?.m9 && !r.paidAt,
       taste: c.taste ? await ctx.storage.getUrl(c.taste as Id<"_storage">) : null,
       app,
+      giftsFrom: M8_FROM,
+      passes: await passesOf(ctx, r._id),
+      kids: await kidsOf(ctx, r.kids ?? []),
+      bonus: r.bonus ?? 0,
+      until: FREE_UNTIL,
     };
+  },
+});
+
+async function passesOf(ctx: QueryCtx, bk: Id<"bookings">): Promise<OrderView["passes"]> {
+  const out: OrderView["passes"] = [];
+  for (const p of await ctx.db
+    .query("passes")
+    .withIndex("by_bk", (q) => q.eq("bk", bk))
+    .collect()) {
+    const s = p.sid ? await ctx.db.get(p.sid) : null;
+    out.push({ key: p.key ?? null, earned: !!p.earned, used: !!p.usedAt, child: s ? s.name.split(" ")[0] : null, grade: s?.grade ?? null, done: !!p.doneAt });
+  }
+  return out;
+}
+
+async function kidsOf(ctx: QueryCtx, ids: (Id<"students"> | null)[]): Promise<OrderView["kids"]> {
+  const out: OrderView["kids"] = [];
+  for (const id of ids) out.push(id ? await appOf(ctx, id).then((a) => (a ? { index: a.index, pin: a.code } : null)) : null);
+  return out;
+}
+
+/** A paid family's booking from its link, after the exam (the passes and the children's accounts). */
+async function giftsBooking(ctx: QueryCtx, key: string): Promise<Doc<"bookings">> {
+  const r = await byKey(ctx, key);
+  if (!r) fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+  if (!r.paidAt || r.refAt) fail("Book-க்கு காசு செலுத்திய குடும்பங்களுக்கு மட்டும். (Paid families only.)");
+  if (Date.now() < M8_FROM) fail("டிசம்பர் 18 முதல். (From 18 December.)");
+  return r;
+}
+
+/**
+ * Their gift passes (open: the family's own link). The PASSES are made the first time, and every pass without a secret
+ * (the first ones, and the ones they earned) gets one of the secrets their phone made.
+ */
+export const orderPasses = mutation({
+  args: { key: v.string(), keys: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const r = await giftsBooking(ctx, args.key);
+    if (args.keys.length > 20) fail("Too many.");
+    const now = Date.now();
+    let mine = await ctx.db
+      .query("passes")
+      .withIndex("by_bk", (q) => q.eq("bk", r._id))
+      .collect();
+    for (let i = mine.filter((p) => !p.earned).length; i < PASSES; i++) await ctx.db.insert("passes", { bk: r._id, at: now });
+    mine = await ctx.db
+      .query("passes")
+      .withIndex("by_bk", (q) => q.eq("bk", r._id))
+      .collect();
+    const keys = [...args.keys];
+    for (const p of mine) {
+      if (p.key) continue;
+      const k = keys.shift();
+      if (!k) break;
+      if (!BOOK_KEY.test(k)) fail("This phone couldn't make a safe link. Update the browser.");
+      const taken =
+        (await ctx.db
+          .query("passes")
+          .withIndex("by_key", (q) => q.eq("key", k))
+          .first()) || (await byKey(ctx, k));
+      if (taken) continue;
+      await ctx.db.patch(p._id, { key: k });
+    }
+    return true;
+  },
+});
+
+/** Their younger children's accounts (open: the family's own link): one online student each, his code and join link made on their phone. */
+export const orderKids = mutation({
+  args: { key: v.string(), items: v.array(v.object({ i: v.number(), code: v.string(), linkHash: v.string() })) },
+  handler: async (ctx, args): Promise<{ i: number; index: number; code: string }[]> => {
+    const r = await giftsBooking(ctx, args.key);
+    const sibs = r.det?.sibs ?? [];
+    const kids = [...(r.kids ?? [])];
+    const out: { i: number; index: number; code: string }[] = [];
+    for (const it of args.items) {
+      const sib = sibs[it.i];
+      if (!sib) continue;
+      const made = await makeOnline(ctx, { existing: kids[it.i] ?? null, name: sib.name, grade: sib.grade, bk: r._id, code: it.code, linkHash: it.linkHash, by: null });
+      while (kids.length <= it.i) kids.push(null);
+      kids[it.i] = made.sid;
+      out.push({ i: it.i, index: made.index, code: made.code });
+    }
+    await ctx.db.patch(r._id, { kids });
+    return out;
+  },
+});
+
+/** A gift pass's page (open: only with the pass's secret): who gave it, and whether it was used. */
+export const pass = query({
+  args: { key: v.string() },
+  handler: async (ctx, args): Promise<{ from: string; used: boolean; until: number } | null> => {
+    if (!BOOK_KEY.test(args.key)) return null;
+    const p = await ctx.db
+      .query("passes")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .first();
+    const r = p ? await ctx.db.get(p.bk) : null;
+    if (!p || !r || r.refAt) return null;
+    return { from: r.det?.kid ?? r.name, used: !!p.usedAt, until: FREE_UNTIL };
+  },
+});
+
+/**
+ * A gift pass used (open: only with the pass's secret, once): an online student for the child (grade 6 to 11), a new
+ * WhatsApp number (not already in ARISTORA), his code and join link made on this phone.
+ */
+export const claimPass = mutation({
+  args: { key: v.string(), name: v.string(), grade: v.number(), phone: v.string(), code: v.string(), linkHash: v.string() },
+  handler: async (ctx, args): Promise<{ index: number; code: string }> => {
+    if (!BOOK_KEY.test(args.key)) fail("இந்த pass வேலை செய்யவில்லை. (This pass doesn't work.)");
+    const p = await ctx.db
+      .query("passes")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .first();
+    const r = p ? await ctx.db.get(p.bk) : null;
+    if (!p || !r || r.refAt) fail("இந்த pass வேலை செய்யவில்லை. (This pass doesn't work.)");
+    if (p.usedAt) fail("இந்த pass ஏற்கனவே பயன்படுத்தப்பட்டது. (Already used.)");
+    const name = bookText(args.name);
+    if (name.length < 2) fail("பிள்ளையின் பெயர் தேவை. (The child's name.)");
+    const phone = bookPhone(args.phone);
+    if (!phone) fail("WhatsApp number தேவை (like 077 123 4567).");
+    const known =
+      (await ctx.db
+        .query("bookings")
+        .withIndex("by_phone", (q) => q.eq("phone", phone))
+        .first()) ||
+      (await ctx.db
+        .query("passes")
+        .withIndex("by_phone", (q) => q.eq("phone", phone))
+        .first());
+    if (known) fail("இந்த number ஏற்கனவே ARISTORA-வில் இருக்கு: pass புதிய குடும்பங்களுக்கு. (This number is already with ARISTORA.)");
+    const made = await makeOnline(ctx, { name, grade: args.grade, code: args.code, linkHash: args.linkHash, by: null });
+    await ctx.db.patch(made.sid, { gift: p._id });
+    await ctx.db.patch(p._id, { usedAt: Date.now(), sid: made.sid, phone });
+    return { index: made.index, code: made.code };
   },
 });
 

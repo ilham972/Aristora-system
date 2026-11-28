@@ -223,6 +223,8 @@ async function once(
   same: (m: Doc<"usMoments">) => boolean,
   extra: Partial<New> = {},
 ): Promise<boolean> {
+  // An online student (28 Nov 2026) is never on the class's Us.
+  if ((await ctx.db.get(sid))?.online) return false;
   const had = await ctx.db
     .query("usMoments")
     .withIndex("by_sid", (q) => q.eq("sid", sid).eq("k", k))

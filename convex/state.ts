@@ -257,7 +257,8 @@ export const archived = query({
       .query("students")
       .withIndex("by_archived", (q) => q.eq("archived", true))
       .collect();
-    return list.map((s) => ({
+    // Online students (the O/L book's families, 28 Nov 2026) were never in the class: not "removed" either.
+    return list.filter((s) => !s.online).map((s) => ({
       _id: s._id,
       name: s.name,
       demo: s.demo ?? false,

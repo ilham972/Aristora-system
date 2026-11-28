@@ -415,6 +415,7 @@ export const setArchived = mutation({
     await actor(ctx, args.token, ["students"]);
     const now = Date.now();
     const s = await getStudent(ctx, args.id);
+    if (s.online) fail(`${s.name} uses the app from home (an online student), not the class.`);
     const session = await currentSession(ctx, now);
     if (args.archived) {
       for (const c of await activeCalls(ctx, s._id)) {
