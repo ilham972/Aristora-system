@@ -3811,22 +3811,39 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   seeded). The page (src/order/main.ts + public/order/index.html → dist/b/; plain DOM, ~52 KB, 16 KB over the wire,
   Tamil first; the family app's font file, the same name and hash, `%FONT%` in the build) reads `bookings.order` and
   saves `bookings.orderSave`. Since 29 Nov 2026 (his "very attractive ... timeline elements ... easy to fill ... show the
-  steps ... smooth transition ... professional onboarding"): **a welcome** (the video card when he set the link, 3
-  things they get, "what happens next" as a 4-point timeline, the gold "தொடங்குவோம்") then **4 steps**, one card each,
-  a stepper on top (done ✓ purple, now gold), each sliding in (back slides the other way: the step's `data-dir`, never
-  a class; a step that came back by ← or the Check step's "மாற்ற" looks exactly as it did going forward), the gold Next in a bar held
-  at the bottom: 1 the student (name, school, district: 25, in Tamil), 2 how the book comes = how they pay (cards with
-  the price and the last day; a closed one says so; the address and a delivery phone appear with post or cash on
-  delivery), 3 the family (younger brothers and sisters, 4 at most; the cousins', relatives', friends' and
-  neighbours' children they give the app to, 6 at most: name, the grade as 6 chips in one row, who (4 chips), the
-  parent's WhatsApp if they like), 4 check (each part with Change, the total in purple: to pay at the bank, to give
-  the delivery person, or at the class) → Confirm → a drawn ✓ "நன்றி!". Each field says what is wrong under itself.
-  What they type is kept on that phone (`localStorage` `aristora-b:<secret>`, the step too) until it is sent: a reload
-  or a trip to WhatsApp comes back to the same step. Then **their order** as a timeline (booked, details, pay or cash
-  on delivery confirmed, the app, posted / sent with its number, arrived), the current point gold with what to do: his
-  bank text (the account number with Copy), the reference code (Copy), "send the slip on WhatsApp", the money-back
-  date; after the bank day "switch to cash on delivery" while it is open. Then the app card (index, code, open), the
-  children's card (below), the video again, the 3-question taste picture (his, in storage; `photos.sweep` keeps it),
+  steps ... smooth transition ... professional onboarding"; rebuilt the same evening after his audit: "the second step
+  is for nothing", "that looks like a scam because you are using the normal regular icons", "the family step is the
+  most important place"): **no emoji anywhere** on the page, every icon drawn in the family app's style
+  (`src/order/icons.ts`, `icon(name)`; `tests/orderPage.test.ts` fails on an emoji). **The welcome** = what they get
+  (`products`, in his order): a gold number ("Rs 500-க்கு உங்களுக்கு 7 விஷயங்கள்"), a card each with its own coloured
+  icon tile: the prediction paper, the O/L Sakarath book, "we correct it" (right or wrong at once, with the marks: never
+  "உடனே marks"), the explanation videos on the official YouTube channel (from 10 Dec), teachers' help inside the app
+  (his promise: "I will give these 2 definitely"; Explain online for these families is not built yet), the
+  self-learning app (till `FREE_UNTIL`), free apps for the family's children (till `FREE_UNTIL`); the price once, the
+  3-minute video as a row. No PDF and no "what happens next" there. Then **the steps** (`flow`): the student, **how the
+  book comes only when there is a choice** (`waysNow` > 1: the village's place, the post or cash on delivery on), the
+  family, check: with the app alone 3 steps. A stepper on top of **buttons** (his "pressable"): back to any step;
+  forward to a step already reached (`reach`), once this one is right; a step not reached is pale. Each step a card with
+  its icon, sliding in (back the other way: the step's `data-dir`, never a class; a step that came back by ← or the
+  stepper or "மாற்ற" looks exactly as it did going forward), the gold Next in a bar held at the bottom: the student
+  (name, school, district: 25, in Tamil); how (cards with the price and the last day; a closed one says so; the address
+  and a delivery phone appear with post or cash on delivery); **the family**: what they give first (a gift box), then
+  ONE "Add a child" button (10 at most); each child a numbered card: the name, **who** (தம்பி / தங்கச்சி at home, the
+  whole first row; then Cousin, உறவினர், நண்பர், அயலவர்: the full kind is pale at 4 younger ones or 6 gifted), **the
+  grade** (6 chips in one row), and for a gifted child the parent's WhatsApp if they like; nothing picked for them
+  (`grade` 0, `who` ""), and Next says under the card what is missing (an empty card is left out; Confirm with a half
+  filled card goes back to this step and says it: `kinErrors`); saved as `sibs` (who = sib) and `gifts`. Check: each
+  part with மாற்ற (no "how" row with the app alone), the total in purple → Confirm → a drawn ✓ "நன்றி!". Each field
+  says what is wrong under itself. What they type is kept on that phone (`localStorage` `aristora-b:<secret>`: the
+  draft with its one list `kin`, the step by name and how far they got; an older page's `sibs` / `gifts` and step
+  number are read too) until it is sent: a reload or a trip to WhatsApp comes back to the same step. Then **their
+  order** as a timeline: for the app **4 points** (his: "don't show them like everything is done except one thing"):
+  booked, details, **their app** (its Index, Code, the gold open button and the install guide inside: `appStep` /
+  `appBody`), and **paying, the last step** (it says everything opens when the money comes: the full paper, the whole
+  Sakarath book, the children's codes; his bank text with Copy, the reference with Copy, the slip's photo); the village
+  the same with collecting (and its cash) last. A posted or delivered book keeps its own road and the app card below.
+  Then the children's card (below), the video again, the 3-question taste picture (his, in storage; `photos.sweep`
+  keeps it), WhatsApp for questions. Long Tamil + English button labels carry the English smaller (`say`).
   WhatsApp for questions. Changeable until posted, sent or collected (not cash on delivery once paid; not a closed way
   while unpaid: `orderSave` says which way is still open). Too late (every way closed, or M9 sent): for the book in the
   app "the paying time is over (its day), all the best for maths" (`closedCard`, `sorry(appLastAt)`); a printed book's
@@ -3855,7 +3872,9 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   student, below; his 4-digit code and a one-time join link made on that phone, only its SHA-256 sent): M3 carries the
   join link (only from the phone that made it: `JOINS`), the index and the code; ⋯ → Make the app / New join link. The
   family's link shows the index and code for good.
-- **After the exam** (from `M8_FROM`, 18 Dec 2026, his "free till April, then a fee"): M8 sends each paid family to its
+- **After the exam** (from `M8_FROM`, 18 Dec 2026, his "free till April, then a fee"; since 29 Nov 2026 evening free
+  till **28 February 2027**, `FREE_UNTIL` in `lib/bookings.ts`, his "not April 30, let's make February 30": a family
+  already given a later day keeps it, `unlock` never shortens `until`): M8 sends each paid family to its
   own link, which then shows **3 gift passes** (made the first time, their secrets made on the family's phone:
   `orderPasses`), each with "send on WhatsApp" and Copy, a **thank-you card** (a 1080 × 1350 picture drawn on the phone:
   "{name} குடும்பம் … Founding Family · O/L 2026", Share / Save), and their **younger brothers and sisters' apps**
@@ -3863,7 +3882,8 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   (`app.aristora.org/b/#p=<secret>`: `pass`, `claimPass`): the child's name, grade 6–11 and a new WhatsApp number (not a
   booking's, not another pass's) → an online student with `gift` = the pass; his index, code and join link. His first
   Level (`family.check` → `rewardGift`, once per pass): the giving family gets one more pass (earned; its secret given by
-  their page) and one more free month after April for its own online students (`bonus`, `BONUS_MAX` 6).
+  their page) and one more free month after the free time for its own online students (`bonus`, `BONUS_MAX` 6). M8's
+  day is `{until}` (`FREE_UNTIL`'s, in Tamil).
 - **The numbers line** (`list` `stats`): posted or collected, apps made and signed in, gift passes given / used /
   started, children's apps from their lists (younger ones and gifted).
 - **His settings** (meta `bookingsCfg`, `readCfg`; since 29 Nov 2026 evening the book in the app first): **the
@@ -3882,7 +3902,7 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
 A family that paid for the O/L book (and, after the exam, their younger children and the children their gift passes
 reach) uses the family app from home. An online student is a `students` row with **`archived: true` and `online: true`**
 (`lib/onlineStudent.ts` `makeOnline`; first name and initial only, `shortName`; grade 11 with the O/L map, or 6–10;
-`until` = free till 30 April 2027, `FREE_UNTIL`; `bk` = his booking; `gift` = his pass). Being archived, he is on no
+`until` = free till `FREE_UNTIL` (28 February 2027; 30 April for those unlocked before 29 Nov 2026 evening); `bk` = his booking; `gift` = his pass). Being archived, he is on no
 class list, the roster, the race (his race row is `gone`), the fees, the attendance, the Manager, Consultation or any
 count; the Settings → Students removed list leaves him out (`state.archived`), and he can't be brought into the class
 (`students.setArchived`). Us never has a line about him (`lib/us.ts` `once`).

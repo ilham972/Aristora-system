@@ -593,7 +593,11 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   no element is made with that class (`tests/orderPage.test.ts` reads main.ts and fails on a clash; a new state class
   goes into its list). Check a look by its parts, not by one box: the run-through "The book in the app" compares every
   part's place and width of each step coming back (← and "மாற்ற") with the same step going forward; the old check
-  measured only the step's own width, which a grid keeps, and passed while the page was broken.
+  measured only the step's own width, which a grid keeps, and passed while the page was broken. **No emoji on that page**
+  (his rule, the same evening: "they look like a scam"): an icon is `icon(name)` from `src/order/icons.ts` (the family
+  app's strokes; a filled part is a path starting "F" and then its own "M": "FM12 …", or it draws nothing); the test
+  fails on an emoji or an icon name that isn't drawn. A rule like `.offer-h span` also styles every span inside: the
+  gold "7" (a span) came out 13 px until the rule became `.offer-h div > span`.
 - **A website can't block a screenshot** (29 Nov 2026, his ask for the Level's questions): no browser gives a page a
   way, on Android or iPhone; only a native Android app can (FLAG_SECURE on its own window: a WebView app, not a
   Trusted Web Activity, whose window is Chrome's; and a WebView has no web push, so the family app's alerts would need

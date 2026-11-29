@@ -8,11 +8,11 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { FAMILY_LINK_MS } from "./auth";
 import { fail } from "./backend";
-import { BONUS_MAX, bookText, MONTH_MS } from "./bookings";
+import { BONUS_MAX, bookText, FREE_UNTIL, MONTH_MS } from "./bookings";
 import { codeRow, giveIndex, weakCode } from "./family";
 
-/** Free until (his answer, 28 Nov 2026: "Free till April, then a fee"). */
-export const FREE_UNTIL = Date.parse("2027-04-30T23:59:59+05:30");
+/** Free until: the last day of February 2027 (lib/bookings.ts, his answer of 29 Nov 2026 evening). */
+export { FREE_UNTIL };
 
 /** First name and initial only (his rule for students), from a name as a family typed it. */
 export function shortName(full: string): string {

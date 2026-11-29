@@ -364,6 +364,14 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     for (const out of [dig, posted]) expect(out).toMatch(/ARISTORA app பற்றிச் சொல்லுவோம்/);
   });
 
+  test("the free time ends on the last day of February 2027 (his: \"not April 30, let's make February 30\"); M8 says that day", () => {
+    expect(new Date(FREE_UNTIL).toISOString()).toBe("2027-02-28T18:29:59.000Z"); // 28 Feb, 23:59:59 in Sri Lanka
+    expect(taDate(FREE_UNTIL).split(",")[0]).toBe("பெப்ரவரி 28");
+    const m8 = fillMsg(MSGS.find((m) => m.id === "m8")!.text, { name: "A", link: "L", video2: "", until: taDate(FREE_UNTIL).split(",")[0] }, { post: false, collect: false, app: false, paid: true, digital: true });
+    expect(m8).toMatch(/பெப்ரவரி 28 வரை இலவசம்/);
+    expect(m8).not.toMatch(/ஏப்ரல்/);
+  });
+
   test("settings read safely: missing or odd values are the defaults", () => {
     expect(readCfg(undefined)).toEqual(BOOK_CFG);
     expect(readCfg({ price: -3, post: 150, wa: "77 000 0005", msgs: { m1: "Hi", zz: "x", m2: 5 } })).toMatchObject({ price: 500, post: 150, wa: "0770000005", msgs: { m1: "Hi" } });
@@ -586,7 +594,7 @@ describe("after the booking: on the server", () => {
     const b = await trial(2);
     expect(b).toMatchObject({ index: a.index, code: a.code, until: a.until, trial: true });
     expect((await owner.query(api.bookings.list, {})).items[0].app).toMatchObject({ index: a.index, trial: true });
-    // Paid: everything open, free till April
+    // Paid: everything open, free till FREE_UNTIL (28 Feb 2027)
     await owner.mutation(api.bookings.pay, { id, amount: 500 });
     expect((await stu()).trial).toBeUndefined();
     expect((await stu()).until).toBe(FREE_UNTIL);

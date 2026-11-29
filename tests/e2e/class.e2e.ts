@@ -6034,8 +6034,8 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   // The family's own page (29 Nov 2026): the welcome (the video, what they get, what happens next), then 4 steps.
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${key}`);
   await contains(B.locator("h1"), "வணக்கம் Test Student");
-  expect(await B.locator("a.vid").getAttribute("href")).toBe("https://youtu.be/test-video");
-  await count(B.locator(".tl li"), 4);
+  expect(await B.locator("a.wvid").getAttribute("href")).toBe("https://youtu.be/test-video");
+  await count(B.locator(".prod"), 7); // what they get, a card each (29 Nov 2026 evening)
   await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
   await contains(B.locator(".st.now"), "மாணவர்");
   await B.locator('input[name="school"]').fill("Test School");
@@ -6047,8 +6047,9 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   await B.getByRole("radio", { name: /registered post/ }).click();
   await B.locator('textarea[name="addr"]').fill("No 1, Test Road\nTest Town");
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
-  await B.getByRole("button", { name: "+ தம்பி / தங்கச்சி" }).click();
+  await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid input").first().fill("Test Brother");
+  await B.locator(".kid").first().getByRole("radio", { name: /தம்பி/ }).click();
   await B.locator(".kid").first().getByRole("radio", { name: "7", exact: true }).click();
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await contains(B.locator(".total"), "Rs 650");
@@ -6191,7 +6192,7 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   const KEY = "Cod_family_link_made_on_phone_01";
   await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
-  await contains(B.locator(".tl"), "App உடனே திறக்கும்"); // what happens next: the app opens at once
+  await count(B.locator(".prod"), 7); // what they get (29 Nov 2026 evening: product cards, no "what happens next")
   await shot(B, "bkg06-welcome", true);
   await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
   await B.locator('input[name="school"]').fill("Test School");
@@ -6214,16 +6215,23 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   await contains(B.locator(".st.now"), "Book");
   expect(await B.locator('textarea[name="addr"]').inputValue()).toBe("No 5, Test Lane\nTest Village");
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
-  // Step 3: a younger brother and two gifted children (a cousin with the parent's number, a friend's child).
-  await B.getByRole("button", { name: "+ தம்பி / தங்கச்சி" }).click();
+  // Step 3: a younger brother and two gifted children (a cousin with the parent's number, a friend's child): one Add a
+  // child, each child's name, who and grade (29 Nov 2026 evening: nothing picked for them).
+  await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid input").first().fill("Test Brother");
+  await B.locator(".kid").first().getByRole("radio", { name: /தம்பி/ }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".kid").first().locator(".msg"), "தரத்தை"); // no grade picked: it says so
+  await B.locator(".kid").first().getByRole("radio", { name: "8", exact: true }).click();
   await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid").nth(1).locator("input").first().fill("Test Cousin");
+  await B.locator(".kid").nth(1).getByRole("radio", { name: "Cousin" }).click();
   await B.locator(".kid").nth(1).getByRole("radio", { name: "9", exact: true }).click();
   await B.locator(".kid").nth(1).locator('input[type="tel"]').fill("123");
   await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid").nth(2).locator("input").first().fill("Test Friendkid");
   await B.locator(".kid").nth(2).getByRole("radio", { name: "நண்பர்" }).click();
+  await B.locator(".kid").nth(2).getByRole("radio", { name: "8", exact: true }).click();
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await contains(B.locator(".kid").nth(1).locator(".msg"), "077 123 4567"); // a wrong number says so, under it
   await B.locator(".kid").nth(1).locator('input[type="tel"]').fill("077 000 0052");
@@ -6317,7 +6325,7 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
   await t.mutation(api.bookings.mark, { token: OWNER_TOKEN, id, m: "m1", on: true });
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
-  await contains(B.locator(".tl"), "App உடனே திறக்கும்");
+  await count(B.locator(".prod"), 7);
   await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
   await B.locator('input[name="school"]').fill("Test School");
   await B.locator('select[name="district"]').selectOption("Mannar");
@@ -6371,6 +6379,8 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid input").first().fill("Test Cousin");
+  await B.locator(".kid").first().getByRole("radio", { name: "Cousin" }).click();
+  await B.locator(".kid").first().getByRole("radio", { name: "9", exact: true }).click();
   await forward(3);
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await contains(B.locator(".total"), "Rs 500");
@@ -6398,9 +6408,9 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await contains(B.locator(".total"), "Rs 500");
   await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
   // Their app opened at Confirm: its first parts, the index and code to keep, the button signs them in.
-  await contains(B.locator(".appc"), "இலவசப் பகுதி");
-  await contains(B.locator(".appc"), "Index");
-  const join = await B.locator(".appc a.btn").getAttribute("href");
+  await contains(B.locator(".appbox"), "இலவசப் பகுதி");
+  await contains(B.locator(".appbox"), "Index");
+  const join = await B.locator(".appbox a.btn").getAttribute("href");
   expect(join).toMatch(/#join=[A-Za-z0-9_-]+/);
   await contains(B.locator(".tl .now"), "காசு செலுத்துங்க");
   // The slip's photo, sent from the page (a 1 × 1 picture here).
@@ -6441,7 +6451,7 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   // Their page: everything open; the cousin's code to send.
   await B.reload();
   await contains(B.locator(".tl"), "எல்லாம் திறந்தாச்சு");
-  await contains(B.locator(".appc"), "எல்லாம் திறந்திருக்கு");
+  await contains(B.locator(".appbox"), "எல்லாம் திறந்திருக்கு");
   await B.getByRole("button", { name: /Make their apps/ }).click();
   await until(async () => (await B.getByRole("link", { name: /WhatsApp-ல அனுப்ப/ }).count()) === 1, "the cousin's code, ready to send");
   await shot(B, "bkg14-app-paid", true);
@@ -6499,6 +6509,111 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await F.locator(".sheet").getByRole("button", { name: "Open again" }).click();
   await contains(F.locator(".sheet"), "App open");
   await F.context().close();
+  await B.context().close();
+});
+
+test("The onboarding with the app alone (29 Nov 2026 evening, his audit): 7 product cards, 3 steps, the steps on top to tap, one Add a child (nothing picked for them), the order as 4 points (the app third, paying last), no emoji; 390/360/320 px", async () => {
+  const backend = await newClass();
+  const t = backend.t;
+  await t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  await t.mutation(api.bookings.add, { item: "ol-2026", name: "Solo Student", phone: "077 000 0071", ref: "Test Friend", code: "OL26-SL7D" });
+  // the app alone: no village place, no post, no cash on delivery
+  await t.mutation(api.bookings.setCfg, { token: OWNER_TOKEN, bank: "Test Bank\nTest Branch\nTest Name\nAccount 000111222", wa: "077 000 0009", video: "https://youtu.be/test-video" });
+  const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
+  const KEY = "Solo_family_link_made_on_phone_1";
+  await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
+  const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
+  /** His rule: no emoji anywhere (they look like a scam); every icon is drawn. */
+  const noEmoji = async (where: string) => {
+    const txt = await B.evaluate(() => document.body.innerText);
+    expect(txt.match(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu), `no emoji: ${where}`).toBeNull();
+  };
+  // The welcome: how many things, a card each with its own drawn icon, the price once; no "what happens next".
+  await textsAre(B.locator(".prod b"), [
+    "O/L Prediction Paper 2026",
+    "O/L ஸகராத் புத்தகம்",
+    "நாங்களே திருத்துவோம்",
+    "விளக்க videos",
+    "App-க்குள்ளே ஆசிரியர் உதவி",
+    "ARISTORA self-learning app",
+    "குடும்பப் பிள்ளைகளுக்கு இலவசம்",
+  ]);
+  await contains(B.locator(".offer-n"), "7");
+  await count(B.locator(".prod .tile svg"), 7);
+  await count(B.locator(".tl"), 0);
+  const words = await B.locator("main").innerText();
+  expect(words).not.toContain("உடனே marks");
+  expect(words).not.toContain("PDF");
+  await noEmoji("the welcome");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, `bkg20-welcome-${w}`, true);
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
+  // 3 steps with the app alone (his "the second step is for nothing"); a step not reached yet can't be tapped.
+  await textsAre(B.locator(".st span"), ["மாணவர்", "குடும்பம்", "சரிபார்"]);
+  await contains(B.locator(".over"), "STEP 1 / 3");
+  expect(await B.locator(".st").nth(1).isDisabled()).toBe(true);
+  await B.locator('input[name="school"]').fill("Test School");
+  await B.locator('select[name="district"]').selectOption("Ampara");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".st.now"), "குடும்பம்");
+  // The family: one Add a child; who and grade are theirs to pick; what is missing says so under the card.
+  await B.getByRole("button", { name: /Add a child/ }).click();
+  await B.locator(".kid input").first().fill("Test Sister");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".kid").first().locator(".msg"), "யார்");
+  await B.locator(".kid").first().getByRole("radio", { name: /தம்பி/ }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".kid").first().locator(".msg"), "தரத்தை");
+  await B.locator(".kid").first().getByRole("radio", { name: "7", exact: true }).click();
+  await B.getByRole("button", { name: /Add a child/ }).click();
+  await B.locator(".kid").nth(1).locator("input").first().fill("Test Cousin");
+  await B.locator(".kid").nth(1).getByRole("radio", { name: "Cousin" }).click();
+  await B.locator(".kid").nth(1).getByRole("radio", { name: "10", exact: true }).click();
+  await visible(B.locator(".kid").nth(1).locator('input[type="tel"]')); // a gifted child: his parent's WhatsApp if they like
+  expect(await B.locator(".kid").first().locator('input[type="tel"]').isVisible()).toBe(false); // a sister at home: none
+  await noEmoji("the family step");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await B.evaluate(() => [...document.querySelectorAll(".kid .chips.grades")].every((r) => r.scrollHeight <= 48))).toBe(true); // the grades in one row
+    await shot(B, `bkg21-family-${w}`, true);
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  // The check: no "how" row with the app alone; the steps on top go back, and forward again to a step reached.
+  await contains(B.locator(".over"), "STEP 3 / 3");
+  await count(B.locator(".rev"), 2);
+  await contains(B.locator(".rev").nth(1), "Test Sister · தரம் 7 · தம்பி / தங்கச்சி");
+  await contains(B.locator(".rev").nth(1), "Test Cousin · தரம் 10 · Cousin");
+  await B.locator(".st").first().click();
+  await contains(B.locator(".st.now"), "மாணவர்");
+  expect(await B.locator(".st").nth(2).isDisabled()).toBe(false);
+  await B.locator(".st").nth(2).click();
+  await contains(B.locator(".st.now"), "சரிபார்");
+  await noEmoji("the check");
+  await shot(B, "bkg22-check", true);
+  await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
+  // Their order: 4 points; the app (Index, Code, its button) is the third; paying is the last, and says what it opens.
+  await count(B.locator(".tl > li"), 4);
+  await contains(B.locator(".tl > li").nth(2), "Index");
+  await contains(B.locator(".tl > li").nth(2).locator("a.btn"), "Open the app");
+  await contains(B.locator(".tl > li").nth(3), "கடைசி step");
+  await contains(B.locator(".tl > li").nth(3), "எல்லாம் திறக்கும்");
+  await contains(B.locator(".tl > li.now"), "காசு செலுத்துங்க");
+  await count(B.locator(".card.appc"), 0); // not a second time below
+  await noEmoji("their order");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, `bkg23-order-${w}`, true);
+  }
+  // What was saved: the sister at home, the cousin a gift.
+  const det = await t.run(async (ctx) => (await ctx.db.get(id))!.det);
+  expect(det).toMatchObject({ way: "app", sibs: [{ name: "Test Sister", grade: 7 }], gifts: [{ name: "Test Cousin", grade: 10, rel: "cousin", tel: "" }] });
   await B.context().close();
 });
 

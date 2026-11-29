@@ -498,7 +498,7 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
     label: "M8 · Founding Family: gift passes",
     text: [
       "{name} குடும்பத்துக்கு நன்றி. நீங்க ARISTORA-வின் Founding Family: எங்கட முதல் குடும்பங்களில் ஒன்று.",
-      "உங்களுக்கு 3 gift pass. ஒவ்வொன்றும் = தரம் 6 முதல் 11 வரை ஒரு பிள்ளைக்கு ARISTORA app, ஏப்ரல் 30 வரை இலவசம்.",
+      "உங்களுக்கு 3 gift pass. ஒவ்வொன்றும் = தரம் 6 முதல் 11 வரை ஒரு பிள்ளைக்கு ARISTORA app, {until} வரை இலவசம்.",
       "உங்கட தம்பி, தங்கச்சி, cousins, நண்பர்களின் பிள்ளைகளுக்கு, உங்கட இந்த link-ல இருந்தே அனுப்புங்க: {link}",
       "உங்கட வீட்டுப் பிள்ளைகளின் app-உம் அதே link-ல.",
       "அவங்க ஒரு Level முடிச்சா, உங்க குடும்பத்துக்கு இன்னொரு மாதம் இலவசம், இன்னொரு pass-உம்.",
@@ -651,9 +651,16 @@ export function nextMsg(b: BookState, now: number, cfg: BookCfg, hasPasses = fal
 
 // ---- After the exam (28 Nov 2026, the plan: founding families and gift passes) ----
 
+/**
+ * The free time of a paid family's apps (theirs, their children's, the gift passes'). His answers: 28 Nov 2026 "free
+ * till April, then a fee"; 29 Nov 2026 evening "not April 30, let's make February 30": February 2027 has 28 days, so
+ * its last day. A family already given a later day keeps it (the server never shortens `until`).
+ */
+export const FREE_UNTIL = Date.parse("2027-02-28T23:59:59+05:30");
+
 /** Gift passes each paying family gets (and one more for each gifted child who finishes his first Level). */
 export const PASSES = 3;
-/** Free months a family can earn after April this way. */
+/** Free months a family can earn after the free time this way. */
 export const BONUS_MAX = 6;
 export const MONTH_MS = 30 * 24 * 60 * 60_000;
 /** A gift pass's page: the family's own page with the pass's secret (its own hash, `#p=`). */

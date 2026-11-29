@@ -2099,7 +2099,7 @@ export default defineSchema({
     slip: v.optional(v.id("_storage")),
     slipAt: v.optional(v.number()),
     slips: v.optional(v.number()),
-    /** Free months earned after April (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
+    /** Free months earned after the free time (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
     bonus: v.optional(v.number()),
   })
     .index("by_at", ["at"])
@@ -2119,7 +2119,7 @@ export default defineSchema({
   }).index("by_student", ["studentId"]),
   /**
    * Gift passes (28 Nov 2026, the plan: a Founding Family, a family that paid for the O/L book, gives ARISTORA to a child
-   * it loves, grade 6 to 11, free till 30 April 2027). PASSES per family from 18 Dec, made on the family's own link
+   * it loves, grade 6 to 11, free till FREE_UNTIL: 28 February 2027). PASSES per family from 18 Dec, made on the family's own link
    * (the secret made on their phone), one more each time a gifted child finishes his first Level (`earned`, no secret
    * until their page gives it one). Claimed once, by a new number: `sid` the online student made, `doneAt` his first Level.
    */

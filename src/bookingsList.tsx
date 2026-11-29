@@ -36,6 +36,7 @@ import {
   stepOf,
   taDate,
   totalOf,
+  FREE_UNTIL,
   WAY_WORDS,
   waysFor,
   waysOn,
@@ -134,7 +135,8 @@ export function varsOf(b: BookingRow, cfg: BookCfg, now = Date.now()): Record<st
     index: b.app ? String(b.app.index) : "",
     pin: b.app?.code ?? "",
     n: "",
-    until: "",
+    // (the free time's last day, M8: "பெப்ரவரி 28")
+    until: taDate(FREE_UNTIL).split(",")[0],
     passes: "",
   };
 }
@@ -699,7 +701,7 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
           {x.app ? (
             <small class="muted">
               {x.app.on === false && <b>They haven't opened it yet: call them, or send their link again. </b>}
-              {x.paidAt ? "Paid: everything is open till 30 April." : "Not paid: only the first parts open, until the free hours end (Settings). Paid opens everything at once."} The join
+              {x.paidAt ? `Paid: everything is open till ${slDate(typeof x.app.until === "number" ? x.app.until : FREE_UNTIL)}.` : "Not paid: only the first parts open, until the free hours end (Settings). Paid opens everything at once."} The join
               link works once, for 7 days (the index and code always work).
             </small>
           ) : (

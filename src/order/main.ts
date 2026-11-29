@@ -31,6 +31,7 @@ import {
   type BookWay,
 } from "../../convex/lib/bookings";
 import { sha256Hex } from "../../convex/lib/sha256";
+import { icon, type IconName } from "./icons";
 
 declare const __CONVEX_URL__: string;
 
@@ -96,6 +97,8 @@ const btn = (cls: string, label: Kid, onclick?: () => void, more: Record<string,
 const link = (cls: string, label: Kid, href: string, more: Record<string, unknown> = {}) => h("a", { class: `btn ${cls}`, href, target: "_blank", rel: "noopener", ...more }, label);
 
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
+/** A button's words: Tamil first, the English smaller after it (29 Nov 2026 evening: long labels took three lines). */
+const say = (ta: string, en: string) => h("span", null, ta, " ", h("small", { class: "en" }, `(${en})`));
 const pretty = (d: string) => (d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d);
 const waTo = (phone: string, text: string) => `https://wa.me/94${phone.slice(1)}?text=${encodeURIComponent(text)}`;
 const waAny = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -109,7 +112,7 @@ const safeUrl = (u: string) => (/^https:\/\/[^\s"<>]+$/i.test(u) ? u : "");
 function copyBtn(text: string, label = "Copy"): HTMLButtonElement {
   const b = h("button", { type: "button", class: "cp" }, label);
   const done = () => {
-    b.textContent = "✓ Copied";
+    b.replaceChildren(icon("check"), " Copied");
     window.setTimeout(() => (b.textContent = label), 1600);
   };
   b.onclick = () => {
@@ -133,8 +136,8 @@ function copyBtn(text: string, label = "Copy"): HTMLButtonElement {
   return b;
 }
 
-function show(msg: string, icon = "🔗") {
-  root.replaceChildren(h("div", { class: "card msgcard" }, h("div", { class: "big", "aria-hidden": "true" }, icon), h("p", null, msg)));
+function show(msg: string, ic: IconName = "link") {
+  root.replaceChildren(h("div", { class: "card msgcard" }, h("div", { class: "big", "aria-hidden": "true" }, icon(ic)), h("p", null, msg)));
 }
 
 function hello(v: OrderView) {
@@ -147,7 +150,7 @@ async function load() {
   try {
     view = (await call("query", "bookings:order", { key })) as OrderView | null;
   } catch (e) {
-    return show(e instanceof Error ? e.message : String(e), "📶");
+    return show(e instanceof Error ? e.message : String(e), "alert");
   }
   if (!view) return show("இந்த link வேலை செய்யவில்லை. ARISTORA-க்கு WhatsApp பண்ணுங்க. (This link doesn't work.)");
   hello(view);
@@ -171,7 +174,7 @@ const totalWords = (v: OrderView, w: BookWay | "") => {
 };
 const splitWords = (v: OrderView, w: BookWay | "") =>
   w === "app"
-    ? "ARISTORA app-ல: prediction paper (PDF-உம்) + O/L ஸகராத் புத்தகம்"
+    ? "ARISTORA app-ல: prediction paper + O/L ஸகராத் புத்தகம்"
     : w === "post" ? `Book ${rs(v.price)} + post ${v.post ? rs(v.post) : "(WhatsApp-ல சொல்லுவோம்)"}` : w === "cod" ? `Book ${rs(v.price)} + delivery ${v.codFee ? rs(v.codFee) : "(WhatsApp-ல சொல்லுவோம்)"}` : `Book ${rs(v.price)}`;
 
 let editing = false;
@@ -195,7 +198,7 @@ function closedCard(v: OrderView) {
     h(
       "div",
       { class: "card msgcard" },
-      h("div", { class: "big", "aria-hidden": "true" }, "⏰"),
+      h("div", { class: "big", "aria-hidden": "true" }, icon("clock")),
       h("h3", null, digital ? "மன்னிக்கவும்: காசு செலுத்தும் நேரம் முடிஞ்சுது." : "மன்னிக்கவும்: book அனுப்பும் நேரம் முடிஞ்சுது."),
       h(
         "p",
@@ -207,19 +210,42 @@ function closedCard(v: OrderView) {
   );
 }
 
-// ---- The welcome and the 4 steps ----
+// ---- The welcome and the steps ----
 
-type Draft = { kid: string; school: string; district: string; way: BookWay | ""; addr: string; tel: string; sibs: BookKid[]; gifts: BookGift[] };
+/**
+ * A child they give the app to (29 Nov 2026 evening, his: "the family step is the most important ... need to be very
+ * easy"): one list and one "Add a child" button; each child's name, who he is to them, his grade. `who` "sib" = a
+ * younger brother or sister at home (his app on this phone), else a RELS key (a gifted child: his parent's WhatsApp if
+ * they like); "" = not picked yet. `grade` 0 = not picked yet: never a silent default (a wrong grade is a wrong book).
+ */
+type Kin = { name: string; grade: number; who: string; tel: string };
+type Draft = { kid: string; school: string; district: string; way: BookWay | ""; addr: string; tel: string; kin: Kin[] };
+/** The welcome, then the student, how the book comes (only when there is a choice), the family, the check. */
+type StepId = "hi" | "kid" | "way" | "fam" | "check";
 type Step = { el: HTMLElement; ok: () => boolean | Promise<boolean> };
-let draft: Draft = { kid: "", school: "", district: "", way: "", addr: "", tel: "", sibs: [], gifts: [] };
-let step = 0;
+let draft: Draft = { kid: "", school: "", district: "", way: "", addr: "", tel: "", kin: [] };
+let at: StepId = "hi";
+/** The furthest step reached: the steps on top go back to any step, and forward only this far. */
+let reach: StepId = "hi";
 let started = false;
-const STEPS = ["மாணவர்", "Book", "குடும்பம்", "சரிபார்"];
+/** Set when Confirm found a child half filled in: the family step shows what is missing as it opens. */
+let kinErrors = false;
+const STEP_NAMES: Record<StepId, string> = { hi: "", kid: "மாணவர்", way: "Book", fam: "குடும்பம்", check: "சரிபார்" };
+const OLD_STEPS: StepId[] = ["hi", "kid", "way", "fam", "check"];
+const KIN_MAX = SIBS_MAX + GIFTS_MAX;
 const store = () => `aristora-b:${key}`;
+
+/** The ways open now: the app's, the village's (his place), the post's and cash on delivery's when he turns them on. */
+const waysNow = (v: OrderView) => (["app", "post", "cod", "collect"] as BookWay[]).filter((w) => wayOpen(v, w));
+/**
+ * This family's steps (29 Nov 2026 evening, his: "the second step is for nothing ... they don't need to do anything"):
+ * "how the book comes" only when there is a choice. With the app alone: the student, the family, the check.
+ */
+const flow = (v: OrderView): StepId[] => ["hi", "kid", ...(waysNow(v).length > 1 ? (["way"] as StepId[]) : []), "fam", "check"];
 
 function keep() {
   try {
-    localStorage.setItem(store(), JSON.stringify({ d: draft, s: step }));
+    localStorage.setItem(store(), JSON.stringify({ v: 2, d: draft, s: at, r: reach }));
   } catch {
     /* a private window: the draft lives only while the page is open */
   }
@@ -232,32 +258,53 @@ function forget() {
   }
 }
 const str = (x: unknown, max = 300) => (typeof x === "string" ? x.slice(0, max) : "");
-const grade = (x: unknown) => (Number.isInteger(x) && (x as number) >= 6 && (x as number) <= 11 ? (x as number) : 8);
+const grade = (x: unknown) => (Number.isInteger(x) && (x as number) >= 6 && (x as number) <= 11 ? (x as number) : 0);
+const WHO = new Set(["sib", ...RELS.map(([k]) => k)]);
+/** His details' (or an older page's draft's) brothers and sisters and gifted children, as one list. */
+const kinOf = (sibs: { name: string; grade: unknown }[], gifts: { name: string; grade: unknown; rel: unknown; tel: string }[]): Kin[] => [
+  ...sibs.map((s) => ({ name: s.name, grade: grade(s.grade), who: "sib", tel: "" })),
+  ...gifts.map((g) => ({ name: g.name, grade: grade(g.grade), who: RELS.some(([r]) => r === g.rel) ? String(g.rel) : "cousin", tel: g.tel })),
+];
+/** The list as the server keeps it: the younger ones at home, and the gifted children (named and picked only). */
+const sibsOf = (k: Kin[]): BookKid[] => k.filter((x) => x.who === "sib" && bookText(x.name)).map((x) => ({ name: bookText(x.name), grade: x.grade }));
+const giftsOf = (k: Kin[]): BookGift[] => k.filter((x) => x.who && x.who !== "sib" && bookText(x.name)).map((x) => ({ name: bookText(x.name), grade: x.grade, rel: x.who, tel: x.tel }));
+/** What is missing or wrong about one child (null: right, or an empty card, which is left out). */
+function kinProblem(k: Kin): string | null {
+  const named = !!bookText(k.name);
+  if (!named && !k.who && !k.grade && !k.tel.trim()) return null;
+  if (!named) return "பிள்ளையின் பெயரை எழுதுங்க (அல்லது இதை நீக்குங்க).";
+  if (!k.who) return "உங்களுக்கு யார் என்று ஒன்றைத் தெரிவு செய்யுங்க (Who).";
+  if (!k.grade) return "தரத்தைத் தெரிவு செய்யுங்க (Grade).";
+  if (k.who !== "sib" && k.tel.trim() && !bookPhone(k.tel)) return "Phone number சரியில்லை (உ-ம்: 077 123 4567).";
+  return null;
+}
+
 /** A draft kept on this phone (it may be old or from an older page: only its known parts). */
 function fromKept(o: unknown): Draft | null {
   if (!o || typeof o !== "object") return null;
   const d = o as Record<string, unknown>;
-  const way = d.way === "post" || d.way === "cod" || d.way === "collect" ? d.way : "";
+  const way = d.way === "post" || d.way === "cod" || d.way === "collect" || d.way === "app" ? d.way : "";
   const list = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).filter((y) => y && typeof y === "object") : []);
-  return {
-    kid: str(d.kid, 60),
-    school: str(d.school, 60),
-    district: str(d.district, 40),
-    way,
-    addr: str(d.addr),
-    tel: str(d.tel, 16),
-    sibs: list(d.sibs)
-      .slice(0, SIBS_MAX)
-      .map((s) => ({ name: str(s.name, 60), grade: grade(s.grade) })),
-    gifts: list(d.gifts)
-      .slice(0, GIFTS_MAX)
-      .map((g) => ({ name: str(g.name, 60), grade: grade(g.grade), rel: RELS.some(([r]) => r === g.rel) ? String(g.rel) : "cousin", tel: str(g.tel, 16) })),
-  };
+  const kin = Array.isArray(d.kin)
+    ? list(d.kin)
+        .slice(0, KIN_MAX)
+        .map((k) => ({ name: str(k.name, 60), grade: grade(k.grade), who: WHO.has(String(k.who)) ? String(k.who) : "", tel: str(k.tel, 16) }))
+    : kinOf(
+        list(d.sibs)
+          .slice(0, SIBS_MAX)
+          .map((s) => ({ name: str(s.name, 60), grade: s.grade })),
+        list(d.gifts)
+          .slice(0, GIFTS_MAX)
+          .map((g) => ({ name: str(g.name, 60), grade: g.grade, rel: g.rel, tel: str(g.tel, 16) })),
+      );
+  return { kid: str(d.kid, 60), school: str(d.school, 60), district: str(d.district, 40), way, addr: str(d.addr), tel: str(d.tel, 16), kin };
 }
+/** A kept step: its name, or (the page before 29 Nov 2026 evening) its number. */
+const stepIdOf = (x: unknown): StepId | null => (typeof x === "string" && x in STEP_NAMES ? (x as StepId) : typeof x === "number" ? (OLD_STEPS[x] ?? null) : null);
 
-function startWizard(v: OrderView, at: number) {
+function startWizard(v: OrderView, first: StepId) {
   started = true;
-  type Kept = { d?: unknown; s?: unknown } | null;
+  type Kept = { d?: unknown; s?: unknown; r?: unknown } | null;
   let kept: Kept = null;
   if (!v.det) {
     try {
@@ -268,36 +315,46 @@ function startWizard(v: OrderView, at: number) {
   }
   const k = kept ? fromKept(kept.d) : null;
   if (v.det) {
-    draft = { ...v.det, sibs: v.det.sibs.map((s) => ({ ...s })), gifts: v.det.gifts.map((g) => ({ ...g })) };
-    step = at;
+    draft = { kid: v.det.kid, school: v.det.school, district: v.det.district, way: v.det.way, addr: v.det.addr, tel: v.det.tel, kin: kinOf(v.det.sibs, v.det.gifts) };
+    at = first;
   } else if (k) {
     draft = k;
-    step = typeof kept?.s === "number" && kept.s >= 0 && kept.s <= 4 ? kept.s : 0;
+    at = stepIdOf(kept?.s) ?? "hi";
   } else {
-    draft = { kid: v.name, school: "", district: "", way: "", addr: "", tel: "", sibs: [], gifts: [] };
-    step = 0;
+    draft = { kid: v.name, school: "", district: "", way: "", addr: "", tel: "", kin: [] };
+    at = "hi";
   }
   if (draft.way && !wayOpen(v, draft.way)) draft.way = "";
-  const open = (["app", "post", "cod", "collect"] as BookWay[]).filter((w) => wayOpen(v, w));
+  const open = waysNow(v);
   if (!draft.way && open.length === 1) draft.way = open[0];
+  const f = flow(v);
+  if (!f.includes(at)) at = "kid";
+  // How far they got: every step when they change details they gave; else what this phone kept.
+  const r = v.det ? "check" : stepIdOf(kept?.r);
+  reach = r && f.includes(r) && f.indexOf(r) > f.indexOf(at) ? r : at;
 }
 
+const BUILD: Record<StepId, (v: OrderView) => Step> = { hi: welcome, kid: stepKid, way: stepWay, fam: stepFamily, check: stepCheck };
+
 function wizard(v: OrderView, dir: "fwd" | "back" | "" = "") {
-  if (!started) startWizard(v, 1);
-  const s = [welcome, stepKid, stepWay, stepFamily, stepCheck][step](v);
+  if (!started) startWizard(v, "kid");
+  const f = flow(v);
+  if (!f.includes(at)) at = "kid";
+  const i = f.indexOf(at);
+  const s = BUILD[at](v);
   s.el.classList.add("panel");
   // The slide's direction is an attribute, never a class: this page's classes are global, and a step that took one
   // took its look too (29 Nov 2026: "back" made it the ← button's 56 px strip; then "rev" made it the Check step's
   // 3-column row, every field squeezed into a column). tests/orderPage.test.ts keeps it so.
   s.el.dataset.dir = dir === "back" ? "back" : "fwd";
   const parts: Node[] = [];
-  if (step > 0) parts.push(stepper());
+  if (at !== "hi") parts.push(stepper(v, s));
   parts.push(h("div", { class: "card" }, s.el));
   // The bottom bar: back, and the gold button for the next step.
   const next = h(
     "button",
     { type: "button", class: "btn go" },
-    step === 0 ? "தொடங்குவோம் · 2 நிமிஷம் →" : step === 4 ? "உறுதிப்படுத்து ✓ (Confirm)" : "அடுத்தது → (Next)",
+    at === "hi" ? [h("span", null, "தொடங்குவோம் ", h("small", { class: "en" }, "· 2 நிமிஷம்")), icon("right")] : at === "check" ? [icon("check"), "உறுதிப்படுத்து (Confirm)"] : ["அடுத்தது (Next)", icon("right")],
   );
   next.onclick = async () => {
     if (next.disabled) return;
@@ -310,43 +367,72 @@ function wizard(v: OrderView, dir: "fwd" | "back" | "" = "") {
       next.disabled = false;
       next.classList.remove("busy");
     }
-    if (ok && step < 4) go(step + 1);
+    if (ok && at !== "check") go(f[i + 1]);
   };
-  const back = btn("back", "←", () => {
-    if (step === 1 && editing) {
-      editing = false;
-      started = false;
-      return draw();
-    }
-    go(step - 1);
-  }, { "aria-label": "பின் (Back)" });
-  parts.push(h("div", { class: "nav" }, step > 0 ? back : null, next));
+  const back = btn(
+    "back",
+    icon("left"),
+    () => {
+      if (i === 1 && editing) {
+        editing = false;
+        started = false;
+        return draw();
+      }
+      go(f[i - 1]);
+    },
+    { "aria-label": "பின் (Back)" },
+  );
+  parts.push(h("div", { class: "nav" }, i > 0 ? back : null, next));
   root.replaceChildren(...parts);
   if (dir) s.el.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
 }
 
-function go(n: number) {
-  const dir = n > step ? "fwd" : "back";
-  step = n;
+function go(to: StepId) {
+  const f = flow(view!);
+  const dir = f.indexOf(to) > f.indexOf(at) ? "fwd" : "back";
+  at = to;
+  if (f.indexOf(to) > f.indexOf(reach)) reach = to;
   keep();
   wizard(view!, dir);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function stepper(): HTMLElement {
+/**
+ * The steps on top (29 Nov 2026 evening, his: "make that as pressable step ... they can press the back button in the
+ * bottom or ... the top also"): back to any step; forward to a step they reached, once this one is right (as Next).
+ */
+function stepper(v: OrderView, cur: Step): HTMLElement {
+  const f = flow(v);
+  const list: StepId[] = f.filter((x) => x !== "hi");
+  const i = list.indexOf(at);
   return h(
-    "div",
-    { class: "card steps", role: "list", "aria-label": `Step ${step} / 4` },
-    STEPS.map((w, i) => {
-      const n = i + 1;
-      const cls = n < step ? "done" : n === step ? "now" : "";
-      return h("div", { class: `st ${cls}`, role: "listitem", "aria-current": n === step ? "step" : undefined }, h("i", null, n < step ? "✓" : String(n)), h("span", null, w));
+    "nav",
+    { class: "card steps", "aria-label": `Step ${i + 1} / ${list.length}` },
+    list.map((id, j) => {
+      const b = h(
+        "button",
+        { type: "button", class: `st ${j < i ? "done" : j === i ? "now" : ""}`, disabled: j > i && f.indexOf(id) > f.indexOf(reach), "aria-current": j === i ? "step" : undefined },
+        h("i", null, j < i ? icon("check") : String(j + 1)),
+        h("span", null, STEP_NAMES[id]),
+      );
+      b.onclick = async () => {
+        if (j === i) return;
+        if (j > i && !(await cur.ok())) return;
+        go(id);
+      };
+      return b;
     }),
   );
 }
 
-function head(n: number, title: string, lead: string): Node[] {
-  return [h("div", { class: "over" }, `STEP ${n} / 4`), h("h2", { tabIndex: -1 }, title), h("p", { class: "lead" }, lead)];
+/** A step's top: STEP n / N, its icon and title, one line of what it asks. */
+function head(ic: IconName, title: string, lead: string): Node[] {
+  const list: StepId[] = flow(view!).filter((x) => x !== "hi");
+  return [
+    h("div", { class: "over" }, `STEP ${list.indexOf(at) + 1} / ${list.length}`),
+    h("div", { class: "hrow" }, h("span", { class: "hic", "aria-hidden": "true" }, icon(ic)), h("h2", { tabIndex: -1 }, title)),
+    h("p", { class: "lead" }, lead),
+  ];
 }
 
 /** A field: its label (Tamil, then English), the input, a hint, and its own error line. */
@@ -375,41 +461,67 @@ function first(fs: (HTMLElement | null)[]): boolean {
   return false;
 }
 
-function welcome(v: OrderView): Step {
-  const video = safeUrl(v.video);
+/** What a family gets (29 Nov 2026 evening, his list, in his order): each a card on the welcome. */
+type Product = { ic: IconName; tone: string; t: string; d: string; tag?: string };
+function products(v: OrderView): Product[] {
   const until = day(v.until);
+  return [
+    { ic: "paper", tone: "t-v", t: "O/L Prediction Paper 2026", d: "இந்த வருஷ O/L கணக்குக்கு நாங்க எதிர்பார்க்கும் கேள்விகள், காரணங்களுடன்." },
+    { ic: "book", tone: "t-b", t: "O/L ஸகராத் புத்தகம்", d: "O/L கேட்கும் எல்லா skill-உம்: ஒவ்வொன்றுக்கும் ஒரு கேள்வி." },
+    { ic: "marked", tone: "t-ok", t: "நாங்களே திருத்துவோம்", d: "பதில் போட்டதும், சரியா பிழையா என்று உடனே சொல்லுவோம், marks-உடன்." },
+    { ic: "video", tone: "t-r", t: "விளக்க videos", d: "Prediction paper கேள்விகளுக்கு விளக்கம், எங்கட official YouTube channel-ல.", tag: "டிசம்பர் 10 முதல்" },
+    // (his promise, 29 Nov 2026 evening: "I will give these 2 definitely"; Explain online for these families is his next build)
+    { ic: "ask", tone: "t-o", t: "App-க்குள்ளே ஆசிரியர் உதவி", d: "Videos-க்குக் காத்திருக்க வேண்டாம்: புரியாத கேள்விக்கு எங்கட ஆசிரியர் குழு app-க்குள்ளேயே விளக்கும்." },
+    { ic: "learn", tone: "t-d", t: "ARISTORA self-learning app", d: "வீட்டிலேயே, உங்க phone-ல, எப்ப வேணும்னாலும் படிக்கலாம்.", tag: `${until} வரை` },
+    { ic: "gift", tone: "t-p", t: "குடும்பப் பிள்ளைகளுக்கு இலவசம்", d: "தம்பி, தங்கச்சி, cousins: தரம் 6 முதல் 11 வரை, ஒவ்வொருவருக்கும் ARISTORA app.", tag: `${until} வரை இலவசம்` },
+  ];
+}
+
+/**
+ * The welcome (29 Nov 2026 evening, his: "in the first page we just show them what we are going to give them ... this
+ * page need to be most attractive ... this is what give the urge to fill"): how many things, each as a card with its
+ * own icon, the price once, and the 3-minute video. No "what happens next" here: the steps show that themselves.
+ */
+function welcome(v: OrderView): Step {
+  const list = products(v);
+  const video = safeUrl(v.video);
   const el = h(
     "section",
     null,
+    h(
+      "div",
+      { class: "offer-h" },
+      h("span", { class: "offer-n", "aria-hidden": "true" }, String(list.length)),
+      h("div", null, h("h2", { tabIndex: -1 }, `Rs ${v.price}-க்கு உங்களுக்கு ${list.length} விஷயங்கள்`), h("span", null, "O/L-க்கு முன்னால, உங்க phone-லயே.")),
+    ),
+    h(
+      "div",
+      { class: "prods" },
+      list.map((p) =>
+        h(
+          "div",
+          { class: "prod" },
+          h("span", { class: `tile ${p.tone}`, "aria-hidden": "true" }, icon(p.ic)),
+          h("div", null, h("b", null, p.t), h("span", { class: "pd" }, p.d), p.tag ? h("em", { class: "ptag" }, p.tag) : null),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "price" },
+      h("div", null, h("small", null, "இவை எல்லாம் சேர்த்து"), h("b", null, rs(v.price))),
+      h("span", null, `கடைசி நாள்: ${day(v.appLastAt)}`),
+    ),
     video
       ? h(
           "a",
-          { class: "vid", href: video, target: "_blank", rel: "noopener", "aria-label": "3 நிமிஷ video-வ பார்க்க (Watch the 3-minute video)" },
-          h("span", { class: "len" }, "3:00"),
+          { class: "vrow wvid", href: video, target: "_blank", rel: "noopener" },
           h("span", { class: "play", "aria-hidden": "true" }),
-          h("span", { class: "cap" }, "முதல்ல இந்த video-வ பாருங்க", h("small", null, "Book, app, குடும்பப் பரிசு, காசு எப்படி: எல்லாம் 3 நிமிஷத்தில்")),
+          h("div", null, h("b", null, "3 நிமிஷ video: எல்லாம் விளக்கமாக"), h("span", null, "எப்படித் திறப்பது, பயன்படுத்துவது, காசு செலுத்துவது")),
         )
       : null,
-    h("h2", { tabIndex: -1, style: video ? "margin-top:16px" : undefined }, "உங்களுக்குக் கிடைப்பவை"),
-    h(
-      "div",
-      { class: "gets" },
-      get("📘", "O/L Prediction Paper 2026, ARISTORA app-ல", "கேள்விகள், காரணங்கள், உடனே marks. காசு செலுத்தியதும் PDF-ஆக print பண்ணலாம்."),
-      get("📱", "O/L ஸகராத் புத்தகம்", "O/L-க்குத் தேவையான எல்லா skill-உம். Phone-லயே உடனே marks."),
-      get("🎁", "குடும்பப் பிள்ளைகளுக்கு இலவசப் பரிசு", `தரம் 6 முதல் 11 வரை: ARISTORA app ${until} வரை இலவசம்.`),
-    ),
-    h("h2", { style: "margin-top:20px" }, "இனி என்ன நடக்கும்?"),
-    timeline([
-      { t: "உங்கட விவரம்", d: "இந்த page-லயே: 4 சின்ன step, 2 நிமிஷம்.", state: "now", n: "1" },
-      { t: "App உடனே திறக்கும்", d: "இலவசப் பகுதி: ஸகராத் புத்தகத்தின் முதல் அலகு, prediction paper-ன் முதல் 3 கேள்விகள்.", state: "next", n: "2" },
-      { t: `காசு: Rs ${v.price}`, d: v.place ? "Bank-ல போட்டு slip-ஐ இங்கேயே அனுப்புங்க; அல்லது வகுப்பில் cash." : "Bank-ல போட்டு, slip-ன் photo-வை இங்கேயே அனுப்புங்க.", state: "next", n: "3" },
-      { t: "எல்லாம் திறக்கும்", d: "முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும், குடும்பப் பிள்ளைகளுக்கு app code-கள்.", state: "next", n: "4" },
-    ]),
   );
   return { el, ok: () => true };
-}
-function get(ico: string, t: string, d: string) {
-  return h("div", { class: "get" }, h("span", { class: "ico", "aria-hidden": "true" }, ico), h("div", null, h("b", null, t), h("span", null, d)));
 }
 
 function stepKid(): Step {
@@ -425,7 +537,7 @@ function stepKid(): Step {
   school.oninput = () => ((d.school = school.value), fine(fs), keep());
   dist.onchange = () => ((d.district = dist.value), fine(fd), keep());
   return {
-    el: h("section", null, head(1, "யாருக்கு இந்த book?", "O/L எழுதும் மாணவரின் விவரம்: 3 கேள்விகள்."), fk, fs, fd),
+    el: h("section", null, head("user", "யாருக்கு இந்த book?", "O/L எழுதும் மாணவரின் விவரம்: 3 கேள்விகள்."), fk, fs, fd),
     ok: () =>
       first([
         bookText(d.kid).length < 2 ? bad(fk, "மாணவரின் பெயர் தேவை.") : null,
@@ -435,21 +547,22 @@ function stepKid(): Step {
   };
 }
 
+/** How the book comes = how they pay: a step only when he offers more than the app (the village, the post, a courier). */
 function stepWay(v: OrderView): Step {
   const d = draft;
-  const ways: { w: BookWay; ico: string; t: string; d: string; last?: number }[] = [
+  const ways: { w: BookWay; ic: IconName; t: string; d: string; last?: number }[] = [
     {
       w: "app",
-      ico: "📱",
+      ic: "phone",
       t: "ARISTORA app-ல, இன்றே",
-      d: "Prediction paper-உம் ஸகராத் புத்தகமும் உங்க phone-ல. முடிஞ்ச உடனே app திறக்கும்; Bank-ல காசு போட்டதும் எல்லாம். PDF-ஐ print பண்ணலாம்.",
+      d: "Prediction paper-உம் ஸகராத் புத்தகமும் உங்க phone-ல. முடிஞ்ச உடனே app திறக்கும்; bank-ல காசு போட்டதும் எல்லாம் திறக்கும்.",
       last: v.paidAt ? undefined : v.appLastAt,
     },
   ];
   if (v.ways.includes("post") || d.way === "post")
-    ways.push({ w: "post", ico: "🏦", t: "Bank-ல காசு, registered post-ல book", d: "Bank-ல காசு போட்டு slip-ஐ அனுப்புங்க. Post-ல 3–4 நாளுக்குள்ள வரும்.", last: v.paidAt ? undefined : v.lastAt });
-  if (v.ways.includes("cod") || d.way === "cod") ways.push({ w: "cod", ico: "🚚", t: "Cash on delivery", d: `காசு இப்ப தேவையில்லை. Book வீட்டுக்கு வரும்போது delivery ஆளிடம் குடுங்க. ${v.courier || "Courier"}: 1–3 நாள்.`, last: v.codLastAt });
-  if (v.place) ways.push({ w: "collect", ico: "🏫", t: "Printed book: வகுப்பில் எடுக்கிறேன்", d: `${v.place}. அங்கேயே காசு. App-உம் உண்டு.` });
+    ways.push({ w: "post", ic: "bank", t: "Bank-ல காசு, registered post-ல book", d: "Bank-ல காசு போட்டு slip-ஐ அனுப்புங்க. Post-ல 3–4 நாளுக்குள்ள வரும்.", last: v.paidAt ? undefined : v.lastAt });
+  if (v.ways.includes("cod") || d.way === "cod") ways.push({ w: "cod", ic: "truck", t: "Cash on delivery", d: `காசு இப்ப தேவையில்லை. Book வீட்டுக்கு வரும்போது delivery ஆளிடம் குடுங்க. ${v.courier || "Courier"}: 1–3 நாள்.`, last: v.codLastAt });
+  if (v.place) ways.push({ w: "collect", ic: "school", t: "Printed book: வகுப்பில் எடுக்கிறேன்", d: `${v.place}. அங்கேயே காசு. App-உம் உண்டு.` });
   const opts = h("div", { class: "opts", role: "radiogroup", "aria-label": "Book எப்படி (How)" });
   const fw = h("div", { class: "fld" }, opts, h("span", { class: "msg", role: "alert" }));
   const addr = h("textarea", { class: "inp", name: "addr", rows: 4, maxLength: 300, placeholder: "வீட்டு இலக்கம், வீதி\nஊர்\nஅருகிலுள்ள தபால் நிலையம்", autocomplete: "street-address" });
@@ -473,7 +586,7 @@ function stepWay(v: OrderView): Step {
     const b = h(
       "button",
       { type: "button", class: "opt", role: "radio", "aria-checked": "false", disabled: !open },
-      h("span", { class: "ico", "aria-hidden": "true" }, w.ico),
+      h("span", { class: "ico", "aria-hidden": "true" }, icon(w.ic)),
       h(
         "span",
         null,
@@ -501,7 +614,7 @@ function stepWay(v: OrderView): Step {
   }
   paint();
   return {
-    el: h("section", null, head(2, "Book எப்படி வரணும்?", "இதுவே காசு செலுத்தும் வழியும்: ஒன்றைத் தெரிவு செய்யுங்க."), h("div", { style: "margin-top:16px" }, fw), box),
+    el: h("section", null, head("box", "Book எப்படி வரணும்?", "இதுவே காசு செலுத்தும் வழியும்: ஒன்றைத் தெரிவு செய்யுங்க."), h("div", { style: "margin-top:16px" }, fw), box),
     ok: () =>
       first([
         !d.way || !wayOpen(v, d.way) ? bad(fw, "ஒன்றைத் தெரிவு செய்யுங்க (pick one).") : null,
@@ -515,6 +628,7 @@ function chips(items: [string, string][], now: string, pick: (v: string) => void
   const row = h("div", { class: `chips ${cls}`, role: "radiogroup" });
   for (const [val, words] of items) {
     const c = h("button", { type: "button", class: `chip${val === now ? " on" : ""}`, role: "radio", "aria-checked": String(val === now) }, words);
+    c.dataset.v = val;
     c.onclick = () => {
       for (const x of row.children) {
         x.classList.toggle("on", x === c);
@@ -527,126 +641,143 @@ function chips(items: [string, string][], now: string, pick: (v: string) => void
   return row;
 }
 const GRADES: [string, string][] = [6, 7, 8, 9, 10, 11].map((g) => [String(g), String(g)]);
+/** Who the child is to them: a younger brother or sister at home first, then the gifted children's words. */
+const WHO_CHIPS: [string, string][] = [["sib", "தம்பி / தங்கச்சி (வீட்டில்)"], ...RELS.map(([k, ta]) => [k, ta] as [string, string])];
 
+/**
+ * The family (29 Nov 2026 evening, his: "the most important place ... where we get the future students ... need to be
+ * very easy"): what they give first, then one "Add a child" button; each child a card: the name, who he is to them,
+ * his grade, and for a gifted child his parent's WhatsApp if they like. Nothing is picked for them.
+ */
 function stepFamily(v: OrderView): Step {
   const d = draft;
-  const tels: { f: HTMLElement; g: BookGift }[] = [];
-  const sibList = h("div");
-  const giftList = h("div");
-  const sibN = h("em");
-  const giftN = h("em");
-  const addSib = h("button", { type: "button", class: "add" }, "+ தம்பி / தங்கச்சி");
-  const addGift = h("button", { type: "button", class: "add" }, "+ ஒரு பிள்ளையைச் சேர்க்க (Add a child)");
-  const row = (k: BookKid, onX: () => void, g?: BookGift) => {
+  const until = day(v.until);
+  type Card = { el: HTMLElement; k: Kin; n: HTMLElement; who: HTMLElement; tel: HTMLElement };
+  const cards: Card[] = [];
+  const list = h("div", { class: "kins" });
+  const count = h("em");
+  const add = h("button", { type: "button", class: "add" }, icon("plus"), say("பிள்ளையைச் சேர்க்க", "Add a child"));
+  const none = h("p", { class: "hint", style: "margin-top:12px" }, "யாரும் இல்லையா? அப்படியே \"அடுத்தது\" அழுத்துங்க.");
+  /** Numbers, the WhatsApp lines, the "who" that is full (4 younger ones, 6 gifted children), the add button. */
+  const refresh = () => {
+    const sibN = d.kin.filter((x) => x.who === "sib").length;
+    const giftN = d.kin.filter((x) => x.who && x.who !== "sib").length;
+    cards.forEach((c, i) => {
+      c.n.textContent = String(i + 1);
+      for (const b of c.who.querySelectorAll<HTMLButtonElement>(".chip")) {
+        const val = b.dataset.v ?? "";
+        const mine = val === "sib" ? c.k.who === "sib" : !!c.k.who && c.k.who !== "sib";
+        b.disabled = !mine && (val === "sib" ? sibN >= SIBS_MAX : giftN >= GIFTS_MAX);
+      }
+      c.tel.hidden = !c.k.who || c.k.who === "sib";
+    });
+    count.textContent = d.kin.length ? `${d.kin.length} பேர்` : "";
+    add.hidden = d.kin.length >= KIN_MAX;
+    none.hidden = d.kin.length > 0;
+  };
+  const card = (k: Kin): Card => {
     const name = h("input", { class: "inp", value: k.name, maxLength: 60, placeholder: "பிள்ளையின் பெயர் (Name)", "aria-label": "பெயர் (Name)", autocomplete: "off" });
-    name.oninput = () => ((k.name = name.value), keep());
-    const r = h(
-      "div",
-      { class: "kid" },
-      name,
-      h("button", { type: "button", class: "x", onclick: onX, "aria-label": "நீக்க (Remove)" }, "✕"),
+    const x = h("button", { type: "button", class: "x", "aria-label": "நீக்க (Remove)" }, icon("close"));
+    const n = h("span", { class: "kn", "aria-hidden": "true" });
+    const tel = h("input", { class: "inp", type: "tel", inputMode: "tel", value: k.tel, maxLength: 16, placeholder: "077 123 4567", "aria-label": "Parent's WhatsApp" });
+    const telBox = h("div", null, h("span", { class: "mini" }, "அவங்க அம்மா / அப்பாவின் WhatsApp (விரும்பினால்)"), tel, h("span", { class: "hint" }, "Code-ஐ நேரா அவங்களுக்கு அனுப்பலாம்."));
+    const el = h("div", { class: "kid" });
+    const ok = () => fine(el);
+    name.oninput = () => ((k.name = name.value), ok(), keep());
+    tel.oninput = () => ((k.tel = tel.value), ok(), keep());
+    const who = chips(WHO_CHIPS, k.who, (val) => ((k.who = val), ok(), keep(), refresh()), "rel");
+    x.onclick = () => {
+      const idx = cards.findIndex((c) => c.el === el);
+      if (idx < 0) return;
+      cards.splice(idx, 1);
+      d.kin.splice(idx, 1);
+      el.remove();
+      keep();
+      refresh();
+    };
+    el.append(
+      h("div", { class: "kid-top" }, n, name, x),
+      h("span", { class: "mini" }, "உங்களுக்கு யார்? (Who)"),
+      who,
       h("span", { class: "mini" }, "தரம் (Grade)"),
-      chips(GRADES, String(k.grade), (x) => ((k.grade = Number(x)), keep())),
+      chips(GRADES, k.grade ? String(k.grade) : "", (val) => ((k.grade = Number(val)), ok(), keep()), "grades"),
+      telBox,
+      h("span", { class: "msg", role: "alert" }),
     );
-    if (g) {
-      const tel = h("input", { class: "inp", type: "tel", inputMode: "tel", value: g.tel, maxLength: 16, placeholder: "077 123 4567", "aria-label": "Parent's WhatsApp" });
-      const f = h("div", { class: "fld" }, tel, h("span", { class: "msg", role: "alert" }));
-      tel.oninput = () => ((g.tel = tel.value), fine(f), keep());
-      tels.push({ f, g });
-      r.append(
-        h("span", { class: "mini" }, "உங்களுக்கு யார்? (Who)"),
-        chips(
-          RELS.map(([k2, ta]) => [k2, ta] as [string, string]),
-          g.rel,
-          (x) => ((g.rel = x), keep()),
-          "rel",
-        ),
-        h("span", { class: "mini" }, "அம்மா / அப்பாவின் WhatsApp (விரும்பினால்): code-ஐ நேரா அவங்களுக்கு அனுப்ப"),
-        f,
-      );
-    }
-    return r;
+    return { el, k, n, who, tel: telBox };
   };
-  const drawSibs = () => {
-    sibList.replaceChildren(...d.sibs.map((s, i) => row(s, () => (d.sibs.splice(i, 1), keep(), drawSibs()))));
-    sibN.textContent = `${d.sibs.length} / ${SIBS_MAX}`;
-    addSib.hidden = d.sibs.length >= SIBS_MAX;
-  };
-  const drawGifts = () => {
-    tels.length = 0;
-    giftList.replaceChildren(...d.gifts.map((g, i) => row(g, () => (d.gifts.splice(i, 1), keep(), drawGifts()), g)));
-    giftN.textContent = `${d.gifts.length} / ${GIFTS_MAX}`;
-    addGift.hidden = d.gifts.length >= GIFTS_MAX;
-  };
-  addSib.onclick = () => {
-    d.sibs.push({ name: "", grade: 8 });
+  for (const k of d.kin) cards.push(card(k));
+  list.append(...cards.map((c) => c.el));
+  add.onclick = () => {
+    const k: Kin = { name: "", grade: 0, who: "", tel: "" };
+    d.kin.push(k);
+    const c = card(k);
+    cards.push(c);
+    list.appendChild(c.el);
     keep();
-    drawSibs();
-    sibList.lastElementChild?.querySelector("input")?.focus();
+    refresh();
+    c.el.querySelector("input")?.focus();
   };
-  addGift.onclick = () => {
-    d.gifts.push({ name: "", grade: 8, rel: "cousin", tel: "" });
-    keep();
-    drawGifts();
-    giftList.lastElementChild?.querySelector("input")?.focus();
-  };
-  drawSibs();
-  drawGifts();
-  const when = d.way === "cod" ? "Book அனுப்பிய உடனே" : d.way === "collect" ? "காசு குடுத்த உடனே" : "காசு வந்த உடனே";
+  refresh();
+  const check = () => first(cards.map((c) => (kinProblem(c.k) ? bad(c.el, kinProblem(c.k)!) : null)));
+  // Confirm found a child half filled in: say what is missing as the step opens.
+  if (kinErrors) {
+    kinErrors = false;
+    window.setTimeout(check, 0);
+  }
   return {
     el: h(
       "section",
       null,
-      head(3, "குடும்பப் பிள்ளைகளுக்கு ஒரு பரிசு", `தரம் 6 முதல் 11 வரை, ஒவ்வொருவருக்கும் ARISTORA app: ${day(v.until)} வரை இலவசம்.`),
+      head("people", "குடும்பப் பிள்ளைகளுக்கு ஒரு பரிசு", `தம்பி, தங்கச்சி, cousins: தரம் 6 முதல் 11 வரை, ஒவ்வொருவருக்கும் ARISTORA app ${until} வரை இலவசம்.`),
       h(
         "div",
         { class: "gift" },
-        h("span", { class: "ico", "aria-hidden": "true" }, "🎁"),
-        h("div", null, h("b", null, `${when}, இங்க குடுக்கிற ஒவ்வொரு பிள்ளைக்கும் app code வரும்.`), h("span", null, "அவங்க இந்த O/L book வாங்கத் தேவையில்லை.")),
+        h("span", { class: "ico", "aria-hidden": "true" }, icon("gift")),
+        h("div", null, h("b", null, "இவங்க இந்த O/L book வாங்கத் தேவையில்லை."), h("span", null, "காசு வந்த உடனே, இங்க குடுக்கிற ஒவ்வொரு பிள்ளைக்கும் app code வரும்.")),
       ),
-      h("div", { class: "grp" }, h("div", { class: "grp-h" }, "🏠 வீட்டில் தம்பி, தங்கச்சி", sibN), sibList, addSib),
-      h(
-        "div",
-        { class: "grp" },
-        h("div", { class: "grp-h" }, "💝 Cousins, உறவினர், நண்பர்களின் பிள்ளைகள்", giftN),
-        h("p", { class: "grp-d" }, "உங்கட cousins, அயலவர், நண்பர்களின் பிள்ளைகள்: அவங்க பெயரை இங்க போடுங்க."),
-        giftList,
-        addGift,
-      ),
-      h("p", { class: "hint", style: "margin-top:14px" }, "யாரும் இல்லையா? அப்படியே \"அடுத்தது\"."),
+      h("div", { class: "grp-h" }, "பிள்ளைகள்", count),
+      list,
+      add,
+      none,
     ),
-    ok: () =>
-      first(
-        tels.map(({ f, g }) => (bookText(g.name) && g.tel.trim() && !bookPhone(g.tel) ? bad(f, "Phone number சரியில்லை (உ-ம்: 077 123 4567).") : null)),
-      ),
+    ok: check,
   };
 }
 
 function stepCheck(v: OrderView): Step {
   const d = draft;
-  const kids = d.sibs.filter((s) => bookText(s.name));
-  const gifts = d.gifts.filter((g) => bookText(g.name));
+  const kids = sibsOf(d.kin);
+  const gifts = giftsOf(d.kin);
   const err = h("p", { class: "err", role: "alert" });
-  const rev = (ico: string, label: string, text: string, to: number) =>
-    h("div", { class: "rev" }, h("span", { class: "ico", "aria-hidden": "true" }, ico), h("div", null, h("b", null, label), h("span", null, text)), btn("ed", "மாற்ற", () => go(to), { "aria-label": `${label}: மாற்ற (Change)` }));
+  const rev = (ic: IconName, label: string, text: string, to: StepId) =>
+    h(
+      "div",
+      { class: "rev" },
+      h("span", { class: "ico", "aria-hidden": "true" }, icon(ic)),
+      h("div", null, h("b", null, label), h("span", null, text)),
+      btn("ed", "மாற்ற", () => go(to), { "aria-label": `${label}: மாற்ற (Change)` }),
+    );
   const wayText =
     d.way === "app"
-      ? "📱 ARISTORA app-ல (digital)"
+      ? "ARISTORA app-ல (digital)"
       : d.way === "post"
-        ? `🏦 Bank + registered post\n${bookAddr(d.addr)}`
+        ? `Bank + registered post\n${bookAddr(d.addr)}`
         : d.way === "cod"
-          ? `🚚 Cash on delivery\n${bookAddr(d.addr)}`
-          : `🏫 Printed book: வகுப்பில் எடுக்கிறேன்\n${v.place}`;
-  const family = [...kids.map((s) => `${bookText(s.name)} · தரம் ${s.grade} · வீட்டில்`), ...gifts.map((g) => `🎁 ${bookText(g.name)} · தரம் ${g.grade} · ${relTa(g.rel)}`)].join("\n");
+          ? `Cash on delivery\n${bookAddr(d.addr)}`
+          : `Printed book: வகுப்பில் எடுக்கிறேன்\n${v.place}`;
+  const wayIcon: IconName = d.way === "post" ? "bank" : d.way === "cod" ? "truck" : d.way === "collect" ? "school" : "phone";
+  const family = [...kids.map((s) => `${s.name} · தரம் ${s.grade} · தம்பி / தங்கச்சி`), ...gifts.map((g) => `${g.name} · தரம் ${g.grade} · ${relTa(g.rel)}`)].join("\n");
   const t = totalWords(v, d.way);
   return {
     el: h(
       "section",
       null,
-      head(4, "எல்லாம் சரியா?", "ஒரு முறை பார்த்துட்டு உறுதிப்படுத்துங்க."),
-      rev("👤", "மாணவர் (Student)", `${bookText(d.kid)}\n${bookText(d.school)} · ${districtTa(d.district)}`, 1),
-      rev("📦", "Book எப்படி (How)", wayText + (d.tel.trim() && needsAddr(d.way) ? `\n📞 ${d.tel.trim()}` : ""), 2),
-      rev("🎁", "குடும்பப் பிள்ளைகள் (Family)", family || "யாரும் இல்லை", 3),
+      head("check", "எல்லாம் சரியா?", "ஒரு முறை பார்த்துட்டு உறுதிப்படுத்துங்க."),
+      rev("user", "மாணவர் (Student)", `${bookText(d.kid)}\n${bookText(d.school)} · ${districtTa(d.district)}`, "kid"),
+      // (how the book comes only when there was a choice: with the app alone it says nothing)
+      flow(v).includes("way") ? rev(wayIcon, "Book எப்படி (How)", wayText + (d.tel.trim() && needsAddr(d.way) ? `\nPhone: ${d.tel.trim()}` : ""), "way") : null,
+      rev("people", "குடும்பப் பிள்ளைகள் (Family)", family || "யாரும் இல்லை", "fam"),
       h(
         "div",
         { class: "total" },
@@ -657,6 +788,12 @@ function stepCheck(v: OrderView): Step {
       err,
     ),
     ok: async () => {
+      // A child half filled in (left by ← or a step on top): back to the family step, which says what is missing.
+      if (d.kin.some((k) => kinProblem(k))) {
+        kinErrors = true;
+        go("fam");
+        return false;
+      }
       const det = { kid: d.kid, school: d.school, district: d.district, way: d.way, addr: needsAddr(d.way) ? d.addr : "", tel: needsAddr(d.way) ? d.tel : "", sibs: kids, gifts };
       const okd = cleanDetails(det);
       if (typeof okd === "string") {
@@ -706,7 +843,7 @@ function timeline(nodes: Node2[]): HTMLElement {
       h(
         "li",
         { class: x.state, "aria-current": x.state === "now" ? "step" : undefined },
-        h("span", { class: "dot", "aria-hidden": "true" }, x.state === "done" ? "✓" : x.n ?? String(i + 1)),
+        h("span", { class: "dot", "aria-hidden": "true" }, x.state === "done" ? icon("check") : x.n ?? String(i + 1)),
         h("b", null, x.t),
         x.d ? h("span", { class: "d" }, x.d) : null,
         x.body ? h("div", { class: "body" }, x.body) : null,
@@ -717,10 +854,13 @@ function timeline(nodes: Node2[]): HTMLElement {
 
 function status(v: OrderView) {
   const parts: Node[] = [];
-  if (v.refAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, "💸"), h("h3", null, "காசு திரும்பத் தரப்பட்டது."), h("p", { class: "muted" }, "Your money was given back.")));
-  else if (v.retAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, "📦"), h("h3", null, "Book திரும்பி வந்துட்டு."), h("p", { class: "muted" }, "ARISTORA-க்கு WhatsApp பண்ணுங்க. (The parcel came back.)")));
+  if (v.refAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, icon("cash")), h("h3", null, "காசு திரும்பத் தரப்பட்டது."), h("p", { class: "muted" }, "Your money was given back.")));
+  else if (v.retAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, icon("box")), h("h3", null, "Book திரும்பி வந்துட்டு."), h("p", { class: "muted" }, "ARISTORA-க்கு WhatsApp பண்ணுங்க. (The parcel came back.)")));
   else parts.push(orderCard(v));
-  if (v.det && !v.refAt && !v.retAt && !(v.closed && !v.paidAt)) parts.push(appCard(v));
+  // The app's Index, Code and button: inside their order's third point for the app and the class (29 Nov 2026 evening,
+  // his "show that in the third step"); a card of its own for a posted or delivered book (it comes after the money).
+  const inside = v.det?.way === "app" || v.det?.way === "collect";
+  if (v.det && !inside && !v.refAt && !v.retAt && !(v.closed && !v.paidAt)) parts.push(appCard(v));
   if (v.det && (v.det.sibs.length || v.det.gifts.length) && !v.refAt && !v.retAt) parts.push(familyCard(v));
   if (v.paidAt && !v.refAt && Date.now() >= v.giftsFrom) parts.push(giftsCard(v));
   const video = safeUrl(v.video);
@@ -738,7 +878,7 @@ function status(v: OrderView) {
       ),
     );
   if (v.taste) {
-    parts.push(h("div", { class: "card" }, h("h3", null, "📘 Book-ல இருந்து 3 கேள்விகள்"), h("p", { class: "muted" }, "3 questions from the book"), h("img", { class: "taste", src: v.taste, alt: "3 questions from the book" })));
+    parts.push(h("div", { class: "card" }, h("h3", null, icon("paper"), "Book-ல இருந்து 3 கேள்விகள்"), h("p", { class: "muted" }, "3 questions from the book"), h("img", { class: "taste", src: v.taste, alt: "3 questions from the book" })));
   }
   parts.push(help(v));
   root.replaceChildren(...parts);
@@ -762,15 +902,27 @@ function orderCard(v: OrderView): HTMLElement {
     if (!a.trial) return { t: "ARISTORA app ready", d: `Index ${a.index} · கீழே பாருங்க`, state: "done" };
     return { t: "ARISTORA app திறந்தாச்சு", d: `இலவசப் பகுதி${a.until ? `, ${taDate(a.until, true)} வரை` : ""} · Index ${a.index}`, state: "done" };
   }
+  /**
+   * The app as their order's third point, with its Index, Code and button inside (29 Nov 2026 evening, his: "show that
+   * in the third step ... the fourth step is the pay, the last step they have to finish").
+   */
+  function appStep(): Node2 {
+    const a = v.app;
+    const closed = !v.paidAt && !!a && typeof a.until === "number" && a.until < now;
+    const t = !a ? "உங்கட ARISTORA app" : v.paidAt ? "உங்கட ARISTORA app: எல்லாம் திறந்திருக்கு" : closed ? "App-ன் இலவச நேரம் முடிஞ்சுது" : "உங்கட ARISTORA app திறந்தாச்சு";
+    return { t, state: a ? "done" : "next", body: appBody(v) };
+  }
   if (d.way === "app") {
     nodes.push(
-      appFirst(),
+      appStep(),
       v.paidAt
-        ? { t: "காசு வந்துட்டு", d: `${rs(v.paid ?? 0)} · ${day(v.paidAt)}. நன்றி!`, state: "done" }
-        : { t: "காசு செலுத்துங்க", d: `கடைசி நாள்: ${taDate(v.appLastAt, true)}`, state: "now", body: v.closed || now > v.appLastAt ? sorry(v.appLastAt) : payBox(v, "app") },
-      v.paidAt
-        ? { t: "எல்லாம் திறந்தாச்சு", d: "முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்: app-க்குள்ளே.", state: "done" }
-        : { t: "எல்லாம் திறக்கும்", d: "நாங்க bank-ல பார்த்த உடனே: முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்.", state: "next" },
+        ? { t: "காசு வந்துட்டு: எல்லாம் திறந்தாச்சு", d: `${rs(v.paid ?? 0)} · ${day(v.paidAt)}. நன்றி! முழு prediction paper-உம் ஸகராத் புத்தகம் முழுதும் app-க்குள்ளே.`, state: "done" }
+        : {
+            t: "காசு செலுத்துங்க: இதுதான் கடைசி step",
+            d: `காசு வந்த உடனே எல்லாம் திறக்கும்: முழு prediction paper, ஸகராத் புத்தகம் முழுதும், குடும்பப் பிள்ளைகளின் app code-கள். கடைசி நாள்: ${taDate(v.appLastAt, true)}.`,
+            state: "now",
+            body: v.closed || now > v.appLastAt ? sorry(v.appLastAt) : payBox(v, "app"),
+          },
     );
   } else if (d.way === "post") {
     const late = !v.paidAt && now > v.lastAt;
@@ -799,7 +951,7 @@ function orderCard(v: OrderView): HTMLElement {
             t: "Cash on delivery: order உறுதி",
             d: `${v.courier || "Courier"} மூலம் விரைவில் அனுப்புவோம். அனுப்பியதும் tracking number WhatsApp-க்கு வரும்.`,
             state: "now",
-            body: v.closed ? sorry() : h("div", { class: "note" }, h("span", { class: "ok" }, "✓"), h("span", null, `காசு இப்ப தேவையில்லை. Book வரும்போது delivery ஆளிடம் ${total} குடுங்க.`)),
+            body: v.closed ? sorry() : h("div", { class: "note" }, h("span", { class: "ok" }, icon("check")), h("span", null, `காசு இப்ப தேவையில்லை. Book வரும்போது delivery ஆளிடம் ${total} குடுங்க.`)),
           },
       appNode("Book அனுப்பிய உடனே"),
       v.paidAt
@@ -808,17 +960,16 @@ function orderCard(v: OrderView): HTMLElement {
     );
   } else {
     nodes.push(
-      appFirst(),
+      appStep(),
       v.collAt
-        ? { t: "Book உங்க கைக்கு வந்துட்டு", d: "All the best!", state: "done" }
+        ? { t: "Book உங்க கைக்கு வந்துட்டு: எல்லாம் திறந்தாச்சு", d: "All the best!", state: "done" }
         : {
-            t: "வகுப்பில் எடுங்க",
-            d: `${v.place || "எங்கட வகுப்பில்"}. ${v.paidAt ? `காசு வந்துட்டு (${rs(v.paid ?? 0)}).` : `அங்கேயே ${rs(v.price)} குடுங்க.`} Book ready ஆனதும் WhatsApp-ல சொல்லுவோம்.`,
+            t: "வகுப்பில் எடுங்க: இதுதான் கடைசி step",
+            d: `${v.place || "எங்கட வகுப்பில்"}. ${
+              v.paidAt ? `காசு வந்துட்டு (${rs(v.paid ?? 0)}): app-ல எல்லாம் திறந்திருக்கு.` : `அங்கேயே ${rs(v.price)} குடுங்க: அப்போ app-ல எல்லாம் திறக்கும்.`
+            } Book ready ஆனதும் WhatsApp-ல சொல்லுவோம்.`,
             state: "now",
           },
-      v.paidAt
-        ? { t: "எல்லாம் திறந்தாச்சு", d: "App-ல prediction paper-உம் ஸகராத் புத்தகமும் முழுதும்.", state: "done" }
-        : { t: "எல்லாம் திறக்கும்", d: "வகுப்பில் காசு குடுத்த உடனே.", state: "next" },
     );
   }
   const card = h(
@@ -828,16 +979,21 @@ function orderCard(v: OrderView): HTMLElement {
       "div",
       { class: "head" },
       h("h3", null, "உங்கட order"),
-      h("span", { class: "tag" }, d.way === "app" ? "📱 App-ல" : d.way === "post" ? "🏦 Bank + post" : d.way === "cod" ? "🚚 Cash on delivery" : "🏫 வகுப்பில்"),
+      h(
+        "span",
+        { class: "tag" },
+        icon(d.way === "app" ? "phone" : d.way === "post" ? "bank" : d.way === "cod" ? "truck" : "school"),
+        d.way === "app" ? " App-ல" : d.way === "post" ? " Bank + post" : d.way === "cod" ? " Cash on delivery" : " வகுப்பில்",
+      ),
     ),
     timeline(nodes),
   );
   if (!sent(v) && !(v.closed && !v.paidAt)) {
     card.appendChild(
-      btn("ghost small wide", "✎ விவரத்தை மாற்ற (Change the details)", () => {
+      btn("ghost small wide", [icon("pen"), say("விவரத்தை மாற்ற", "Change the details")], () => {
         editing = true;
         started = false;
-        startWizard(v, 1);
+        startWizard(v, "kid");
         wizard(v, "fwd");
         window.scrollTo({ top: 0, behavior: "smooth" });
       }),
@@ -859,10 +1015,10 @@ function lateBox(v: OrderView): HTMLElement {
     "div",
     null,
     h("div", { class: "warn" }, `Bank + post நேரம் முடிஞ்சுது (${day(v.lastAt)}). ஆனா இன்னும் வழி இருக்கு: cash on delivery, ${day(v.codLastAt)} வரை.`),
-    btn("pri wide", "🚚 Cash on delivery-க்கு மாற்ற (Switch)", () => {
+    btn("pri wide", [icon("truck"), "Cash on delivery-க்கு மாற்ற (Switch)"], () => {
       editing = true;
       started = false;
-      startWizard(v, 2);
+      startWizard(v, "way");
       draft.way = "cod";
       wizard(v, "fwd");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -887,14 +1043,14 @@ function payBox(v: OrderView, w: BookWay): HTMLElement {
   } else box.appendChild(h("p", { class: "note" }, "Bank விவரம் விரைவில் WhatsApp-ல வரும்."));
   box.appendChild(h("div", { class: "ref" }, h("span", null, "Reference-ஆக இதை எழுதுங்க:"), h("b", null, v.code), copyBtn(v.code)));
   box.appendChild(slipBox(v));
-  if (v.wa) box.appendChild(link("ghost wide", "அல்லது slip-ஐ WhatsApp-ல அனுப்ப (or on WhatsApp)", waTo(v.wa, `Slip: ${v.code} · ${v.det?.kid ?? v.name}`)));
-  if (v.backAt && w === "post") box.appendChild(h("p", { class: "note" }, h("span", null, "🛡️"), h("span", null, `${day(v.backAt)}-க்குள்ள book வராட்டி, முழுக் காசும் திரும்பத் தருவோம்.`)));
+  if (v.wa) box.appendChild(link("ghost wide", say("அல்லது slip-ஐ WhatsApp-ல அனுப்ப", "or on WhatsApp"), waTo(v.wa, `Slip: ${v.code} · ${v.det?.kid ?? v.name}`)));
+  if (v.backAt && w === "post") box.appendChild(h("p", { class: "note" }, icon("shield"), h("span", null, `${day(v.backAt)}-க்குள்ள book வராட்டி, முழுக் காசும் திரும்பத் தருவோம்.`)));
   if (codOpen(v)) {
     box.appendChild(
       h(
         "p",
         { class: "note" },
-        h("span", null, "🚚"),
+        icon("truck"),
         h(
           "span",
           null,
@@ -907,7 +1063,7 @@ function payBox(v: OrderView, w: BookWay): HTMLElement {
                 e.preventDefault();
                 editing = true;
                 started = false;
-                startWizard(v, 2);
+                startWizard(v, "way");
                 draft.way = "cod";
                 wizard(v, "fwd");
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -927,9 +1083,9 @@ function slipBox(v: OrderView): HTMLElement {
   const wrap = h("div", { class: "slip" });
   const err = h("p", { class: "err", role: "alert" });
   const file = h("input", { type: "file", accept: "image/*", class: "hidefile", "aria-label": "Slip photo" });
-  const pick = h("label", { class: "btn pri wide" }, v.slipAt ? "📷 வேறு slip அனுப்ப (Send another)" : "📷 Slip-ன் photo-வை அனுப்ப (Send the slip's photo)", file);
+  const pick = h("label", { class: "btn pri wide" }, icon("camera"), v.slipAt ? say("வேறு slip அனுப்ப", "Send another") : say("Slip-ன் photo-வை அனுப்ப", "Send the slip's photo"), file);
   const said = () =>
-    v.slipAt ? h("p", { class: "note" }, h("span", { class: "ok" }, "✓"), h("span", null, `Slip கிடைச்சுது (${taDate(v.slipAt, true)}). நாங்க bank-ல பார்த்த உடனே எல்லாம் திறக்கும்.`)) : null;
+    v.slipAt ? h("p", { class: "note" }, h("span", { class: "ok" }, icon("check")), h("span", null, `Slip கிடைச்சுது (${taDate(v.slipAt, true)}). நாங்க bank-ல பார்த்த உடனே எல்லாம் திறக்கும்.`)) : null;
   const parts = (): Node[] => {
     const s = said();
     return s ? [s, pick, err] : [pick, err];
@@ -998,14 +1154,19 @@ async function openApp(): Promise<string> {
   return j.url;
 }
 
-/** Their app: open it (signed in by the join link made here), the index and code to keep, what is open, the install. */
+/** Their app as a card of its own (a posted or delivered book: the app comes with the money). */
 function appCard(v: OrderView): HTMLElement {
+  return h("div", { class: "card appc app" }, h("h3", null, icon("phone"), "உங்கட ARISTORA app"), appBody(v));
+}
+
+/** Their app: open it (signed in by the join link made here), the index and code to keep, what is open, the install. */
+function appBody(v: OrderView): HTMLElement {
   const a = v.app;
-  const c = h("div", { class: "card appc app" }, h("h3", null, "📱 உங்கட ARISTORA app"));
+  const c = h("div", { class: "appbox" });
   const err = h("p", { class: "err", role: "alert" });
   if (!a) {
     c.append(h("p", { class: "muted" }, "Prediction paper-உம் O/L ஸகராத் புத்தகமும் இதுக்குள்ளே. முதல் பகுதி இப்பவே இலவசம்."));
-    const go = btn("go wide", "App-ஐ இப்பவே திறக்க (Open my app) →");
+    const go = btn("go wide", [say("App-ஐ இப்பவே திறக்க", "Open my app"), icon("right")]);
     go.onclick = async () => {
       go.disabled = true;
       go.classList.add("busy");
@@ -1029,20 +1190,20 @@ function appCard(v: OrderView): HTMLElement {
       "p",
       { class: "muted" },
       v.paidAt
-        ? "எல்லாம் திறந்திருக்கு: முழு prediction paper (அதன் PDF-உம்), O/L ஸகராத் புத்தகம் முழுதும். உடனே marks."
+        ? "எல்லாம் திறந்திருக்கு: முழு prediction paper, O/L ஸகராத் புத்தகம் முழுதும். பதில் போட்டதும் சரியா பிழையா என்று உடனே சொல்லும்."
         : closed
           ? `இலவச நேரம் முடிஞ்சுது. Rs ${v.price} செலுத்தினா மீண்டும் திறக்கும், எல்லாமும்.`
-          : `இலவசப் பகுதி திறந்திருக்கு: ஸகராத் புத்தகத்தின் முதல் அலகு, prediction paper-ன் முதல் 3 கேள்விகள்.${a.until ? ` ${taDate(a.until, true)} வரை.` : ""} Rs ${v.price} செலுத்தினா எல்லாம் திறக்கும்.`,
+          : `இலவசப் பகுதி திறந்திருக்கு: ஸகராத் புத்தகத்தின் முதல் அலகு, prediction paper-ன் முதல் 3 கேள்விகள்.${a.until ? ` ${taDate(a.until, true)} வரை.` : ""}`,
     ),
     h("div", { class: "keys" }, h("div", { class: "key" }, h("small", null, "Index"), h("b", null, String(a.index))), h("div", { class: "key" }, h("small", null, "Code"), h("b", null, a.pin))),
-    h("p", { class: "note" }, h("span", null, "✍️"), h("span", null, "இந்த Index, Code-ஐ எழுதி வைங்க: எந்த phone-லயும் இதுதான்.")),
+    h("p", { class: "note" }, icon("pen"), h("span", null, "இந்த Index, Code-ஐ எழுதி வைங்க: எந்த phone-லயும் இதுதான்.")),
   );
   if (!closed) {
     const url = links.self;
-    if (url) c.append(h("a", { class: "btn go wide", href: url }, "App-ஐத் திறக்க (Open the app) →"));
+    if (url) c.append(h("a", { class: "btn go wide", href: url }, say("App-ஐத் திறக்க", "Open the app"), icon("right")));
     else {
       // A new join link (the one made before was used or is on another phone); the index and code always work.
-      const go = btn("go wide", "App-ஐத் திறக்க (Open the app) →");
+      const go = btn("go wide", [say("App-ஐத் திறக்க", "Open the app"), icon("right")]);
       go.onclick = async () => {
         go.disabled = true;
         go.classList.add("busy");
@@ -1064,7 +1225,7 @@ function installGuide(): HTMLElement {
   return h(
     "details",
     { class: "install" },
-    h("summary", null, "📲 App-ஐ phone-ல வைப்பது எப்படி? (Install)"),
+    h("summary", null, icon("install"), "App-ஐ phone-ல வைப்பது எப்படி? (Install)"),
     h(
       "ol",
       null,
@@ -1076,7 +1237,7 @@ function installGuide(): HTMLElement {
     h(
       "p",
       { class: "note" },
-      h("span", null, "⚠️"),
+      icon("alert"),
       h("span", null, "Google-ல தேட வேண்டாம். Chrome-ன் மேல் address பெட்டியில் இதை type பண்ணுங்க: ", h("b", null, "app.aristora.org"), " ", copyBtn("app.aristora.org")),
     ),
   );
@@ -1122,7 +1283,7 @@ function familyCard(v: OrderView): HTMLElement {
         h(
           "div",
           { class: "pkid" },
-          h("div", null, h("b", null, `🏠 ${s.name}`), h("small", null, `தரம் ${s.grade} · வீட்டில்`)),
+          h("div", null, h("b", null, icon("home"), s.name), h("small", null, `தரம் ${s.grade} · வீட்டில்`)),
           k || v.ready ? null : h("span", { class: "wait" }, d.way === "cod" ? "அனுப்பிய பிறகு" : "காசுக்குப் பிறகு"),
           k ? h("div", { class: "k" }, `Index ${k.index} · Code ${k.pin}`) : null,
           k && url ? h("div", { class: "acts" }, h("a", { class: "btn pri small", href: url }, "இந்த phone-ல திறக்க (Open here)")) : null,
@@ -1145,7 +1306,7 @@ function familyCard(v: OrderView): HTMLElement {
         h(
           "div",
           { class: "pkid" },
-          h("div", null, h("b", null, `🎁 ${g.name}`), h("small", null, `தரம் ${g.grade} · ${relTa(g.rel)}`)),
+          h("div", null, h("b", null, icon("gift"), g.name), h("small", null, `தரம் ${g.grade} · ${relTa(g.rel)}`)),
           k || v.ready ? null : h("span", { class: "wait" }, d.way === "cod" ? "அனுப்பிய பிறகு" : "காசுக்குப் பிறகு"),
           k ? h("div", { class: "k" }, `Index ${k.index} · Code ${k.pin}`) : null,
           k
@@ -1158,14 +1319,14 @@ function familyCard(v: OrderView): HTMLElement {
   };
   drawList();
   c.append(
-    h("h3", null, "🎁 குடும்பப் பிள்ளைகளின் app"),
+    h("h3", null, icon("gift"), "குடும்பப் பிள்ளைகளின் app"),
     h("p", { class: "muted" }, v.ready ? `ஒவ்வொருவருக்கும் ARISTORA app, ${until} வரை இலவசம். Code-ஐ அவங்களுக்கு அனுப்புங்க.` : `${d.way === "cod" ? "Book அனுப்பிய உடனே" : "காசு வந்த உடனே"}, இவங்க ஒவ்வொருவருக்கும் app code இங்க வரும்.`),
     list,
   );
   if (v.ready) {
     const all = [...d.sibs.map((_, i) => ({ list: "sibs" as const, i })), ...d.gifts.map((_, i) => ({ list: "gifts" as const, i }))];
     const made = all.every((x) => (x.list === "sibs" ? v.kids[x.i] : v.gifted[x.i]));
-    const make = btn(made ? "ghost wide" : "go wide", made ? "புதிய link (New join links)" : "இவங்க app-ஐ உருவாக்க (Make their apps)");
+    const make = btn(made ? "ghost wide" : "go wide", made ? say("புதிய link", "New join links") : say("இவங்க app-ஐ உருவாக்க", "Make their apps"));
     make.onclick = async () => {
       if (making) return;
       making = true;
@@ -1201,7 +1362,7 @@ function giftsCard(v: OrderView): HTMLElement {
   const c = h("div", { class: "card app" });
   const used = v.passes.filter((p) => p.used).length;
   c.append(
-    h("h3", null, "🏅 நீங்க ARISTORA-வின் Founding Family"),
+    h("h3", null, icon("award"), "நீங்க ARISTORA-வின் Founding Family"),
     h("p", { class: "muted" }, `ஒவ்வொரு gift pass-உம் = தரம் 6 முதல் 11 வரை ஒரு பிள்ளைக்கு ARISTORA app, ${taDate(v.until)} வரை இலவசம். உங்கட cousins, நண்பர்களின் பிள்ளைகளுக்கு அனுப்புங்க.`),
     h("p", { class: "muted" }, "அவங்க ஒரு Level முடிச்சா: உங்களுக்கு இன்னொரு pass, ஏப்ரலுக்குப் பிறகு இன்னொரு மாதம் இலவசம்.", v.bonus ? h("b", null, ` இதுவரை +${v.bonus} மாதம்.`) : null),
   );
@@ -1216,7 +1377,7 @@ function giftsCard(v: OrderView): HTMLElement {
   const from = v.det?.kid ?? v.name;
   v.passes.forEach((p, i) => {
     if (p.used) {
-      c.appendChild(h("div", { class: "pkid" }, h("div", null, h("b", null, `✓ ${p.child ?? ""}${p.grade ? ` (தரம் ${p.grade})` : ""}`), h("small", null, p.done ? "முதல் Level முடிச்சார்!" : "App-க்கு வந்தார்"))));
+      c.appendChild(h("div", { class: "pkid" }, h("div", null, h("b", null, icon("check"), `${p.child ?? ""}${p.grade ? ` (தரம் ${p.grade})` : ""}`), h("small", null, p.done ? "முதல் Level முடிச்சார்!" : "App-க்கு வந்தார்"))));
     } else if (p.key) {
       const words = `${from} குடும்பம் உங்கட பிள்ளைக்கு ARISTORA app-ஐப் பரிசாகத் தருகிறது: ${taDate(v.until)} வரை இலவசம் (தரம் 6 முதல் 11). இந்த link-ஐ tap பண்ணுங்க: ${passLink(p.key)}`;
       c.appendChild(
@@ -1229,7 +1390,7 @@ function giftsCard(v: OrderView): HTMLElement {
       );
     } else c.appendChild(h("div", { class: "pkid" }, h("div", null, h("b", null, `Gift pass ${i + 1}`), h("small", null, "…"))));
   });
-  c.appendChild(btn("ghost wide", "🖼️ நன்றி அட்டை (Thank-you card)", () => void thanks(c, from, used)));
+  c.appendChild(btn("ghost wide", [icon("image"), "நன்றி அட்டை (Thank-you card)"], () => void thanks(c, from, used)));
   return c;
 }
 
@@ -1281,7 +1442,7 @@ async function thanks(box: HTMLElement, from: string, n: number) {
 }
 
 function help(v: OrderView): HTMLElement {
-  return h("p", { class: "foot" }, v.wa ? h("a", { href: waTo(v.wa, `${v.code}: `), target: "_blank", rel: "noopener" }, "💬 சந்தேகமா? WhatsApp பண்ணுங்க (Questions? WhatsApp us)") : null);
+  return h("p", { class: "foot" }, v.wa ? h("a", { href: waTo(v.wa, `${v.code}: `), target: "_blank", rel: "noopener" }, icon("chat"), "சந்தேகமா? WhatsApp பண்ணுங்க (Questions? WhatsApp us)") : null);
 }
 
 // ---- A gift pass's page (#p=<its secret>): the child's name, grade and WhatsApp number, then his app ----
@@ -1291,21 +1452,22 @@ async function passPage() {
   try {
     p = (await call("query", "bookings:pass", { key: passKey! })) as typeof p;
   } catch (e) {
-    return show(e instanceof Error ? e.message : String(e), "📶");
+    return show(e instanceof Error ? e.message : String(e), "alert");
   }
   if (!p) return show("இந்த pass வேலை செய்யவில்லை. (This pass doesn't work.)");
-  if (p.used) return show("இந்த pass ஏற்கனவே பயன்படுத்தப்பட்டது. (This pass was already used.)", "✓");
+  if (p.used) return show("இந்த pass ஏற்கனவே பயன்படுத்தப்பட்டது. (This pass was already used.)", "check");
   hi.textContent = `${p.from} குடும்பத்தின் பரிசு`;
   sub.textContent = `A gift: ARISTORA app, free till ${taDate(p.until)}`;
   const name = inp("name", "", { maxLength: 60, autocomplete: "off", placeholder: "உ-ம்: K. Nila" });
-  let g = 8;
+  let g = 0;
   const tel = inp("tel", "", { type: "tel", inputMode: "tel", maxLength: 16, placeholder: "077 123 4567" });
   const fn = field("பிள்ளையின் பெயர்", "Child's name", name);
-  const fg = h("div", { class: "fld" }, h("span", { class: "lab" }, "தரம்", h("small", null, "Grade")), chips(GRADES, "8", (x) => (g = Number(x))));
+  const fg = h("div", { class: "fld" }, h("span", { class: "lab" }, "தரம்", h("small", null, "Grade")), chips(GRADES, "", (x) => ((g = Number(x)), fine(fg)), "grades"), h("span", { class: "msg", role: "alert" }));
   const ft = field("WhatsApp number", "Your WhatsApp", tel);
   const err = h("p", { class: "err", role: "alert" });
-  const send = btn("go wide", "App-ஐப் பெற (Get the app) →");
+  const send = btn("go wide", [say("App-ஐப் பெற", "Get the app"), icon("right")]);
   send.onclick = async () => {
+    if (!g) return void first([bad(fg, "தரத்தைத் தெரிவு செய்யுங்க (Grade).")]);
     send.disabled = true;
     send.classList.add("busy");
     err.textContent = "";
@@ -1316,10 +1478,10 @@ async function passPage() {
         h(
           "div",
           { class: "card appc" },
-          h("h3", null, `✓ ${name.value.trim()}-க்கு ARISTORA app ready!`),
+          h("h3", null, icon("check"), `${name.value.trim()}-க்கு ARISTORA app ready!`),
           h("div", { class: "keys" }, h("div", { class: "key" }, h("small", null, "Index"), h("b", null, String(r.index))), h("div", { class: "key" }, h("small", null, "Code"), h("b", null, r.code))),
           h("p", { class: "muted" }, "இந்த Index, Code-ஐ எழுதி வைங்க: app.aristora.org (Write these down.)"),
-          h("a", { class: "btn go wide", href: j.url }, "App-ஐத் திறக்க (Open the app) →"),
+          h("a", { class: "btn go wide", href: j.url }, say("App-ஐத் திறக்க", "Open the app"), icon("right")),
         ),
       );
     } catch (x) {

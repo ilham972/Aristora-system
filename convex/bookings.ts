@@ -244,7 +244,7 @@ const HOUR_MS = 3_600_000;
 /** When a new trial app closes if they don't pay (0 hours = at the digital book's last moment). */
 const trialEnd = (c: BookCfg, now: number) => (c.trialHours > 0 ? now + c.trialHours * HOUR_MS : c.appLastAt);
 
-/** Everything open for the family's own student (Paid, Collected, Delivered): free till April (+ the months earned). */
+/** Everything open for the family's own student (Paid, Collected, Delivered): free till FREE_UNTIL (+ the months earned). */
 async function unlock(ctx: MutationCtx, r: Doc<"bookings">): Promise<void> {
   const s = r.sid ? await ctx.db.get(r.sid) : null;
   if (!s?.online) return;

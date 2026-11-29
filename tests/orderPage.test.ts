@@ -39,3 +39,19 @@ test("a step's panel takes only the class panel; the slide's direction is an att
   // (the states the script adds today; a new one: grep -n "\.<name>\b" public/order/index.html first, then add it here)
   expect([...states()].sort()).toEqual(["bad", "busy", "bye", "on", "panel", "reveal"]);
 });
+
+test("no emoji on the families' page: every icon is drawn (his rule, 29 Nov 2026 evening: \"they look like a scam\")", () => {
+  const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+  const icons = readFileSync(resolve("src/order/icons.ts"), "utf8");
+  for (const [name, text] of [
+    ["src/order/main.ts", main],
+    ["public/order/index.html", css],
+    ["src/order/icons.ts", icons],
+  ] as const) {
+    const lines = text.split("\n").flatMap((l, i) => (EMOJI.test(l) ? [`${i + 1}: ${l.trim().slice(0, 80)}`] : []));
+    expect(lines, name).toEqual([]);
+  }
+  // the drawn ones: each icon the script asks for exists
+  const asked = new Set([...main.matchAll(/\bicon\("([a-z]+)"/g)].map((m) => m[1]));
+  for (const n of asked) expect(icons, n).toMatch(new RegExp(`\\n  ${n}: \\[`));
+});

@@ -34,7 +34,7 @@ describe("online students: the O/L book's paid families in the family app", () =
     expect(shortName("Hana")).toBe("Hana");
   });
 
-  test("Paid → the app: an online student (grade 11, the O/L map, free till April), his index and code on the list and the family's link; again = a new link, the same code", async () => {
+  test("Paid → the app: an online student (grade 11, the O/L map, free till FREE_UNTIL), his index and code on the list and the family's link; again = a new link, the same code", async () => {
     const raw = fresh();
     const { owner, id } = await paidBooking(raw);
     await expect(owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) })).rejects.toThrow(/paid first/);
