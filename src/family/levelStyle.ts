@@ -1,7 +1,7 @@
 // The Level's new look (14 Nov 2026, his "let's build completely"): the steps bar, the owl beside him, a long question
 // one part at a time, the answer after every question, the owl's body. It comes with the level screen's own file
 // (play.tsx), so the first load carries none of it (the Level's older rules are still in family.css). A string, attached
-// once. Class names are its own (.f-pips, .f-bank, .f-qcount, .f-lvcoach, .f-lvsay, .f-kind, .f-stepper, .f-stp, .f-story, .f-verdict*,
+// once. Class names are its own (.f-pips, .f-bank, .f-clock, .f-qcount, .f-lvcoach, .f-lvsay, .f-kind, .f-stepper, .f-stp, .f-story, .f-verdict*,
 // .fx-ok / .fx-no, the ✓ / ✗ deck .f-tfd*, the order line .f-oline*): grep the CSS files and the other style strings before a new one. The owl's body has its own
 // (buddyStyle.ts: Home and the road draw it too).
 // The palette is family.css's (:root; Dark gives the names their dark values, so paint with the names): right = blue,
@@ -21,6 +21,8 @@ const CSS = `
 .f-pips i.on{height:14px;background:var(--card);box-shadow:inset 0 0 0 3px var(--gold),0 0 0 3px var(--gold-soft)}
 .f-pips i.pop{animation:f-pip .45s var(--spring)}
 @keyframes f-pip{0%{transform:scaleY(1)}40%{transform:scaleY(2.2)}100%{transform:scaleY(1)}}
+.f-clock{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:2px 10px 0;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font:800 14px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.f-clock.over{background:var(--part-soft);color:var(--gold-ink)}
 .f-bank{flex:none;display:inline-flex;align-items:center;gap:5px;height:32px;padding:2px 11px 0 9px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font:800 15px/1 var(--display);color:var(--gem-ink)}
 .f-bank.up{animation:f-bank .5s var(--spring)}
 @keyframes f-bank{0%{transform:scale(1)}35%{transform:scale(1.22);box-shadow:0 0 0 4px var(--gem-soft),var(--shadow)}100%{transform:scale(1)}}

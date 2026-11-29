@@ -702,6 +702,27 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   keeps rows by a workbook's question or level number (`q`, `n`) must be renumbered or cleared in
   `skillBook.useAsWorkbook`, and a new XP source read from `m.lv` must also read `m.x0` (the XP kept from the old book).
 
+- **A door closed on the answers must be closed on the printed questions too** (29 Nov 2026, the prediction paper's
+  three free questions): `family.level` reads its questions from `playable`'s `keys`, but `family.questions` walks
+  `level.from → level.to` itself, so trimming only the keys left a trial family able to READ every question of the
+  paper it had not paid for. Any new rule about which questions a student may have goes in BOTH (`playable`'s `free`
+  and `questions`' `last`), and `tests/trial.test.ts` checks the pair.
+- **The prediction paper is a Sakarath unit, so a Sakarath-book holder meets it on Correction** (29 Nov 2026):
+  `state.ts` takes every unit of grade 100 + the grade for a student holding that grade's printed Sakarath book, and
+  the paper's unit (`OLS-U99-SK`, grade 112) is one of them. A row only appears once he has progress there, so it is
+  a useful row and not noise — but it shows for Sakarath-book holders and not for others. Left as it is on purpose
+  (the paper's own correction path is the ⌂ Homework lane, which works for everyone); if he asks for it to be even,
+  skip `predInfo().key` there, reading the meta row once outside the per-student loop.
+- **An exam clock never blocks and never deletes** (29 Nov 2026, his answer "build it my way"): the prediction paper's
+  clock (`src/family/clock.ts`) counts down, then counts up in amber. Nothing locks, nothing he typed is dropped, and
+  it is his phone that counts — like `away`, a hint for the teacher (`MLevel.tk`), never a mark. A clock that ate a
+  student's work would be the worst thing in the app; do not make it authoritative.
+- **`pdf-lib` is aliased in the from-source runner** (29 Nov 2026): `convex/paper.ts` imports it, and
+  `import.meta.glob("../convex/**/*.ts")` pulls that file into EVERY test, so without the alias in
+  `scripts/here/runner.mjs` every unit test failed here with "Could not resolve \"pdf-lib\"". It points at
+  `/opt/npm-tools/node_modules/pdf-lib/es/index.js`. Four test files still cannot run here and GitHub judges them:
+  `photos.test.ts` (reads a repo path that resolves under `$HERE`), `videos.test.ts` (`vi.stubEnv` is not in the
+  vitest stand-in), `scale.test.ts` and `skillBook.test.ts` (no `.woff2` loader).
 - **A new book engine's print furniture must leave the phone** (18 Nov 2026, the Sakarath books): the family paper
   hides each engine's own numbering and decoration (`.qn`, `.pm`, `.mk` for workbooks; `.sn`, `.qsep` and half-width
   `.pt` for Sakarath books) and `stepsOf` drops the same from the story, with a figure's labels (`svg`, `.dg`, `.fg`).

@@ -4188,6 +4188,11 @@ body.locked.fc-marking .toasts {
 .fc-lvaway {
   white-space: nowrap;
 }
+/* The exam clock on a prediction-paper level (29 Nov 2026): how long it took him at home. */
+.fc-lvtook {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .fc-lvaway .fc-awic {
   width: 14px;
   height: 14px;

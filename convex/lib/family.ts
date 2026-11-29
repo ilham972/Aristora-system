@@ -22,7 +22,7 @@ import { computeMaster, EMPTY_MASTER, type MState } from "./master";
 import { keyRow } from "./backend";
 import { OL, olNumber } from "./syllabus";
 import { ladderOf, secDone } from "./ladder";
-import { examOn, plainNames, skGrade, SK_TITLE, skUnitsOf } from "./sakarath";
+import { examOn, plainNames, realGrade, skbFits, skGrade, SK_TITLE, skUnitsOf } from "./sakarath";
 import { PRED_TITLE, predInfo } from "./predPaper";
 
 export type LevelState =
@@ -388,14 +388,22 @@ export async function worldsOf(ctx: QueryCtx, student: Doc<"students">, opts: { 
   // own student: never a younger brother or a gifted cousin), when its book is in the app. Its unit is never a Stage
   // anywhere else (its key is the settings', lib/predPaper.ts).
   const pred = await predInfo(ctx);
-  const buyer = student.online && student.bk ? (await ctx.db.get(student.bk))?.sid === student._id : false;
-  if (buyer) {
-    const unit = await ctx.db
-      .query("units")
-      .withIndex("by_key", (q) => q.eq("key", pred.key))
-      .first();
-    const book = unit ? await workbook(unit) : null;
-    if (unit && book) out.push({ ...(await stage(unit, book, true)), no: 1, ta: unit.ta || PRED_TITLE.ta, en: unit.en || PRED_TITLE.en, term: 0, now: false, pp: true });
+  const predUnit = await ctx.db
+    .query("units")
+    .withIndex("by_key", (q) => q.eq("key", pred.key))
+    .first();
+  const predBook = predUnit ? await workbook(predUnit) : null;
+  if (predUnit && predBook) {
+    // Whose it is: the online family who bought it (his booking's own student, never a younger brother or a gifted
+    // cousin), and — free — every student of the hall in the grade the paper is written for (29 Nov 2026, his answer
+    // "hall students too, free": they already pay the class fee, and the paper is why they came). The paper's own unit
+    // grade says which grade that is (OLS-… = the O/L paper: Grades 10 and 11), so next year's Grade 8 paper needs no
+    // change here.
+    const mine = student.online ? (student.bk ? (await ctx.db.get(student.bk))?.sid === student._id : false) : skbFits(realGrade(predUnit.grade), student.grade);
+    // Its names without the Sakarath book's mark: the link saves the paper as a Sakarath unit of its own, and the
+    // phone's World already says what it is.
+    const name = plainNames(predUnit);
+    if (mine) out.push({ ...(await stage(predUnit, predBook, true)), no: 1, ta: name.ta || PRED_TITLE.ta, en: name.en || PRED_TITLE.en, term: 0, now: false, pp: true });
   }
   // The chain: a Stage opens when the one before it is done. The O/L map opens its first topic in the app by itself
   // (his answer, 4 Nov 2026: "one by one"): the class may not have put him on any O/L book yet.

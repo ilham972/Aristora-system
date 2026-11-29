@@ -120,10 +120,16 @@ function PaySheet(props: { onClose: () => void; children: ComponentChildren }) {
   );
 }
 
-/** The prediction paper's PDF (29 Nov 2026, a paid family): his own copy, his name on every page (convex/paper.ts). */
-function PaperButton() {
+/**
+ * The prediction paper's PDF (29 Nov 2026, a paid family): his own copy, his name on every page (convex/paper.ts).
+ * A trial family sees the same button and is asked for the Rs 500 when it presses it (his ask the same evening: "we
+ * have to build download button for pdf download, this feature also unlock after students pay 500, before if they
+ * press download button ... we have to tell them ... in tamil").
+ */
+function PaperButton(props: { trial?: boolean; payLink?: string }) {
   const [busy, setBusy] = useState(false);
   const get = () => {
+    if (props.trial) return payNow(props.payLink);
     if (busy) return;
     buzz();
     setBusy(true);
@@ -139,7 +145,7 @@ function PaperButton() {
   };
   return (
     <button type="button" class="f-btn white big f-pdf" disabled={busy} onClick={get}>
-      {busy ? "…" : "📄 PDF பதிவிறக்க (Download)"}
+      {props.trial ? "🔒 PDF — Rs 500 செலுத்தினா திறக்கும்" : busy ? "…" : "📄 PDF பதிவிறக்க (Download)"}
     </button>
   );
 }
@@ -582,8 +588,8 @@ export function StageScreen(props: {
               <span>Rs 500 செலுத்தினா இந்த Stage திறக்கும்.</span>
               <b class="f-stopgo">Pay →</b>
             </button>
-          ) : w.pp && !me.trial && me.online ? (
-            <PaperButton />
+          ) : w.pp && me.online ? (
+            <PaperButton trial={me.trial} payLink={me.payLink} />
           ) : null}
           {!w.open &&
             !w.pay &&

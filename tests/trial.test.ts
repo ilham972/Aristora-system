@@ -1,7 +1,9 @@
 // The O/L book's families before and after they pay (29 Nov 2026, the founder's digital plan): a trial online student
 // (`trial: true`) has the first Sakarath unit and the prediction paper's Level 1, everything else locked (the server
 // refuses it); `until` passed = the app closed (every call and sign-in says why); the prediction paper first on the
-// buyer's map only; a paid buyer's own PDF with his name and code on every page. Made-up names, numbers and questions.
+// buyer's map and on every hall student's of its grade (29 Nov 2026, his answer "hall students too, free"), with its
+// exam clock and, before they pay, its first three questions only; a paid buyer's own PDF with his name and code on
+// every page. Made-up names, numbers and questions.
 
 import { convexTest } from "convex-test";
 import { PDFDocument } from "pdf-lib";
@@ -108,22 +110,95 @@ describe("a trial family (not paid yet): the product with its locks", () => {
     expect((await raw.query(api.family.level, { token: FAM, unitId: u2, n: 1 })).qs.map((q) => q.q)).toEqual([1, 2]);
   });
 
-  test("the prediction paper is the buyer's only: not his younger brother's, not a class student's; its unit is never a Sakarath Stage", async () => {
-    const { raw, id, u1, u2 } = await setup();
-    // A younger brother (same booking, not its student) and a class Grade 11 student on the O/L map with exam mode OL.
+  test("online, it is the buyer's own (never his younger brother's); in the hall it is free for the grade it is written for, and never a Sakarath Stage twice", async () => {
+    const { raw, id, u1, u2, pp } = await setup();
+    // A younger brother (same booking, not its student), a hall Grade 11 student on the O/L map with exam mode OL, and
+    // a hall Grade 8 student, for whom an O/L paper is nothing.
     const ids = await raw.run(async (ctx) => {
       const bro = await ctx.db.insert("students", { name: "Test B", archived: true, online: true, present: false, grade: 11, olMap: true, idleMs: 0, bk: id });
       const cls = await ctx.db.insert("students", { name: "Class C", archived: false, present: false, grade: 11, olMap: true, idleMs: 0 });
+      const young = await ctx.db.insert("students", { name: "Class Y", archived: false, present: false, grade: 8, idleMs: 0 });
       await ctx.db.insert("meta", { key: "exam.grades", value: [12] });
-      return { bro, cls };
+      return { bro, cls, young };
     });
     const { worldsOf } = await import("../convex/lib/family");
     const maps = await raw.run(async (ctx) => ({
       bro: (await worldsOf(ctx, (await ctx.db.get(ids.bro))!)).map((w) => w.unitId),
-      cls: (await worldsOf(ctx, (await ctx.db.get(ids.cls))!)).map((w) => w.unitId),
+      cls: await worldsOf(ctx, (await ctx.db.get(ids.cls))!),
+      young: (await worldsOf(ctx, (await ctx.db.get(ids.young))!)).map((w) => w.unitId),
     }));
+    // A brother who did not buy it sees the O/L book he has, and no paper.
     expect(maps.bro).toEqual([u1, u2]);
-    expect(maps.cls).toEqual([u1, u2]);
+    // The hall's O/L student: the paper first, free, open, every Level his, and its unit never a Sakarath Stage as well.
+    expect(maps.cls.map((w) => [w.unitId, !!w.pp, w.open, !!w.pay])).toEqual([
+      [pp, true, true, false],
+      [u1, false, true, false],
+      [u2, false, true, false],
+    ]);
+    expect(maps.cls[0].levels.map((l) => [l.n, l.s, !!l.pay])).toEqual([
+      [1, "play", false],
+      [2, "later", false],
+    ]);
+    // Its name carries no Sakarath mark: the World says what it is.
+    expect(maps.cls[0].ta).not.toContain("\u0b9a\u0b95\u0bb0\u0bbe\u0ba4\u0bcd");
+    // Grade 8 in the hall: the O/L paper is not his.
+    expect(maps.young).not.toContain(pp);
+  });
+});
+
+/** The paper's book made bigger: 5 one-mark questions in one Level, so the three free ones can be counted. */
+async function fivePaper(raw: Raw, pp: Id<"units">) {
+  const data: MasterData = { kind: "master", parts: [{ id: "II", from: 1, to: 5, kind: "cards" }], levels: [{ n: 1, from: 1, to: 5, max: 5 }], marks: { "1": 1, "2": 1, "3": 1, "4": 1, "5": 1 } };
+  const key: KeyAnswer[] = [1, 2, 3, 4, 5].map((q) => ({ q, parts: [{ p: "i", a: `**${q * 10}**`, m: 1, t: { k: "box" as const, b: [{ v: [String(q * 10)] }] } }] }));
+  await raw.run(async (ctx) => {
+    const b = (await ctx.db.query("books").withIndex("by_unit_stage", (x) => x.eq("unitId", pp).eq("stage", "master")).first())!;
+    await ctx.db.patch(b._id, { data, keyCount: 5, qCount: 5 });
+    const k = (await ctx.db.query("keys").withIndex("by_unit", (x) => x.eq("unitId", pp)).first())!;
+    await ctx.db.patch(k._id, { answers: key });
+    for (const q of [4, 5]) await ctx.db.insert("questions", { unitId: pp, stage: "master", q, html: html(q) });
+  });
+}
+
+describe("the prediction paper: its taste and its exam clock (29 Nov 2026)", () => {
+  test("a trial family gets its first three questions and no more, and its Level is never finished (so nothing is lost when they pay)", async () => {
+    const { raw, set, pp } = await setup();
+    await fivePaper(raw, pp);
+    await set({ trial: true, until: Date.now() + 24 * 3_600_000 });
+    // Three questions, out of their three marks, and the phone is told to ask for the Rs 500 in the Check's place.
+    const lv = await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 });
+    expect(lv.qs.map((q) => q.q)).toEqual([1, 2, 3]);
+    expect([lv.max, lv.pay]).toEqual([3, true]);
+    expect((await raw.query(api.family.questions, { token: FAM, unitId: pp, n: 1 })).qs.map((q) => q.q)).toEqual([1, 2, 3]);
+    // Each of the three may be checked on its own: they watch the app mark their own answers.
+    await raw.run(async (ctx) => void (await ctx.db.insert("meta", { key: "phone.each", value: true })));
+    expect(await raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 1, a: ["10"] })).toMatchObject({ q: 1, got: 1 });
+    // The fourth is not in the level at all, and the Level's own Check is refused: no marks, no finished Level.
+    await expect(raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 4, a: ["40"] })).rejects.toThrow("not in this level");
+    await expect(raw.mutation(api.family.check, { token: FAM, unitId: pp, n: 1, typed: [{ q: 1, a: ["10"] }] } as never)).rejects.toThrow(PAY_LOCKED);
+    expect(await raw.run(async (ctx) => (await ctx.db.query("progress").collect()).some((r) => r.unitId === pp && r.m && Object.keys(r.m.lv).length))).toBe(false);
+    // Paid: the whole Level, out of all its marks, no payment asked.
+    await set({ trial: false, until: Date.now() + 90 * 86_400_000 });
+    const paid = await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 });
+    expect(paid.qs.map((q) => q.q)).toEqual([1, 2, 3, 4, 5]);
+    expect([paid.max, paid.pay]).toEqual([5, undefined]);
+  });
+
+  test("the clock: each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class", async () => {
+    const { raw, owner, set, u1, pp } = await setup();
+    await fivePaper(raw, pp);
+    await set({ trial: false, until: Date.now() + 90 * 86_400_000 });
+    // The default 300 minutes over a 5-mark paper: its one Level is the whole paper, so the whole 300.
+    expect((await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 })).tm).toBe(300 * 60);
+    // No other book has a clock, whatever the setting says.
+    expect((await raw.query(api.family.level, { token: FAM, unitId: u1, n: 1 })).tm).toBeUndefined();
+    // His own minutes; 0 turns the clock off and nothing else changes.
+    await owner.mutation(api.bookings.setCfg, { predMins: 120 });
+    expect((await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 })).tm).toBe(120 * 60);
+    await owner.mutation(api.bookings.setCfg, { predMins: 0 });
+    expect((await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 })).tm).toBeUndefined();
+    // What his phone sends is kept with the level, for the class; a silly number is cut to 12 hours, 0 is nothing.
+    await raw.mutation(api.family.check, { token: FAM, unitId: pp, n: 1, typed: [1, 2, 3, 4, 5].map((q) => ({ q, a: [String(q * 10)] })), took: 99 * 3600 } as never);
+    expect(await raw.run(async (ctx) => (await ctx.db.query("progress").collect()).find((r) => r.unitId === pp)?.m?.lv["1"]?.tk)).toBe(12 * 3600);
   });
 });
 

@@ -1089,6 +1089,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
     appLast: toLocal(c.appLastAt),
     trialHours: String(c.trialHours),
     predKey: c.predKey,
+    predMins: String(c.predMins),
   });
   const [cod, setCod] = useState(c.cod);
   const [postOn, setPostOn] = useState(c.postOn);
@@ -1133,6 +1134,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
           trialHours: Number(f.trialHours || 0),
           postOn,
           predKey: f.predKey,
+          predMins: Number(f.predMins || 0),
         }),
       "Saved.",
     );
@@ -1168,6 +1170,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
         {field("appLast", "Last moment to pay for the app", { type: "datetime-local" })}
         {field("trialHours", "Free hours before an unpaid app closes (0 = until that last moment)", { num: true })}
         {field("predKey", "The prediction paper's book in the app (its key; empty = OLS-U99-SK)", { ph: "OLS-U99-SK" })}
+        {field("predMins", "The whole prediction paper's minutes: the exam clock on each Level (0 = no clock)", { num: true, ph: "300" })}
         <div class="bkg-acts">
           <label class="btn small">
             {c.paper ? `Change the print PDF (${c.paperKb} KB)` : "Add the print PDF (paid families download it)"}

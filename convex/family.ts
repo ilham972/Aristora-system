@@ -45,9 +45,9 @@ import { mutation } from "./lib/fn";
 import { feedbackTopic } from "./schema";
 import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_CLOSED, ONLINE_NOT, ONLINE_OK, onlineClosed, secretHash } from "./lib/auth";
 import { orderLink } from "./lib/bookings";
-import { PAY_LOCKED } from "./lib/predPaper";
+import { levelSeconds, PAY_LOCKED, PRED_FREE, predInfo } from "./lib/predPaper";
 import { asMaster, bookFor, cleanName, currentSession, ensureProgress, fail, keyRow, log, masterState, progressFor, refresh } from "./lib/backend";
-import { outOf, partOf, type MasterData, type MasterLevel } from "./lib/book";
+import { bookTotal, outOf, partOf, type MasterData, type MasterLevel } from "./lib/book";
 import { freeRow, isFree } from "./lib/free";
 import {
   bestStreak,
@@ -84,7 +84,7 @@ import {
 } from "./lib/family";
 import { DAY_MS, isBirthday, SL_OFFSET_MS, slDay, slDayNo, slWeekStart } from "./lib/day";
 import { bookOf, checkEach, homeChecks, phoneKeyFor, type LevelBook } from "./lib/homeWork";
-import { awayIn, computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
+import { awayIn, computeMaster, copyState, markBefore, type MQ, type MState, tookIn } from "./lib/master";
 import { boxCount, formOf, INPUT_MAX, markPart, markQuestion, onlyReasons, REASON_MAX, teacherMarks, type FormQ, type KeyQ } from "./lib/phone";
 import { LEVEL_TYPED_MAX, TYPED_MAX } from "./lib/key";
 import { keyText, PHOTO_BYTES, PHOTO_MAX, PHOTO_URLS_PER_DAY, type PhotoKind } from "./lib/photos";
@@ -528,7 +528,15 @@ async function playable(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units">, 
   if (st !== "play") fail("Do the levels in order: finish the level before it.");
   const key = await keyRow(ctx, unitId, "master");
   if (!key) fail("This Stage can't be marked on the phone yet.");
-  return { world, data, level, keys: await phoneKeyFor(ctx, unitId, data, key.answers) };
+  const keys = await phoneKeyFor(ctx, unitId, data, key.answers);
+  // The taste before they pay (29 Nov 2026, his ask): a trial family sees the prediction paper's first PRED_FREE
+  // questions and no more. They may Check each one — watching the app mark their own answers is what sells it — but
+  // the Level's own Check is refused (`check`), so the Level is never saved as finished and every question of it is
+  // still theirs the moment they pay. Taking the rest out of `keys` is enough: the level's form, `checkOne` and
+  // `check` all read the level's questions from here.
+  const free = world.pp && s.online && s.trial ? PRED_FREE : 0;
+  if (free) for (const q of [...keys.keys()]) if (q >= level.from + free) keys.delete(q);
+  return { world, data, level, keys, free };
 }
 
 /**
@@ -572,6 +580,16 @@ export type FamilyLevel = {
   each?: true;
   /** The questions he already checked in this level, each once (`checkOne`): what he typed and what it got. */
   locks?: FamilyLock[];
+  /**
+   * The exam clock's seconds for this Level (29 Nov 2026, the prediction paper only: lib/predPaper.ts): its share, by
+   * marks, of the paper's own minutes. Missing = no clock, as on every other book.
+   */
+  tm?: number;
+  /**
+   * The prediction paper's taste before they pay (29 Nov 2026): only its first questions are here and the Level's own
+   * Check is refused — the phone asks for the Rs 500 in its place.
+   */
+  pay?: true;
 };
 
 /**
@@ -661,14 +679,20 @@ export const level = query({
       const qs: FamilyLevel["qs"] = pool.map((r) => ({ ...formOf(keys.get(r.q)!), part: partOf(data, r.q)?.id ?? "", re: r.from, rb: r.lost }));
       return { unitId: world.unitId, no: world.no, ta: world.ta, n: 0, max: qs.reduce((a, q) => a + q.max, 0), qs, ...(await liveOf(ctx, s, world.unitId, 0)) };
     }
-    const { world, data, level: l, keys } = await playable(ctx, s, args.unitId, args.n);
+    const { world, data, level: l, keys, free } = await playable(ctx, s, args.unitId, args.n);
     const qs = levelForm(data, keys, l); // the owner's Preview shows the same (convex/preview.ts)
     // The questions that come back (his idea, 4 Nov 2026): wrong 2+ levels ago, a second try now.
     const p = await progressFor(ctx, s._id, world.unitId, "master");
     for (const r of p ? retryPool(masterState(p), data, keys, l.n) : []) {
       qs.push({ ...formOf(keys.get(r.q)!), part: partOf(data, r.q)?.id ?? "", re: r.from, rb: r.lost });
     }
-    return { unitId: world.unitId, no: world.no, ta: world.ta, n: l.n, ...(l.name ? { nm: l.name } : {}), max: l.max, qs, ...(await liveOf(ctx, s, world.unitId, l.n)) };
+    // The exam clock, on the prediction paper's Levels only (29 Nov 2026): its share of the paper's minutes by marks.
+    const pred = await predInfo(ctx);
+    const tm = world.pp ? levelSeconds(pred.mins, l.max, bookTotal(data)) : 0;
+    // The taste: only its free questions came through, so the Level is out of this many marks, and the phone puts the
+    // payment where the Level's Check would be.
+    const max = free ? qs.reduce((a, q) => a + q.max, 0) : l.max;
+    return { unitId: world.unitId, no: world.no, ta: world.ta, n: l.n, ...(l.name ? { nm: l.name } : {}), max, qs, ...(free ? { pay: true as const } : {}), ...(tm ? { tm } : {}), ...(await liveOf(ctx, s, world.unitId, l.n)) };
   },
 });
 
@@ -772,6 +796,8 @@ export const check = mutation({
     typed: v.array(v.object({ q: v.number(), a: v.array(v.string()), b: v.optional(v.number()) })),
     // The times he left the app while it was open (29 Nov 2026, src/family/away.ts): kept with the level, for the class.
     away: v.optional(v.object({ n: v.number(), s: v.number(), q: v.array(v.number()) })),
+    // The seconds his exam clock ran (29 Nov 2026, src/family/clock.ts): the prediction paper only, kept for the class.
+    took: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const s = await familyActor(ctx, args.token, ONLINE_OK);
@@ -803,7 +829,9 @@ export const check = mutation({
     }
     if (args.n < 0) return await checkLadder(ctx, s, args, now);
     if (args.n === 0) return await checkRedo(ctx, s, args, now);
-    const { data, level: l, keys } = await playable(ctx, s, args.unitId, args.n);
+    const { data, level: l, keys, free } = await playable(ctx, s, args.unitId, args.n);
+    // The prediction paper's taste: its three questions are checked one by one and never finish the Level.
+    if (free) fail(PAY_LOCKED);
     if (typedTooLong(args.typed)) {
       fail("Those answers are too long.");
     }
@@ -869,7 +897,8 @@ export const check = mutation({
     }
     Object.assign(m.q, rows);
     const aw = awayIn(args.away);
-    m.lv[String(l.n)] = { done: now, fixed: now, by: "home", got, home: now, ...(aw ? { aw } : {}) };
+    const tk = tookIn(args.took);
+    m.lv[String(l.n)] = { done: now, fixed: now, by: "home", got, home: now, ...(aw ? { aw } : {}), ...(tk ? { tk } : {}) };
     // The second tries: his new marks kept beside the first ones; right = no need to explain it in class; the marks he
     // won back are XP this week (`xpItems`).
     const retry: { q: number; max: number; got: number; from: number; ok: (boolean[] | null)[] }[] = [];
@@ -1608,7 +1637,10 @@ export const questions = query({
     // The questions that come back in this level (from an earlier level of the same Stage) are printed too (4 Nov
     // 2026: the phone said "not in the phone yet" on a ↻ question): the same pool `level` adds.
     const want: number[] = [];
-    for (let q = level.from; q <= level.to; q++) want.push(q);
+    // The prediction paper's taste (29 Nov 2026): a trial family reads its first PRED_FREE questions and no more —
+    // the printed questions are the paper, so this is the same door as `playable`'s, closed on the same question.
+    const last = world.pp && s.online && s.trial ? Math.min(level.to, level.from + PRED_FREE - 1) : level.to;
+    for (let q = level.from; q <= last; q++) want.push(q);
     const p = await progressFor(ctx, s._id, args.unitId, "master");
     const key = p ? await keyRow(ctx, args.unitId, "master") : null;
     if (p && key) {

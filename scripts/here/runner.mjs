@@ -38,6 +38,9 @@ const alias = {
   "preact/jsx-runtime": `${S}/preact/jsx-runtime/src/index.js`,
   fflate: `${S}/fflate/src/index.ts`,
   "web-push": `${HERE}/stubs/web-push.mjs`,
+  // The prediction paper's PDF (29 Nov 2026, convex/paper.ts): /opt's own copy, so trial.test.ts and predPaper.test.ts
+  // run here. Without it esbuild stops on every test, because import.meta.glob pulls in every convex file.
+  "pdf-lib": "/opt/npm-tools/node_modules/pdf-lib/es/index.js",
 };
 
 const plugin = {

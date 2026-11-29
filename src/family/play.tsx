@@ -22,8 +22,10 @@ import type { Box, FormPart } from "../../convex/lib/phone";
 import { drawQuestion, showStep, stepsOf, type Steps } from "../questionView";
 import { AWAY_HELLO, awayDone, awayNow, awayOn, awayStart, awayStop } from "./away";
 import { Book, Taker } from "./book";
+import { clockDone, clockLeft, clockStart, clockStop, clockTook } from "./clock";
 import { fracCells, fracJoin, MatchPairs, OrderLine, paintSlots, PickBelow, SayBelow, slotRuns, slotsFit, tapOf, tapped, TfDeck, typing, WhyBelow, WordBox, type Live, type SlotRun } from "./kinds";
 import { addLevelStyle } from "./levelStyle";
+import { payNow } from "./map";
 import { keep, mutation, NetError, query } from "./net";
 import { Confetti, nextPlay } from "./next";
 import { Buddy, useBuddyTap, type Pose } from "./owlBody";
@@ -527,6 +529,35 @@ type Verdict = "ok" | "pt" | "no" | "teach";
 /** Of a question, or of the one sub-question he just checked (24 Nov 2026: `FamilyLock.now`). */
 const verdictOf = (l: { got: number | null; max: number }): Verdict => (l.got === null ? "teach" : l.got >= l.max ? "ok" : l.got > 0 ? "pt" : "no");
 
+/**
+ * The exam clock on a prediction-paper Level (29 Nov 2026, his answer on the timer: "build it my way"): the time left
+ * at the real paper's pace, counting down while he writes his answers on paper. Past the time it turns amber, counts
+ * up and says once what that would have meant in the exam — nothing is blocked, nothing he typed is touched. It ticks
+ * in its own component, so the Level around it is not re-rendered every second.
+ */
+function Clock() {
+  const [, tick] = useState(0);
+  const told = useRef(false);
+  useEffect(() => {
+    const t = window.setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = clockLeft();
+  const over = left <= 0;
+  useEffect(() => {
+    if (!over || told.current) return;
+    told.current = true;
+    toast("\u0ba8\u0bc7\u0bb0\u0bae\u0bcd \u0bae\u0bc1\u0b9f\u0bbf\u0ba8\u0bcd\u0ba4\u0ba4\u0bc1. \u0baa\u0bb0\u0bc0\u0b9f\u0bcd\u0b9a\u0bc8\u0baf\u0bbf\u0bb2\u0bcd \u0b87\u0b99\u0bcd\u0b95 \u0ba8\u0bbf\u0bb1\u0bcd\u0b95 \u0bb5\u0bc7\u0ba3\u0bcd\u0b9f\u0bbf\u0baf\u0bbf\u0bb0\u0bc1\u0b95\u0bcd\u0b95\u0bc1\u0bae\u0bcd \u2014 \u0b86\u0ba9\u0bbe \u0ba4\u0bca\u0b9f\u0bb0\u0bcd\u0ba8\u0bcd\u0ba4\u0bc1 \u0b9a\u0bc6\u0baf\u0bcd; \u0b92\u0bb0\u0bc1 \u0bb5\u0bbf\u0b9f\u0bc8\u0baf\u0bc1\u0bae\u0bcd \u0baa\u0bcb\u0b95\u0bbe\u0ba4\u0bc1.");
+  }, [over]);
+  const n = Math.abs(left);
+  return (
+    <span class={`f-clock${over ? " over" : ""}`} aria-label={over ? "The time is over" : "Time left"}>
+      ⏱ {over ? "+" : ""}
+      {Math.floor(n / 60)}:{String(n % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
 export function Play(props: {
   world: World;
   n: number;
@@ -537,6 +568,8 @@ export function Play(props: {
   onZoom: (z: Zoomed) => void;
   /** The owner's Preview (5 Nov 2026, src/family/preview.tsx): the level as a student sees it, Check off. */
   look?: true;
+  /** The family's own order page (29 Nov 2026): where the prediction paper's taste sends them to pay. */
+  payLink?: string;
 }) {
   const formKey = `form.${props.world.unitId}.${props.n}`;
   const draftKey = `draft.${props.world.unitId}.${props.n}`;
@@ -599,8 +632,15 @@ export function Play(props: {
     if (!props.look) setLeft(awayStart(props.world.unitId, props.n, setLeft));
     return awayStop;
   }, [props.world.unitId, props.n]);
+  // The exam clock, on the prediction paper's Levels only (29 Nov 2026, src/family/clock.ts): the real paper's own
+  // pace. It blocks nothing — its whole job is to tell him, and afterwards the class, how long he took.
+  useEffect(() => {
+    if (!props.look && form?.tm) clockStart(props.world.unitId, props.n, form.tm);
+    return clockStop;
+  }, [props.world.unitId, props.n, form?.tm]);
   const forget = () => {
     awayDone();
+    clockDone();
     keep(draftKey, null);
     keep(formKey, null);
     keep(spotKey, null);
@@ -821,8 +861,12 @@ export function Play(props: {
     if (each) while (to < form.qs.length && shut(form.qs[to], now)) to++;
     if (to < form.qs.length) return setAt({ qi: to, bi: startOf(to) });
     setReview(true);
-    // Every question checked one by one: the level is done, nothing more to ask him.
-    if (each && form.qs.every((_, qi) => settled(qi, now))) void check();
+    // Every question checked one by one: the level is done, nothing more to ask him. The prediction paper's taste
+    // (29 Nov 2026) ends at its third question instead, with the Rs 500: its Level is never finished.
+    if (each && form.qs.every((_, qi) => settled(qi, now))) {
+      if (form.pay) payNow(props.payLink);
+      else void check();
+    }
   };
   const checkNow = async () => {
     if (checking) return;
@@ -937,6 +981,7 @@ export function Play(props: {
         // b = the boxes this screen showed: a question the server reads differently now is never marked against it.
         typed: form.qs.map((x) => ({ q: x.q, a: Array.from(typed[x.q] ?? [], (s) => (s ?? "").trim()), b: x.parts.reduce((n, p) => n + (p.boxes?.length ?? 0), 0) })),
         away: awayNow(),
+        took: clockTook(),
       })) as Checked;
       forget();
       // He saw each answer as he went: the reveal goes straight to the score.
@@ -1193,6 +1238,7 @@ export function Play(props: {
             <Gem size={16} /> {bank}
           </span>
         )}
+        {form.tm ? <Clock /> : null}
         {left > 0 && (
           <span class="f-awayn" aria-label={`Left the app ${left} times`}>
             <Icon name="away" size={17} />
@@ -1283,6 +1329,15 @@ export function Play(props: {
           </ul>
           {props.look ? (
             <p class="f-muted small">Preview: Check is off. Nothing is sent or saved.</p>
+          ) : form.pay ? (
+            // The prediction paper's taste (29 Nov 2026, his ask): its three questions end here, and the rest of the
+            // paper and its PDF wait for the Rs 500. Said in Tamil, where he is looking.
+            <>
+              <p class="f-muted small">மீதிக் கேள்விகளும் அதன் PDF-ும் Rs 500 செலுத்தினா திறக்கும்.</p>
+              <button type="button" class="f-btn gold big shine" onClick={() => payNow(props.payLink)}>
+                🔒 Rs 500 செலுத்த (Pay)
+              </button>
+            </>
           ) : (
             <>
               <p class="f-muted small">Check செய்த பின் விடைகளை மாற்ற முடியாது.</p>

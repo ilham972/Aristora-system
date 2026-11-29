@@ -295,6 +295,11 @@ export const masterState = v.object({
        * seconds away in all, the questions on his screen then. Correction sees it as a hint (its icon and "3×").
        */
       aw: v.optional(v.object({ n: v.number(), s: v.number(), q: v.array(v.number()) })),
+      /**
+       * Marked at home on the prediction paper: the seconds his exam clock ran (29 Nov 2026, lib/master.ts `tookIn`).
+       * Correction sees it beside the level's marks ("took 31 min of 24"); it is a hint, never a mark.
+       */
+      tk: v.optional(v.number()),
     }),
   ),
   reteach: v.optional(v.object({ at: v.number(), by: v.optional(v.string()) })),

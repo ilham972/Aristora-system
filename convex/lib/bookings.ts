@@ -7,6 +7,14 @@
 export const BOOK_ITEMS = ["ol-2026"] as const;
 export type BookItem = (typeof BOOK_ITEMS)[number];
 
+/**
+ * The exam clock's default (29 Nov 2026, his answer on the timer: "build it my way"): the prediction paper's own
+ * minutes — the O/L maths paper's two sittings, 2 hours and 3 hours. 0 = no clock. Each Level gets its share of them
+ * by its marks (lib/predPaper.ts `levelSeconds`). Kept here, with the other settings' defaults, so lib/predPaper.ts
+ * reads it without this file importing that one back.
+ */
+export const PRED_MINS = 300;
+
 /** The longest name or referrer kept. */
 export const BOOK_TEXT_MAX = 60;
 /** At most this many bookings in any 24 hours: a script can't fill the database (a real day is far below it). */
@@ -242,6 +250,8 @@ export type BookCfg = {
   trialHours: number;
   paper: string | null;
   predKey: string;
+  /** The prediction paper's own minutes, shared out over its Levels by marks (lib/predPaper.ts); 0 = no clock. */
+  predMins: number;
   postOn: boolean;
   /** The 3-question taste picture on the family's page (a storage id), or null. */
   taste: string | null;
@@ -268,6 +278,7 @@ export const BOOK_CFG: BookCfg = {
   trialHours: 24,
   paper: null,
   predKey: "",
+  predMins: PRED_MINS,
   postOn: false,
   taste: null,
   msgs: {},
@@ -303,6 +314,7 @@ export function readCfg(v: unknown): BookCfg {
     trialHours: Math.min(num(o.trialHours, BOOK_CFG.trialHours), 24 * 30),
     paper: typeof o.paper === "string" && o.paper ? o.paper : null,
     predKey: str(o.predKey, 40),
+    predMins: Math.min(num(o.predMins, BOOK_CFG.predMins), 24 * 60),
     postOn: o.postOn === true,
     taste: typeof o.taste === "string" && o.taste ? o.taste : null,
     msgs,

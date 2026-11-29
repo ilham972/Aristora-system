@@ -27,7 +27,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Fighter, lvLabel, PART_NAME, partOf, type MasterLevel } from "../convex/lib/book";
 import { skillLabel } from "../convex/lib/skillBook";
-import { awayWords, homeToCheck, levelWaits, teachState, type TeachState } from "../convex/lib/master";
+import { awayWords, homeToCheck, levelWaits, teachState, tookWords, type TeachState } from "../convex/lib/master";
 import { isBirthday, slClock, slDate, slDay } from "../convex/lib/day";
 import { claimLive, CLAIM_PING_MS, type Claim } from "../convex/lib/claims";
 import type { KeyAnswer } from "../convex/lib/key";
@@ -1975,6 +1975,8 @@ function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: numbe
           {lv.aw.n}×
         </span>
       )}
+      {/* The exam clock on the prediction paper (29 Nov 2026): how long he took at home. */}
+      {(props.remark || look === "fixed") && lv?.home && lv.tk ? <span class="fc-lvtook">{` · ⏱ ${tookWords(lv.tk).replace("took ", "")}`}</span> : null}
       {/* Marks on the wrong student or level: here, out of the card's way (2 Nov 2026). */}
       {props.onClear && (
         <>
@@ -2625,6 +2627,7 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
   // Marked at home by the phone (⌂): she looks at his working; Checked when the marks stand, else change and save.
   const home = !!remark && homeToCheck(v.mm.lv[String(level.n)]);
   const aw = remark ? v.mm.lv[String(level.n)]?.aw : undefined;
+  const tk = remark ? v.mm.lv[String(level.n)]?.tk : undefined;
   const checkOk = home && !changed && missing.length === 0;
   const checked = async () => {
     if (!ready || busy) return;
@@ -2699,6 +2702,13 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
             <span>At home he {awayWords(aw)}. Look hard at that working, or ask him to explain one.</span>
           </p>
         )}
+        {/* The exam clock on the prediction paper (29 Nov 2026): how long the paper took him, at home. */}
+        {tk ? (
+          <p class="fc-away">
+            <span aria-hidden="true">⏱</span>
+            <span>At home this level {tookWords(tk)}, at the paper's own pace.</span>
+          </p>
+        ) : null}
         {missing.length > 0 && (
           <p class="fc-warn">
             Not marked yet: {missing.map((q) => `Q${q}`).join(" ")}. Tap them above.

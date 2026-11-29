@@ -116,7 +116,11 @@ test("A trial family: the prediction paper and the first unit open, the rest loc
   // Inside the prediction paper: Level 1 to play, Level 2 locked (its tap: the pay sheet).
   await p.locator(".f-node").nth(0).click();
   await until(async () => (await p.locator(".f-lv.play").count()) === 1, "Level 1 to play");
-  expect(await p.locator(".f-pdf").count()).toBe(0); // not paid: no PDF
+  // Not paid: the PDF button is there and says what it costs; pressing it asks for the Rs 500 (29 Nov 2026, his ask).
+  await says(p.locator(".f-pdf"), "Rs 500");
+  await p.locator(".f-pdf").click();
+  await until(async () => (await p.locator(".f-pay").count()) === 1, "the pay sheet from the PDF button");
+  await p.locator(".f-pay .f-x").click();
   await p.locator(".f-lv").nth(1).click();
   await until(async () => (await p.locator(".f-pay").count()) === 1, "the pay sheet from Level 2");
   await shot(p, "online03-paper-trial");

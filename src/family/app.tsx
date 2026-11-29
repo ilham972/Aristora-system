@@ -733,6 +733,7 @@ export function App() {
         key={`${w.unitId}.${screen.n}`}
         world={w}
         n={screen.n}
+        payLink={me?.payLink}
         onBack={up}
         onChecked={(form, res, typed) => {
           setScreen({

@@ -94,6 +94,11 @@ export interface MLevel {
   cn?: string;
   /** Marked at home: the times he left the app while it was open (`Away`). */
   aw?: Away;
+  /**
+   * Marked at home on the prediction paper: the seconds his exam clock ran (29 Nov 2026, his answer "build it my way").
+   * His phone counts it, so like `aw` it is a hint for the teacher and never a mark.
+   */
+  tk?: number;
 }
 
 /**
@@ -114,6 +119,23 @@ export function awayIn(a: Away | undefined): Away | null {
   if (!a || !(n > 0)) return null;
   const s = Math.min(n * 1800, Math.floor(a.s));
   return { n, s: s > 0 ? s : 0, q: [...new Set(a.q.filter((x) => Number.isInteger(x) && x > 0 && x < 1000))].slice(0, 20) };
+}
+
+/**
+ * What his phone sent, made safe: whole seconds, at most 12 hours; nothing = no clock ran (any Level but the prediction
+ * paper's, or a paper with its minutes set to 0).
+ */
+export function tookIn(s: number | undefined): number | null {
+  const n = Math.floor(s ?? 0);
+  return n > 0 ? Math.min(n, 12 * 3600) : null;
+}
+
+/**
+ * "took 31 min" — how long his exam clock ran on a prediction-paper Level (the class's words). He watched the time left
+ * count down as he worked, so the comparison with the paper's own pace is his; hers is the number.
+ */
+export function tookWords(took: number): string {
+  return `took ${took < 60 ? `${took} s` : `${Math.round(took / 60)} min`}`;
 }
 
 /** "left the app 3× · 4 min · Q5, Q7" (the class's words). */

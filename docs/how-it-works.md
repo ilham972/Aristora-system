@@ -3920,7 +3920,8 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   own map).
 - **Before they pay: the trial** (29 Nov 2026, his "the product before purchase, with locks"): `students.trial` (set by
   `bookings.orderTrial`, cleared by Paid). `worldsOf` → `trialLocks`: open = the first Stage of his map (all its
-  levels) and Level 1 of the prediction paper; every other Stage and Level `pay: true`, its ⦁ "🔒 Rs 500", a tap → the
+  levels) and Level 1 of the prediction paper — and of that Level only its **first three questions** (29 Nov 2026,
+  `PRED_FREE`: see the paper below); every other Stage and Level `pay: true`, its ⦁ "🔒 Rs 500", a tap → the
   pay sheet (`payNow` in `src/family/map.tsx`: what paying opens, "Rs 500 செலுத்த (Pay)" → `me.payLink` = his own
   family's order page). The server refuses what is locked (`PAY_LOCKED`: `playable`, `redoPlayable`, `ladderPlayable`,
   `questions`, `familyVideos.stage` / `links` via `payLocks`).
@@ -3931,8 +3932,36 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   moves `until` and it opens again. Photos from home are refused to every online student (`photoUrl`).
 - **The O/L Prediction Paper 2026** (`convex/lib/predPaper.ts`): an ordinary workbook on a unit of its own (key = the
   bookings settings' `predKey`, default `OLS-U99-SK`): when it is in the app, it is the first World of the BUYING
-  student's map (`pp`; never a younger brother's, a gifted cousin's or a class student's; never a Stage anywhere
-  else). **Its PDF** (`convex/paper.ts` `pdf`, an action; paid and the buyer only): the master print PDF
+  student's map (`pp`), and never a Stage anywhere else (`worldsOf` skips its key in every other loop; `plainNames`
+  takes the Sakarath mark off its name, because the World already says what it is). It is saved through the Claude link
+  as a Sakarath unit of the grade it is written for (OL: grade 112, code U99). Two maps carry it:
+  - the **buying** online student's — his booking's own student, never a younger brother's or a gifted cousin's;
+  - every **hall** student's of the grade the paper is written for, **free** (29 Nov 2026, his answer "hall students
+    too, free": they already pay the class fee). Which grade that is comes from the paper's own unit grade
+    (`skbFits(realGrade(unit.grade), student.grade)`: an OL paper = Grades 10 and 11), so next year's Grade 8 paper
+    needs no change there. A hall student has no trial lock, so the whole paper is his, and no PDF button (`me.online`
+    gates it): his copy is the printed one from class.
+- **The taste before they pay** (29 Nov 2026, his ask "we have to show first 3 questions only of prediction paper,
+  until they pay"; `PRED_FREE` = 3): for a **trial** family `playable` takes every question after the third out of the
+  level's `keys`, and `questions` stops printing at the same question — the printed questions ARE the paper, so both
+  doors close on the same one. They may Check each of the three on its own (`checkOne`: watching the app mark their own
+  answers is what sells it), but the Level's own Check is refused (`PAY_LOCKED`), so **no Level is ever saved as
+  finished** and every question of it is still theirs the moment they pay. The level says `pay: true` and its `max` is
+  the three questions' marks; the phone puts the payment where the Check would be (`src/family/play.tsx`), and the
+  📄 PDF button reads "🔒 PDF — Rs 500 செலுத்தினா திறக்கும்" and opens the pay sheet (`PaperButton` `trial`).
+- **The exam clock** (29 Nov 2026, his answer on the timer: "build it my way"; `levelSeconds`, `src/family/clock.ts`):
+  the whole paper's minutes are one setting (Settings → Bookings, "The whole prediction paper's minutes"; `predMins`,
+  default 300 = the O/L maths paper's 2 h + 3 h; 0 = no clock), and each Level gets its **share of them by marks**, so
+  a 20-mark Level of a 200-mark paper allows 30 minutes: the real exam's pace. `family.level` sends it as `tm`, for the
+  prediction paper's Levels only — no other book ever has a clock. The Level shows the time left counting down while
+  he writes his answers on paper (`.f-clock` in `levelStyle.ts`); past the time it turns amber, counts up and says
+  once, in Tamil, that the exam would have ended there. **It blocks nothing and loses nothing**: no Level is shut and
+  no typed answer is touched. He never sets it himself (a student who gives himself five hours has learnt nothing).
+  His phone keeps the start with the Level, so closing the app does not stop the clock; a fresh phone starts it again,
+  which is good enough for his own practice. What his Check sends travels as `took` → `tookIn` → `MLevel.tk`, and
+  Correction shows it beside the level's marks ("⏱ 31 min" on the level's line, "At home this level took 31 min, at
+  the paper's own pace" under his marks: `tookWords`). Like `aw` it is a hint for the teacher, never a mark.
+- **Its PDF** (`convex/paper.ts` `pdf`, an action; paid and the buyer only): the master print PDF
   (`bookCfg.paper`, Settings → Bookings) stamped with pdf-lib on every page's bottom margin: "Only for <name (Latin
   letters only)> · <code> · Index <n> · Sharing is prohibited · ARISTORA"; one copy per student (`paperCopies`), made
   again when the master changes; the 📄 button on the prediction paper's Stage (`PaperButton`) opens it in a new tab.

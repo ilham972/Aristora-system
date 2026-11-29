@@ -598,6 +598,7 @@ export const setCfg = mutation({
     trialHours: v.optional(v.number()),
     postOn: v.optional(v.boolean()),
     predKey: v.optional(v.string()),
+    predMins: v.optional(v.number()),
     codFee: v.optional(v.number()),
     courier: v.optional(v.string()),
     codLastAt: v.optional(v.number()),
@@ -656,6 +657,7 @@ export const setCfg = mutation({
       next.trialHours = h;
     }
     if (args.predKey !== undefined) next.predKey = readCfg({ predKey: args.predKey }).predKey;
+    if (args.predMins !== undefined) next.predMins = readCfg({ predMins: args.predMins }).predMins;
     const codFee = money(args.codFee, "The cash on delivery charge");
     if (codFee !== undefined) next.codFee = codFee;
     if (args.courier !== undefined) next.courier = readCfg({ courier: args.courier }).courier;

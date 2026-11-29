@@ -236,7 +236,7 @@ export const correct = mutation({
     const again = !!lv.fixed;
     // A level marked at home stays one (⌂); the corrector's marks on it are her check of his working. The times he left
     // the app while doing it (`aw`) stay with it.
-    m.lv[key] = { done: doneAt, fixed: now, by, got, ...(lv.home ? { home: lv.home, hc: now, cn: me.name, ...(lv.aw ? { aw: lv.aw } : {}) } : {}) };
+    m.lv[key] = { done: doneAt, fixed: now, by, got, ...(lv.home ? { home: lv.home, hc: now, cn: me.name, ...(lv.aw ? { aw: lv.aw } : {}), ...(lv.tk ? { tk: lv.tk } : {}) } : {}) };
     const pre = markBefore(m, book, l.n, now);
     // How long it took to correct (the Owner page's Correction minutes): from the draft's first mark to this Save.
     const draft = again
