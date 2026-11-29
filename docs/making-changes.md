@@ -483,7 +483,11 @@ details, paid / posted, its family app index and code, and his public settings: 
 the place, the dates, cash on delivery's charge, courier and day, the video link, the taste picture), and its details
 checked by `cleanDetails`; a posted, sent, collected, returned or refunded booking can't be changed, cash on delivery
 can't be chosen once paid or when it is off, and an unpaid booking can't choose a way whose day is over. And
-`bookings.orderKids` (29 Nov 2026: the family's link, only with its secret, only once it is paid or its cash on
+`bookings.orderTrial` (29 Nov 2026 afternoon: the family's link, only with its secret, once its details are in; it
+makes only that booking's own online student, a trial unless paid; a closed or expired one stays closed until they
+pay; the code and join link made on their phone) and `bookings.orderSlipUrl` / `orderSlip` (only with the secret, not
+after Paid, 5 uploads a booking at most, a picture of 4 MB at most, deleted otherwise; only staff read it back, by
+`slipUrl`), and `bookings.orderKids` (29 Nov 2026: the family's link, only with its secret, only once it is paid or its cash on
 delivery parcel is sent, at most 12 children, only the children in its own lists; the codes and join links made on
 their phone) and `bookings.orderPasses` (the family's link, only with its secret, only a paid family, only from 18
 Dec; the secrets made on their phone) and `bookings.pass` and `claimPass` (a gift

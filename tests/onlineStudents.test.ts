@@ -17,7 +17,7 @@ const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
 const LINK = "online-join-link-made-on-phone-0001";
 const FAM = "family-phone-token-online-0123456789abcdefghijklmn";
 const KEY = "Fam1lyL1nk_made-on-phone_0001";
-const det = { kid: "Test Online Student", school: "Test School", district: "Jaffna", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] };
+const det = { kid: "Test Online Student", school: "Test School", district: "Jaffna", way: "app", addr: "", tel: "", sibs: [] };
 
 async function paidBooking(raw: ReturnType<typeof fresh>) {
   const owner = await asOwner(raw);
@@ -43,8 +43,8 @@ describe("online students: the O/L book's paid families in the family app", () =
     expect(made.code).toBe("4821");
     const s = await raw.run(async (ctx) => (await ctx.db.query("students").collect())[0]);
     expect(s).toMatchObject({ name: "Test S", archived: true, online: true, grade: 11, olMap: true, until: FREE_UNTIL, index: made.index });
-    expect((await owner.query(api.bookings.list, {})).items[0].app).toEqual({ index: made.index, code: "4821" });
-    expect((await raw.query(api.bookings.order, { key: KEY }))?.app).toEqual({ index: made.index, pin: "4821" });
+    expect((await owner.query(api.bookings.list, {})).items[0].app).toEqual({ index: made.index, code: "4821", trial: false, until: FREE_UNTIL });
+    expect((await raw.query(api.bookings.order, { key: KEY }))?.app).toEqual({ index: made.index, pin: "4821", trial: false, until: FREE_UNTIL });
     const again = await owner.mutation(api.bookings.makeApp, { id, code: "7395", linkHash: secretHash("family-link", LINK + "x") });
     expect(again).toEqual({ index: made.index, code: "4821" });
     expect(await raw.run(async (ctx) => (await ctx.db.query("students").collect()).length)).toBe(1);

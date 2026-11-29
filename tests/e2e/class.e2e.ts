@@ -6002,6 +6002,7 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
     place: "எங்கட வகுப்பில்",
     video: "https://youtu.be/test-video",
     lastAt: Date.now() + 5 * 86_400_000,
+    postOn: true,
   });
   const F = await phone(backend, "focus");
   await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
@@ -6126,7 +6127,7 @@ test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp but
   const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
   const KEY = "Gift_family_link_made_on_phone_01";
   await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
-  await t.mutation(api.bookings.orderSave, { key: KEY, kid: "Gift Student", school: "Test School", district: "Kandy", way: "post", addr: "No 2, Test Road\nTest Town", tel: "", sibs: [{ name: "Test Brother", grade: 7 }] });
+  await t.mutation(api.bookings.orderSave, { key: KEY, kid: "Gift Student", school: "Test School", district: "Kandy", way: "app", addr: "", tel: "", sibs: [{ name: "Test Brother", grade: 7 }] });
   await t.mutation(api.bookings.pay, { token: OWNER_TOKEN, id, amount: 650 });
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(M8_FROM + 60_000);
@@ -6184,12 +6185,13 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
     codFee: 400,
     courier: "Test Courier",
     codLastAt: Date.now() + 9 * 86_400_000,
+    postOn: true,
   });
   const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
   const KEY = "Cod_family_link_made_on_phone_01";
   await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
-  await contains(B.locator(".tl"), "book வீட்டுக்கு வரும்போது"); // what happens next speaks of both ways
+  await contains(B.locator(".tl"), "App உடனே திறக்கும்"); // what happens next: the app opens at once
   await shot(B, "bkg06-welcome", true);
   await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
   await B.locator('input[name="school"]').fill("Test School");
@@ -6242,7 +6244,7 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   await contains(B.locator(".yay"), "நன்றி");
   await contains(B.locator(".tl .now"), "Cash on delivery");
   await contains(B.locator(".tl .now"), "காசு இப்ப தேவையில்லை");
-  await contains(B.locator(".card.app"), "அனுப்பிய பிறகு"); // the children's codes come when the book leaves
+  await contains(B.locator(".card", { hasText: "குடும்பப் பிள்ளைகளின் app" }), "அனுப்பிய பிறகு"); // the children's codes come when the book leaves
   for (const w of [390, 360, 320]) {
     await B.setViewportSize({ width: w, height: 760 });
     expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -6252,6 +6254,7 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   const F = await phone(backend, "focus");
   await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
   await F.getByRole("button", { name: /Settings/ }).click();
+  await F.getByRole("button", { name: /^Bookings/ }).click(); // (Settings opens on Bookings only once the gear's count has come)
   const row = F.locator(".bkg-item").first();
   await contains(row, "Cash on delivery");
   await contains(row, "🎁 2");
@@ -6296,11 +6299,98 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   await shot(B, "bkg11-cod-done", true);
   await B.context().close();
   expect(await t.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.online).map((x) => [x.name, x.grade, !!x.gift]))).toEqual([
-    ["Cod S", 11, false],
+    ["Cod S", 11, false], // the app opened at Confirm (its first parts), everything at Sent
     ["Test B", 8, false],
     ["Test C", 9, true],
     ["Test F", 8, true],
   ]);
+});
+
+test("The book in the app (29 Nov 2026 afternoon): the app way first, the app opens at Confirm (its first parts), the slip's photo from the page, his Paid opens everything, Close the app; 390/360/320 px", async () => {
+  const backend = await newClass();
+  const t = backend.t;
+  await t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  await t.mutation(api.bookings.add, { item: "ol-2026", name: "Digi Student", phone: "077 000 0061", ref: "Test Friend", code: "OL26-DG6D" });
+  await t.mutation(api.bookings.setCfg, { token: OWNER_TOKEN, bank: "Test Bank\nTest Branch\nTest Name\nAccount 000111222", wa: "077 000 0009", video: "https://youtu.be/test-video", place: "எங்கட வகுப்பில்" });
+  const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
+  const KEY = "Digi_family_link_made_on_phone_1";
+  await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
+  await t.mutation(api.bookings.mark, { token: OWNER_TOKEN, id, m: "m1", on: true });
+  const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
+  await contains(B.locator(".tl"), "App உடனே திறக்கும்");
+  await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
+  await B.locator('input[name="school"]').fill("Test School");
+  await B.locator('select[name="district"]').selectOption("Mannar");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  // The ways now: the app (Rs 500) and the printed book at the class; no post, no cash on delivery, no address.
+  await count(B.getByRole("radio"), 2);
+  await contains(B.getByRole("radio", { name: /ARISTORA app-ல/ }), "Rs 500");
+  await B.getByRole("radio", { name: /ARISTORA app-ல/ }).click();
+  expect(await B.locator('textarea[name="addr"]').isVisible()).toBe(false);
+  await shot(B, "bkg12-app-way", true);
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /Add a child/ }).click();
+  await B.locator(".kid input").first().fill("Test Cousin");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".total"), "Rs 500");
+  await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
+  // Their app opened at Confirm: its first parts, the index and code to keep, the button signs them in.
+  await contains(B.locator(".appc"), "இலவசப் பகுதி");
+  await contains(B.locator(".appc"), "Index");
+  const join = await B.locator(".appc a.btn").getAttribute("href");
+  expect(join).toMatch(/#join=[A-Za-z0-9_-]+/);
+  await contains(B.locator(".tl .now"), "காசு செலுத்துங்க");
+  // The slip's photo, sent from the page (a 1 × 1 picture here).
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await B.locator('.slip input[type="file"]').setInputFiles({ name: "slip.png", mimeType: "image/png", buffer: png });
+  await contains(B.locator(".slip"), "Slip கிடைச்சுது");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, `bkg13-app-trial-${w}`, true);
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  // The family's phone: in by the button's join link.
+  const A = await phone(backend, "focus", PHONE, null, join!.replace(/^https?:\/\/[^/]+/, site.url));
+  await A.getByRole("button", { name: "START" }).click();
+  await until(async () => (await A.locator(".f-toprow").count()) > 0, "the trial app opens");
+  await A.context().close();
+  // His phone: the slip to check, Paid opens everything.
+  const F = await phone(backend, "focus");
+  await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
+  await F.getByRole("button", { name: /Settings/ }).click();
+  await F.getByRole("button", { name: /^Bookings/ }).click();
+  const row = F.locator(".bkg-item").first();
+  await contains(row, "In the app");
+  await contains(row, "App: free part");
+  await contains(F.locator(".bkg-steps"), "Slips to check 1");
+  await row.getByRole("button", { name: /Slip sent/ }).click();
+  await until(async () => (await F.locator("img.bkg-slip").count()) === 1, "the slip's picture");
+  await F.locator(".sheet").getByRole("button", { name: "Paid…" }).click();
+  await expect(F.locator(".sheet input").inputValue()).resolves.toBe("500");
+  await F.locator(".sheet").getByRole("button", { name: "Paid Rs 500" }).click();
+  await contains(row, "✓ Paid Rs 500");
+  await contains(row, "App open");
+  await contains(row.locator("a.bkg-next"), "M3");
+  const m3 = decodeURIComponent((await row.locator("a.bkg-next").getAttribute("href")) ?? "");
+  expect(m3).toContain("எல்லாம் திறந்திருக்கு");
+  expect(await t.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.online).map((x) => [x.name, !!x.trial]))).toEqual([["Digi S", false]]);
+  // Their page: everything open; the cousin's code to send.
+  await B.reload();
+  await contains(B.locator(".tl"), "எல்லாம் திறந்தாச்சு");
+  await contains(B.locator(".appc"), "எல்லாம் திறந்திருக்கு");
+  await B.getByRole("button", { name: /Make their apps/ }).click();
+  await until(async () => (await B.getByRole("link", { name: /WhatsApp-ல அனுப்ப/ }).count()) === 1, "the cousin's code, ready to send");
+  await shot(B, "bkg14-app-paid", true);
+  // His "deny the permission": Close the app (then Open again).
+  await row.getByRole("button", { name: /More for/ }).click();
+  F.once("dialog", (d) => void d.accept());
+  await F.locator(".sheet").getByRole("button", { name: "Close the app" }).click();
+  await contains(F.locator(".sheet"), "App closed");
+  await F.locator(".sheet").getByRole("button", { name: "Open again" }).click();
+  await contains(F.locator(".sheet"), "App open");
+  await F.context().close();
+  await B.context().close();
 });
 
 test("Update: an older copy of the app says so at the upload, and Update opens Settings → Books again", async () => {

@@ -697,6 +697,8 @@ export const sweep = internalMutation({
     // The taste picture on the families' booking page (28 Nov 2026): kept while it is set (setTaste deletes the old one).
     const taste = (await bookCfg(ctx)).taste;
     if (taste) used.add(taste);
+    // The bank slips families sent from their links (29 Nov 2026): kept with their booking.
+    for (const b of await ctx.db.query("bookings").collect()) if (b.slip) used.add(b.slip);
     // Only the files that just became a day old (a few hours' window: it runs every hour, so a missed hour is caught):
     // Us keeps its photos 30 days (7 Nov 2026), and reading every file every hour would grow with them.
     const files = await ctx.db.system

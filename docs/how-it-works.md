@@ -3705,6 +3705,26 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
 - **Who**: the owner, and the people he gives the **Bookings** extra (Settings → People): the list, the messages, Paid,
   Posted, collected, arrived, refunded, the details. His settings (price, post, bank, his number and name, the place,
   the dates, the videos, the taste picture, the messages' words) and Remove are the owner's.
+- **The book in the app** (29 Nov 2026 afternoon, his decision after "cash on delivery costs Rs 500 ... fake orders
+  reject ... the post takes one to two weeks ... a strike": the village gets the printed book at the class, everyone
+  else the digital book). `det.way` `app` is the main way (`waysOn`: the app always; the village when he set the place;
+  post only with `postOn`, cash on delivery only with `cod`), Rs `price`, until `appLastAt` (13 Dec 9 pm). At Confirm the
+  family's page makes **their app at once** (`orderTrial`, open with the secret: the booking's online student,
+  `students.trial` = its first parts only, `until` = now + `trialHours` (24; 0 = until `appLastAt`); again = the same
+  end and code, a new join link; closed stays closed until they pay); the page shows it (open = the join link made
+  there, the index and code to write down, an install guide: Chrome ⋮ → Install app; iPhone Share → Add to Home
+  Screen; "type app.aristora.org, don't search Google"). They pay by bank and send **the slip's photo from the page**
+  (`orderSlipUrl` + `orderSlip`: a picture, 4 MB at most, the old one replaced, 5 a booking, not after Paid; the sweep
+  keeps it); his list shows "🧾 Slip sent …: check it" (filter **Slips to check**) → the picture (`slipUrl`, staff
+  only) → Paid. **Paid opens everything** (`unlock`: trial off, `until` = FREE_UNTIL + earned months; also Collected,
+  Delivered, Sent for cash on delivery, Make the app); Paid taken back = locked again for the free hours (`relock`);
+  Refunded = closed; ⋯ → **Close the app** / **Open again** (`closeApp`: his "deny the permission"). Settings: the
+  app's last moment, the free hours, the prediction paper's book key (`predKey`) and its **print PDF** (`setPaper`,
+  owner, PDF only: paid families download it from the app with their name on each page), Bank + post Offer it / Off.
+  Messages: M1 (the video, then "4 steps, then your app opens", the free part, the price, the last day), M2 (`[digital]`
+  lines: "still locked: pay and send the slip"), ME (their way closed, the app open), M3 (`[digital]`: everything open,
+  the PDF in the app), M6 for app families too (`[post]` / `[digital]` first lines), M7. A paid app family's step is
+  Done.
 - **Two ways to pay** (29 Nov 2026, his "two systems": bank, then the post office; or cash on delivery). `det.way`:
   `post` (bank + registered post, until `lastAt`), `cod` (a courier brings it and collects the cash: only when he turns
   it on in Settings, until its own `codLastAt`, 9 Dec 9 pm by default; its charge `codFee` and the courier's name), or

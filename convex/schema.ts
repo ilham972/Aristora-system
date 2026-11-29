@@ -656,6 +656,7 @@ export default defineSchema({
      */
     online: v.optional(v.boolean()),
     until: v.optional(v.number()),
+    trial: v.optional(v.boolean()),
     bk: v.optional(v.id("bookings")),
     /** The gift pass that brought him (after the exam: a Founding Family gave it); his first Level rewards the giver. */
     gift: v.optional(v.id("passes")),
@@ -2064,7 +2065,7 @@ export default defineSchema({
         kid: v.string(),
         school: v.string(),
         district: v.string(),
-        way: v.union(v.literal("post"), v.literal("collect"), v.literal("cod")),
+        way: v.union(v.literal("post"), v.literal("collect"), v.literal("cod"), v.literal("app")),
         addr: v.string(),
         tel: v.string(),
         sibs: v.array(v.object({ name: v.string(), grade: v.number() })),
@@ -2089,6 +2090,10 @@ export default defineSchema({
     gk: v.optional(v.array(v.union(v.id("students"), v.null()))),
     /** Cash on delivery refused: the parcel came back. */
     retAt: v.optional(v.number()),
+    /** The bank slip's photo the family sent from its link (29 Nov 2026), when, and how many they sent (5 at most). */
+    slip: v.optional(v.id("_storage")),
+    slipAt: v.optional(v.number()),
+    slips: v.optional(v.number()),
     /** Free months earned after April (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
     bonus: v.optional(v.number()),
   })

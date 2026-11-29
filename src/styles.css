@@ -15547,6 +15547,17 @@ span.vs-play {
 .bkg-gift input[inputmode="tel"] {
   flex: 1 1 40%;
 }
+.bkg-slip {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto 8px;
+  border-radius: 10px;
+}
+.bkg-slipb {
+  font-weight: 800;
+  color: var(--accent, #6c5ce7);
+}
 .bkg-video .rc-prize > span {
   font-weight: 800;
   color: var(--accent, #6c5ce7);

@@ -18,6 +18,7 @@ import {
   DISTRICTS,
   fillMsg,
   GIFTS_MAX,
+  lastOf,
   MSG_IDS,
   MSGS,
   msgText,
@@ -79,7 +80,7 @@ export function useBookingsNew(allowed: boolean): number {
   return allowed ? n : 0;
 }
 
-type Filter = "all" | "send" | BookStep;
+type Filter = "all" | "send" | "slips" | BookStep;
 
 function whenWords(at: number, now: number): string {
   const days = slDayNo(now) - slDayNo(at);
@@ -112,8 +113,10 @@ export function varsOf(b: BookingRow, cfg: BookCfg, now = Date.now()): Record<st
     video2: cfg.video2,
     link: b.key ? orderLink(b.key) : "",
     code: b.code,
-    // A way whose last day has passed leaves its lines out (M1, M2 after 3 Dec speak only of cash on delivery).
-    deadline: now <= cfg.lastAt ? taDate(cfg.lastAt, true) : "",
+    // Their way's last day (nothing chosen yet: the app's), left out once it has passed.
+    deadline: now <= lastOf(cfg, way ?? "app") && Number.isFinite(lastOf(cfg, way ?? "app")) ? taDate(lastOf(cfg, way ?? "app"), true) : "",
+    applast: now <= cfg.appLastAt ? taDate(cfg.appLastAt, true) : "",
+    price: String(cfg.price),
     codline: cfg.cod && now <= cfg.codLastAt ? taDate(cfg.codLastAt, true) : "",
     courier: cfg.courier || "Courier",
     amount: b.paid ? String(b.paid) : "",
@@ -136,7 +139,7 @@ export function varsOf(b: BookingRow, cfg: BookCfg, now = Date.now()): Record<st
 export function msgFor(b: BookingRow, cfg: BookCfg, id: MsgId): string {
   const way = b.det?.way;
   const vars = varsOf(b, cfg);
-  return fillMsg(msgText(cfg, id), vars, { post: way === "post", collect: way === "collect", app: !!(vars.join || vars.index), paid: !!b.paidAt });
+  return fillMsg(msgText(cfg, id), vars, { post: way === "post", collect: way === "collect", app: !!(vars.join || vars.index), paid: !!b.paidAt, digital: !way || way === "app" });
 }
 
 const shortLabel = (id: MsgId) => MSGS.find((m) => m.id === id)!.label.split(" · ")[0];
@@ -179,11 +182,12 @@ export function BookingsList() {
   const paidRows = all.filter((x) => x.paidAt && !x.refAt);
   const money = paidRows.reduce((a, x) => a + (x.paid ?? 0), 0);
   const toSend = all.filter((x) => nexts.get(x.id)).length;
+  const slips = all.filter((x) => x.slipAt && !x.paidAt && !x.refAt).length;
   const toLabel = all.filter((x) => !x.postAt && !x.refAt && !x.retAt && ((x.paidAt && x.det?.way === "post") || x.det?.way === "cod"));
   const q = find.trim().toLowerCase();
   const shown = all.filter(
     (x) =>
-      (filter === "all" || (filter === "send" ? !!nexts.get(x.id) : steps.get(x.id) === filter)) &&
+      (filter === "all" || (filter === "send" ? !!nexts.get(x.id) : filter === "slips" ? !!x.slipAt && !x.paidAt && !x.refAt : steps.get(x.id) === filter)) &&
       (!q || `${x.name} ${x.phone} ${x.code} ${x.ref} ${x.det?.kid ?? ""} ${x.det?.district ?? ""}`.toLowerCase().includes(q)),
   );
   const refs = referrals(all.map((x) => ({ ref: x.ref, ok: x.paidAt && !x.refAt ? x.paidAt : undefined })));
@@ -200,7 +204,8 @@ export function BookingsList() {
           </span>
         </b>
         <small class="muted">
-          Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for bank + post: {taDate(cfg.lastAt, true)}
+          Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for the app: {taDate(cfg.appLastAt, true)}
+          {cfg.postOn ? `; for bank + post: ${taDate(cfg.lastAt, true)}` : ""}
           {cfg.cod ? `; for cash on delivery: ${taDate(cfg.codLastAt, true)}` : ""}.
         </small>
         <small class="bkg-nums">
@@ -209,6 +214,7 @@ export function BookingsList() {
           {data.stats.kids > 0 ? ` · ${data.stats.kids} children's apps from their lists` : ""}
         </small>
         {!cfg.video && <small class="bkg-warn">{cfg.owner ? "M1 has no video link yet: Settings below, the first box." : "M1 has no video link yet (the owner's Settings)."}</small>}
+        {!cfg.paper && <small class="bkg-warn">No prediction paper PDF yet: paid families can't download it (Settings below).</small>}
         {!cfg.bank && <small class="bkg-warn">{cfg.owner ? "Your bank details aren't set: Settings below." : "The owner hasn't set the bank details yet."}</small>}
         {cfg.post === 0 && <small class="bkg-warn">The post isn't set: families see "Rs {cfg.price} + post".</small>}
         {cfg.cod && cfg.codFee === 0 && <small class="bkg-warn">The cash on delivery charge isn't set: families see "Rs {cfg.price} + delivery".</small>}
@@ -235,6 +241,7 @@ export function BookingsList() {
           [
             ["all", `All ${all.length}`],
             ["send", `To send ${toSend}`],
+            ...(slips ? ([["slips", `🧾 Slips to check ${slips}`]] as [Filter, string][]) : []),
             ...BOOK_STEPS.map((s) => [s, `${STEP_WORDS[s]} ${n(s)}`] as [Filter, string]).filter(([s]) => s === "new" || n(s as BookStep) > 0),
           ] as [Filter, string][]
         ).map(([id, label]) => (
@@ -287,6 +294,7 @@ export function BookingsList() {
       {sel && open?.kind === "pay" && <PaySheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {sel && open?.kind === "post" && <PostSheet x={sel} onClose={() => setOpen(null)} />}
       {sel && open?.kind === "deliver" && <DeliverSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
+      {sel && open?.kind === "slip" && <SlipSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} onPay={() => setOpen({ kind: "pay", id: sel.id })} />}
       {sel && open?.kind === "collect" && <CollectSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {adding && <AddSheet onClose={() => setAdding(false)} />}
       {setting && cfg.owner && <CfgSheet cfg={cfg} onClose={() => setSetting(false)} />}
@@ -295,7 +303,13 @@ export function BookingsList() {
   );
 }
 
-type Sheetkind = "more" | "pay" | "post" | "collect" | "deliver";
+type Sheetkind = "more" | "pay" | "post" | "collect" | "deliver" | "slip";
+/** The family's app on his list: trial (not paid: its first parts) until when, open, or closed. */
+function appWords(a: NonNullable<BookingRow["app"]>, now: number): string {
+  if (typeof a.until === "number" && a.until <= now) return `App closed · Index ${a.index}`;
+  if (a.trial) return `App: free part, until ${a.until ? whenWords(a.until, now) : "?"} · Index ${a.index}`;
+  return `App open · Index ${a.index} · Code ${a.code}`;
+}
 const isCod = (x: BookingRow) => x.det?.way === "cod";
 /** The app (and the children's apps on their page) come when it is paid, or when the cash on delivery parcel leaves. */
 const appReady = (x: BookingRow) => !x.refAt && !x.retAt && (!!x.paidAt || (isCod(x) && !!x.postAt));
@@ -360,7 +374,17 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
             {d.gifts.length > 0 && <span> · 🎁 {d.gifts.length}</span>}
           </p>
         )}
-        {(x.paidAt || x.postAt || x.collAt || x.refAt || x.missAt || x.retAt) && (
+        {(x.app || x.slipAt) && (
+          <p class="bkg-det">
+            {x.app && <span>📱 {appWords(x.app, props.now)}</span>}
+            {x.slipAt && !x.paidAt && (
+              <button type="button" class="linklike bkg-slipb" onClick={() => props.onOpen("slip")}>
+                {x.app ? " · " : ""}🧾 Slip sent {whenWords(x.slipAt, props.now)}: check it
+              </button>
+            )}
+          </p>
+        )}
+                {(x.paidAt || x.postAt || x.collAt || x.refAt || x.missAt || x.retAt) && (
           <p class="bkg-det">
             {x.paidAt && (
               <span>
@@ -596,21 +620,40 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
         )}
       </section>
 
-      {appReady(x) && (
+      {(appReady(x) || x.app) && (
         <section class="mn-sec" aria-label="The app">
           <h3 class="mn-h">
-            The ARISTORA app <small>{x.app ? `Index ${x.app.index} · Code ${x.app.code}` : "not made yet"}</small>
+            The ARISTORA app <small>{x.app ? appWords(x.app, props.now) : "not made yet"}</small>
           </h3>
           <div class="bkg-acts">
-            <button
-              type="button"
-              class="btn small"
-              onClick={() => void act(() => makeAppFor(x), `${x.app ? "A new join link" : "The app is made"}: send ${isCod(x) ? "MD" : "M3"}${x.app ? " again" : ""}.`)}
-            >
-              {x.app ? "New join link" : "Make the app"}
-            </button>
+            {appReady(x) && (
+              <button
+                type="button"
+                class="btn small"
+                onClick={() => void act(() => makeAppFor(x), `${x.app ? "A new join link" : "The app is made"}: send ${isCod(x) ? "MD" : "M3"}${x.app ? " again" : ""}.`)}
+              >
+                {x.app ? "New join link" : "Make the app"}
+              </button>
+            )}
+            {x.app &&
+              (typeof x.app.until === "number" && x.app.until <= props.now ? (
+                <button type="button" class="btn small" onClick={() => void act(() => mutate(api.bookings.closeApp, { id: x.id, on: false }), "Open again.")}>
+                  Open again
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  class="btn small ghost bkg-x"
+                  onClick={() => confirm(`Close ${x.name}'s app now? They can't open it until you open it again${x.paidAt ? "" : " or they pay"}.`) && void act(() => mutate(api.bookings.closeApp, { id: x.id, on: true }), "Closed.")}
+                >
+                  Close the app
+                </button>
+              ))}
           </div>
-          <small class="muted">The join link works once, for 7 days, and only from this phone's {isCod(x) ? "MD" : "M3"} (the index and code always work).</small>
+          <small class="muted">
+            {x.paidAt ? "Paid: everything is open till 30 April." : "Not paid: only the first parts open, until the free hours end (Settings). Paid opens everything at once."} The join
+            link works once, for 7 days (the index and code always work).
+          </small>
         </section>
       )}
 
@@ -647,7 +690,7 @@ function DetailsForm(props: { x: BookingRow; cfg: BookCfg; onDone: () => void })
   const [kid, setKid] = useState(d?.kid ?? props.x.name);
   const [school, setSchool] = useState(d?.school ?? "");
   const [district, setDistrict] = useState(d?.district ?? "");
-  const [way, setWay] = useState<BookWay>(d?.way ?? "post");
+  const [way, setWay] = useState<BookWay>(d?.way ?? "app");
   const [addr, setAddr] = useState(d?.addr ?? "");
   const [tel, setTel] = useState(d?.tel ?? "");
   const [sibs, setSibs] = useState<{ name: string; grade: number }[]>(d?.sibs ?? []);
@@ -695,9 +738,14 @@ function DetailsForm(props: { x: BookingRow; cfg: BookCfg; onDone: () => void })
         </select>
       </label>
       <div class="segc plain" role="group" aria-label="How">
-        <button type="button" class={`segc-b${way === "post" ? " on" : ""}`} aria-pressed={way === "post"} onClick={() => setWay("post")}>
-          By post
+        <button type="button" class={`segc-b${way === "app" ? " on" : ""}`} aria-pressed={way === "app"} onClick={() => setWay("app")}>
+          In the app
         </button>
+        {(props.cfg.postOn || way === "post") && (
+          <button type="button" class={`segc-b${way === "post" ? " on" : ""}`} aria-pressed={way === "post"} onClick={() => setWay("post")}>
+            By post
+          </button>
+        )}
         {(props.cfg.cod || way === "cod") && (
           <button type="button" class={`segc-b${way === "cod" ? " on" : ""}`} aria-pressed={way === "cod"} onClick={() => setWay("cod")}>
             Cash on delivery
@@ -707,16 +755,18 @@ function DetailsForm(props: { x: BookingRow; cfg: BookCfg; onDone: () => void })
           Collects at class
         </button>
       </div>
-      {way !== "collect" && (
+      {(way === "post" || way === "cod") && (
         <label class="rc-prize">
           <span>Full address</span>
           <textarea rows={4} maxLength={300} value={addr} onInput={(e) => setAddr((e.target as HTMLTextAreaElement).value)} />
         </label>
       )}
-      <label class="rc-prize">
+      {(way === "post" || way === "cod") && (
+        <label class="rc-prize">
         <span>Phone for the postman or courier (empty = their WhatsApp)</span>
         <input value={tel} inputMode="tel" maxLength={16} onInput={(e) => setTel((e.target as HTMLInputElement).value)} />
       </label>
+      )}
       <div class="bkg-sibs">
         <span>Younger brothers and sisters (grade 6 to 11)</span>
         {sibs.map((s, i) => (
@@ -788,7 +838,7 @@ function DetailsForm(props: { x: BookingRow; cfg: BookCfg; onDone: () => void })
 
 function PaySheet(props: { x: BookingRow; cfg: BookCfg; onClose: () => void }) {
   const { x, cfg } = props;
-  const want = totalOf(cfg, x.det?.way ?? "post");
+  const want = totalOf(cfg, x.det?.way ?? "app");
   const [a, setA] = useState(String(x.paid ?? want));
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -828,7 +878,7 @@ function PostSheet(props: { x: BookingRow; onClose: () => void }) {
     if (await act(() => mutate(api.bookings.setPost, { id: x.id, no }))) {
       if (cod) {
         // Cash on delivery: the app comes with the parcel (MD carries its join link, the index and the code).
-        const made = x.app ? true : await act(() => makeAppFor(x));
+        const made = await act(() => makeAppFor(x));
         toast(made ? `Sent: ${x.name}. Now send MD.` : `Sent: ${x.name}. The app wasn't made: ⋯ → Make the app.`);
       } else toast(`Posted: ${x.name}. Now send M4.`);
       props.onClose();
@@ -844,6 +894,23 @@ function PostSheet(props: { x: BookingRow; onClose: () => void }) {
       <div class="bkg-acts">
         <button type="button" class="btn primary" disabled={busy || no.trim().length < 3} onClick={() => void save()}>
           {cod ? "Sent" : "Posted"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** The bank slip the family sent from its link: look, check your bank, then Paid (a slip alone can be edited). */
+function SlipSheet(props: { x: BookingRow; cfg: BookCfg; onClose: () => void; onPay: () => void }) {
+  const { x } = props;
+  const url = useQuery<string | null>(api.bookings.slipUrl, { id: x.id });
+  return (
+    <Sheet title={`Slip: ${x.name}`} sub={`${x.code} · their total ${rs(totalOf(props.cfg, x.det?.way ?? "app"))}`} onClose={props.onClose}>
+      {url === undefined ? <p class="muted">Loading…</p> : url ? <img class="bkg-slip" src={url} alt="The bank slip" /> : <p class="muted">No slip.</p>}
+      <p class="boss-say">Check your bank app or SMS for this amount with {x.code}. A slip photo can be edited: the bank is the proof.</p>
+      <div class="bkg-acts">
+        <button type="button" class="btn primary" disabled={!!x.paidAt} onClick={props.onPay}>
+          Paid…
         </button>
       </div>
     </Sheet>
@@ -971,8 +1038,12 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
     codFee: String(c.codFee || ""),
     courier: c.courier,
     codLast: toLocal(c.codLastAt),
+    appLast: toLocal(c.appLastAt),
+    trialHours: String(c.trialHours),
+    predKey: c.predKey,
   });
   const [cod, setCod] = useState(c.cod);
+  const [postOn, setPostOn] = useState(c.postOn);
   const [msg, setMsg] = useState<MsgId | null>(null);
   const [busy, setBusy] = useState(false);
   const field = (k: keyof typeof f, label: string, opts: { area?: boolean; num?: boolean; ph?: string; type?: string } = {}) => (
@@ -1010,11 +1081,23 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
           codFee: Number(f.codFee || 0),
           courier: f.courier,
           codLastAt: fromLocal(f.codLast),
+          appLastAt: fromLocal(f.appLast),
+          trialHours: Number(f.trialHours || 0),
+          postOn,
+          predKey: f.predKey,
         }),
       "Saved.",
     );
     setBusy(false);
     if (ok) props.onClose();
+  };
+  const pickPaper = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "application/pdf") return toast("That isn't a PDF.", "error");
+    await act(async () => {
+      const id = await upload(api.bookings.tasteUrl, file);
+      await mutate(api.bookings.setPaper, { file: id as Id<"_storage"> });
+    }, "The prediction paper's PDF is in: paid families download it from the app.");
   };
   const pickTaste = async (file: File | undefined) => {
     if (!file) return;
@@ -1034,6 +1117,33 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
       {field("place", "Village families collect at (Tamil; empty = post only)", { ph: "எங்கட வகுப்பில், மாலை 4 முதல் 6 மணி வரை" })}
       {field("last", "Last moment to pay for bank + post", { type: "datetime-local" })}
       {field("back", "Money back if not arrived by (empty = no promise)", { type: "date" })}
+      <section class="mn-sec" aria-label="The app">
+        <h3 class="mn-h">
+          The book in the app <small>the way for families outside your area</small>
+        </h3>
+        {field("appLast", "Last moment to pay for the app", { type: "datetime-local" })}
+        {field("trialHours", "Free hours before an unpaid app closes (0 = until that last moment)", { num: true })}
+        {field("predKey", "The prediction paper's book in the app (its key, like OL-U00)", { ph: "not uploaded yet" })}
+        <div class="bkg-acts">
+          <label class="btn small">
+            {c.paper ? `Change the print PDF (${c.paperKb} KB)` : "Add the print PDF (paid families download it)"}
+            <input type="file" accept="application/pdf" class="bkg-file" aria-label="Prediction paper PDF" onChange={(e) => void pickPaper((e.target as HTMLInputElement).files?.[0])} />
+          </label>
+        </div>
+      </section>
+      <section class="mn-sec" aria-label="Post">
+        <h3 class="mn-h">
+          Bank + post <small>off since 29 Nov: slow, and strikes</small>
+        </h3>
+        <div class="segc plain" role="group" aria-label="Post">
+          <button type="button" class={`segc-b${postOn ? " on" : ""}`} aria-pressed={postOn} onClick={() => setPostOn(true)}>
+            Offer it
+          </button>
+          <button type="button" class={`segc-b${!postOn ? " on" : ""}`} aria-pressed={!postOn} onClick={() => setPostOn(false)}>
+            Off
+          </button>
+        </div>
+      </section>
       <section class="mn-sec" aria-label="Cash on delivery">
         <h3 class="mn-h">
           Cash on delivery <small>a courier brings it; they pay the delivery person</small>

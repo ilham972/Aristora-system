@@ -14,10 +14,11 @@
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { mutation } from "./lib/fn";
 import { FREE_UNTIL, makeOnline } from "./lib/onlineStudent";
+import { MONTH_MS } from "./lib/bookings";
 import { actor, viewer, type Perm } from "./lib/auth";
 import { fail } from "./lib/backend";
 import {
@@ -37,8 +38,10 @@ import {
   sameName,
   lastOf,
   taDate,
+  waysOn,
   type BookCfg,
   type BookDetails,
+  type BookWay,
 } from "./lib/bookings";
 
 const token = v.optional(v.string());
@@ -161,7 +164,9 @@ export type BookingRow = {
   kidsMade: number;
   sid: Id<"students"> | null;
   /** The family app made for them: his index and 4-digit code (the join link lives only on the phone that made it). */
-  app: { index: number; code: string } | null;
+  app: { index: number; code: string; trial?: boolean; until?: number | null } | null;
+  /** When they sent a bank slip from their link (the picture: `slipUrl`). */
+  slipAt: number | null;
 };
 const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => ({
   id: r._id,
@@ -188,6 +193,7 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
   kidsMade: [...(r.kids ?? []), ...(r.gk ?? [])].filter(Boolean).length,
   sid: r.sid ?? null,
   app,
+  slipAt: r.slip ? (r.slipAt ?? r.at) : null,
 });
 
 /** The numbers line (the plan's last step): accounts made and used, passes given, used, and gifted children who started. */
@@ -223,7 +229,26 @@ async function appOf(ctx: QueryCtx, sid: Id<"students"> | undefined): Promise<Bo
     .query("familyCodes")
     .withIndex("by_student", (q) => q.eq("studentId", sid))
     .first();
-  return c ? { index: s.index, code: c.code } : null;
+  return c ? { index: s.index, code: c.code, trial: !!s.trial, until: s.until ?? null } : null;
+}
+
+// ---- The digital book (29 Nov 2026): the app opens before they pay (its first parts), everything at Paid. ----
+
+const HOUR_MS = 3_600_000;
+/** When a new trial app closes if they don't pay (0 hours = at the digital book's last moment). */
+const trialEnd = (c: BookCfg, now: number) => (c.trialHours > 0 ? now + c.trialHours * HOUR_MS : c.appLastAt);
+
+/** Everything open for the family's own student (Paid, Collected, Delivered): free till April (+ the months earned). */
+async function unlock(ctx: MutationCtx, r: Doc<"bookings">): Promise<void> {
+  const s = r.sid ? await ctx.db.get(r.sid) : null;
+  if (!s?.online) return;
+  await ctx.db.patch(s._id, { trial: undefined, until: Math.max(s.trial ? 0 : (s.until ?? 0), FREE_UNTIL + (r.bonus ?? 0) * MONTH_MS) });
+}
+/** Paid taken back: locked again, for the trial's hours from now. */
+async function relock(ctx: MutationCtx, r: Doc<"bookings">): Promise<void> {
+  const s = r.sid ? await ctx.db.get(r.sid) : null;
+  if (!s?.online) return;
+  await ctx.db.patch(s._id, { trial: true, until: trialEnd(await bookCfg(ctx), Date.now()) });
 }
 
 /** Settings → Bookings: every booking, the newest first. `seenAt` = the newest this person had seen before. */
@@ -363,11 +388,13 @@ export const pay = mutation({
     if (args.amount === null) {
       if (r.postAt || r.collAt) fail("It is posted or collected already. Take that back first.");
       await ctx.db.patch(r._id, { paidAt: undefined, paid: undefined });
+      await relock(ctx, r);
       return true;
     }
     const a = Math.round(args.amount);
     if (!Number.isFinite(a) || a <= 0 || a > 100_000) fail("Type the amount paid, in rupees.");
     await ctx.db.patch(r._id, { paidAt: r.paidAt ?? Date.now(), paid: a });
+    if (!r.refAt) await unlock(ctx, r);
     return true;
   },
 });
@@ -386,6 +413,8 @@ export const setPost = mutation({
     if (no.length < 3) fail("Type the registered post number (or the courier's tracking number) from the receipt.");
     if (!r.paidAt && r.det?.way !== "cod") fail("Mark it paid first.");
     await ctx.db.patch(r._id, { postAt: r.postAt ?? Date.now(), post: no, collAt: undefined, retAt: undefined });
+    // Cash on delivery: the app opens fully with the parcel (MD carries it), as at Paid.
+    if (r.det?.way === "cod" && !r.refAt) await unlock(ctx, r);
     return true;
   },
 });
@@ -409,6 +438,7 @@ export const setCollected = mutation({
       patch.paid = a;
     }
     await ctx.db.patch(r._id, patch);
+    if (!r.refAt) await unlock(ctx, r);
     return true;
   },
 });
@@ -422,6 +452,7 @@ export const setDelivered = mutation({
     if (r.det?.way !== "cod") fail("Only for cash on delivery.");
     if (args.cash === null) {
       await ctx.db.patch(r._id, { paidAt: undefined, paid: undefined, arrAt: undefined });
+      await relock(ctx, r);
       return true;
     }
     if (!r.postAt) fail("Mark it sent first.");
@@ -429,6 +460,7 @@ export const setDelivered = mutation({
     if (!Number.isFinite(a) || a <= 0 || a > 100_000) fail("Type the cash collected, in rupees.");
     const now = Date.now();
     await ctx.db.patch(r._id, { paidAt: r.paidAt ?? now, paid: a, arrAt: r.arrAt ?? now, retAt: undefined });
+    await unlock(ctx, r);
     return true;
   },
 });
@@ -467,6 +499,12 @@ export const setRefund = mutation({
     const r = await getBooking(ctx, args.id);
     if (args.on && !r.paidAt) fail("It wasn't paid.");
     await ctx.db.patch(r._id, { refAt: args.on ? Date.now() : undefined });
+    // Money given back: the family's app closes; taken back: open again.
+    const s = r.sid ? await ctx.db.get(r.sid) : null;
+    if (s?.online) {
+      if (args.on) await ctx.db.patch(s._id, { until: Date.now() });
+      else await unlock(ctx, r);
+    }
     return true;
   },
 });
@@ -484,14 +522,43 @@ export const makeApp = mutation({
     if (!familyReady(r)) fail("Mark it paid first (for cash on delivery: sent).");
     const made = await makeOnline(ctx, { existing: r.sid, name: r.det?.kid ?? r.name, grade: 11, bk: r._id, code: args.code, linkHash: args.linkHash, by: me._id });
     if (r.sid !== made.sid) await ctx.db.patch(r._id, { sid: made.sid });
+    await unlock(ctx, { ...r, sid: made.sid });
     return { index: made.index, code: made.code };
+  },
+});
+
+/**
+ * His "deny the permission" (29 Nov 2026): the family's app closes at once (a stranger, a refund, anything), or opens
+ * again (paid: everything; not paid: a new trial from now).
+ */
+export const closeApp = mutation({
+  args: { token, id: v.id("bookings"), on: v.boolean() },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, STAFF);
+    const r = await getBooking(ctx, args.id);
+    const s = r.sid ? await ctx.db.get(r.sid) : null;
+    if (!s?.online) fail("This family has no app yet.");
+    if (args.on) await ctx.db.patch(s._id, { until: Date.now() });
+    else if (r.paidAt && !r.refAt) await unlock(ctx, r);
+    else await ctx.db.patch(s._id, { trial: true, until: trialEnd(await bookCfg(ctx), Date.now()) });
+    return true;
+  },
+});
+
+/** The bank slip a family sent from its link (a picture only his helpers see), to check against the bank. */
+export const slipUrl = query({
+  args: { token, id: v.id("bookings") },
+  handler: async (ctx, args): Promise<string | null> => {
+    await viewer(ctx, args.token, ...STAFF);
+    const r = await getBooking(ctx, args.id);
+    return r.slip ? await ctx.storage.getUrl(r.slip) : null;
   },
 });
 
 // ---- His settings (the owner): the price, the post, his bank, his number and name, the place, the videos, the dates,
 // the taste picture and his own words for the messages. ----
 
-export type CfgView = BookCfg & { tasteUrl: string | null; owner: boolean };
+export type CfgView = BookCfg & { tasteUrl: string | null; owner: boolean; paperKb: number };
 
 export const cfg = query({
   args: { token },
@@ -499,7 +566,8 @@ export const cfg = query({
     const me = await viewer(ctx, args.token, ...STAFF);
     const c = await bookCfg(ctx);
     const tasteUrl = c.taste ? await ctx.storage.getUrl(c.taste as Id<"_storage">) : null;
-    return { ...c, tasteUrl, owner: me.role === "owner" };
+    const paper = c.paper ? await ctx.db.system.get(c.paper as Id<"_storage">) : null;
+    return { ...c, tasteUrl, owner: me.role === "owner", paperKb: paper ? Math.round(paper.size / 1024) : 0 };
   },
 });
 
@@ -517,6 +585,10 @@ export const setCfg = mutation({
     lastAt: v.optional(v.number()),
     backAt: v.optional(v.number()),
     cod: v.optional(v.boolean()),
+    appLastAt: v.optional(v.number()),
+    trialHours: v.optional(v.number()),
+    postOn: v.optional(v.boolean()),
+    predKey: v.optional(v.string()),
     codFee: v.optional(v.number()),
     courier: v.optional(v.string()),
     codLastAt: v.optional(v.number()),
@@ -564,6 +636,17 @@ export const setCfg = mutation({
     }
     if (args.backAt !== undefined) next.backAt = Number.isFinite(args.backAt) && args.backAt > 0 ? args.backAt : 0;
     if (args.cod !== undefined) next.cod = args.cod;
+    if (args.postOn !== undefined) next.postOn = args.postOn;
+    if (args.appLastAt !== undefined) {
+      if (!Number.isFinite(args.appLastAt) || args.appLastAt <= 0) fail("Pick the last day for the app.");
+      next.appLastAt = args.appLastAt;
+    }
+    if (args.trialHours !== undefined) {
+      const h = Math.round(args.trialHours);
+      if (!Number.isFinite(h) || h < 0 || h > 24 * 30) fail("The free hours: 0 to 720.");
+      next.trialHours = h;
+    }
+    if (args.predKey !== undefined) next.predKey = readCfg({ predKey: args.predKey }).predKey;
     const codFee = money(args.codFee, "The cash on delivery charge");
     if (codFee !== undefined) next.codFee = codFee;
     if (args.courier !== undefined) next.courier = readCfg({ courier: args.courier }).courier;
@@ -589,6 +672,35 @@ export const tasteUrl = mutation({
   handler: async (ctx, args): Promise<string> => {
     await actor(ctx, args.token, ["owner"]);
     return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/**
+ * The prediction paper's print PDF (29 Nov 2026): paid families download it from the app with their name on each page.
+ * A new file, or none; the old one is deleted. It lives only in the database's storage (never in the public code).
+ */
+export const setPaper = mutation({
+  args: { token, file: v.union(v.id("_storage"), v.null()) },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, ["owner"]);
+    const row = await ctx.db
+      .query("meta")
+      .withIndex("by_key", (q) => q.eq("key", BOOK_CFG_KEY))
+      .first();
+    const c = readCfg(row?.value);
+    if (args.file) {
+      const meta = await ctx.db.system.get(args.file);
+      if (!meta || meta.contentType !== "application/pdf") {
+        await ctx.storage.delete(args.file).catch(() => {});
+        fail("That isn't a PDF.");
+      }
+      if (meta.size > 50_000_000) fail("The PDF is too big (50 MB at most).");
+    }
+    if (c.paper && c.paper !== args.file) await ctx.storage.delete(c.paper as Id<"_storage">).catch(() => {});
+    const next = { ...c, paper: args.file ?? null };
+    if (row) await ctx.db.patch(row._id, { value: next });
+    else await ctx.db.insert("meta", { key: BOOK_CFG_KEY, value: next });
+    return true;
   },
 });
 
@@ -647,8 +759,13 @@ export type OrderView = {
   refAt: number | null;
   closed: boolean;
   taste: string | null;
-  /** The family app, once his account is made (index and code; the join link comes in his WhatsApp message). */
-  app: { index: number; pin: string } | null;
+  /** The family app, once his account is made (index and code); `trial` = not paid yet (its first parts only), `until`. */
+  app: { index: number; pin: string; trial: boolean; until: number | null } | null;
+  /** The ways the page offers now, the digital book's last moment and its free hours, the slip they sent. */
+  ways: BookWay[];
+  appLastAt: number;
+  trialHours: number;
+  slipAt: number | null;
   /** After the exam (from `giftsFrom`): their gift passes, their younger children's accounts, free months earned. */
   giftsFrom: number;
   passes: { key: string | null; earned: boolean; used: boolean; child: string | null; grade: number | null; done: boolean }[];
@@ -674,7 +791,7 @@ export const order = query({
         .query("familyCodes")
         .withIndex("by_student", (q) => q.eq("studentId", r.sid!))
         .first();
-      if (s && s.online && typeof s.index === "number" && code) app = { index: s.index, pin: code.code };
+      if (s && s.online && typeof s.index === "number" && code) app = { index: s.index, pin: code.code, trial: !!s.trial, until: s.until ?? null };
     }
     const det = r.det
       ? { kid: r.det.kid, school: r.det.school, district: r.det.district, way: r.det.way, addr: r.det.addr, tel: r.det.tel, sibs: r.det.sibs, gifts: r.det.gifts ?? [] }
@@ -698,6 +815,10 @@ export const order = query({
       courier: c.courier,
       codLastAt: c.codLastAt,
       video: c.video,
+      ways: waysOn(c),
+      appLastAt: c.appLastAt,
+      trialHours: c.trialHours,
+      slipAt: r.slip ? (r.slipAt ?? r.at) : null,
       retAt: r.retAt ?? null,
       paidAt: r.paidAt ?? null,
       paid: r.paid ?? null,
@@ -829,6 +950,75 @@ export const orderKids = mutation({
   },
 });
 
+/**
+ * The family's own app, from its link (29 Nov 2026, his: "we are giving them product before purchase. After purchase,
+ * we are going to unlock"): open, only with the booking's secret, once its details are in. Not paid = a trial: its
+ * first parts open (students.trial), closing after his free hours (students.until; again = the same end, a new join link,
+ * and a closed one stays closed until they pay). Paid = everything (as makeApp). The code and the join link are made on
+ * their phone; only the link's SHA-256 comes here.
+ */
+export const orderTrial = mutation({
+  args: { key: v.string(), code: v.string(), linkHash: v.string() },
+  handler: async (ctx, args): Promise<{ index: number; code: string; trial: boolean; until: number | null }> => {
+    const r = await byKey(ctx, args.key);
+    if (!r) fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+    if (!r.det) fail("முதலில் உங்கட விவரத்தை அனுப்புங்க. (Your details first.)");
+    if (r.refAt || r.retAt) fail("இந்த order மூடப்பட்டது: ARISTORA-க்கு WhatsApp பண்ணுங்க. (This order is closed.)");
+    const c = await bookCfg(ctx);
+    const now = Date.now();
+    const paid = !!r.paidAt;
+    const old = r.sid ? await ctx.db.get(r.sid) : null;
+    if (!paid) {
+      if (old?.online && typeof old.until === "number" && old.until < now) {
+        fail(`இலவச நேரம் முடிஞ்சுது: Rs ${c.price} செலுத்தினா app மீண்டும் திறக்கும். (The free time is over: pay to open it again.)`);
+      }
+      if (now > lastOf(c, null)) fail("மன்னிக்கவும்: நேரம் முடிஞ்சுது. (Sorry: it is too late.)");
+    }
+    const made = await makeOnline(ctx, { existing: r.sid, name: r.det.kid, grade: 11, bk: r._id, code: args.code, linkHash: args.linkHash, by: null });
+    if (r.sid !== made.sid) await ctx.db.patch(r._id, { sid: made.sid });
+    if (paid && !r.refAt) await unlock(ctx, { ...r, sid: made.sid });
+    else {
+      const s = await ctx.db.get(made.sid);
+      const again = !!old && old._id === made.sid && !!s?.trial && typeof s.until === "number";
+      await ctx.db.patch(made.sid, { trial: true, until: again ? s!.until! : trialEnd(c, now) });
+    }
+    const s = await ctx.db.get(made.sid);
+    return { index: made.index, code: made.code, trial: !!s?.trial, until: s?.until ?? null };
+  },
+});
+
+const SLIPS_MAX = 5;
+/** Where the family's phone uploads its bank slip (open: only with the booking's secret, not paid yet, 5 at most). */
+export const orderSlipUrl = mutation({
+  args: { key: v.string() },
+  handler: async (ctx, args): Promise<string> => {
+    const r = await byKey(ctx, args.key);
+    if (!r?.det) fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+    if (r.paidAt) fail("காசு ஏற்கனவே வந்துட்டு. (Already paid.)");
+    if ((r.slips ?? 0) >= SLIPS_MAX) fail("போதும்: slip-ஐ WhatsApp-ல அனுப்புங்க. (Too many: send it on WhatsApp.)");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+/** The slip they uploaded: a picture only (4 MB at most); the one before it is deleted. */
+export const orderSlip = mutation({
+  args: { key: v.string(), file: v.id("_storage") },
+  handler: async (ctx, args) => {
+    const r = await byKey(ctx, args.key);
+    if (!r?.det || r.paidAt || (r.slips ?? 0) >= SLIPS_MAX) {
+      await ctx.storage.delete(args.file).catch(() => {});
+      fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+    }
+    const meta = await ctx.db.system.get(args.file);
+    if (!meta || !(meta.contentType ?? "").startsWith("image/") || meta.size > 4_000_000) {
+      await ctx.storage.delete(args.file).catch(() => {});
+      fail("Slip-ன் photo மட்டும் (4 MB வரை). (A photo of the slip only.)");
+    }
+    if (r.slip && r.slip !== args.file) await ctx.storage.delete(r.slip).catch(() => {});
+    await ctx.db.patch(r._id, { slip: args.file, slipAt: Date.now(), slips: (r.slips ?? 0) + 1 });
+    return true;
+  },
+});
+
 /** A gift pass's page (open: only with the pass's secret): who gave it, and whether it was used. */
 export const pass = query({
   args: { key: v.string() },
@@ -892,10 +1082,11 @@ export const orderSave = mutation({
     const c = await bookCfg(ctx);
     const now = Date.now();
     if (d.way === "cod" && r.paidAt) fail("காசு ஏற்கனவே வந்துட்டு: cash on delivery தேவையில்லை. (Already paid.)");
-    if (d.way === "cod" && !c.cod) fail("Cash on delivery இப்போது இல்லை. Bank + post-ஐத் தெரிவு செய்யுங்க. (Cash on delivery is not open.)");
+    // Only the ways offered now (a way they chose before stays theirs).
+    if (!waysOn(c).includes(d.way) && r.det?.way !== d.way) fail("அந்த வழி இப்போது இல்லை: \"App-ல\" என்பதைத் தெரிவு செய்யுங்க. (That way is not open now.)");
     if (!r.paidAt && d.way !== "collect" && now > lastOf(c, d.way)) {
-      const other = d.way === "post" && c.cod && now <= c.codLastAt;
-      fail(`${d.way === "post" ? "Bank + post" : "Cash on delivery"}: நேரம் முடிஞ்சுது (${taDate(lastOf(c, d.way), true)}).${other ? " Cash on delivery-ஐத் தெரிவு செய்யுங்க." : ""} (Too late.)`);
+      const app = d.way !== "app" && now <= c.appLastAt;
+      fail(`நேரம் முடிஞ்சுது (${taDate(lastOf(c, d.way), true)}).${app ? " \"App-ல\" என்பதைத் தெரிவு செய்யுங்க: இன்றே கிடைக்கும்." : ""} (Too late.)`);
     }
     await ctx.db.patch(r._id, { det: { ...d, at: now, by: "family" }, ...appsFollow(r, d) });
     return true;

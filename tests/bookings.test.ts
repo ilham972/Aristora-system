@@ -29,6 +29,7 @@ import {
   taDate,
   totalOf,
 } from "../convex/lib/bookings";
+import { FREE_UNTIL } from "../convex/lib/onlineStudent";
 import schema from "../convex/schema";
 import { addPerson, asOwner, asPhone } from "./helpers";
 
@@ -149,6 +150,8 @@ describe("bookings on the server", () => {
 
 const KEY = "Fam1lyL1nk_made-on-phone_0001";
 const det = { kid: "Test Student", school: "Test School", district: "Batticaloa", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] as { name: string; grade: number }[] };
+/** The way most families take since 29 Nov 2026: the book in the app (no address). */
+const app = { ...det, way: "app", addr: "" };
 
 describe("after the booking: the rules (lib/bookings.ts)", () => {
   test("details: every field checked; the address only for the post; younger ones in grade 6 to 11", () => {
@@ -167,6 +170,8 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(cleanDetails({ ...det, way: "cod" })).toMatchObject({ way: "cod", addr: "No 1, Test Road\nTest Town" });
     expect(cleanDetails({ ...det, way: "cod", addr: "short" })).toMatch(/address/);
     expect(cleanDetails({ ...det, way: "drone" })).toMatch(/how/);
+    // the book in the app (29 Nov 2026): no address, no delivery phone kept
+    expect(cleanDetails({ ...det, way: "app", tel: "077 000 0009" })).toMatchObject({ way: "app", addr: "", tel: "" });
     // the gifted children: grade 6 to 11, who they are (cousin when unknown), the parent's number checked, 6 at most
     const g = { name: "Test Cousin", grade: 8, rel: "friend", tel: "77 000 0042" };
     expect(cleanDetails({ ...det, gifts: [g, { name: " ", grade: 1, rel: "x", tel: "" }] })).toMatchObject({ gifts: [{ name: "Test Cousin", grade: 8, rel: "friend", tel: "0770000042" }] });
@@ -184,20 +189,31 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(lastOf(cfg, "post")).toBe(cfg.lastAt);
     expect(lastOf(cfg, "cod")).toBe(cfg.codLastAt);
     expect(lastOf(cfg, "collect")).toBe(Infinity);
-    expect(lastOf(cfg, null)).toBe(cfg.codLastAt); // nothing chosen yet: the later one
-    expect(lastOf({ ...cfg, cod: false }, null)).toBe(cfg.lastAt);
+    expect(lastOf(cfg, "app")).toBe(cfg.appLastAt);
+    expect(lastOf(cfg, null)).toBe(cfg.appLastAt); // nothing chosen yet: the latest way offered (the app, 13 Dec)
+    expect(lastOf({ ...cfg, appLastAt: 0, postOn: true, cod: false }, null)).toBe(cfg.lastAt);
+    expect(totalOf(cfg, "app")).toBe(500);
     const sent = { m1: 1 };
-    // bank + post (or nothing chosen) after its day: ME (cash on delivery is still open), then M9 after that one too
-    expect(nextMsg({ sent }, cfg.lastAt + 1, cfg)).toBe("me");
+    // their way (post) over while the app is open: ME once; every way over: M9
     expect(nextMsg({ sent, det: { way: "post" as const } }, cfg.lastAt + 1, cfg)).toBe("me");
-    expect(nextMsg({ sent: { ...sent, me: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
-    expect(nextMsg({ sent }, cfg.codLastAt + 1, cfg)).toBe("m9");
-    expect(nextMsg({ sent }, cfg.lastAt + 1, { ...cfg, cod: false })).toBe("m9");
+    expect(nextMsg({ sent: { ...sent, me: 2 }, det: { way: "post" as const } }, cfg.lastAt + 1, cfg)).toBeNull();
+    expect(nextMsg({ sent }, cfg.lastAt + 1, cfg)).toBe("m2");
+    expect(nextMsg({ sent }, cfg.appLastAt + 1, cfg)).toBe("m9");
     // cash on delivery: MC (confirmed), then a tap (Sent), MD (the number and the app), delivered = paid, after maths M7
     const cod = { sent, det: { way: "cod" as const } };
     expect(nextMsg(cod, cfg.lastAt + 1, cfg)).toBe("mc");
     expect(nextMsg({ ...cod, sent: { m1: 1, mc: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
     expect(nextMsg(cod, cfg.codLastAt + 1, cfg)).toBe("m9"); // never confirmed, too late now
+    // the book in the app: M1, one reminder, M9 after its day; paid = done: M3, the plan on 9 Dec, after maths, M8
+    const dig = { sent, det: { way: "app" as const } };
+    expect(nextMsg(dig, cfg.lastAt + 1, cfg)).toBe("m2");
+    expect(nextMsg({ ...dig, sent: { m1: 1, m2: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
+    expect(nextMsg(dig, cfg.appLastAt + 1, cfg)).toBe("m9");
+    const paidApp = { ...dig, paidAt: 5 };
+    expect(stepOf(paidApp)).toBe("done");
+    expect(nextMsg(paidApp, cfg.lastAt, cfg)).toBe("m3");
+    expect(nextMsg({ ...paidApp, sent: { m1: 1, m3: 2 } }, M6_FROM, cfg)).toBe("m6");
+    expect(nextMsg({ ...paidApp, sent: { m1: 1, m3: 2, m6: 3 } }, M7_FROM, cfg)).toBe("m7");
     const out = { ...cod, sent: { m1: 1, mc: 2 }, postAt: 6 };
     expect(stepOf(out)).toBe("posted");
     expect(nextMsg(out, cfg.codLastAt + 1, cfg)).toBe("md");
@@ -220,8 +236,9 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(stepOf({ sent })).toBe("messaged");
     expect(nextMsg({ sent }, t0, cfg)).toBe("m2");
     expect(nextMsg({ sent: { ...sent, m2: 2 } }, t0, cfg)).toBeNull();
-    // too late for the post: M9 once; a village family still collects
-    expect(nextMsg({ sent }, cfg.lastAt + 1, cfg)).toBe("m9");
+    // the post's day over: the app is still open (M2); after the app's day too: M9 once; a village family still collects
+    expect(nextMsg({ sent }, cfg.lastAt + 1, cfg)).toBe("m2");
+    expect(nextMsg({ sent }, cfg.appLastAt + 1, cfg)).toBe("m9");
     expect(stepOf({ sent: { m1: 1, m9: 2 } })).toBe("closed");
     expect(nextMsg({ sent, det: { way: "collect" } }, cfg.lastAt + 1, cfg)).toBe("m5");
     // paid: the receipt; posted: the number; the plan from 9 Dec; after maths
@@ -251,7 +268,7 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     const m1 = MSGS.find((m) => m.id === "m1")!.text;
     const out = fillMsg(
       m1,
-      { name: "Test Student", me: "", ref: personRef("Facebook"), video: "", link: "https://app.aristora.org/b/#x", code: "OL26-AB2C", deadline: "D", codline: "" },
+      { name: "Test Student", me: "", ref: personRef("Facebook"), video: "", link: "https://app.aristora.org/b/#x", code: "OL26-AB2C", deadline: "D", codline: "", price: "500" },
       { post: false, collect: false, app: false, paid: false },
     );
     expect(out).not.toMatch(/\{/);
@@ -260,11 +277,11 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(out).toMatch(/book பண்ணினதுக்கு நன்றி!/); // the thanks stays when nobody told them
     expect(out).toMatch(/app\.aristora\.org\/b\/#x/);
     // with the video: it comes first, before the link (WhatsApp shows the first link's picture)
-    const withVideo = fillMsg(m1, { name: "A", me: "M", ref: "Test Friend", video: "https://youtu.be/x", link: "https://app.aristora.org/b/#x", deadline: "D", codline: "C" }, { post: false, collect: false, app: false, paid: false });
+    const withVideo = fillMsg(m1, { name: "A", me: "M", ref: "Test Friend", video: "https://youtu.be/x", link: "https://app.aristora.org/b/#x", deadline: "D", codline: "C", price: "500" }, { post: false, collect: false, app: false, paid: false });
     expect(withVideo.indexOf("https://youtu.be/x")).toBeGreaterThan(0);
     expect(withVideo.indexOf("https://youtu.be/x")).toBeLessThan(withVideo.indexOf("https://app.aristora.org/b/#x"));
     expect(withVideo).toMatch(/Test Friend சொல்லித்தான்/);
-    expect(withVideo).toMatch(/Cash on delivery: கடைசி நாள் C/);
+    expect(withVideo).toMatch(/கடைசி நாள்: D/);
     expect(personRef("Test Friend")).toBe("Test Friend");
     expect(personRef(NOBODY)).toBe("");
     expect(personRef(" whatsapp status ")).toBe("");
@@ -300,16 +317,18 @@ describe("after the booking: on the server", () => {
     expect(v).toMatchObject({ name: "Test Student", code: "OL26-AB2C", det: null, price: 500, post: 0, paidAt: null, app: null, closed: false });
     await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...det, school: "" })).rejects.toThrow(/school/);
     await expect(raw.mutation(api.bookings.orderSave, { key: "OL26-AB2C", ...det })).rejects.toThrow(/link/);
-    await raw.mutation(api.bookings.orderSave, { key: KEY, ...det, sibs: [{ name: "Test Brother", grade: 7 }] });
+    // the post is off (29 Nov 2026): only the ways offered now
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...det })).rejects.toThrow(/not open now/);
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...app, sibs: [{ name: "Test Brother", grade: 7 }] });
     const row = (await owner.query(api.bookings.list, {})).items[0];
-    expect(row.det).toMatchObject({ kid: "Test Student", district: "Batticaloa", way: "post", by: "family", sibs: [{ name: "Test Brother", grade: 7 }] });
+    expect(row.det).toMatchObject({ kid: "Test Student", district: "Batticaloa", way: "app", addr: "", by: "family", sibs: [{ name: "Test Brother", grade: 7 }] });
     // his settings reach the page (the bank only as he typed it)
     await owner.mutation(api.bookings.setCfg, { post: 150, bank: "Test Bank\nAcc 000", wa: "077 000 0005" });
     expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ post: 150, bank: "Test Bank\nAcc 000", wa: "0770000005" });
     // once posted, the family can't change it any more
     await owner.mutation(api.bookings.pay, { id, amount: 650 });
     await owner.mutation(api.bookings.setPost, { id, no: "rr 123 lk" });
-    await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...det })).rejects.toThrow(/Already sent/);
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...app })).rejects.toThrow(/Already sent/);
     expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ paid: 650, postNo: "RR 123 LK" });
   });
 
@@ -417,8 +436,8 @@ describe("after the booking: on the server", () => {
     await expect(owner.mutation(api.bookings.setDelivered, { id: other.id, cash: 500 })).rejects.toThrow(/Only for cash on delivery/);
     // bank + post can't be chosen after its day (unpaid); cash on delivery says it is still open
     await owner.mutation(api.bookings.setKeys, { items: [{ id: other.id, key: KEY.replace("0001", "0008") }] });
-    await owner.mutation(api.bookings.setCfg, { lastAt: Date.now() - 1000 });
-    await expect(raw.mutation(api.bookings.orderSave, { key: KEY.replace("0001", "0008"), ...det })).rejects.toThrow(/Cash on delivery-ஐத் தெரிவு/);
+    await owner.mutation(api.bookings.setCfg, { lastAt: Date.now() - 1000, postOn: true });
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY.replace("0001", "0008"), ...det })).rejects.toThrow(/App-ல/);
     await raw.mutation(api.bookings.orderSave, { key: KEY.replace("0001", "0008"), ...cod });
   });
 
@@ -432,7 +451,7 @@ describe("after the booking: on the server", () => {
       { name: "Test Cousin", grade: 9, rel: "cousin", tel: "077 000 0042" },
       { name: "Test Friend Kid", grade: 6, rel: "friend", tel: "" },
     ];
-    await raw.mutation(api.bookings.orderSave, { key: KEY, ...det, sibs, gifts });
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...app, sibs, gifts });
     const item = (list: "sibs" | "gifts", i: number, n: number) => ({ list, i, code: `${4820 + n}`, linkHash: String(n).repeat(64).slice(0, 64) });
     await expect(raw.mutation(api.bookings.orderKids, { key: KEY, items: [item("sibs", 0, 1)] })).rejects.toThrow(/After paying/);
     await owner.mutation(api.bookings.pay, { id, amount: 650 });
@@ -463,11 +482,86 @@ describe("after the booking: on the server", () => {
     await raw.mutation(api.bookings.orderKids, { key: KEY, items: [item("gifts", 0, 4)] });
     expect(await raw.run(async (ctx) => (await ctx.db.query("passes").collect()).length)).toBe(2);
     // a list changed: each app follows its child's name, never its old place
-    await owner.mutation(api.bookings.saveDetails, { id, ...det, sibs, gifts: [gifts[1], { name: "New Kid", grade: 8, rel: "neighbour", tel: "" }, gifts[0]] });
+    await owner.mutation(api.bookings.saveDetails, { id, ...app, sibs, gifts: [gifts[1], { name: "New Kid", grade: 8, rel: "neighbour", tel: "" }, gifts[0]] });
     const after = await raw.query(api.bookings.order, { key: KEY });
     expect([!!after?.gifted[0], !!after?.gifted[1], !!after?.gifted[2]]).toEqual([true, false, true]);
     expect(after?.gifted[0]?.index).toBe(v?.gifted[1]?.index);
     expect(after?.gifted[2]?.index).toBe(v?.gifted[0]?.index);
+  });
+
+  test("the book in the app (29 Nov 2026): the app at Confirm with its first parts (24 free hours), the same end again; Paid opens everything; Close and Open again; refunded = closed", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    const id = await book(raw);
+    await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+    const trial = (n: number) => raw.mutation(api.bookings.orderTrial, { key: KEY, code: "4821", linkHash: String(n).repeat(64).slice(0, 64) });
+    const stu = async () => raw.run(async (ctx) => (await ctx.db.query("students").collect()).find((s) => s.online)!);
+    await expect(trial(1)).rejects.toThrow(/details first/);
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...app });
+    const t0 = Date.now();
+    const a = await trial(1);
+    expect(a).toMatchObject({ trial: true });
+    expect(a.until! - t0).toBeGreaterThan(23.9 * 3_600_000);
+    expect(a.until! - t0).toBeLessThan(24.1 * 3_600_000);
+    expect(await stu()).toMatchObject({ trial: true, archived: true, online: true, grade: 11 });
+    // again from another phone: the same student, code and end, a new join link
+    const b = await trial(2);
+    expect(b).toMatchObject({ index: a.index, code: a.code, until: a.until, trial: true });
+    expect((await owner.query(api.bookings.list, {})).items[0].app).toMatchObject({ index: a.index, trial: true });
+    // Paid: everything open, free till April
+    await owner.mutation(api.bookings.pay, { id, amount: 500 });
+    expect((await stu()).trial).toBeUndefined();
+    expect((await stu()).until).toBe(FREE_UNTIL);
+    expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ app: { trial: false }, ways: ["app"] });
+    // taken back: locked again for the free hours; Close: closed at once, and the family's link can't open it
+    await owner.mutation(api.bookings.pay, { id, amount: null });
+    expect((await stu()).trial).toBe(true);
+    await owner.mutation(api.bookings.closeApp, { id, on: true });
+    expect((await stu()).until!).toBeLessThan(Date.now() + 1000); // closed now (not in 24 hours)
+    await new Promise((ok) => setTimeout(ok, 20));
+    await expect(trial(3)).rejects.toThrow(/free time is over/);
+    await owner.mutation(api.bookings.closeApp, { id, on: false });
+    expect((await stu()).until!).toBeGreaterThan(Date.now() + 23 * 3_600_000);
+    // paid, then refunded: closed; taken back: open again
+    await owner.mutation(api.bookings.pay, { id, amount: 500 });
+    await owner.mutation(api.bookings.setRefund, { id, on: true });
+    expect((await stu()).until!).toBeLessThan(Date.now() + 1000); // closed now (not in 24 hours)
+    await owner.mutation(api.bookings.setRefund, { id, on: false });
+    expect((await stu()).until).toBe(FREE_UNTIL);
+    // his settings: the free hours (0 = until the app's last day), the post off, a PDF only for the paper
+    await expect(owner.mutation(api.bookings.setCfg, { trialHours: 1000 })).rejects.toThrow(/0 to 720/);
+    await owner.mutation(api.bookings.setCfg, { trialHours: 0 });
+    const img = await raw.run(async (ctx) => await ctx.storage.store(new Blob(["x"], { type: "image/png" })));
+    await expect(owner.mutation(api.bookings.setPaper, { file: img })).rejects.toThrow(/PDF/);
+    const pdf = await raw.run(async (ctx) => await ctx.storage.store(new Blob(["%PDF-1.4"], { type: "application/pdf" })));
+    await owner.mutation(api.bookings.setPaper, { file: pdf });
+    expect((await owner.query(api.bookings.cfg, {})).paper).toBe(pdf);
+  });
+
+  test("the slip's photo from the family's link (29 Nov 2026): a picture only, the old one replaced, 5 at most, not after Paid; only his helpers see it", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    const id = await book(raw);
+    await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+    await expect(raw.mutation(api.bookings.orderSlipUrl, { key: KEY })).rejects.toThrow(/link/);
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...app });
+    expect(typeof (await raw.mutation(api.bookings.orderSlipUrl, { key: KEY }))).toBe("string");
+    const pic = () => raw.run(async (ctx) => await ctx.storage.store(new Blob(["jpeg"], { type: "image/jpeg" })));
+    const txt = await raw.run(async (ctx) => await ctx.storage.store(new Blob(["x"], { type: "text/plain" })));
+    await expect(raw.mutation(api.bookings.orderSlip, { key: KEY, file: txt })).rejects.toThrow(/photo/);
+    const first = await pic();
+    await raw.mutation(api.bookings.orderSlip, { key: KEY, file: first });
+    const second = await pic();
+    await raw.mutation(api.bookings.orderSlip, { key: KEY, file: second });
+    expect(await raw.run(async (ctx) => await ctx.storage.getUrl(first))).toBeNull(); // the old one is gone
+    expect((await owner.query(api.bookings.list, {})).items[0].slipAt).toBeGreaterThan(0);
+    expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ slipAt: expect.any(Number) });
+    expect(await owner.query(api.bookings.slipUrl, { id })).toEqual(expect.any(String));
+    await expect(raw.query(api.bookings.slipUrl, { id })).rejects.toThrow();
+    for (let i = 0; i < 3; i++) await raw.mutation(api.bookings.orderSlip, { key: KEY, file: await pic() });
+    await expect(raw.mutation(api.bookings.orderSlipUrl, { key: KEY })).rejects.toThrow(/Too many/);
+    await owner.mutation(api.bookings.pay, { id, amount: 500 });
+    await expect(raw.mutation(api.bookings.orderSlip, { key: KEY, file: await pic() })).rejects.toThrow(/link/);
   });
 
   test("a booking typed in by hand (a WhatsApp one): checked like the website's, the same person once", async () => {

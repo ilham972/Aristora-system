@@ -1208,6 +1208,53 @@
         font-weight: 700;
         white-space: nowrap;
       }
+      /* The slip's photo (a file input inside its button), the install guide. */
+      .hidefile {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .slip {
+        margin-top: 4px;
+      }
+      .slip label.btn {
+        position: relative;
+        cursor: pointer;
+      }
+      .install {
+        margin-top: 14px;
+        border: 2px solid var(--line);
+        border-radius: 16px;
+        padding: 10px 14px;
+        background: #fff;
+      }
+      .install summary {
+        font-weight: 800;
+        font-size: 15px;
+        cursor: pointer;
+        list-style: none;
+      }
+      .install summary::-webkit-details-marker {
+        display: none;
+      }
+      .install summary::after {
+        content: " ▾";
+        color: var(--v);
+      }
+      .install[open] summary::after {
+        content: " ▴";
+      }
+      .install ol {
+        margin: 10px 0 0;
+        padding-left: 22px;
+        font-size: 14.5px;
+        line-height: 1.5;
+      }
+      .install li {
+        margin: 4px 0;
+      }
       img.taste {
         display: block;
         width: 100%;

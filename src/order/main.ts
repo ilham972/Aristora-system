@@ -1,4 +1,9 @@
 // The family's own page for the O/L Prediction Paper 2026: app.aristora.org/b/#<their secret>, the link in the founder's
+// WhatsApp message. Since 29 Nov 2026 afternoon (his: the book goes digital outside the village; "we are giving them
+// product before purchase. After purchase, we are going to unlock"): the main way is the book in the ARISTORA app; at
+// Confirm their app opens at once (its first parts: bookings.orderTrial), they pay by bank and send the slip's photo
+// here (bookings.orderSlip), and Paid opens everything. The village takes the printed book at the class.
+//
 // WhatsApp message (28 Nov 2026). Since 29 Nov 2026 (his "very attractive ... timeline elements ... easy to fill ... show
 // the steps ... smooth transition ... a professional onboarding"): a welcome (the 3-minute video, what they get, what
 // happens next), then 4 steps, one screen each, sliding in: 1 the student (name, school, district), 2 how the book comes
@@ -29,7 +34,7 @@ import { sha256Hex } from "../../convex/lib/sha256";
 
 declare const __CONVEX_URL__: string;
 
-type TestBackend = { query: (p: string, a: unknown) => Promise<unknown>; mutation: (p: string, a: unknown) => Promise<unknown> };
+type TestBackend = { query: (p: string, a: unknown) => Promise<unknown>; mutation: (p: string, a: unknown) => Promise<unknown>; upload?: (b: Blob) => Promise<string> };
 const testBackend = (window as unknown as { __ARISTORA_TEST_BACKEND__?: TestBackend }).__ARISTORA_TEST_BACKEND__;
 
 async function call(kind: "query" | "mutation", path: string, args: Record<string, unknown>): Promise<unknown> {
@@ -152,10 +157,12 @@ async function load() {
 // ---- Which ways are open now ----
 
 const sent = (v: OrderView) => !!(v.postAt || v.collAt || v.refAt || v.retAt);
-const postOpen = (v: OrderView, now = Date.now()) => !!v.paidAt || now <= v.lastAt;
-const codOpen = (v: OrderView, now = Date.now()) => !v.paidAt && v.cod && now <= v.codLastAt;
-const wayOpen = (v: OrderView, w: BookWay | "") => (w === "post" ? postOpen(v) : w === "cod" ? codOpen(v) : w === "collect" ? !!v.place : false);
-const anyOpen = (v: OrderView) => postOpen(v) || codOpen(v) || !!v.place;
+const postOpen = (v: OrderView, now = Date.now()) => v.ways.includes("post") && (!!v.paidAt || now <= v.lastAt);
+const codOpen = (v: OrderView, now = Date.now()) => v.ways.includes("cod") && !v.paidAt && v.cod && now <= v.codLastAt;
+const appOpen = (v: OrderView, now = Date.now()) => !!v.paidAt || now <= v.appLastAt;
+const wayOpen = (v: OrderView, w: BookWay | "") =>
+  w === "app" ? appOpen(v) : w === "post" ? postOpen(v) : w === "cod" ? codOpen(v) : w === "collect" ? !!v.place : false;
+const anyOpen = (v: OrderView) => appOpen(v) || postOpen(v) || codOpen(v) || !!v.place;
 /** What this way costs (null: the post or the delivery isn't set yet). */
 const totalFor = (v: OrderView, w: BookWay | ""): number | null => (w === "post" ? (v.post ? v.price + v.post : null) : w === "cod" ? (v.codFee ? v.price + v.codFee : null) : v.price);
 const totalWords = (v: OrderView, w: BookWay | "") => {
@@ -163,9 +170,13 @@ const totalWords = (v: OrderView, w: BookWay | "") => {
   return t !== null ? rs(t) : `${rs(v.price)} + ${w === "cod" ? "delivery" : "post"}`;
 };
 const splitWords = (v: OrderView, w: BookWay | "") =>
-  w === "post" ? `Book ${rs(v.price)} + post ${v.post ? rs(v.post) : "(WhatsApp-ல சொல்லுவோம்)"}` : w === "cod" ? `Book ${rs(v.price)} + delivery ${v.codFee ? rs(v.codFee) : "(WhatsApp-ல சொல்லுவோம்)"}` : `Book ${rs(v.price)}`;
+  w === "app"
+    ? "ARISTORA app-ல: prediction paper (PDF-உம்) + O/L ஸகராத் புத்தகம்"
+    : w === "post" ? `Book ${rs(v.price)} + post ${v.post ? rs(v.post) : "(WhatsApp-ல சொல்லுவோம்)"}` : w === "cod" ? `Book ${rs(v.price)} + delivery ${v.codFee ? rs(v.codFee) : "(WhatsApp-ல சொல்லுவோம்)"}` : `Book ${rs(v.price)}`;
 
 let editing = false;
+/** The join links made on this phone this visit (the server keeps only their SHA-256): "self", "sibs:0" → link. */
+const links: Record<string, string> = {};
 
 function draw() {
   const v = view!;
@@ -260,7 +271,7 @@ function startWizard(v: OrderView, at: number) {
     step = 0;
   }
   if (draft.way && !wayOpen(v, draft.way)) draft.way = "";
-  const open = (["post", "cod", "collect"] as BookWay[]).filter((w) => wayOpen(v, w));
+  const open = (["app", "post", "cod", "collect"] as BookWay[]).filter((w) => wayOpen(v, w));
   if (!draft.way && open.length === 1) draft.way = open[0];
 }
 
@@ -357,7 +368,6 @@ function first(fs: (HTMLElement | null)[]): boolean {
 function welcome(v: OrderView): Step {
   const video = safeUrl(v.video);
   const until = day(v.until);
-  const cod = codOpen(v);
   const el = h(
     "section",
     null,
@@ -374,16 +384,16 @@ function welcome(v: OrderView): Step {
     h(
       "div",
       { class: "gets" },
-      get("📘", "O/L Prediction Paper 2026", "O/L-க்கு முன் வீட்டில் செய்து பார்க்க, உங்க கைக்கு."),
-      get("📱", "ARISTORA app: O/L ஸகராத் புத்தகம்", "O/L-க்குத் தேவையான எல்லா skill-உம். Phone-லயே உடனே marks."),
+      get("📘", "O/L Prediction Paper 2026, ARISTORA app-ல", "கேள்விகள், காரணங்கள், உடனே marks. காசு செலுத்தியதும் PDF-ஆக print பண்ணலாம்."),
+      get("📱", "O/L ஸகராத் புத்தகம்", "O/L-க்குத் தேவையான எல்லா skill-உம். Phone-லயே உடனே marks."),
       get("🎁", "குடும்பப் பிள்ளைகளுக்கு இலவசப் பரிசு", `தரம் 6 முதல் 11 வரை: ARISTORA app ${until} வரை இலவசம்.`),
     ),
     h("h2", { style: "margin-top:20px" }, "இனி என்ன நடக்கும்?"),
     timeline([
       { t: "உங்கட விவரம்", d: "இந்த page-லயே: 4 சின்ன step, 2 நிமிஷம்.", state: "now", n: "1" },
-      { t: "காசு", d: cod ? "Bank-ல போடலாம், அல்லது book வீட்டுக்கு வரும்போது குடுக்கலாம்." : "Bank-ல போட்டு, slip-ஐ WhatsApp-ல அனுப்புங்க.", state: "next", n: "2" },
-      { t: "Book உங்க வீட்டுக்கு", d: cod ? "Registered post அல்லது courier." : "Registered post.", state: "next", n: "3" },
-      { t: "App code-கள் WhatsApp-ல", d: "உங்களுக்கும், நீங்க குடுக்கிற குடும்பப் பிள்ளைகளுக்கும்.", state: "next", n: "4" },
+      { t: "App உடனே திறக்கும்", d: "இலவசப் பகுதி: ஸகராத் புத்தகத்தின் முதல் அலகு, prediction paper-ன் முதல் 3 கேள்விகள்.", state: "next", n: "2" },
+      { t: `காசு: Rs ${v.price}`, d: v.place ? "Bank-ல போட்டு slip-ஐ இங்கேயே அனுப்புங்க; அல்லது வகுப்பில் cash." : "Bank-ல போட்டு, slip-ன் photo-வை இங்கேயே அனுப்புங்க.", state: "next", n: "3" },
+      { t: "எல்லாம் திறக்கும்", d: "முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும், குடும்பப் பிள்ளைகளுக்கு app code-கள்.", state: "next", n: "4" },
     ]),
   );
   return { el, ok: () => true };
@@ -418,10 +428,18 @@ function stepKid(): Step {
 function stepWay(v: OrderView): Step {
   const d = draft;
   const ways: { w: BookWay; ico: string; t: string; d: string; last?: number }[] = [
-    { w: "post", ico: "🏦", t: "Bank-ல காசு, registered post-ல book", d: "Bank-ல காசு போட்டு slip-ஐ WhatsApp-ல அனுப்புங்க. Post-ல 3–4 நாளுக்குள்ள வரும்.", last: v.paidAt ? undefined : v.lastAt },
+    {
+      w: "app",
+      ico: "📱",
+      t: "ARISTORA app-ல, இன்றே",
+      d: "Prediction paper-உம் ஸகராத் புத்தகமும் உங்க phone-ல. முடிஞ்ச உடனே app திறக்கும்; Bank-ல காசு போட்டதும் எல்லாம். PDF-ஐ print பண்ணலாம்.",
+      last: v.paidAt ? undefined : v.appLastAt,
+    },
   ];
-  if (v.cod || d.way === "cod") ways.push({ w: "cod", ico: "🚚", t: "Cash on delivery", d: `காசு இப்ப தேவையில்லை. Book வீட்டுக்கு வரும்போது delivery ஆளிடம் குடுங்க. ${v.courier || "Courier"}: 1–3 நாள்.`, last: v.codLastAt });
-  if (v.place) ways.push({ w: "collect", ico: "🏫", t: "வகுப்பில் வந்து எடுக்கிறேன்", d: `${v.place}. அங்கேயே காசு.` });
+  if (v.ways.includes("post") || d.way === "post")
+    ways.push({ w: "post", ico: "🏦", t: "Bank-ல காசு, registered post-ல book", d: "Bank-ல காசு போட்டு slip-ஐ அனுப்புங்க. Post-ல 3–4 நாளுக்குள்ள வரும்.", last: v.paidAt ? undefined : v.lastAt });
+  if (v.ways.includes("cod") || d.way === "cod") ways.push({ w: "cod", ico: "🚚", t: "Cash on delivery", d: `காசு இப்ப தேவையில்லை. Book வீட்டுக்கு வரும்போது delivery ஆளிடம் குடுங்க. ${v.courier || "Courier"}: 1–3 நாள்.`, last: v.codLastAt });
+  if (v.place) ways.push({ w: "collect", ico: "🏫", t: "Printed book: வகுப்பில் எடுக்கிறேன்", d: `${v.place}. அங்கேயே காசு. App-உம் உண்டு.` });
   const opts = h("div", { class: "opts", role: "radiogroup", "aria-label": "Book எப்படி (How)" });
   const fw = h("div", { class: "fld" }, opts, h("span", { class: "msg", role: "alert" }));
   const addr = h("textarea", { class: "inp", name: "addr", rows: 4, maxLength: 300, placeholder: "வீட்டு இலக்கம், வீதி\nஊர்\nஅருகிலுள்ள தபால் நிலையம்", autocomplete: "street-address" });
@@ -602,11 +620,13 @@ function stepCheck(v: OrderView): Step {
   const rev = (ico: string, label: string, text: string, to: number) =>
     h("div", { class: "rev" }, h("span", { class: "ico", "aria-hidden": "true" }, ico), h("div", null, h("b", null, label), h("span", null, text)), btn("ed", "மாற்ற", () => go(to), { "aria-label": `${label}: மாற்ற (Change)` }));
   const wayText =
-    d.way === "post"
-      ? `🏦 Bank + registered post\n${bookAddr(d.addr)}`
-      : d.way === "cod"
-        ? `🚚 Cash on delivery\n${bookAddr(d.addr)}`
-        : `🏫 வகுப்பில் எடுக்கிறேன்\n${v.place}`;
+    d.way === "app"
+      ? "📱 ARISTORA app-ல (digital)"
+      : d.way === "post"
+        ? `🏦 Bank + registered post\n${bookAddr(d.addr)}`
+        : d.way === "cod"
+          ? `🚚 Cash on delivery\n${bookAddr(d.addr)}`
+          : `🏫 Printed book: வகுப்பில் எடுக்கிறேன்\n${v.place}`;
   const family = [...kids.map((s) => `${bookText(s.name)} · தரம் ${s.grade} · வீட்டில்`), ...gifts.map((g) => `🎁 ${bookText(g.name)} · தரம் ${g.grade} · ${relTa(g.rel)}`)].join("\n");
   const t = totalWords(v, d.way);
   return {
@@ -620,7 +640,7 @@ function stepCheck(v: OrderView): Step {
       h(
         "div",
         { class: "total" },
-        h("small", null, d.way === "post" ? "Bank-ல செலுத்த வேண்டியது" : d.way === "cod" ? "Book வீட்டுக்கு வரும்போது குடுக்க வேண்டியது" : "வகுப்பில் குடுக்க வேண்டியது"),
+        h("small", null, d.way === "post" || d.way === "app" ? "Bank-ல செலுத்த வேண்டியது" : d.way === "cod" ? "Book வீட்டுக்கு வரும்போது குடுக்க வேண்டியது" : "வகுப்பில் குடுக்க வேண்டியது"),
         h("b", null, t),
         h("span", null, splitWords(v, d.way)),
       ),
@@ -643,6 +663,8 @@ function stepCheck(v: OrderView): Step {
       forget();
       editing = false;
       started = false;
+      // Their app opens now (its first parts; everything once paid). A refusal (the free time over) waits for Pay.
+      await openApp().catch(() => null);
       await celebrate();
       await load();
       return false;
@@ -688,7 +710,7 @@ function status(v: OrderView) {
   if (v.refAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, "💸"), h("h3", null, "காசு திரும்பத் தரப்பட்டது."), h("p", { class: "muted" }, "Your money was given back.")));
   else if (v.retAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, "📦"), h("h3", null, "Book திரும்பி வந்துட்டு."), h("p", { class: "muted" }, "ARISTORA-க்கு WhatsApp பண்ணுங்க. (The parcel came back.)")));
   else parts.push(orderCard(v));
-  if (v.app && !v.refAt && !v.retAt) parts.push(appCard(v));
+  if (v.det && !v.refAt && !v.retAt && !(v.closed && !v.paidAt)) parts.push(appCard(v));
   if (v.det && (v.det.sibs.length || v.det.gifts.length) && !v.refAt && !v.retAt) parts.push(familyCard(v));
   if (v.paidAt && !v.refAt && Date.now() >= v.giftsFrom) parts.push(giftsCard(v));
   const video = safeUrl(v.video);
@@ -720,13 +742,32 @@ function orderCard(v: OrderView): HTMLElement {
     { t: "Book பண்ணினீங்க", d: day(v.at), state: "done" },
     { t: "விவரம் குடுத்தீங்க", d: v.det ? `${d.kid} · ${d.school}` : undefined, state: "done" },
   ];
-  const appNode = (after: string): Node2 => (v.app ? { t: "ARISTORA app ready", d: `Index ${v.app.index} · கீழே பாருங்க`, state: "done" } : { t: "ARISTORA app", d: after, state: "next" });
-  if (d.way === "post") {
+  const appNode = (after: string): Node2 => (v.app ? appFirst() : { t: "ARISTORA app", d: after, state: "next" });
+  /** The app before they pay (29 Nov 2026): open with its first parts, closed when the free hours end, or everything. */
+  function appFirst(): Node2 {
+    const a = v.app;
+    if (!a) return { t: "உங்கட ARISTORA app", d: "ஒரு tap-ல திறக்கும்: கீழே பாருங்க.", state: "now" };
+    if (v.paidAt) return { t: "ARISTORA app: எல்லாம் திறந்திருக்கு", d: `Index ${a.index} · கீழே பாருங்க`, state: "done" };
+    if (typeof a.until === "number" && a.until < now) return { t: "App-ன் இலவச நேரம் முடிஞ்சுது", d: "காசு செலுத்தினா மீண்டும் திறக்கும்.", state: "done" };
+    if (!a.trial) return { t: "ARISTORA app ready", d: `Index ${a.index} · கீழே பாருங்க`, state: "done" };
+    return { t: "ARISTORA app திறந்தாச்சு", d: `இலவசப் பகுதி${a.until ? `, ${taDate(a.until, true)} வரை` : ""} · Index ${a.index}`, state: "done" };
+  }
+  if (d.way === "app") {
+    nodes.push(
+      appFirst(),
+      v.paidAt
+        ? { t: "காசு வந்துட்டு", d: `${rs(v.paid ?? 0)} · ${day(v.paidAt)}. நன்றி!`, state: "done" }
+        : { t: "காசு செலுத்துங்க", d: `கடைசி நாள்: ${taDate(v.appLastAt, true)}`, state: "now", body: v.closed || now > v.appLastAt ? sorry() : payBox(v, "app") },
+      v.paidAt
+        ? { t: "எல்லாம் திறந்தாச்சு", d: "முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்: app-க்குள்ளே.", state: "done" }
+        : { t: "எல்லாம் திறக்கும்", d: "நாங்க bank-ல பார்த்த உடனே: முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்.", state: "next" },
+    );
+  } else if (d.way === "post") {
     const late = !v.paidAt && now > v.lastAt;
     nodes.push(
       v.paidAt
         ? { t: "காசு வந்துட்டு", d: `${rs(v.paid ?? 0)} · ${day(v.paidAt)}. நன்றி!`, state: "done" }
-        : { t: "காசு செலுத்துங்க", d: late ? undefined : `கடைசி நாள்: ${taDate(v.lastAt, true)}`, state: "now", body: v.closed ? sorry() : late ? lateBox(v) : payBox(v) },
+        : { t: "காசு செலுத்துங்க", d: late ? undefined : `கடைசி நாள்: ${taDate(v.lastAt, true)}`, state: "now", body: v.closed ? sorry() : late ? lateBox(v) : payBox(v, "post") },
       appNode("காசு வந்த உடனே"),
       v.postAt
         ? { t: "Post ஆகிட்டு", d: `Registered post number: ${v.postNo ?? ""} · ${day(v.postAt)}`, state: "done" }
@@ -757,6 +798,7 @@ function orderCard(v: OrderView): HTMLElement {
     );
   } else {
     nodes.push(
+      appFirst(),
       v.collAt
         ? { t: "Book உங்க கைக்கு வந்துட்டு", d: "All the best!", state: "done" }
         : {
@@ -764,13 +806,20 @@ function orderCard(v: OrderView): HTMLElement {
             d: `${v.place || "எங்கட வகுப்பில்"}. ${v.paidAt ? `காசு வந்துட்டு (${rs(v.paid ?? 0)}).` : `அங்கேயே ${rs(v.price)} குடுங்க.`} Book ready ஆனதும் WhatsApp-ல சொல்லுவோம்.`,
             state: "now",
           },
-      appNode("காசு குடுத்த உடனே"),
+      v.paidAt
+        ? { t: "எல்லாம் திறந்தாச்சு", d: "App-ல prediction paper-உம் ஸகராத் புத்தகமும் முழுதும்.", state: "done" }
+        : { t: "எல்லாம் திறக்கும்", d: "வகுப்பில் காசு குடுத்த உடனே.", state: "next" },
     );
   }
   const card = h(
     "div",
     { class: "card" },
-    h("div", { class: "head" }, h("h3", null, "உங்கட order"), h("span", { class: "tag" }, d.way === "post" ? "🏦 Bank + post" : d.way === "cod" ? "🚚 Cash on delivery" : "🏫 வகுப்பில்")),
+    h(
+      "div",
+      { class: "head" },
+      h("h3", null, "உங்கட order"),
+      h("span", { class: "tag" }, d.way === "app" ? "📱 App-ல" : d.way === "post" ? "🏦 Bank + post" : d.way === "cod" ? "🚚 Cash on delivery" : "🏫 வகுப்பில்"),
+    ),
     timeline(nodes),
   );
   if (!sent(v) && !(v.closed && !v.paidAt)) {
@@ -809,9 +858,9 @@ function lateBox(v: OrderView): HTMLElement {
   );
 }
 
-function payBox(v: OrderView): HTMLElement {
+function payBox(v: OrderView, w: BookWay): HTMLElement {
   const box = h("div", { class: "pay" });
-  box.appendChild(h("div", { class: "amt" }, h("small", null, "செலுத்த வேண்டியது (To pay)"), h("b", null, totalWords(v, "post")), h("span", null, splitWords(v, "post"))));
+  box.appendChild(h("div", { class: "amt" }, h("small", null, "செலுத்த வேண்டியது (To pay)"), h("b", null, totalWords(v, w)), h("span", null, splitWords(v, w))));
   if (v.bank) {
     const lines = v.bank.split("\n").map((x) => x.trim()).filter(Boolean);
     const numAt = lines.findIndex((x) => (x.match(/\d/g) ?? []).length >= 6);
@@ -825,9 +874,9 @@ function payBox(v: OrderView): HTMLElement {
     );
   } else box.appendChild(h("p", { class: "note" }, "Bank விவரம் விரைவில் WhatsApp-ல வரும்."));
   box.appendChild(h("div", { class: "ref" }, h("span", null, "Reference-ஆக இதை எழுதுங்க:"), h("b", null, v.code), copyBtn(v.code)));
-  if (v.wa) box.appendChild(link("pri wide", "📎 Slip-ஐ WhatsApp-ல அனுப்ப (Send the slip)", waTo(v.wa, `Slip: ${v.code} · ${v.det?.kid ?? v.name}`)));
-  else box.appendChild(h("p", { class: "note" }, "எங்கட WhatsApp message-க்கே slip-ஐ reply பண்ணுங்க."));
-  if (v.backAt) box.appendChild(h("p", { class: "note" }, h("span", null, "🛡️"), h("span", null, `${day(v.backAt)}-க்குள்ள book வராட்டி, முழுக் காசும் திரும்பத் தருவோம்.`)));
+  box.appendChild(slipBox(v));
+  if (v.wa) box.appendChild(link("ghost wide", "அல்லது slip-ஐ WhatsApp-ல அனுப்ப (or on WhatsApp)", waTo(v.wa, `Slip: ${v.code} · ${v.det?.kid ?? v.name}`)));
+  if (v.backAt && w === "post") box.appendChild(h("p", { class: "note" }, h("span", null, "🛡️"), h("span", null, `${day(v.backAt)}-க்குள்ள book வராட்டி, முழுக் காசும் திரும்பத் தருவோம்.`)));
   if (codOpen(v)) {
     box.appendChild(
       h(
@@ -861,15 +910,163 @@ function payBox(v: OrderView): HTMLElement {
   return box;
 }
 
+/** The slip's photo, sent from here (29 Nov 2026, his: "make this process very smooth ... we can also track easily"). */
+function slipBox(v: OrderView): HTMLElement {
+  const wrap = h("div", { class: "slip" });
+  const err = h("p", { class: "err", role: "alert" });
+  const file = h("input", { type: "file", accept: "image/*", class: "hidefile", "aria-label": "Slip photo" });
+  const pick = h("label", { class: "btn pri wide" }, v.slipAt ? "📷 வேறு slip அனுப்ப (Send another)" : "📷 Slip-ன் photo-வை அனுப்ப (Send the slip's photo)", file);
+  const said = () =>
+    v.slipAt ? h("p", { class: "note" }, h("span", { class: "ok" }, "✓"), h("span", null, `Slip கிடைச்சுது (${taDate(v.slipAt, true)}). நாங்க bank-ல பார்த்த உடனே எல்லாம் திறக்கும்.`)) : null;
+  const parts = (): Node[] => {
+    const s = said();
+    return s ? [s, pick, err] : [pick, err];
+  };
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    pick.classList.add("busy");
+    err.textContent = "";
+    try {
+      await sendSlip(f);
+      v.slipAt = Date.now();
+      wrap.replaceChildren(...parts());
+    } catch (e) {
+      err.textContent = e instanceof Error ? e.message : String(e);
+    } finally {
+      pick.classList.remove("busy");
+      file.value = "";
+    }
+  };
+  wrap.append(...parts());
+  return wrap;
+}
+
+/** A photo made smaller on the phone (a slip is read, not printed: 1600 px, JPEG). */
+async function shrink(f: File): Promise<Blob> {
+  try {
+    const img = await createImageBitmap(f);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(img.width * k);
+    cv.height = Math.round(img.height * k);
+    cv.getContext("2d")!.drawImage(img, 0, 0, cv.width, cv.height);
+    const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, "image/jpeg", 0.82));
+    return b ?? f;
+  } catch {
+    return f;
+  }
+}
+
+async function sendSlip(f: File): Promise<void> {
+  if (!f.type.startsWith("image/")) throw new Error("Slip-ன் photo மட்டும். (A photo only.)");
+  const blob = await shrink(f);
+  const url = (await call("mutation", "bookings:orderSlipUrl", { key })) as string;
+  let id: string;
+  if (testBackend?.upload) id = await testBackend.upload(blob);
+  else {
+    let res: Response;
+    try {
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
+    } catch {
+      throw new Error("Internet இல்லை. மீண்டும் முயற்சி செய்யுங்க. (No connection: try again.)");
+    }
+    const j = (await res.json().catch(() => null)) as { storageId?: string } | null;
+    if (!res.ok || !j?.storageId) throw new Error("Photo போகவில்லை. மீண்டும் முயற்சி செய்யுங்க. (It didn't arrive: try again.)");
+    id = j.storageId;
+  }
+  await call("mutation", "bookings:orderSlip", { key, file: id });
+}
+
+/** Their app from here (29 Nov 2026): made on this phone (a code and a one-time join link; the server keeps its hash). */
+async function openApp(): Promise<string> {
+  const j = joinLink();
+  await call("mutation", "bookings:orderTrial", { key, code: pin(), linkHash: j.hash });
+  links.self = j.url;
+  return j.url;
+}
+
+/** Their app: open it (signed in by the join link made here), the index and code to keep, what is open, the install. */
 function appCard(v: OrderView): HTMLElement {
-  const a = v.app!;
-  return h(
-    "div",
-    { class: "card appc app" },
-    h("h3", null, "📱 உங்கட ARISTORA app"),
-    h("p", { class: "muted" }, "O/L ஸகராத் புத்தகம்: O/L-க்குத் தேவையான எல்லா skill-உம். உடனே marks."),
+  const a = v.app;
+  const c = h("div", { class: "card appc app" }, h("h3", null, "📱 உங்கட ARISTORA app"));
+  const err = h("p", { class: "err", role: "alert" });
+  if (!a) {
+    c.append(h("p", { class: "muted" }, "Prediction paper-உம் O/L ஸகராத் புத்தகமும் இதுக்குள்ளே. முதல் பகுதி இப்பவே இலவசம்."));
+    const go = btn("go wide", "App-ஐ இப்பவே திறக்க (Open my app) →");
+    go.onclick = async () => {
+      go.disabled = true;
+      go.classList.add("busy");
+      err.textContent = "";
+      try {
+        await openApp();
+        await load();
+      } catch (e) {
+        err.textContent = e instanceof Error ? e.message : String(e);
+        go.disabled = false;
+        go.classList.remove("busy");
+      }
+    };
+    c.append(go, err);
+    return c;
+  }
+  const now = Date.now();
+  const closed = !v.paidAt && typeof a.until === "number" && a.until < now;
+  c.append(
+    h(
+      "p",
+      { class: "muted" },
+      v.paidAt
+        ? "எல்லாம் திறந்திருக்கு: முழு prediction paper (அதன் PDF-உம்), O/L ஸகராத் புத்தகம் முழுதும். உடனே marks."
+        : closed
+          ? `இலவச நேரம் முடிஞ்சுது. Rs ${v.price} செலுத்தினா மீண்டும் திறக்கும், எல்லாமும்.`
+          : `இலவசப் பகுதி திறந்திருக்கு: ஸகராத் புத்தகத்தின் முதல் அலகு, prediction paper-ன் முதல் 3 கேள்விகள்.${a.until ? ` ${taDate(a.until, true)} வரை.` : ""} Rs ${v.price} செலுத்தினா எல்லாம் திறக்கும்.`,
+    ),
     h("div", { class: "keys" }, h("div", { class: "key" }, h("small", null, "Index"), h("b", null, String(a.index))), h("div", { class: "key" }, h("small", null, "Code"), h("b", null, a.pin))),
-    h("a", { class: "btn pri wide", href: "https://app.aristora.org/f/" }, "App-ஐத் திறக்க (Open the app) →"),
+    h("p", { class: "note" }, h("span", null, "✍️"), h("span", null, "இந்த Index, Code-ஐ எழுதி வைங்க: எந்த phone-லயும் இதுதான்.")),
+  );
+  if (!closed) {
+    const url = links.self;
+    if (url) c.append(h("a", { class: "btn go wide", href: url }, "App-ஐத் திறக்க (Open the app) →"));
+    else {
+      // A new join link (the one made before was used or is on another phone); the index and code always work.
+      const go = btn("go wide", "App-ஐத் திறக்க (Open the app) →");
+      go.onclick = async () => {
+        go.disabled = true;
+        go.classList.add("busy");
+        try {
+          location.href = await openApp();
+        } catch {
+          location.href = "https://app.aristora.org/f/";
+        }
+      };
+      c.append(go);
+    }
+  }
+  c.append(installGuide());
+  return c;
+}
+
+/** How to keep the app on the phone (his: "they type the link in Google ... other browsers can't install"). */
+function installGuide(): HTMLElement {
+  return h(
+    "details",
+    { class: "install" },
+    h("summary", null, "📲 App-ஐ phone-ல வைப்பது எப்படி? (Install)"),
+    h(
+      "ol",
+      null,
+      h("li", null, "மேலே உள்ள \"App-ஐத் திறக்க\" button-ஐ tap பண்ணுங்க. Chrome-ல திறக்கும்."),
+      h("li", null, "Android: Chrome-ன் மேல் வலது ⋮ → \"Install app\" அல்லது \"Add to Home screen\"."),
+      h("li", null, "iPhone: Safari-ன் Share (□↑) → \"Add to Home Screen\"."),
+      h("li", null, "இனி phone-ன் home screen-ல ARISTORA icon-ஐ tap பண்ணினா போதும்."),
+    ),
+    h(
+      "p",
+      { class: "note" },
+      h("span", null, "⚠️"),
+      h("span", null, "Google-ல தேட வேண்டாம். Chrome-ன் மேல் address பெட்டியில் இதை type பண்ணுங்க: ", h("b", null, "app.aristora.org"), " ", copyBtn("app.aristora.org")),
+    ),
   );
 }
 
@@ -896,8 +1093,6 @@ function joinLink(): { url: string; hash: string } {
   return { url: `https://app.aristora.org/f/#join=${c}`, hash: sha256Hex(`aristora:family-link:${c}`) };
 }
 
-/** The join links made on this phone this visit (the server keeps only their SHA-256): "sibs:0" → link. */
-const links: Record<string, string> = {};
 let making = false;
 
 function familyCard(v: OrderView): HTMLElement {

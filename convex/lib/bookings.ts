@@ -117,13 +117,15 @@ export const DISTRICTS: readonly [string, string][] = [
 ];
 
 /**
- * How the book reaches them and how they pay (29 Nov 2026, his: "some like to pay in the bank account ... some in the
- * cash on delivery ... two systems"): `post` = bank first, then Sri Lanka Post; `cod` = a courier brings it, they pay the
- * delivery person; `collect` = the village, cash at the class.
+ * How the book reaches them and how they pay. Since 29 Nov 2026 afternoon (his: cash on delivery costs Rs 500 and fake
+ * orders refuse it, the post takes 1 to 2 weeks and strikes; "outside area students ... digital version"): `app` = the
+ * digital book inside the ARISTORA app (bank transfer, the app at once with its first parts open, everything at Paid);
+ * `collect` = the village, the printed book and cash at the class. `post` (bank, then Sri Lanka Post) and `cod` (a
+ * courier collects the cash) stay for bookings made with them, shown only when he turns them on.
  */
-export type BookWay = "post" | "collect" | "cod";
+export type BookWay = "post" | "collect" | "cod" | "app";
 /** The words for each way, on his phone. */
-export const WAY_WORDS: Record<BookWay, string> = { post: "Bank + post", cod: "Cash on delivery", collect: "Collects at class" };
+export const WAY_WORDS: Record<BookWay, string> = { app: "In the app", post: "Bank + post", cod: "Cash on delivery", collect: "Collects at class" };
 /** A cousin's, a relative's, a friend's or a neighbour's child they give ARISTORA to (his: "they never put the cousin's name" unless told). */
 export type BookGift = { name: string; grade: number; rel: string; tel: string };
 /** Who the gifted child is to them: [key, the family's word, his word]. */
@@ -174,9 +176,10 @@ export function cleanDetails(d: {
   const school = bookText(d.school);
   if (school.length < 2) return "பாடசாலையின் பெயர் தேவை (the school).";
   if (!DISTRICTS.some(([en]) => en === d.district)) return "மாவட்டத்தைத் தெரிவு செய்யுங்க (the district).";
-  if (d.way !== "post" && d.way !== "collect" && d.way !== "cod") return "Book எப்படி வேணும்: ஒன்றைத் தெரிவு செய்யுங்க (how).";
+  if (d.way !== "post" && d.way !== "collect" && d.way !== "cod" && d.way !== "app") return "Book எப்படி வேணும்: ஒன்றைத் தெரிவு செய்யுங்க (how).";
   const addr = bookAddr(d.addr);
-  if (d.way !== "collect" && addr.length < 10) return "முழு முகவரி தேவை (the full address).";
+  const sent = d.way === "post" || d.way === "cod";
+  if (sent && addr.length < 10) return "முழு முகவரி தேவை (the full address).";
   const tel = typeof d.tel === "string" && d.tel.trim() ? bookPhone(d.tel) : "";
   if (typeof d.tel === "string" && d.tel.trim() && !tel) return "Phone number சரியில்லை (a mobile number, like 077 123 4567).";
   if (!Array.isArray(d.sibs) || d.sibs.length > SIBS_MAX) return `தம்பி, தங்கச்சி: ${SIBS_MAX} பேர் வரை.`;
@@ -201,7 +204,7 @@ export function cleanDetails(d: {
     if (typeof g?.tel === "string" && g.tel.trim() && !t) return `${name}: phone number சரியில்லை (like 077 123 4567).`;
     gifts.push({ name, grade, rel, tel: t });
   }
-  return { kid, school, district: d.district, way: d.way, addr: d.way === "collect" ? "" : addr, tel, sibs, gifts };
+  return { kid, school, district: d.district, way: d.way, addr: sent ? addr : "", tel: sent ? tel : "", sibs, gifts };
 }
 
 /** What he set in Settings → Bookings (meta `bookingsCfg`). Bank details and names live only in the database. */
@@ -230,6 +233,16 @@ export type BookCfg = {
   codLastAt: number;
   /** The money-back promise's date (ms), or 0: no promise (M4 and the page leave it out). */
   backAt: number;
+  /**
+   * The digital book (29 Nov 2026): its last moment to pay; how long the app stays open before they pay (hours; 0 = until
+   * that last moment); the print PDF paid families download from the app (a storage id, their name stamped on each
+   * page); the prediction paper's book in the app (its workbook key). The post is offered only when he turns it on.
+   */
+  appLastAt: number;
+  trialHours: number;
+  paper: string | null;
+  predKey: string;
+  postOn: boolean;
   /** The 3-question taste picture on the family's page (a storage id), or null. */
   taste: string | null;
   /** His own words for a message (by its id); missing = the default below. */
@@ -251,6 +264,11 @@ export const BOOK_CFG: BookCfg = {
   courier: "",
   codLastAt: Date.parse("2026-12-09T21:00:00+05:30"),
   backAt: 0,
+  appLastAt: Date.parse("2026-12-13T21:00:00+05:30"),
+  trialHours: 24,
+  paper: null,
+  predKey: "",
+  postOn: false,
   taste: null,
   msgs: {},
 };
@@ -281,6 +299,11 @@ export function readCfg(v: unknown): BookCfg {
     courier: bookText(o.courier),
     codLastAt: num(o.codLastAt, BOOK_CFG.codLastAt) || BOOK_CFG.codLastAt,
     backAt: num(o.backAt, 0),
+    appLastAt: num(o.appLastAt, BOOK_CFG.appLastAt) || BOOK_CFG.appLastAt,
+    trialHours: Math.min(num(o.trialHours, BOOK_CFG.trialHours), 24 * 30),
+    paper: typeof o.paper === "string" && o.paper ? o.paper : null,
+    predKey: str(o.predKey, 40),
+    postOn: o.postOn === true,
     taste: typeof o.taste === "string" && o.taste ? o.taste : null,
     msgs,
   };
@@ -288,9 +311,19 @@ export function readCfg(v: unknown): BookCfg {
 
 /** What the family pays: the book, and the post when it is posted. */
 export const totalOf = (cfg: BookCfg, way: BookWay | null | undefined) => cfg.price + (way === "post" ? cfg.post : way === "cod" ? cfg.codFee : 0);
-/** The last moment for this way (no way yet: the later of the two when cash on delivery is offered; the village: none). */
+/** The last moment for this way (no way yet: the latest of the ways offered, the app always; the village: none). */
 export const lastOf = (cfg: BookCfg, way: BookWay | null | undefined): number =>
-  way === "collect" ? Infinity : way === "cod" ? cfg.codLastAt : way === "post" ? cfg.lastAt : cfg.cod ? Math.max(cfg.lastAt, cfg.codLastAt) : cfg.lastAt;
+  way === "collect"
+    ? Infinity
+    : way === "cod"
+      ? cfg.codLastAt
+      : way === "post"
+        ? cfg.lastAt
+        : way === "app"
+          ? cfg.appLastAt
+          : Math.max(cfg.appLastAt, cfg.postOn ? cfg.lastAt : 0, cfg.cod ? cfg.codLastAt : 0);
+/** The ways the family's page offers now (the village only when he set the place; post and cash on delivery when on). */
+export const waysOn = (cfg: BookCfg): BookWay[] => ["app", ...(cfg.postOn ? (["post"] as const) : []), ...(cfg.cod ? (["cod"] as const) : []), ...(cfg.place ? (["collect"] as const) : [])];
 
 /** One booking's progress, as the steps need it. */
 export type BookState = {
@@ -309,7 +342,7 @@ export type BookStep = (typeof BOOK_STEPS)[number];
 export const STEP_WORDS: Record<BookStep, string> = {
   new: "Booked",
   messaged: "Messaged",
-  address: "Address in",
+  address: "Details in",
   paid: "Paid",
   posted: "Posted",
   done: "Done",
@@ -322,7 +355,7 @@ export const STEP_WORDS: Record<BookStep, string> = {
 export function stepOf(b: BookState): BookStep {
   if (b.refAt) return "refund";
   if (b.retAt) return "returned";
-  if (b.arrAt || b.collAt) return "done";
+  if (b.arrAt || b.collAt || (b.paidAt && b.det?.way === "app")) return "done";
   if (b.postAt) return "posted";
   if (b.paidAt) return "paid";
   if (b.sent?.m9) return "closed";
@@ -354,32 +387,33 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
       "O/L Prediction Paper 2026 book பண்ணினதுக்கு நன்றி!",
       "{ref} சொல்லித்தான் வந்தீங்க: அவங்களுக்கும் நன்றி.",
       "",
-      "▶ முதல்ல இந்த 3 நிமிஷ video-வ பாருங்க. Book, ARISTORA app, உங்கட குடும்பப் பிள்ளைகளுக்கான இலவசப் பரிசு, காசு எப்படி: எல்லாம் இதுல: {video}",
+      "▶ முதல்ல இந்த 3 நிமிஷ video-வ பாருங்க: app-ஐ எப்படித் திறக்கிறது, எப்படிப் பயன்படுத்துறது, காசு எப்படி: எல்லாம் இதுல: {video}",
       "",
-      "பிறகு இந்த link-ல 4 சின்ன step (2 நிமிஷம்): {link}",
-      "Bank + post: கடைசி நாள் {deadline}.",
-      "Cash on delivery: கடைசி நாள் {codline}.",
-      "இந்த number-ஐ ARISTORA என்று save பண்ணுங்க. Post number, app code எல்லாம் இதுலதான் வரும்.",
+      "பிறகு இந்த link-ல 4 சின்ன step (2 நிமிஷம்). முடிஞ்ச உடனே உங்கட ARISTORA app திறக்கும்: {link}",
+      "Prediction paper-உம் O/L ஸகராத் புத்தகமும் app-க்குள்ளே. முதல் பகுதி இலவசம்; Rs {price} செலுத்தினா எல்லாம் திறக்கும்.",
+      "கடைசி நாள்: {deadline}.",
+      "இந்த number-ஐ ARISTORA என்று save பண்ணுங்க. உங்கட app code எல்லாம் இதுலதான் வரும்.",
     ].join("\n"),
   },
   {
     id: "m2",
     label: "M2 · Reminder",
     text: [
-      "{name}, ஒரு ஞாபகம். உங்கட book இன்னும் ready ஆகல்ல.",
-      "Address-உம் காசும் {deadline}-க்குள்ள வந்தா, அடுத்த நாள் post பண்ணுவோம்.",
-      "Bank-க்குப் போக முடியாட்டி: cash on delivery, {codline} வரை. Book வீட்டுக்கு வரும்போது காசு.",
+      "{name}, ஒரு ஞாபகம்.",
+      "[digital] உங்கட app-ல prediction paper-உம் ஸகராத் புத்தகமும் இன்னும் பூட்டியிருக்கு. Rs {total} bank-ல போட்டு, slip-ஐ இந்த link-ல அனுப்புங்க: பார்த்த உடனே எல்லாம் திறக்கும்.",
+      "[post] Address-உம் காசும் {deadline}-க்குள்ள வந்தா, அடுத்த நாள் post பண்ணுவோம்.",
       "{link}",
+      "[digital] கடைசி நாள்: {deadline}.",
       "சந்தேகம் இருந்தா இதுக்கே reply பண்ணுங்க, அல்லது மாலை 6 முதல் 8 மணி வரை call பண்ணுங்க.",
     ].join("\n"),
   },
   {
     id: "me",
-    label: "ME · Bank closed: cash on delivery still open",
+    label: "ME · Their way closed: the app is still open",
     text: [
-      "{name}, bank + post நேரம் முடிஞ்சுது. ஆனா இன்னும் ஒரு வழி இருக்கு: cash on delivery, {codline} வரை.",
-      "Book வீட்டுக்கு வரும்போது delivery ஆளிடம் Rs {codtotal} குடுங்க. இப்ப காசு தேவையில்லை.",
-      "இந்த link-ல \"Cash on delivery\"-ஐத் தெரிவு செய்யுங்க: {link}",
+      "{name}, post நேரம் முடிஞ்சுது. ஆனா இன்னும் வழி இருக்கு: ARISTORA app-லயே, இன்றே, Rs {price}.",
+      "இந்த link-ல \"App-ல\" என்பதைத் தெரிவு செய்யுங்க: {link}",
+      "கடைசி நாள்: {applast}.",
     ].join("\n"),
   },
   {
@@ -402,6 +436,7 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
       "[app] இப்பவே உங்களுக்கு ARISTORA app (tap பண்ணினா போதும்): {join}",
       "[app] அல்லது app.aristora.org · Index {index} · Code {pin}",
       "[app] App-ல O/L ஸகராத் புத்தகம்: O/L-க்குத் தேவையான எல்லா skill-உம், உடனே marks.",
+      "[digital] உங்கட app-ல இப்ப எல்லாம் திறந்திருக்கு: prediction paper முழுதும் (PDF-ஐயும் app-ல download பண்ணலாம்), O/L ஸகராத் புத்தகம் முழுதும்.",
       "உங்கட குடும்பப் பிள்ளைகளின் app code-களும், உங்கட நிலையும் இந்த link-ல: {link}",
     ].join("\n"),
   },
@@ -436,7 +471,8 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
     id: "m6",
     label: "M6 · Arrived? + the plan",
     text: [
-      "{name}, book கைக்கு வந்துட்டா? 1 = வந்துட்டு, 2 = இன்னும் இல்ல.",
+      "[post] {name}, book கைக்கு வந்துட்டா? 1 = வந்துட்டு, 2 = இன்னும் இல்ல.",
+      "[digital] {name}, prediction paper எவ்வளவு செய்து முடிச்சீங்க?",
       "கடைசி நாட்களுக்கு ஒரு plan:",
       "- இன்று முதல் சனி வரை: ஒவ்வொரு இரவும் 30 நிமிஷம், மூணு star கேள்விகள் மட்டும்.",
       "- ஞாயிறு 13: முழு paper, நேரம் வைச்சு. பிறகு பிழையான கேள்விகளுக்கு மட்டும் video.",
@@ -475,7 +511,8 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
 ];
 export const msgText = (cfg: BookCfg, id: MsgId) => cfg.msgs[id] ?? MSGS.find((m) => m.id === id)!.text;
 
-export type MsgFlags = { post: boolean; collect: boolean; app: boolean; paid: boolean };
+/** `digital`: the family takes the book in the app (or chose nothing yet: the app is the main way since 29 Nov 2026). */
+export type MsgFlags = { post: boolean; collect: boolean; app: boolean; paid: boolean; digital?: boolean };
 
 /** A message filled in: tagged lines kept only when they fit, a line with an empty brace left out, the rest as written. */
 export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFlags): string {
@@ -484,10 +521,18 @@ export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFl
     let line = raw;
     let keep = true;
     for (;;) {
-      const m = /^\s*\[(post|collect|app|paid|unpaid)\]\s*/.exec(line);
+      const m = /^\s*\[(post|collect|app|paid|unpaid|digital)\]\s*/.exec(line);
       if (!m) break;
       const t = m[1];
-      if ((t === "post" && !flags.post) || (t === "collect" && !flags.collect) || (t === "app" && !flags.app) || (t === "paid" && !flags.paid) || (t === "unpaid" && flags.paid)) keep = false;
+      if (
+        (t === "post" && !flags.post) ||
+        (t === "collect" && !flags.collect) ||
+        (t === "app" && !flags.app) ||
+        (t === "paid" && !flags.paid) ||
+        (t === "unpaid" && flags.paid) ||
+        (t === "digital" && !flags.digital)
+      )
+        keep = false;
       line = line.slice(m[0].length);
     }
     if (!keep) continue;
@@ -540,16 +585,16 @@ export function nextMsg(b: BookState, now: number, cfg: BookCfg, hasPasses = fal
   }
   if (!b.paidAt) {
     if (way === "collect") return s.m5 ? null : "m5";
-    // Bank + post (or nothing chosen yet): its day, then cash on delivery's while that is open (ME), then too late.
+    // Every way over: too late (M9). Their own way over while another is open (the app): ME. Else one reminder.
     if (now > lastOf(cfg, null)) return s.m9 ? null : "m9";
-    if (now > cfg.lastAt) return s.me ? null : "me";
+    if (way && now > lastOf(cfg, way)) return s.me ? null : "me";
     return s.m2 ? null : "m2";
   }
   if (!s.m3) return "m3";
   if (way === "post" && b.postAt && !s.m4) return "m4";
   if (way === "collect" && !b.collAt && !s.m5) return "m5";
-  if (b.postAt && !b.arrAt && now >= M6_FROM && !s.m6) return "m6";
-  if ((b.postAt || b.collAt) && now >= M7_FROM && !s.m7) return "m7";
+  if (((b.postAt && !b.arrAt) || way === "app") && now >= M6_FROM && !s.m6) return "m6";
+  if ((b.postAt || b.collAt || way === "app") && now >= M7_FROM && !s.m7) return "m7";
   if (hasPasses && now >= M8_FROM && !s.m8) return "m8";
   return null;
 }
