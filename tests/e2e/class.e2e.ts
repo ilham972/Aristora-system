@@ -6327,6 +6327,14 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await contains(B.getByRole("radio", { name: /ARISTORA app-ல/ }), "Rs 500");
   await B.getByRole("radio", { name: /ARISTORA app-ல/ }).click();
   expect(await B.locator('textarea[name="addr"]').isVisible()).toBe(false);
+  // ← back to step 1 (his report, 29 Nov 5:44 pm: the step came back as a 56 px strip, the ← button's own class).
+  await B.getByRole("button", { name: /பின்/ }).click();
+  await expect(B.locator('input[name="school"]').inputValue()).resolves.toBe("Test School");
+  const [panelW, cardW] = await B.evaluate(() => [document.querySelector(".panel")!.getBoundingClientRect().width, document.querySelector(".panel")!.parentElement!.getBoundingClientRect().width]);
+  expect(panelW).toBeGreaterThan(cardW * 0.8);
+  await shot(B, "bkg11b-back-to-step-1", true);
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await expect(B.getByRole("radio", { name: /ARISTORA app-ல/ }).isChecked()).resolves.toBe(true);
   await shot(B, "bkg12-app-way", true);
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await B.getByRole("button", { name: /Add a child/ }).click();

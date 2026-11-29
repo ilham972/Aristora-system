@@ -582,6 +582,10 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **The families' order page (`src/order/`, `public/order/index.html`) has one flat set of class names** (29 Nov 2026,
+  his screenshot: step 1 came back as a 56 px strip after ←): a step going back took the class `back`, which is the ←
+  button's own class (56 px wide, a border). The step's class is `rev` now. Before giving an element a new class there,
+  `grep -n "^      \.<name>" public/order/index.html`; the e2e "The book in the app" presses ← and checks the width.
 - **Printing a book from the app (Chrome's Save as PDF)** (22 Nov 2026, the skill book's PDF, `src/skillPrint.ts`):
   - The engine's fonts must come with the app (`src/printFonts.ts`): an upload's CSS has none (`bookCssOf` drops
     `@font-face`; the CSP allows fonts from the app only), and the phone's own Tamil font is wider and taller than the

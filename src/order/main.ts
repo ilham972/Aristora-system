@@ -279,7 +279,8 @@ function wizard(v: OrderView, dir: "fwd" | "back" | "" = "") {
   if (!started) startWizard(v, 1);
   const s = [welcome, stepKid, stepWay, stepFamily, stepCheck][step](v);
   s.el.classList.add("panel");
-  if (dir === "back") s.el.classList.add("back");
+  // "rev", never "back": .back is the ← button's own class (56 px wide), and a step that took it shrank to a strip.
+  if (dir === "back") s.el.classList.add("rev");
   const parts: Node[] = [];
   if (step > 0) parts.push(stepper());
   parts.push(h("div", { class: "card" }, s.el));
