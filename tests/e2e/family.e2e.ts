@@ -5969,6 +5969,7 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
   const level3 = BOOK.data.levels.find((l) => l.from <= 21 && l.to >= 21)!.n;
 
   const F = await open(backend, `${site.url}/f/#join=${code}`);
+  F.on("console", (m) => console.log("[F]", m.type(), m.text().slice(0, 300)));
   // No network to the host here: its streams and posters fail at once.
   await F.route(/mux\.com/, (r) => r.abort());
   await F.getByRole("button", { name: "START" }).click();
@@ -6009,10 +6010,18 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
   await F.getByRole("button", { name: "START · Level 1" }).click();
   await contains(F.locator(".f-qn"), "Q1");
   // The phone saves "watched to the end" on its own: wait for it to land (a full run is slower than one test).
-  await until(
-    async () => typeof (await t.run(async (ctx) => await ctx.db.query("videoViews").withIndex("by_video", (q) => q.eq("videoId", v1)).first()))?.done === "number",
-    "his view saved as watched to the end",
-  );
+  try {
+    await until(
+      async () => typeof (await t.run(async (ctx) => await ctx.db.query("videoViews").withIndex("by_video", (q) => q.eq("videoId", v1)).first()))?.done === "number",
+      "his view saved as watched to the end",
+    );
+  } catch (e) {
+    console.log("DIAG problems:", JSON.stringify(problems.slice(before)));
+    console.log("DIAG views:", JSON.stringify(await t.run(async (ctx) => await ctx.db.query("videoViews").collect())));
+    console.log("DIAG toast:", JSON.stringify(await F.locator(".f-toast").allInnerTexts()), "awayn:", await F.locator(".f-awayn").count());
+    console.log("DIAG ls:", await F.evaluate(() => Object.keys(localStorage).filter((k) => /away/.test(k)).map((k) => k + "=" + localStorage.getItem(k)).join(" | ")));
+    throw e;
+  }
   await until(async () => (await t.run(async (ctx) => await ctx.db.get(v1)))?.ended === 1, "the video's ended count");
   // Back on the Stage: the first stop is ✓, the second still to watch.
   await F.goBack();
