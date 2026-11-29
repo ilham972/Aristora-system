@@ -4157,6 +4157,7 @@ body.locked.fc-marking .toasts {
 }
 .fc-warn,
 .fc-nokey,
+.fc-away,
 .fc-carried {
   padding: 7px 10px;
   border-radius: 10px;
@@ -4170,6 +4171,32 @@ body.locked.fc-marking .toasts {
 .fc-nokey {
   background: var(--amber-soft);
   color: var(--amber-ink);
+}
+/* He left the app while doing a level at home (29 Nov 2026): its line icon (src/awayIcon.ts) and the words; amber, red
+   from 3 times. On the level line, the icon and the count. */
+.fc-away {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+.fc-away .fc-awic {
+  flex: none;
+  margin-top: 2px;
+}
+.fc-lvaway {
+  white-space: nowrap;
+}
+.fc-lvaway .fc-awic {
+  width: 14px;
+  height: 14px;
+  margin: 0 2px 0 1px;
+  vertical-align: -2px;
+}
+.fc-away.many {
+  background: var(--red-soft);
+  color: var(--red-ink);
 }
 .fc-carried {
   background: var(--yellow-soft);

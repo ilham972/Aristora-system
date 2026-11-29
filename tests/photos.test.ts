@@ -270,7 +270,8 @@ describe("photos from home", () => {
           : k,
       ),
     });
-    await fam().mutation(api.family.check, { unitId: u01, n: 1, typed: LEVEL1 });
+    // He left the app once with Q10 on his screen (29 Nov 2026): the card says so.
+    await fam().mutation(api.family.check, { unitId: u01, n: 1, typed: LEVEL1, away: { n: 1, s: 40, q: [10] } });
     await fam().mutation(api.family.photoSend, { unitId: u01, n: 1, q: 10, kind: "part", files: [await jpeg()] });
     vi.setSystemTime(new Date("2026-11-04T19:05:00+05:30"));
     // A working photo left from before 10 Nov 2026: never in the lane (the hourly sweep deletes it).
@@ -294,7 +295,8 @@ describe("photos from home", () => {
     const items = await picked().query(api.photos.student, { studentId: hana });
     expect(items.map((i) => [i.q, i.kind])).toEqual([[10, "part"]]);
     const [q10] = items;
-    expect(q10).toMatchObject({ teach: 2, split: true, hc: false });
+    expect(q10).toMatchObject({ teach: 2, split: true, hc: false, left: true });
+    expect((await picked().query(api.photos.student, { studentId: omar }))[0].left).toBeUndefined();
     expect(q10.parts.map((p) => [p.p, p.m, p.phone, p.key])).toEqual([
       ["a", 1, null, "சிறப்புப் பெயர்"],
       ["b", 1, null, "வேறு பெயர்"],

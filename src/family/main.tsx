@@ -5,6 +5,7 @@ import "./family.css";
 import "./owl.css";
 import { render } from "preact";
 import { App } from "./app";
+import { awayWire } from "./away";
 import { keptBoard } from "./board";
 import { loadParts, useChatParts, useParts, useUsParts } from "./later";
 import { keep, mutation, query, staffWith } from "./net";
@@ -29,6 +30,42 @@ if ("GestureEvent" in window) {
 document.addEventListener("contextmenu", (e) => {
   if (!(e.target instanceof Element && e.target.closest("input, textarea"))) e.preventDefault();
 });
+// Nothing is pasted into a Level's typing boxes (29 Nov 2026, his report: students "copy and paste" an AI's answer
+// here): a reason, a word or his own words are typed by him. A keyboard's clipboard chip types the whole text at once
+// (no paste a page can see), so a jump of 20 letters or more in one go goes back too. Chats paste as before.
+const levelBox = (t: EventTarget | null): t is HTMLInputElement | HTMLTextAreaElement =>
+  (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && !!t.closest(".f-play");
+const typeIt = () => toast("ஒட்ட முடியாது: நீயே எழுது.");
+let was: string | null = null;
+for (const k of ["paste", "drop"])
+  document.addEventListener(
+    k,
+    (e) => {
+      if (!levelBox(e.target)) return;
+      e.preventDefault();
+      typeIt();
+    },
+    true,
+  );
+document.addEventListener("beforeinput", (e) => (was = levelBox(e.target) ? e.target.value : null), true);
+document.addEventListener(
+  "input",
+  (e) => {
+    const el = e.target;
+    const before = was;
+    was = null;
+    if (before === null || !levelBox(el)) return;
+    const ie = e as InputEvent;
+    if (!/^insertFrom(Paste|Drop|Yank)/.test(ie.inputType ?? "") && (ie.isComposing || el.value.length - before.length < 20)) return;
+    // Back to what he had typed; the box's own handler never hears of it.
+    el.value = before;
+    e.stopImmediatePropagation();
+    typeIt();
+  },
+  true,
+);
+// Leaving the app while a Level is open is counted (src/family/away.ts): its listeners, once.
+awayWire();
 
 // The living owl of the loading page is drawn again inside the app (the same drawing, no extra bytes).
 keepOwl();

@@ -593,6 +593,24 @@ describe("the family app on the server", () => {
     expect((await fam().query(api.family.me, {})).xp).toBe(18);
   });
 
+  test("left the app (29 Nov 2026): kept with the level for the class, made safe; Correction's marks keep it", async () => {
+    await joinAs(hana, FAM);
+    // What the phone sends, made safe: whole times, at most 30 minutes each, real question numbers once each.
+    await fam().mutation(api.family.check, { unitId: u01, n: 1, typed: LEVEL1, away: { n: 2.7, s: 99_999, q: [5, 5, 7, -1, 2.5, 4000] } });
+    expect((await hanaM())!.lv["1"].aw).toEqual({ n: 2, s: 3600, q: [5, 7] });
+    // The teachers' history names it after the marks ("a2").
+    const line = await raw.run(async (ctx) => (await ctx.db.query("events").collect()).find((e) => e.kind === "level-home"));
+    expect(line?.value).toBe("1 16/20 a2");
+    // The corrector changes its marks (that checks it too): the hint stays with the level.
+    const items = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => ({ q, got: q === 8 ? 0 : 2 }));
+    await t.mutation(api.workbook.correct, { studentId: hana, unitId: u01, level: 1, items, by: "correction" });
+    expect((await hanaM())!.lv["1"]).toMatchObject({ by: "correction", hc: expect.any(Number), aw: { n: 2, s: 3600, q: [5, 7] } });
+    // Never left (nothing, or 0 times): nothing kept.
+    await fam().mutation(api.family.check, { unitId: u01, n: 2, typed: [], away: { n: 0, s: 0, q: [] } });
+    expect((await hanaM())!.lv["2"].aw).toBeUndefined();
+    expect((await hanaM())!.lv["2"].home).toBeDefined();
+  });
+
   test("Checked: a level the phone marked entirely", async () => {
     // Bilal's key: a level with no teacher question (Level 2 = Q11–20 has Q20, a name: use Level 1 of a full key).
     const key = fakeKey().map((k) => (k.q === 10 ? { q: 10, a: "30" } : k));

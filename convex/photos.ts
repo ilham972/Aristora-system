@@ -107,6 +107,8 @@ export type PhotoItem = {
   split: boolean;
   /** The level was checked in class (his paper, ⌂ Checked): its marks stay as the class gave them. */
   hc: boolean;
+  /** He left the app while this question was on his screen at home (29 Nov 2026, the level's `aw`): a hint. */
+  left?: true;
   /** Her message back to him (Ask) and who wrote it; his answer in words. Null until there is one. */
   ask: string | null;
   askBy: string | null;
@@ -253,6 +255,8 @@ async function itemOf(
     hasQ,
     ...partsOf(k, u.raw.get(r.q), t?.a ?? [], r.kind, marks.teach, got),
     hc: !!m?.lv[String(r.n)]?.hc,
+    // He left the app while this question was on his screen (29 Nov 2026): the card says so.
+    ...(m?.lv[String(r.n)]?.aw?.q.includes(r.q) ? { left: true as const } : {}),
     ask: r.ask ?? null,
     askBy: r.askBy ?? null,
     askAt: r.askAt ?? null,

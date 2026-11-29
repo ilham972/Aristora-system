@@ -15,10 +15,20 @@ import type { Id } from "../convex/_generated/dataModel";
 import type { KeyAnswer } from "../convex/lib/key";
 import { BigAnswer } from "./bigAnswer";
 import { BookQuestion, QuestionIcon, type useQuestionShown } from "./bookQuestion";
+import { AWAY_ICON } from "./awayIcon";
 import { useQuery } from "./live";
 import { bookDocAt } from "./store";
 
 type Stage = "fighter" | "master";
+
+/** He left the family app while doing a level at home (29 Nov 2026): the line icon both apps draw (src/awayIcon.ts). */
+export function AwayIcon() {
+  return (
+    <svg class="fc-awic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d={AWAY_ICON} />
+    </svg>
+  );
+}
 
 /**
  * The card's top line (2 Nov 2026, his ask: the answer gets the room): the number as a dark pill, a short line, then
