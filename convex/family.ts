@@ -82,7 +82,7 @@ import {
 } from "./lib/family";
 import { DAY_MS, isBirthday, SL_OFFSET_MS, slDay, slDayNo, slWeekStart } from "./lib/day";
 import { bookOf, checkEach, homeChecks, phoneKeyFor, type LevelBook } from "./lib/homeWork";
-import { computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
+import { awayIn, computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
 import { boxCount, formOf, INPUT_MAX, markPart, markQuestion, onlyReasons, REASON_MAX, teacherMarks, type FormQ, type KeyQ } from "./lib/phone";
 import { LEVEL_TYPED_MAX, TYPED_MAX } from "./lib/key";
 import { keyText, PHOTO_BYTES, PHOTO_MAX, PHOTO_URLS_PER_DAY, type PhotoKind } from "./lib/photos";
@@ -750,6 +750,8 @@ export const check = mutation({
     n: v.number(),
     // b = how many boxes his phone showed for it (4 Nov 2026): a screen opened before a key was read differently.
     typed: v.array(v.object({ q: v.number(), a: v.array(v.string()), b: v.optional(v.number()) })),
+    // The times he left the app while it was open (29 Nov 2026, src/family/away.ts): kept with the level, for the class.
+    away: v.optional(v.object({ n: v.number(), s: v.number(), q: v.array(v.number()) })),
   },
   handler: async (ctx, args) => {
     const s = await familyActor(ctx, args.token, ONLINE_OK);
@@ -846,7 +848,8 @@ export const check = mutation({
       phoneMax += k.max;
     }
     Object.assign(m.q, rows);
-    m.lv[String(l.n)] = { done: now, fixed: now, by: "home", got, home: now };
+    const aw = awayIn(args.away);
+    m.lv[String(l.n)] = { done: now, fixed: now, by: "home", got, home: now, ...(aw ? { aw } : {}) };
     // The second tries: his new marks kept beside the first ones; right = no need to explain it in class; the marks he
     // won back are XP this week (`xpItems`).
     const retry: { q: number; max: number; got: number; from: number; ok: (boolean[] | null)[] }[] = [];
@@ -875,7 +878,7 @@ export const check = mutation({
       studentId: s._id,
       name: s.name,
       unit: unit.key,
-      value: `${l.n} ${got}/${l.max}`,
+      value: `${l.n} ${got}/${l.max}${aw ? ` a${aw.n}` : ""}`,
     });
     if (retry.length) {
       const right = retry.filter((r) => r.got >= r.max).length;

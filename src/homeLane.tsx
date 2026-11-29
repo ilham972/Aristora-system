@@ -31,7 +31,7 @@ import { useQuery } from "./live";
 import type { View } from "./derive";
 import { useAiCheck } from "./aiCheck";
 import { saidWords } from "../convex/lib/ai";
-import { CardHead } from "./qcard";
+import { AwayIcon, CardHead } from "./qcard";
 import { now as serverNow, toast } from "./store";
 import { tone } from "./tones";
 import { VoicePlay, VoiceRec, type Voice } from "./voiceNote";
@@ -587,6 +587,13 @@ function HomeCard(props: {
           ai={ai.button}
         />
         {ai.sheet}
+        {/* He left the app with this question on his screen (29 Nov 2026): a hint, before she reads his answer. */}
+        {it.left && (
+          <p class="fc-away">
+            <AwayIcon />
+            <span>He left the app while this question was on his screen at home. Check it's his own work.</span>
+          </p>
+        )}
         {/* Her message and his answer first: what she reads before the photo. */}
         {it.ask && (
           <div class="hl-asked">

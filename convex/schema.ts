@@ -290,6 +290,11 @@ export const masterState = v.object({
       hc: v.optional(v.number()),
       /** Who checked it in class (her name as in People; 7 Nov 2026: his phone says who corrected it). */
       cn: v.optional(v.string()),
+      /**
+       * Marked at home: the times he left the family app while it was open (29 Nov 2026, lib/master.ts `awayIn`): n,
+       * seconds away in all, the questions on his screen then. Correction sees it as a hint (its icon and "3×").
+       */
+      aw: v.optional(v.object({ n: v.number(), s: v.number(), q: v.array(v.number()) })),
     }),
   ),
   reteach: v.optional(v.object({ at: v.number(), by: v.optional(v.string()) })),

@@ -2031,6 +2031,22 @@ p {
   gap: 10px;
   height: 46px;
 }
+/* The times he left the app with this Level open (29 Nov 2026, src/family/away.ts): its icon and the count, beside
+   its XP (.f-bank's look; its jump is the Level's own f-bank, in levelStyle.ts). */
+.f-awayn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 2px 10px 0 8px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font: 800 14px/1 var(--display);
+  color: var(--flame-ink);
+  animation: f-bank 0.5s var(--spring);
+}
 .f-pbar {
   position: relative;
   flex: 1;
