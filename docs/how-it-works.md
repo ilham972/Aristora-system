@@ -2722,6 +2722,40 @@ learning app of our education institute"): one profile, his class times, what he
     question's two printed columns above the same pairs as cards: his screenshot, cut off by the card).
   `photo` is now only a drawing or a construction. Books digitized before keep their photos until their kinds are
   saved again (the Claude link, below).
+- **Screenshots and AI answers** (29 Nov 2026, his report: students screenshot a Level's question, ask an AI app, then
+  "copy and paste" its answer here; his ask was to block screenshots). **No website can block a screenshot**: Chrome and
+  Safari give a page no way to (only a native Android app can, with FLAG_SECURE; iPhones not even then); his answer to
+  an Android app: "don't need android app now". Already since 4 Nov a printed question can't be selected or copied,
+  and a long press opens no menu (no Google Lens, no "save image": `main.tsx`, `family.css`, `PAPER_CSS`). Built:
+  - **Nothing is pasted into a Level's typing boxes** (`main.tsx`: a reason, a word, his own words; inside `.f-play`
+    only, chats paste as before): a paste or a drop is refused, and so is a jump of 20 letters or more at once (a
+    keyboard's clipboard chip types the whole text in one go, which a page can't tell from typing); the box goes back
+    to what he had and says "ஒட்ட முடியாது: நீயே எழுது." Typing, swipe typing and Gboard's voice (composing) are untouched;
+    a dictation that types a whole sentence at once (an iPhone's) is refused too.
+  - **Leaving the app while a Level is open is counted** (`src/family/away.ts`, his yes: "build both, be aware about
+    the performance of the app"): a screenshot taken to an AI app means leaving ARISTORA. The page hidden (another app,
+    Home, the power button) or not in front (split screen, an assistant over it) for 3 s or more = one time; under 3 s
+    is a glance (the notification shade), not counted; one time counts at most 30 minutes. He is told: the owl's first
+    line on every Level "தொடங்குவோம்! ARISTORA-வை விட்டுப் போனால் ஆசிரியருக்குத் தெரியும்.", a toast when he comes back
+    "ARISTORA-வை விட்டுப் போனாய் (n). ஆசிரியருக்குத் தெரியும்.", and the count with its icon beside the Level's XP
+    (`.f-awayn`). **The icon** (his ask the same hour: "don't use regular chat phone icon, use the professional icon
+    appropriate for our UI UX design"): a line drawing of a phone whose side opens with an arrow going out, the apps'
+    own style (24 × 24, stroke, round ends), one drawing for both apps (`src/awayIcon.ts`: the family `Icon` "away",
+    Correction's `AwayIcon` in `qcard.tsx`); no emoji in these words. The
+    screen stays on while he works (a wake lock until 5 minutes after his last touch), so the phone going dark by itself
+    is never a time; where it can't stay on (an iPhone before iOS 16.4, battery saver), a leave after 14 s untouched
+    isn't counted (it may be the screen going dark). A reload or a new version of the page is not a leave (`pagehide`
+    within a second undoes it). Kept on the phone with the Level (per child, `away.<unit>.<n>`): a page the phone
+    closed meanwhile counts it when the Level opens again. Sent with the Level's Check (`family.check` `away`: n, s,
+    the questions on his screen then), made safe (`awayIn`: whole numbers, at most 99 times, 30 min each, 20 questions),
+    kept on the level (`lv.aw`; Correction's own marks on it keep it), and the history's `level-home` line ends
+    "a3". The owner's Preview counts nothing. A tute's ladder and the questions that come back alone (n ≤ 0) send it,
+    and nothing keeps it.
+  - **What the class sees**: Correction's level line "⌂ marked at home 18 / 20 · to check · [icon] 3×"
+    (`.fc-lvaway`), and under the marks "[icon] At home he left the app 3× · 4 min · Q5, Q7. Look hard at that working,
+    or ask him to explain one." (`.fc-away`: amber, red from 3 times); the ⌂ lane's card of a question he left on:
+    "[icon] He left the app while this question was on his screen at home" (`PhotoItem.left`). A hint, never a mark: a
+    WhatsApp reply counts too, and his phone is the one counting.
 - **The Claude link** (10 Nov 2026, his voice note: "I can't digitalize each zip file each time ... create the direct
   pipeline ... directly digitalize from here ... I can't upload again and again"). Settings → Books → **Claude link**
   (the owner only, `src/claudeLink.tsx`): **Turn on the Claude link (7 days)** makes a code on his phone ("ARISTORA-LINK

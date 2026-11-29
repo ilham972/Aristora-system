@@ -151,6 +151,25 @@ async function jump(p: Page, chip: L) {
   await chip.click();
 }
 
+/** He leaves the app for `ms` and comes back (the page hidden, as when he opens another app), then taps nothing. */
+async function leaveApp(p: Page, ms: number) {
+  const hide = (on: boolean) =>
+    p.evaluate((on) => {
+      const d = document as unknown as Record<string, unknown>;
+      if (on) {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      } else {
+        delete d.hidden;
+        delete d.visibilityState;
+      }
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, on);
+  await hide(true);
+  await p.waitForTimeout(ms);
+  await hide(false);
+}
+
 /** A teachers' page signed in with this token (once per tab: a reload keeps what the page did since). */
 const signedIn = (token: string) =>
   new Function(`return () => { if (sessionStorage.getItem("t")) return; sessionStorage.setItem("t", "1"); localStorage.setItem("aristora.token", ${JSON.stringify(token)}); }`)() as () => void;
@@ -198,8 +217,21 @@ test("the family app: join, a level on the pad, Check once, the reveal, XP and t
   // Level 1 on the pad: Q1–Q7 and Q9–Q10 right (Q3 with the answer also accepted, Q9 the other way round), Q8 wrong.
   await F.locator(".f-lv.play").click();
   await contains(F.locator(".f-qn"), "Q1");
+  await contains(F.locator(".f-lvsay"), "ARISTORA-வை விட்டுப் போனால்"); // the owl says it first: leaving is seen
+  await shot(F, "fam01e-level-start");
   await type(F, ["3"]);
   await type(F, ["6"]);
+  // He leaves the app with Q3 on his screen (29 Nov 2026: a screenshot to an AI app): counted, he is told at once.
+  await contains(F.locator(".f-qn"), "Q3");
+  await leaveApp(F, 3300);
+  await contains(F.locator(".f-toast"), "ARISTORA-வை விட்டுப் போனாய் (1)");
+  await contains(F.locator(".f-awayn"), "1");
+  await visible(F.locator(".f-awayn .f-ic")); // its line icon (his ask: no chat emoji)
+  await noSideScroll(F);
+  await shot(F, "fam01d-left-the-app");
+  // A glance (under 3 s, the notification shade) is not.
+  await leaveApp(F, 400);
+  await contains(F.locator(".f-awayn"), "1");
   await type(F, ["1", "0"]);
   await type(F, ["1", "2"]);
   await type(F, ["1", "5"]);
@@ -338,6 +370,11 @@ test("the family app: join, a level on the pad, Check once, the reveal, XP and t
   await visible(pill.locator(".fc-nm-h"));
   await pill.click();
   await contains(C.locator(".fc-lvline"), "marked at home 18 / 20");
+  await contains(C.locator(".fc-lvline .fc-lvaway"), "1×");
+  await visible(C.locator(".fc-lvaway .fc-awic"));
+  await contains(C.locator(".fc-away"), "left the app 1×");
+  await contains(C.locator(".fc-away"), "Q3");
+  await visible(C.locator(".fc-away .fc-awic"));
   await visible(C.locator(".fc-lb.home"));
   await contains(C.locator(".fc-remark"), "Marked at home");
   await shot(C, "fam08-correction-home");
@@ -947,6 +984,12 @@ test("Check after every question: the answer at once, the level's XP on top, a w
   await shot(P, "fam61-each-right");
   await on();
   await contains(P.locator(".f-qn"), "Q2");
+  // He leaves the app (29 Nov 2026): its icon and 1 beside the level's XP, the bar's steps still fit.
+  await leaveApp(P, 3300);
+  await contains(P.locator(".f-awayn"), "1");
+  await contains(P.locator(".f-bank"), "2");
+  await noSideScroll(P);
+  await shot(P, "fam61b-each-left");
   // Q2 right: two in a row. Q3 wrong: kind words, never the answer; it comes back; no XP.
   await one(["6"], "ok");
   await contains(P.locator(".f-verdict .f-vchip.row"), "2 IN A ROW");
@@ -1922,7 +1965,15 @@ test("names and reasons: names to tap under the question; ஆம் / இல்�
   await contains(P.locator(".f-qn"), "Q2");
   expect(await P.locator(".f-padkeys").count()).toBe(0);
   await P.locator(".f-pk.yn .f-pkb").nth(1).click(); // இல்லை: right
-  await P.locator(".f-whyt textarea").fill("Made-up reason in Thanglish: 15 x 15 = 225, so not 125");
+  // Nothing is pasted into a Level's box (29 Nov 2026): a keyboard's clipboard chip types it all at once (as fill does),
+  // a paste is refused too; he types it himself, a letter at a time.
+  const why = P.locator(".f-whyt textarea");
+  await why.fill("A made-up answer from an AI app, all in one go");
+  expect(await why.inputValue()).toBe("");
+  await contains(P.locator(".f-toast"), "ஒட்ட முடியாது");
+  expect(await why.evaluate((el) => !el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true })))).toBe(true);
+  await why.pressSequentially("Made-up reason in Thanglish: 15 x 15 = 225, so not 125");
+  expect(await why.inputValue()).toBe("Made-up reason in Thanglish: 15 x 15 = 225, so not 125");
   await visible(P.locator(".f-pk.yn .f-pkb.on"));
   await noSideScroll(P);
   await shot(P, "fam47-kind-why");
@@ -2093,7 +2144,7 @@ test("typed words and equations: an equation on the pad with =, a name in letter
   await contains(P.locator(".f-qn"), "Q3");
   expect(await P.locator(".f-pk.yn").count()).toBe(0);
   await noPhoto();
-  await P.locator(".f-say textarea").fill("Made-up words in Thanglish: rendu pakkamum samam");
+  await P.locator(".f-say textarea").pressSequentially("Made-up words in Thanglish: rendu pakkamum samam");
   await shot(P, "famtw3-say");
   await nextBar();
   // Q4: one printed sub-question, two answers under it (a name to tap, then a number), before sub-question (ii);
@@ -5950,6 +6001,9 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
   // Watched to the end (the stream itself can't play here: its events stand in): counted, then START this Level.
   await F.locator(".f-vd").first().click();
   await visible(F.locator(".f-vp"));
+  // Its events stand in only once the player has asked for its video (its poster is set): the player starts its count
+  // afresh when it begins loading, so a "playing" sent before that is forgotten (29 Nov 2026: it failed on GitHub).
+  await until(async () => !!(await F.locator(".f-vp-v").evaluate((v) => (v as HTMLVideoElement).poster)), "the player has its video");
   await F.locator(".f-vp-v").evaluate((v) => v.dispatchEvent(new Event("playing")));
   await until(async () => !!(await t.run(async (ctx) => await ctx.db.query("videoViews").withIndex("by_video", (q) => q.eq("videoId", v1)).first())), "his watching counted");
   await F.locator(".f-vp-v").evaluate((v) => v.dispatchEvent(new Event("ended")));

@@ -27,7 +27,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Fighter, lvLabel, PART_NAME, partOf, type MasterLevel } from "../convex/lib/book";
 import { skillLabel } from "../convex/lib/skillBook";
-import { homeToCheck, levelWaits, teachState, type TeachState } from "../convex/lib/master";
+import { awayWords, homeToCheck, levelWaits, teachState, type TeachState } from "../convex/lib/master";
 import { isBirthday, slClock, slDate, slDay } from "../convex/lib/day";
 import { claimLive, CLAIM_PING_MS, type Claim } from "../convex/lib/claims";
 import type { KeyAnswer } from "../convex/lib/key";
@@ -100,7 +100,7 @@ import { HRow } from "./hrow";
 import { useQuery } from "./live";
 import { MasterBook, TheorySheet } from "./master";
 import { BookQuestion, useQuestionShown } from "./bookQuestion";
-import { CardHead, KeyView } from "./qcard";
+import { AwayIcon, CardHead, KeyView } from "./qcard";
 import { BigAnswer } from "./bigAnswer";
 import { useAiCheck } from "./aiCheck";
 import { MoveSheet } from "./move";
@@ -1967,6 +1967,14 @@ function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: numbe
     <p class={`fc-lvline ${props.remark ? "fixed" : look}`}>
       <b>Level {lvLabel(l)}</b> · Q{l.from}–{l.to}
       {part ? ` · ${PART_NAME[part]}` : skill} · {state}
+      {/* He left the app while doing it at home (29 Nov 2026): its icon and how many times. */}
+      {(props.remark || look === "fixed") && lv?.home && lv.aw && (
+        <span class="fc-lvaway" aria-label={`left the app ${lv.aw.n} times`}>
+          {" · "}
+          <AwayIcon />
+          {lv.aw.n}×
+        </span>
+      )}
       {/* Marks on the wrong student or level: here, out of the card's way (2 Nov 2026). */}
       {props.onClear && (
         <>
@@ -2616,6 +2624,7 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
   const back = remark ? autoLevel(v, latestDrafts) : null;
   // Marked at home by the phone (⌂): she looks at his working; Checked when the marks stand, else change and save.
   const home = !!remark && homeToCheck(v.mm.lv[String(level.n)]);
+  const aw = remark ? v.mm.lv[String(level.n)]?.aw : undefined;
   const checkOk = home && !changed && missing.length === 0;
   const checked = async () => {
     if (!ready || busy) return;
@@ -2681,6 +2690,13 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
                 </button>
               </>
             )}
+          </p>
+        )}
+        {/* He left the app while doing it at home (29 Nov 2026): a hint for her, never a mark (a WhatsApp counts too). */}
+        {aw && (
+          <p class={`fc-away${aw.n >= 3 ? " many" : ""}`}>
+            <AwayIcon />
+            <span>At home he {awayWords(aw)}. Look hard at that working, or ask him to explain one.</span>
           </p>
         )}
         {missing.length > 0 && (

@@ -5,6 +5,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Trophy } from "../../convex/lib/family";
+import { AWAY_ICON } from "../awayIcon";
 import { NetError } from "./net";
 import { Owl } from "./owl";
 
@@ -81,6 +82,8 @@ const PATHS = {
   plus: "M12 5v14M5 12h14",
   eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z",
   out: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
+  /** He left the app with a Level open (29 Nov 2026: src/awayIcon.ts, Correction draws the same). */
+  away: AWAY_ICON,
   in: "M14 4h5v16h-5M9 8l4 4-4 4M13 12H4",
   check: "M5 12.5l4.5 4.5L19 7.5",
   play: "M8 5.5v13l10.5-6.5z",
