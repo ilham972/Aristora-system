@@ -319,6 +319,8 @@ const ord = await build({
   bundle: true,
   minify: true,
   format: "esm",
+  // Its Tamil words as they are (a module script is always UTF-8): a third of the size of \u escapes.
+  charset: "utf8",
   target: ["es2020"],
   outdir: "dist/b/assets",
   entryNames: "[name]-[hash]",
@@ -329,5 +331,9 @@ const ord = await build({
 });
 const ordJs = Object.keys(ord.metafile.outputs).find((f) => ord.metafile.outputs[f].entryPoint === "src/order/main.ts");
 if (!ordJs) throw new Error("Build did not produce the families' O/L book page (src/order/main.ts)");
-await writeFile("dist/b/index.html", (await readFile("public/order/index.html", "utf8")).replace("%ORDER_JS%", `/b/assets/${basename(ordJs)}`));
+// Its font is the family app's own file (the same name and hash: one download for both, kept by the browser).
+await writeFile(
+  "dist/b/index.html",
+  (await readFile("public/order/index.html", "utf8")).replace("%ORDER_JS%", `/b/assets/${basename(ordJs)}`).replaceAll("%FONT%", `/f/assets/${basename(famFont)}`),
+);
 console.log(`Built the families' O/L book page: ${basename(ordJs)} ${(ord.metafile.outputs[ordJs].bytes / 1024).toFixed(1)} KB`);

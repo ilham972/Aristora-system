@@ -4,7 +4,9 @@
 // the next message for each family filled in for one tap on WhatsApp (M1 to M9, his own words in the settings), the
 // family's link and the details they give there (or he types them), Paid, Posted with the registered number or
 // collected at the class, arrived, refunded; the address labels to print; who brought them (Paid ones count). The owner,
-// and the people he gives the Bookings extra; his settings (bank, price, words) are the owner's.
+// and the people he gives the Bookings extra; his settings (bank, price, words) are the owner's. Since 29 Nov 2026 (his
+// "two systems"): cash on delivery beside bank + post (Sent with the courier's number, Delivered with the cash, or
+// Returned), the cousins' and friends' children they give the app to, and the 3-minute video first in M1.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -15,6 +17,7 @@ import {
   BOOK_STEPS,
   DISTRICTS,
   fillMsg,
+  GIFTS_MAX,
   MSG_IDS,
   MSGS,
   msgText,
@@ -24,12 +27,15 @@ import {
   personRef,
   prettyPhone,
   referrals,
+  RELS,
   SIBS_MAX,
   STEP_WORDS,
   stepOf,
   taDate,
   totalOf,
+  WAY_WORDS,
   type BookCfg,
+  type BookGift,
   type BookStep,
   type BookWay,
   type MsgId,
@@ -96,7 +102,7 @@ async function makeAppFor(x: BookingRow): Promise<void> {
 }
 
 /** The braces of a message for one family (empty = that line is left out). */
-export function varsOf(b: BookingRow, cfg: BookCfg): Record<string, string> {
+export function varsOf(b: BookingRow, cfg: BookCfg, now = Date.now()): Record<string, string> {
   const way = b.det?.way ?? null;
   return {
     name: b.name,
@@ -106,9 +112,13 @@ export function varsOf(b: BookingRow, cfg: BookCfg): Record<string, string> {
     video2: cfg.video2,
     link: b.key ? orderLink(b.key) : "",
     code: b.code,
-    deadline: taDate(cfg.lastAt, true),
+    // A way whose last day has passed leaves its lines out (M1, M2 after 3 Dec speak only of cash on delivery).
+    deadline: now <= cfg.lastAt ? taDate(cfg.lastAt, true) : "",
+    codline: cfg.cod && now <= cfg.codLastAt ? taDate(cfg.codLastAt, true) : "",
+    courier: cfg.courier || "Courier",
     amount: b.paid ? String(b.paid) : "",
     total: String(totalOf(cfg, way)),
+    codtotal: cfg.codFee ? String(totalOf(cfg, "cod")) : "",
     date: b.paidAt ? taDate(b.paidAt) : "",
     place: cfg.place,
     post: b.post ?? "",
@@ -138,7 +148,7 @@ export function BookingsList() {
   const [before, setBefore] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [find, setFind] = useState("");
-  const [open, setOpen] = useState<{ kind: "more" | "pay" | "post" | "collect"; id: Id<"bookings"> } | null>(null);
+  const [open, setOpen] = useState<{ kind: Sheetkind; id: Id<"bookings"> } | null>(null);
   const [adding, setAdding] = useState(false);
   const [setting, setSetting] = useState(false);
   const [labels, setLabels] = useState(false);
@@ -169,7 +179,7 @@ export function BookingsList() {
   const paidRows = all.filter((x) => x.paidAt && !x.refAt);
   const money = paidRows.reduce((a, x) => a + (x.paid ?? 0), 0);
   const toSend = all.filter((x) => nexts.get(x.id)).length;
-  const toLabel = all.filter((x) => x.paidAt && !x.refAt && x.det?.way === "post" && !x.postAt);
+  const toLabel = all.filter((x) => !x.postAt && !x.refAt && !x.retAt && ((x.paidAt && x.det?.way === "post") || x.det?.way === "cod"));
   const q = find.trim().toLowerCase();
   const shown = all.filter(
     (x) =>
@@ -190,15 +200,18 @@ export function BookingsList() {
           </span>
         </b>
         <small class="muted">
-          Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for posted books: {taDate(cfg.lastAt, true)}.
+          Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for bank + post: {taDate(cfg.lastAt, true)}
+          {cfg.cod ? `; for cash on delivery: ${taDate(cfg.codLastAt, true)}` : ""}.
         </small>
         <small class="bkg-nums">
           {n("posted") + n("done")} posted or collected · {data.stats.apps} apps made, {data.stats.inApp} signed in
           {data.stats.passes > 0 ? ` · ${data.stats.passes} gift passes, ${data.stats.used} used, ${data.stats.done} started` : ""}
-          {data.stats.kids > 0 ? ` · ${data.stats.kids} younger children's apps` : ""}
+          {data.stats.kids > 0 ? ` · ${data.stats.kids} children's apps from their lists` : ""}
         </small>
+        {!cfg.video && <small class="bkg-warn">{cfg.owner ? "M1 has no video link yet: Settings below, the first box." : "M1 has no video link yet (the owner's Settings)."}</small>}
         {!cfg.bank && <small class="bkg-warn">{cfg.owner ? "Your bank details aren't set: Settings below." : "The owner hasn't set the bank details yet."}</small>}
         {cfg.post === 0 && <small class="bkg-warn">The post isn't set: families see "Rs {cfg.price} + post".</small>}
+        {cfg.cod && cfg.codFee === 0 && <small class="bkg-warn">The cash on delivery charge isn't set: families see "Rs {cfg.price} + delivery".</small>}
       </section>
 
       <div class="bkg-tools">
@@ -273,13 +286,19 @@ export function BookingsList() {
       {sel && open?.kind === "more" && <MoreSheet x={sel} cfg={cfg} now={now} onClose={() => setOpen(null)} onOpen={(kind) => setOpen({ kind, id: sel.id })} />}
       {sel && open?.kind === "pay" && <PaySheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {sel && open?.kind === "post" && <PostSheet x={sel} onClose={() => setOpen(null)} />}
+      {sel && open?.kind === "deliver" && <DeliverSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {sel && open?.kind === "collect" && <CollectSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {adding && <AddSheet onClose={() => setAdding(false)} />}
       {setting && cfg.owner && <CfgSheet cfg={cfg} onClose={() => setSetting(false)} />}
-      {labels && <LabelsSheet rows={toLabel} onClose={() => setLabels(false)} />}
+      {labels && <LabelsSheet rows={toLabel} cfg={cfg} onClose={() => setLabels(false)} />}
     </div>
   );
 }
+
+type Sheetkind = "more" | "pay" | "post" | "collect" | "deliver";
+const isCod = (x: BookingRow) => x.det?.way === "cod";
+/** The app (and the children's apps on their page) come when it is paid, or when the cash on delivery parcel leaves. */
+const appReady = (x: BookingRow) => !x.refAt && !x.retAt && (!!x.paidAt || (isCod(x) && !!x.postAt));
 
 const act = async (fn: () => Promise<unknown>, done?: string): Promise<boolean> => {
   try {
@@ -316,7 +335,7 @@ function MsgLink(props: { x: BookingRow; cfg: BookCfg; id: MsgId; cls?: string; 
   );
 }
 
-function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cfg: BookCfg; now: number; isNew: boolean; onOpen: (k: "more" | "pay" | "post" | "collect") => void }) {
+function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cfg: BookCfg; now: number; isNew: boolean; onOpen: (k: Sheetkind) => void }) {
   const { x, step, next, cfg } = props;
   const d = x.det;
   return (
@@ -336,18 +355,25 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
         </p>
         {d && (
           <p class="bkg-det">
-            {d.kid} · {d.school} · {districtTa(d.district)} · <b>{d.way === "post" ? "Post" : "Collects at class"}</b>
+            {d.kid} · {d.school} · {districtTa(d.district)} · <b>{WAY_WORDS[d.way]}</b>
             {d.sibs.length > 0 && <span> · {d.sibs.length} younger</span>}
+            {d.gifts.length > 0 && <span> · 🎁 {d.gifts.length}</span>}
           </p>
         )}
-        {(x.paidAt || x.postAt || x.collAt || x.refAt || x.missAt) && (
+        {(x.paidAt || x.postAt || x.collAt || x.refAt || x.missAt || x.retAt) && (
           <p class="bkg-det">
             {x.paidAt && (
               <span>
-                ✓ Paid {x.paid ? rs(x.paid) : ""} · {slDate(x.paidAt)}
+                ✓ {isCod(x) ? "Cash collected" : "Paid"} {x.paid ? rs(x.paid) : ""} · {slDate(x.paidAt)}
               </span>
             )}
-            {x.postAt && <span> · 📮 {x.post}</span>}
+            {x.postAt && (
+              <span>
+                {" "}
+                · {isCod(x) ? "🚚" : "📮"} {x.post}
+              </span>
+            )}
+            {x.retAt && <span class="bkg-warnw"> · came back (refused)</span>}
             {x.collAt && <span> · collected</span>}
             {x.arrAt && <span> · arrived</span>}
             {x.missAt && !x.arrAt && <span class="bkg-warnw"> · not arrived yet</span>}
@@ -361,9 +387,19 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
               {shortLabel(next)} ▸ WhatsApp
             </MsgLink>
           )}
-          {!x.paidAt && d?.way !== "collect" && (
+          {!x.paidAt && d?.way !== "collect" && d?.way !== "cod" && (
             <button type="button" class="btn small" onClick={() => props.onOpen("pay")}>
               Paid
+            </button>
+          )}
+          {d?.way === "cod" && !x.postAt && !x.retAt && !x.refAt && (
+            <button type="button" class="btn small" onClick={() => props.onOpen("post")}>
+              Sent
+            </button>
+          )}
+          {d?.way === "cod" && x.postAt && !x.paidAt && !x.retAt && (
+            <button type="button" class="btn small" onClick={() => props.onOpen("deliver")}>
+              Delivered
             </button>
           )}
           {x.paidAt && !x.refAt && d?.way === "post" && !x.postAt && (
@@ -385,7 +421,7 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
   );
 }
 
-function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: () => void; onOpen: (k: "pay" | "post" | "collect") => void }) {
+function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: () => void; onOpen: (k: Sheetkind) => void }) {
   const { x, cfg } = props;
   const [editing, setEditing] = useState(false);
   const owner = (cfg as CfgView).owner;
@@ -431,14 +467,23 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
             <p>
               <b>{x.det.kid}</b> · {x.det.school} · {districtTa(x.det.district)} ({x.det.district})
             </p>
-            <p>{x.det.way === "post" ? "By post" : "Collects at the class"}</p>
+            <p>
+              {WAY_WORDS[x.det.way]}
+              {x.det.way !== "collect" && ` · ${rs(totalOf(cfg, x.det.way))}`}
+            </p>
             {x.det.addr && <p class="bkg-addr">{x.det.addr}</p>}
-            {x.det.tel && <p>Postman: {prettyPhone(x.det.tel)}</p>}
+            {x.det.tel && <p>For the delivery: {prettyPhone(x.det.tel)}</p>}
             {x.det.sibs.length > 0 && <p>Younger: {x.det.sibs.map((s) => `${s.name} (grade ${s.grade})`).join(", ")}</p>}
+            {x.det.gifts.length > 0 && (
+              <p>
+                🎁 Gifts: {x.det.gifts.map((g) => `${g.name} (grade ${g.grade}, ${relWord(g.rel)}${g.tel ? `, ${prettyPhone(g.tel)}` : ""})`).join(", ")}
+              </p>
+            )}
+            {x.kidsMade > 0 && <p class="muted">{x.kidsMade} children's apps made from their page.</p>}
           </div>
         )}
         {editing ? (
-          <DetailsForm x={x} onDone={() => setEditing(false)} />
+          <DetailsForm x={x} cfg={cfg} onDone={() => setEditing(false)} />
         ) : (
           !x.postAt &&
           !x.collAt && (
@@ -451,45 +496,83 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
 
       <section class="mn-sec" aria-label="Money and the book">
         <h3 class="mn-h">Money and the book</h3>
-        <div class="bkg-acts">
-          {x.paidAt ? (
-            <button
-              type="button"
-              class="btn small ghost"
-              onClick={() => confirm(`Take back "paid" for ${x.name}?`) && void act(() => mutate(api.bookings.pay, { id: x.id, amount: null }))}
-            >
-              Not paid (take back {x.paid ? rs(x.paid) : ""})
-            </button>
-          ) : (
-            <button type="button" class="btn small" onClick={() => props.onOpen("pay")}>
-              Paid…
-            </button>
-          )}
-          {x.postAt ? (
-            <button type="button" class="btn small ghost" onClick={() => confirm("Take back the post?") && void act(() => mutate(api.bookings.setPost, { id: x.id, no: null }))}>
-              Not posted
-            </button>
-          ) : (
-            x.paidAt &&
-            x.det?.way !== "collect" && (
-              <button type="button" class="btn small" onClick={() => props.onOpen("post")}>
-                Posted…
+        {isCod(x) ? (
+          <div class="bkg-acts">
+            {x.postAt ? (
+              <button type="button" class="btn small ghost" onClick={() => confirm("Take back the sending?") && void act(() => mutate(api.bookings.setPost, { id: x.id, no: null }))}>
+                Not sent
               </button>
-            )
-          )}
-          {x.collAt ? (
-            <button type="button" class="btn small ghost" onClick={() => void act(() => mutate(api.bookings.setCollected, { id: x.id, on: false }))}>
-              Not collected
-            </button>
-          ) : (
-            !x.postAt && (
-              <button type="button" class="btn small" onClick={() => props.onOpen("collect")}>
-                Collected…
+            ) : (
+              !x.retAt && (
+                <button type="button" class="btn small" onClick={() => props.onOpen("post")}>
+                  Sent…
+                </button>
+              )
+            )}
+            {x.paidAt ? (
+              <button type="button" class="btn small ghost" onClick={() => confirm(`Take back "delivered" for ${x.name}?`) && void act(() => mutate(api.bookings.setDelivered, { id: x.id, cash: null }))}>
+                Not delivered (take back {x.paid ? rs(x.paid) : ""})
               </button>
-            )
-          )}
-        </div>
-        {x.postAt && (
+            ) : (
+              x.postAt &&
+              !x.retAt && (
+                <button type="button" class="btn small" onClick={() => props.onOpen("deliver")}>
+                  Delivered…
+                </button>
+              )
+            )}
+            {!x.paidAt && (
+              <button
+                type="button"
+                class={`btn small${x.retAt ? " primary" : " ghost"}`}
+                aria-pressed={!!x.retAt}
+                onClick={() => (x.retAt || confirm(`${x.name} refused the parcel and it came back?`)) && void act(() => mutate(api.bookings.setReturned, { id: x.id, on: !x.retAt }))}
+              >
+                {x.retAt ? "✓ Came back" : "Came back (refused)…"}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div class="bkg-acts">
+            {x.paidAt ? (
+              <button
+                type="button"
+                class="btn small ghost"
+                onClick={() => confirm(`Take back "paid" for ${x.name}?`) && void act(() => mutate(api.bookings.pay, { id: x.id, amount: null }))}
+              >
+                Not paid (take back {x.paid ? rs(x.paid) : ""})
+              </button>
+            ) : (
+              <button type="button" class="btn small" onClick={() => props.onOpen("pay")}>
+                Paid…
+              </button>
+            )}
+            {x.postAt ? (
+              <button type="button" class="btn small ghost" onClick={() => confirm("Take back the post?") && void act(() => mutate(api.bookings.setPost, { id: x.id, no: null }))}>
+                Not posted
+              </button>
+            ) : (
+              x.paidAt &&
+              x.det?.way !== "collect" && (
+                <button type="button" class="btn small" onClick={() => props.onOpen("post")}>
+                  Posted…
+                </button>
+              )
+            )}
+            {x.collAt ? (
+              <button type="button" class="btn small ghost" onClick={() => void act(() => mutate(api.bookings.setCollected, { id: x.id, on: false }))}>
+                Not collected
+              </button>
+            ) : (
+              !x.postAt && (
+                <button type="button" class="btn small" onClick={() => props.onOpen("collect")}>
+                  Collected…
+                </button>
+              )
+            )}
+          </div>
+        )}
+        {x.postAt && !isCod(x) && (
           <div class="bkg-acts">
             <button type="button" class={`btn small${x.arrAt ? " primary" : ""}`} aria-pressed={!!x.arrAt} onClick={() => void act(() => mutate(api.bookings.setArrived, { id: x.id, v: x.arrAt ? "clear" : "yes" }))}>
               {x.arrAt ? "✓ Arrived" : "Arrived"}
@@ -513,17 +596,21 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
         )}
       </section>
 
-      {x.paidAt && !x.refAt && (
+      {appReady(x) && (
         <section class="mn-sec" aria-label="The app">
           <h3 class="mn-h">
             The ARISTORA app <small>{x.app ? `Index ${x.app.index} · Code ${x.app.code}` : "not made yet"}</small>
           </h3>
           <div class="bkg-acts">
-            <button type="button" class="btn small" onClick={() => void act(() => makeAppFor(x), x.app ? "A new join link: send M3 again." : "The app is made: send M3.")}>
+            <button
+              type="button"
+              class="btn small"
+              onClick={() => void act(() => makeAppFor(x), `${x.app ? "A new join link" : "The app is made"}: send ${isCod(x) ? "MD" : "M3"}${x.app ? " again" : ""}.`)}
+            >
               {x.app ? "New join link" : "Make the app"}
             </button>
           </div>
-          <small class="muted">The join link works once, for 7 days, and only from this phone's M3 (the index and code always work).</small>
+          <small class="muted">The join link works once, for 7 days, and only from this phone's {isCod(x) ? "MD" : "M3"} (the index and code always work).</small>
         </section>
       )}
 
@@ -553,7 +640,9 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
   );
 }
 
-function DetailsForm(props: { x: BookingRow; onDone: () => void }) {
+const relWord = (k: string) => RELS.find(([r]) => r === k)?.[2] ?? k;
+
+function DetailsForm(props: { x: BookingRow; cfg: BookCfg; onDone: () => void }) {
   const d = props.x.det;
   const [kid, setKid] = useState(d?.kid ?? props.x.name);
   const [school, setSchool] = useState(d?.school ?? "");
@@ -562,11 +651,23 @@ function DetailsForm(props: { x: BookingRow; onDone: () => void }) {
   const [addr, setAddr] = useState(d?.addr ?? "");
   const [tel, setTel] = useState(d?.tel ?? "");
   const [sibs, setSibs] = useState<{ name: string; grade: number }[]>(d?.sibs ?? []);
+  const [gifts, setGifts] = useState<BookGift[]>(d?.gifts ?? []);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     const ok = await act(
-      () => mutate(api.bookings.saveDetails, { id: props.x.id, kid, school, district, way, addr, tel, sibs: sibs.filter((s) => s.name.trim()) }),
+      () =>
+        mutate(api.bookings.saveDetails, {
+          id: props.x.id,
+          kid,
+          school,
+          district,
+          way,
+          addr,
+          tel,
+          sibs: sibs.filter((s) => s.name.trim()),
+          gifts: gifts.filter((g) => g.name.trim()),
+        }),
       "Saved.",
     );
     setBusy(false);
@@ -597,18 +698,23 @@ function DetailsForm(props: { x: BookingRow; onDone: () => void }) {
         <button type="button" class={`segc-b${way === "post" ? " on" : ""}`} aria-pressed={way === "post"} onClick={() => setWay("post")}>
           By post
         </button>
+        {(props.cfg.cod || way === "cod") && (
+          <button type="button" class={`segc-b${way === "cod" ? " on" : ""}`} aria-pressed={way === "cod"} onClick={() => setWay("cod")}>
+            Cash on delivery
+          </button>
+        )}
         <button type="button" class={`segc-b${way === "collect" ? " on" : ""}`} aria-pressed={way === "collect"} onClick={() => setWay("collect")}>
           Collects at class
         </button>
       </div>
-      {way === "post" && (
+      {way !== "collect" && (
         <label class="rc-prize">
           <span>Full address</span>
           <textarea rows={4} maxLength={300} value={addr} onInput={(e) => setAddr((e.target as HTMLTextAreaElement).value)} />
         </label>
       )}
       <label class="rc-prize">
-        <span>Phone for the postman (empty = their WhatsApp)</span>
+        <span>Phone for the postman or courier (empty = their WhatsApp)</span>
         <input value={tel} inputMode="tel" maxLength={16} onInput={(e) => setTel((e.target as HTMLInputElement).value)} />
       </label>
       <div class="bkg-sibs">
@@ -631,6 +737,40 @@ function DetailsForm(props: { x: BookingRow; onDone: () => void }) {
         {sibs.length < SIBS_MAX && (
           <button type="button" class="btn small ghost" onClick={() => setSibs([...sibs, { name: "", grade: 8 }])}>
             + One more
+          </button>
+        )}
+      </div>
+      <div class="bkg-sibs">
+        <span>🎁 Cousins', relatives', friends' children they give the app to (grade 6 to 11)</span>
+        {gifts.map((g, i) => {
+          const set = (p: Partial<BookGift>) => setGifts(gifts.map((y, j) => (j === i ? { ...y, ...p } : y)));
+          return (
+            <div key={i} class="bkg-sib bkg-gift">
+              <input value={g.name} maxLength={60} placeholder="Name" aria-label="Name" onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} />
+              <select value={g.grade} aria-label="Grade" onChange={(e) => set({ grade: Number((e.target as HTMLSelectElement).value) })}>
+                {[6, 7, 8, 9, 10, 11].map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </select>
+              <select value={g.rel} aria-label="Who" onChange={(e) => set({ rel: (e.target as HTMLSelectElement).value })}>
+                {RELS.map(([k, , w]) => (
+                  <option key={k} value={k}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+              <input value={g.tel} inputMode="tel" maxLength={16} placeholder="Parent's WhatsApp" aria-label="Parent's WhatsApp" onInput={(e) => set({ tel: (e.target as HTMLInputElement).value })} />
+              <button type="button" class="btn small ghost" aria-label="Remove" onClick={() => setGifts(gifts.filter((_, j) => j !== i))}>
+                ✕
+              </button>
+            </div>
+          );
+        })}
+        {gifts.length < GIFTS_MAX && (
+          <button type="button" class="btn small ghost" onClick={() => setGifts([...gifts, { name: "", grade: 8, rel: "cousin", tel: "" }])}>
+            + A gift
           </button>
         )}
       </div>
@@ -680,22 +820,56 @@ function PaySheet(props: { x: BookingRow; cfg: BookCfg; onClose: () => void }) {
 
 function PostSheet(props: { x: BookingRow; onClose: () => void }) {
   const { x } = props;
+  const cod = isCod(x);
   const [no, setNo] = useState(x.post ?? "");
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    if (await act(() => mutate(api.bookings.setPost, { id: x.id, no }), `Posted: ${x.name}. Now send M4.`)) props.onClose();
+    if (await act(() => mutate(api.bookings.setPost, { id: x.id, no }))) {
+      if (cod) {
+        // Cash on delivery: the app comes with the parcel (MD carries its join link, the index and the code).
+        const made = x.app ? true : await act(() => makeAppFor(x));
+        toast(made ? `Sent: ${x.name}. Now send MD.` : `Sent: ${x.name}. The app wasn't made: ⋯ → Make the app.`);
+      } else toast(`Posted: ${x.name}. Now send M4.`);
+      props.onClose();
+    }
     setBusy(false);
   };
   return (
-    <Sheet title={`Posted: ${x.name}`} sub={x.code} onClose={props.onClose}>
+    <Sheet title={`${cod ? "Sent" : "Posted"}: ${x.name}`} sub={x.code} onClose={props.onClose}>
       <label class="rc-prize">
-        <span>Registered post number (from the post office receipt)</span>
+        <span>{cod ? "The courier's tracking number (from its receipt)" : "Registered post number (from the post office receipt)"}</span>
         <input value={no} maxLength={40} autoCapitalize="characters" onInput={(e) => setNo((e.target as HTMLInputElement).value)} />
       </label>
       <div class="bkg-acts">
         <button type="button" class="btn primary" disabled={busy || no.trim().length < 3} onClick={() => void save()}>
-          Posted
+          {cod ? "Sent" : "Posted"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Cash on delivery: the courier delivered it and collected the cash (it reaches his account later). */
+function DeliverSheet(props: { x: BookingRow; cfg: BookCfg; onClose: () => void }) {
+  const { x, cfg } = props;
+  const [a, setA] = useState(String(totalOf(cfg, "cod")));
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    if (await act(() => mutate(api.bookings.setDelivered, { id: x.id, cash: Number(a) }), `Delivered: ${x.name}.`)) props.onClose();
+    setBusy(false);
+  };
+  return (
+    <Sheet title={`Delivered: ${x.name}`} sub={`${x.code} · 🚚 ${x.post ?? ""}`} onClose={props.onClose}>
+      <p class="boss-say">Mark it when the courier's page or SMS says delivered and paid.</p>
+      <label class="rc-prize">
+        <span>Cash the courier collected (rupees)</span>
+        <input value={a} inputMode="numeric" onInput={(e) => setA((e.target as HTMLInputElement).value.replace(/\D/g, ""))} />
+      </label>
+      <div class="bkg-acts">
+        <button type="button" class="btn primary" disabled={busy || !(Number(a) > 0)} onClick={() => void save()}>
+          Delivered {Number(a) > 0 ? rs(Number(a)) : ""}
         </button>
       </div>
     </Sheet>
@@ -794,7 +968,11 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
     video2: c.video2,
     last: toLocal(c.lastAt),
     back: c.backAt ? toLocal(c.backAt).slice(0, 10) : "",
+    codFee: String(c.codFee || ""),
+    courier: c.courier,
+    codLast: toLocal(c.codLastAt),
   });
+  const [cod, setCod] = useState(c.cod);
   const [msg, setMsg] = useState<MsgId | null>(null);
   const [busy, setBusy] = useState(false);
   const field = (k: keyof typeof f, label: string, opts: { area?: boolean; num?: boolean; ph?: string; type?: string } = {}) => (
@@ -828,6 +1006,10 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
           video2: f.video2,
           lastAt: fromLocal(f.last),
           backAt: f.back ? Date.parse(`${f.back}T23:59:00+05:30`) : 0,
+          cod,
+          codFee: Number(f.codFee || 0),
+          courier: f.courier,
+          codLastAt: fromLocal(f.codLast),
         }),
       "Saved.",
     );
@@ -843,16 +1025,32 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
   };
   return (
     <Sheet title="Bookings: settings" sub="What families see and what the messages say" onClose={props.onClose} cls="bkg-sheet">
+      <div class="bkg-video">{field("video", "▶ The 3-minute video's link: the first thing in M1 (YouTube, unlisted)", { ph: "https://youtu.be/…" })}</div>
       {field("price", "The book (rupees)", { num: true })}
       {field("post", "Post for one packed book (rupees; weigh it at the post office)", { num: true, ph: "not weighed yet" })}
       {field("bank", "Your bank account, as families should see it (bank, branch, name, number)", { area: true, ph: "Bank\nBranch\nAccount name\nAccount number" })}
       {field("wa", "Your WhatsApp number for the slips", { ph: "077 123 4567" })}
       {field("me", "Your name in the messages", { ph: "your name" })}
       {field("place", "Village families collect at (Tamil; empty = post only)", { ph: "எங்கட வகுப்பில், மாலை 4 முதல் 6 மணி வரை" })}
-      {field("last", "Last moment to pay for a posted book", { type: "datetime-local" })}
+      {field("last", "Last moment to pay for bank + post", { type: "datetime-local" })}
       {field("back", "Money back if not arrived by (empty = no promise)", { type: "date" })}
-      {field("video", "The Pay video's link (M1)", { ph: "https://…" })}
-      {field("video2", "The Use video's link (M6)", { ph: "https://…" })}
+      <section class="mn-sec" aria-label="Cash on delivery">
+        <h3 class="mn-h">
+          Cash on delivery <small>a courier brings it; they pay the delivery person</small>
+        </h3>
+        <div class="segc plain" role="group" aria-label="Cash on delivery">
+          <button type="button" class={`segc-b${cod ? " on" : ""}`} aria-pressed={cod} onClick={() => setCod(true)}>
+            Offer it
+          </button>
+          <button type="button" class={`segc-b${!cod ? " on" : ""}`} aria-pressed={!cod} onClick={() => setCod(false)}>
+            Off
+          </button>
+        </div>
+        {field("codFee", "Its extra charge for one book (rupees: the courier's delivery + cash fee)", { num: true, ph: "not set yet" })}
+        {field("courier", "The courier's name (in the messages)", { ph: "Courier" })}
+        {field("codLast", "Last moment to order cash on delivery", { type: "datetime-local" })}
+      </section>
+      {field("video2", "The second video's link (M6, after the exam: the prediction vs the paper)", { ph: "https://…" })}
       <div class="bkg-acts">
         <button type="button" class="btn primary" disabled={busy} onClick={() => void save()}>
           Save
@@ -904,7 +1102,7 @@ function MsgSheet(props: { cfg: BookCfg; id: MsgId; onClose: () => void }) {
     if (await act(() => mutate(api.bookings.setCfg, { msg: { id: props.id, text } }), "Saved.")) props.onClose();
   };
   return (
-    <Sheet title={m.label} sub="Braces: {name} {me} {ref} {video} {link} {code} {deadline} {amount} {total} {date} {place} {post} {back} {video2}" onClose={props.onClose} cls="bkg-sheet">
+    <Sheet title={m.label} sub="Braces: {name} {me} {ref} {video} {link} {code} {deadline} {codline} {courier} {amount} {total} {codtotal} {date} {place} {post} {back} {video2}" onClose={props.onClose} cls="bkg-sheet">
       <textarea class="bkg-msgtext" rows={12} value={t} onInput={(e) => setT((e.target as HTMLTextAreaElement).value)} />
       <div class="bkg-acts">
         <button type="button" class="btn primary" onClick={() => void save(t)}>
@@ -919,7 +1117,7 @@ function MsgSheet(props: { cfg: BookCfg; id: MsgId; onClose: () => void }) {
 }
 
 /** The address labels of everyone paid, by post, not posted yet: 14 to an A4 page (2 × 7), printed from this page. */
-function LabelsSheet(props: { rows: BookingRow[]; onClose: () => void }) {
+function LabelsSheet(props: { rows: BookingRow[]; cfg: BookCfg; onClose: () => void }) {
   const print = () => {
     const box = document.createElement("div");
     box.id = "bkg-print";
@@ -941,6 +1139,12 @@ function LabelsSheet(props: { rows: BookingRow[]; onClose: () => void }) {
         tail.className = "lbl-tail";
         tail.textContent = `${x.det?.district ?? ""} · ${prettyPhone(x.det?.tel || x.phone)} · ${x.code}`;
         l.appendChild(tail);
+        if (isCod(x)) {
+          const c = document.createElement("div");
+          c.className = "lbl-cod";
+          c.textContent = `COD: Rs ${totalOf(props.cfg, "cod").toLocaleString("en-US")}`;
+          l.appendChild(c);
+        }
         page.appendChild(l);
       }
       box.appendChild(page);
@@ -958,11 +1162,12 @@ function LabelsSheet(props: { rows: BookingRow[]; onClose: () => void }) {
     window.setTimeout(() => document.addEventListener("pointerdown", done, { once: true }), 1000);
   };
   return (
-    <Sheet title={`Labels: ${props.rows.length}`} sub="Paid, by post, not posted yet · 14 to an A4 page" onClose={props.onClose}>
+    <Sheet title={`Labels: ${props.rows.length}`} sub="Paid by bank, or cash on delivery · not sent yet · 14 to an A4 page" onClose={props.onClose}>
       <ul class="bkg-lbls">
         {props.rows.map((x) => (
           <li key={x.id}>
             <b>{x.det?.kid ?? x.name}</b> · {x.det?.district} · {x.code}
+            {isCod(x) && <em> · COD {rs(totalOf(props.cfg, "cod"))}</em>}
           </li>
         ))}
       </ul>
@@ -971,7 +1176,7 @@ function LabelsSheet(props: { rows: BookingRow[]; onClose: () => void }) {
           Print the labels
         </button>
       </div>
-      <small class="muted">After posting each one, tap Posted on it and type the registered number: then send M4.</small>
+      <small class="muted">After posting each one, tap Posted (or Sent, for cash on delivery) and type its number: then send M4 (or MD).</small>
     </Sheet>
   );
 }

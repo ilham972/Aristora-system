@@ -15531,6 +15531,26 @@ span.vs-play {
   border: 1.5px solid var(--line);
   border-radius: 10px;
 }
+/* A gift (29 Nov 2026): name and grade, then who and the parent's number on a second line (320 px). */
+.bkg-gift {
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+.bkg-gift input:first-child {
+  flex: 1 1 60%;
+}
+.bkg-gift select:nth-of-type(2) {
+  flex: 1 1 40%;
+  min-height: 36px;
+}
+.bkg-gift input[inputmode="tel"] {
+  flex: 1 1 40%;
+}
+.bkg-video .rc-prize > span {
+  font-weight: 800;
+  color: var(--accent, #6c5ce7);
+}
 .bkg-taste {
   display: block;
   max-width: 100%;
@@ -15587,6 +15607,10 @@ span.vs-play {
   .lbl-tail {
     margin-top: 1mm;
     font-size: 9pt;
+  }
+  .lbl-cod {
+    margin-top: 1mm;
+    font: 800 12pt/1.2 sans-serif;
   }
 }
 .bkg-nums {

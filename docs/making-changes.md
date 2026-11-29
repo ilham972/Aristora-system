@@ -480,9 +480,13 @@ sign-in. It can only add one checked booking (`lib/bookings.ts`), the same numbe
 and `bookings.orderSave` (28 Nov 2026, the family's own link, src/order/): open on purpose, but only with that booking's
 secret (`BOOK_KEY`: 22+ letters made on his phone, never the 4-letter OL26 code), only that booking (its name, code,
 details, paid / posted, its family app index and code, and his public settings: price, post, bank text, his WhatsApp,
-the place, the dates, the taste picture), and its details checked by `cleanDetails`; a posted, collected or refunded
-booking can't be changed. And `bookings.orderPasses` and `orderKids` (the family's link, only with its secret, only a
-paid family, only from 18 Dec; the secrets and codes made on their phone) and `bookings.pass` and `claimPass` (a gift
+the place, the dates, cash on delivery's charge, courier and day, the video link, the taste picture), and its details
+checked by `cleanDetails`; a posted, sent, collected, returned or refunded booking can't be changed, cash on delivery
+can't be chosen once paid or when it is off, and an unpaid booking can't choose a way whose day is over. And
+`bookings.orderKids` (29 Nov 2026: the family's link, only with its secret, only once it is paid or its cash on
+delivery parcel is sent, at most 12 children, only the children in its own lists; the codes and join links made on
+their phone) and `bookings.orderPasses` (the family's link, only with its secret, only a paid family, only from 18
+Dec; the secrets made on their phone) and `bookings.pass` and `claimPass` (a gift
 pass's page, only with its secret, once, a new number). Everything else of `bookings.*` needs the owner or the
 Bookings extra (`STAFF`); `setCfg`,
 `tasteUrl`, `setTaste` and `remove` the owner only (`tests/bookings.test.ts` tries them as a helper, a teacher and

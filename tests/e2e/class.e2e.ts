@@ -5994,7 +5994,15 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   // Two bookings from the website (no sign-in): one a friend told, one nobody. Made-up names, numbers and addresses.
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Test Student", phone: "077 000 0001", ref: "Test Friend", code: "OL26-AB2C" });
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Other Student", phone: "+94 77 000 0002", ref: NOBODY, code: "OL26-CD3E" });
-  await t.mutation(api.bookings.setCfg, { token: OWNER_TOKEN, post: 150, bank: "Test Bank\nAccount 000111", wa: "077 000 0009", place: "எங்கட வகுப்பில்" });
+  await t.mutation(api.bookings.setCfg, {
+    token: OWNER_TOKEN,
+    post: 150,
+    bank: "Test Bank\nAccount 000111",
+    wa: "077 000 0009",
+    place: "எங்கட வகுப்பில்",
+    video: "https://youtu.be/test-video",
+    lastAt: Date.now() + 5 * 86_400_000,
+  });
   const F = await phone(backend, "focus");
   await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
   await contains(F.locator(".gear-n"), "2");
@@ -6013,28 +6021,41 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   const href = decodeURIComponent((await m1.getAttribute("href")) ?? "");
   expect(href).toContain("https://wa.me/94770000001?text=");
   expect(href).toContain("Test Friend சொல்லித்தான்");
-  expect(href).toContain("Reference: OL26-AB2C");
+  // the 3-minute video first (WhatsApp shows the first link's picture), then their link
+  expect(href.indexOf("https://youtu.be/test-video")).toBeLessThan(href.indexOf("app.aristora.org/b/#"));
+  expect(href).not.toContain("Cash on delivery"); // not offered here
   const key = /app\.aristora\.org\/b\/#([A-Za-z0-9_-]+)/.exec(href)?.[1];
   expect(key).toBeTruthy();
   const wa = F.context().waitForEvent("page");
   await m1.click();
   await (await wa).close();
   await contains(F.locator(".bkg-item").nth(1), "Messaged");
-  // The family's own page: their details, then what to pay, his bank account and the code as the reference.
+  // The family's own page (29 Nov 2026): the welcome (the video, what they get, what happens next), then 4 steps.
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${key}`);
   await contains(B.locator("h1"), "வணக்கம் Test Student");
+  expect(await B.locator("a.vid").getAttribute("href")).toBe("https://youtu.be/test-video");
+  await count(B.locator(".tl li"), 4);
+  await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
+  await contains(B.locator(".st.now"), "மாணவர்");
   await B.locator('input[name="school"]').fill("Test School");
-  await B.getByRole("button", { name: "அனுப்பு (Send)" }).click();
-  await contains(B.locator(".err"), "மாவட்ட");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".fld.bad .msg"), "மாவட்ட"); // the missing one says so under itself
   await B.locator('select[name="district"]').selectOption("Batticaloa");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".st.now"), "Book");
+  await B.getByRole("radio", { name: /registered post/ }).click();
   await B.locator('textarea[name="addr"]').fill("No 1, Test Road\nTest Town");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await B.getByRole("button", { name: "+ தம்பி / தங்கச்சி" }).click();
-  await B.locator(".sib input").fill("Test Brother");
-  await B.locator(".sib select").selectOption("7");
-  await B.getByRole("button", { name: "அனுப்பு (Send)" }).click();
-  await contains(B.locator(".card.pay"), "Rs 650");
-  await contains(B.locator(".card.pay"), "Test Bank");
-  await contains(B.locator(".card.pay"), "OL26-AB2C");
+  await B.locator(".kid input").first().fill("Test Brother");
+  await B.locator(".kid").first().getByRole("radio", { name: "7", exact: true }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".total"), "Rs 650");
+  await contains(B.locator(".rev").nth(2), "Test Brother");
+  await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
+  await contains(B.locator(".pay"), "Rs 650");
+  await contains(B.locator(".pay"), "Test Bank");
+  await contains(B.locator(".pay"), "OL26-AB2C");
   for (const w of [390, 360, 320]) {
     await B.setViewportSize({ width: w, height: 760 });
     expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -6075,9 +6096,13 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   await F.locator(".sheet").getByRole("button", { name: "Posted", exact: true }).click();
   await contains(F.locator(".bkg-item").nth(1), "📮 RR 123 LK");
   await contains(F.locator(".bkg-item").nth(1).locator(".bkg-next"), "M4");
-  // The family's link now says posted, with the number.
+  // The family's link now says posted, with the number; their app's index and code; the brother's app from here.
   await B.reload();
-  await contains(B.locator(".card.done"), "RR 123 LK");
+  await contains(B.locator(".tl"), "RR 123 LK");
+  await contains(B.locator(".appc"), "Index");
+  await B.getByRole("button", { name: /Make their apps/ }).click();
+  await contains(B.locator(".pkid").first(), "Index");
+  await until(async () => (await B.getByRole("link", { name: /Open here/ }).count()) === 1, "the brother's app opens on this phone");
   await B.context().close();
   // A booking while the page is open: a note says who and from whom.
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Third Student", phone: "0770000003", ref: "Test Friend", code: "OL26-EF4G" });
@@ -6109,7 +6134,7 @@ test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp but
     const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
     await B.clock.setFixedTime(new Date(M8_FROM + 60_000));
     await B.reload();
-    await contains(B.locator(".card.app").first(), "Founding Family");
+    await contains(B.locator(".card", { hasText: "Founding Family" }), "Gift pass 1");
     await until(async () => (await B.getByRole("link", { name: "WhatsApp-ல அனுப்ப" }).count()) === 3, "3 passes, each with its WhatsApp button");
     const words = decodeURIComponent((await B.getByRole("link", { name: "WhatsApp-ல அனுப்ப" }).first().getAttribute("href")) ?? "");
     const pk = /#p=([A-Za-z0-9_-]+)/.exec(words)?.[1];
@@ -6117,8 +6142,8 @@ test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp but
     expect(pk).toBeTruthy();
     await B.getByRole("button", { name: /Thank-you card/ }).click();
     await until(async () => (await B.locator("img.thanks").count()) === 1, "the thank-you card is drawn");
-    await B.getByRole("button", { name: /Make their app/ }).click();
-    await contains(B.locator(".card.app").nth(1), "Index");
+    await B.getByRole("button", { name: /Make their apps/ }).click();
+    await contains(B.locator(".pkid").first(), "Index");
     await until(async () => (await B.getByRole("link", { name: /Open here/ }).count()) === 1, "the brother's app opens on this phone");
     expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(B, "bkg04-founding-family", true);
@@ -6128,10 +6153,10 @@ test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp but
     await P.clock.setFixedTime(new Date(M8_FROM + 60_000));
     await contains(P.locator("h1"), "Gift Student குடும்பத்தின் பரிசு");
     await P.locator('input[name="name"]').fill("Test Cousin");
-    await P.locator('select[name="grade"]').selectOption("8");
+    await P.getByRole("radio", { name: "8", exact: true }).click();
     await P.locator('input[name="tel"]').fill("077 000 0042");
     await P.getByRole("button", { name: /Get the app/ }).click();
-    await contains(P.locator(".card.done"), "Index");
+    await contains(P.locator(".appc"), "Index");
     await shot(P, "bkg05-pass-claimed");
     await P.context().close();
     expect(await t.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.online).map((x) => [x.name, x.grade]))).toEqual([
@@ -6141,6 +6166,141 @@ test("The family's page after the exam (18 Dec): 3 gift passes with WhatsApp but
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and friends' children; the draft kept on reload; Sent → MD with the app; Delivered; the gifts' codes to send; 390/360/320 px", async () => {
+  const backend = await newClass();
+  const t = backend.t;
+  await t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  await t.mutation(api.bookings.add, { item: "ol-2026", name: "Cod Student", phone: "077 000 0051", ref: "Test Friend", code: "OL26-CD5D" });
+  await t.mutation(api.bookings.setCfg, {
+    token: OWNER_TOKEN,
+    post: 150,
+    bank: "Test Bank\nTest Branch\nTest Name\nAccount 000111222",
+    wa: "077 000 0009",
+    video: "https://youtu.be/test-video",
+    lastAt: Date.now() + 3 * 86_400_000,
+    cod: true,
+    codFee: 400,
+    courier: "Test Courier",
+    codLastAt: Date.now() + 9 * 86_400_000,
+  });
+  const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
+  const KEY = "Cod_family_link_made_on_phone_01";
+  await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
+  const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${KEY}`);
+  await contains(B.locator(".tl"), "book வீட்டுக்கு வரும்போது"); // what happens next speaks of both ways
+  await shot(B, "bkg06-welcome", true);
+  await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
+  await B.locator('input[name="school"]').fill("Test School");
+  await B.locator('select[name="district"]').selectOption("Jaffna");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  // Step 2: the two ways side by side, each with its price and last day; the address comes with the choice.
+  await contains(B.getByRole("radio", { name: /registered post/ }), "Rs 650");
+  await contains(B.getByRole("radio", { name: /Cash on delivery/ }), "Rs 900");
+  expect(await B.locator('textarea[name="addr"]').isVisible()).toBe(false);
+  await B.getByRole("radio", { name: /Cash on delivery/ }).click();
+  await B.locator('textarea[name="addr"]').fill("No 5, Test Lane\nTest Village");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  await shot(B, "bkg07-way", true);
+  // What they typed is kept on this phone: a reload comes back to the same step with it.
+  await B.reload();
+  await contains(B.locator(".st.now"), "Book");
+  expect(await B.locator('textarea[name="addr"]').inputValue()).toBe("No 5, Test Lane\nTest Village");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  // Step 3: a younger brother and two gifted children (a cousin with the parent's number, a friend's child).
+  await B.getByRole("button", { name: "+ தம்பி / தங்கச்சி" }).click();
+  await B.locator(".kid input").first().fill("Test Brother");
+  await B.getByRole("button", { name: /Add a child/ }).click();
+  await B.locator(".kid").nth(1).locator("input").first().fill("Test Cousin");
+  await B.locator(".kid").nth(1).getByRole("radio", { name: "9", exact: true }).click();
+  await B.locator(".kid").nth(1).locator('input[type="tel"]').fill("123");
+  await B.getByRole("button", { name: /Add a child/ }).click();
+  await B.locator(".kid").nth(2).locator("input").first().fill("Test Friendkid");
+  await B.locator(".kid").nth(2).getByRole("radio", { name: "நண்பர்" }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".kid").nth(1).locator(".msg"), "077 123 4567"); // a wrong number says so, under it
+  await B.locator(".kid").nth(1).locator('input[type="tel"]').fill("077 000 0052");
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await B.evaluate(() => [...document.querySelectorAll(".kid .chips:not(.rel)")].every((r) => r.scrollHeight <= 48))).toBe(true); // the grades in one row
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  await shot(B, "bkg08-family", true);
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  // Step 4: everything once more, what to give the delivery person.
+  await contains(B.locator(".total"), "Rs 900");
+  await contains(B.locator(".total"), "வரும்போது");
+  await contains(B.locator(".rev").nth(2), "Test Cousin");
+  await shot(B, "bkg09-check", true);
+  await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
+  await contains(B.locator(".yay"), "நன்றி");
+  await contains(B.locator(".tl .now"), "Cash on delivery");
+  await contains(B.locator(".tl .now"), "காசு இப்ப தேவையில்லை");
+  await contains(B.locator(".card.app"), "அனுப்பிய பிறகு"); // the children's codes come when the book leaves
+  for (const w of [390, 360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(B, `bkg10-cod-status-${w}`, true);
+  }
+  // His phone: cash on delivery with 2 gifts; MC; Sent with the courier's number (the app is made); MD; Delivered.
+  const F = await phone(backend, "focus");
+  await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
+  await F.getByRole("button", { name: /Settings/ }).click();
+  const row = F.locator(".bkg-item").first();
+  await contains(row, "Cash on delivery");
+  await contains(row, "🎁 2");
+  await contains(row.locator("a.bkg-next"), "M1");
+  const m1 = F.context().waitForEvent("page");
+  await row.locator("a.bkg-next").click();
+  await (await m1).close();
+  await contains(row.locator("a.bkg-next"), "MC");
+  const mc = decodeURIComponent((await row.locator("a.bkg-next").getAttribute("href")) ?? "");
+  expect(mc).toContain("Test Courier");
+  expect(mc).toContain("Rs 900");
+  const mcp = F.context().waitForEvent("page");
+  await row.locator("a.bkg-next").click();
+  await (await mcp).close();
+  await contains(F.getByRole("button", { name: /Labels/ }), "Labels (1)");
+  await row.getByRole("button", { name: "Sent", exact: true }).click();
+  await F.locator(".sheet input").fill("TC 555 01");
+  await F.locator(".sheet").getByRole("button", { name: "Sent", exact: true }).click();
+  await contains(F.locator(".toasts"), "Now send MD");
+  await contains(row, "🚚 TC 555 01");
+  await contains(row.locator("a.bkg-next"), "MD");
+  const md = decodeURIComponent((await row.locator("a.bkg-next").getAttribute("href")) ?? "");
+  expect(md).toContain("Tracking number: TC 555 01");
+  expect(md).toMatch(/Index \d+ · Code \d{4}/);
+  expect(md).toMatch(/#join=[A-Za-z0-9_-]+/);
+  await row.getByRole("button", { name: "Delivered", exact: true }).click();
+  await expect(F.locator(".sheet input").inputValue()).resolves.toBe("900");
+  await F.locator(".sheet").getByRole("button", { name: "Delivered Rs 900" }).click();
+  await contains(row, "✓ Cash collected Rs 900");
+  await F.context().close();
+  // Their page: sent with the number, the app, and the children's codes to send (a cousin's straight to his parent).
+  await B.reload();
+  await contains(B.locator(".tl"), "TC 555 01");
+  await contains(B.locator(".appc"), "Index");
+  await B.getByRole("button", { name: /Make their apps/ }).click();
+  await until(async () => (await B.getByRole("link", { name: /WhatsApp-ல அனுப்ப/ }).count()) === 2, "each gifted child's code, ready to send");
+  const toCousin = decodeURIComponent((await B.getByRole("link", { name: /WhatsApp-ல அனுப்ப/ }).first().getAttribute("href")) ?? "");
+  expect(toCousin).toContain("https://wa.me/94770000052?text=");
+  expect(toCousin).toContain("Cod Student குடும்பம் Test Cousin-க்கு");
+  expect(toCousin).toMatch(/Index \d+ · Code \d{4}/);
+  await until(async () => (await B.getByRole("link", { name: /Open here/ }).count()) === 1, "the brother's app opens on this phone");
+  await shot(B, "bkg11-cod-done", true);
+  await B.context().close();
+  expect(await t.run(async (ctx) => (await ctx.db.query("students").collect()).filter((x) => x.online).map((x) => [x.name, x.grade, !!x.gift]))).toEqual([
+    ["Cod S", 11, false],
+    ["Test B", 8, false],
+    ["Test C", 9, true],
+    ["Test F", 8, true],
+  ]);
 });
 
 test("Update: an older copy of the app says so at the upload, and Update opens Settings → Books again", async () => {

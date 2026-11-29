@@ -14,8 +14,10 @@ import {
   cleanBooking,
   cleanDetails,
   fillMsg,
+  lastOf,
   M6_FROM,
   M7_FROM,
+  M8_FROM,
   MSGS,
   nextMsg,
   NOBODY,
@@ -25,6 +27,7 @@ import {
   referrals,
   stepOf,
   taDate,
+  totalOf,
 } from "../convex/lib/bookings";
 import schema from "../convex/schema";
 import { addPerson, asOwner, asPhone } from "./helpers";
@@ -149,7 +152,7 @@ const det = { kid: "Test Student", school: "Test School", district: "Batticaloa"
 
 describe("after the booking: the rules (lib/bookings.ts)", () => {
   test("details: every field checked; the address only for the post; younger ones in grade 6 to 11", () => {
-    expect(cleanDetails(det)).toEqual({ kid: "Test Student", school: "Test School", district: "Batticaloa", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] });
+    expect(cleanDetails(det)).toEqual({ kid: "Test Student", school: "Test School", district: "Batticaloa", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [], gifts: [] });
     expect(cleanDetails({ ...det, school: "" })).toMatch(/school/);
     expect(cleanDetails({ ...det, district: "Atlantis" })).toMatch(/district/);
     expect(cleanDetails({ ...det, addr: "short" })).toMatch(/address/);
@@ -160,6 +163,52 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(cleanDetails({ ...det, sibs: [{ name: "Test Baby", grade: 3 }] })).toMatch(/grade 6 to 11/);
     expect(cleanDetails({ ...det, sibs: Array(5).fill({ name: "X Y", grade: 7 }) })).toMatch(/4/);
     expect(bookAddr("  a\u0007b \r\n\n  c  ")).toBe("a b\nc");
+    // cash on delivery (29 Nov 2026) needs the address like the post; any other way is refused
+    expect(cleanDetails({ ...det, way: "cod" })).toMatchObject({ way: "cod", addr: "No 1, Test Road\nTest Town" });
+    expect(cleanDetails({ ...det, way: "cod", addr: "short" })).toMatch(/address/);
+    expect(cleanDetails({ ...det, way: "drone" })).toMatch(/how/);
+    // the gifted children: grade 6 to 11, who they are (cousin when unknown), the parent's number checked, 6 at most
+    const g = { name: "Test Cousin", grade: 8, rel: "friend", tel: "77 000 0042" };
+    expect(cleanDetails({ ...det, gifts: [g, { name: " ", grade: 1, rel: "x", tel: "" }] })).toMatchObject({ gifts: [{ name: "Test Cousin", grade: 8, rel: "friend", tel: "0770000042" }] });
+    expect(cleanDetails({ ...det, gifts: [{ ...g, rel: "stranger" }] })).toMatchObject({ gifts: [{ rel: "cousin" }] });
+    expect(cleanDetails({ ...det, gifts: [{ ...g, grade: 12 }] })).toMatch(/grade 6 to 11/);
+    expect(cleanDetails({ ...det, gifts: [{ ...g, tel: "0112345678" }] })).toMatch(/077 123 4567/);
+    expect(cleanDetails({ ...det, gifts: Array(7).fill(g) })).toMatch(/6/);
+  });
+
+  test("two ways to pay (29 Nov 2026): bank + post until its day, cash on delivery until its own; what each costs", () => {
+    const cfg = { ...BOOK_CFG, post: 150, cod: true, codFee: 400 };
+    expect(totalOf(cfg, "post")).toBe(650);
+    expect(totalOf(cfg, "cod")).toBe(900);
+    expect(totalOf(cfg, "collect")).toBe(500);
+    expect(lastOf(cfg, "post")).toBe(cfg.lastAt);
+    expect(lastOf(cfg, "cod")).toBe(cfg.codLastAt);
+    expect(lastOf(cfg, "collect")).toBe(Infinity);
+    expect(lastOf(cfg, null)).toBe(cfg.codLastAt); // nothing chosen yet: the later one
+    expect(lastOf({ ...cfg, cod: false }, null)).toBe(cfg.lastAt);
+    const sent = { m1: 1 };
+    // bank + post (or nothing chosen) after its day: ME (cash on delivery is still open), then M9 after that one too
+    expect(nextMsg({ sent }, cfg.lastAt + 1, cfg)).toBe("me");
+    expect(nextMsg({ sent, det: { way: "post" as const } }, cfg.lastAt + 1, cfg)).toBe("me");
+    expect(nextMsg({ sent: { ...sent, me: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
+    expect(nextMsg({ sent }, cfg.codLastAt + 1, cfg)).toBe("m9");
+    expect(nextMsg({ sent }, cfg.lastAt + 1, { ...cfg, cod: false })).toBe("m9");
+    // cash on delivery: MC (confirmed), then a tap (Sent), MD (the number and the app), delivered = paid, after maths M7
+    const cod = { sent, det: { way: "cod" as const } };
+    expect(nextMsg(cod, cfg.lastAt + 1, cfg)).toBe("mc");
+    expect(nextMsg({ ...cod, sent: { m1: 1, mc: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
+    expect(nextMsg(cod, cfg.codLastAt + 1, cfg)).toBe("m9"); // never confirmed, too late now
+    const out = { ...cod, sent: { m1: 1, mc: 2 }, postAt: 6 };
+    expect(stepOf(out)).toBe("posted");
+    expect(nextMsg(out, cfg.codLastAt + 1, cfg)).toBe("md");
+    const md = { ...out, sent: { m1: 1, mc: 2, md: 3 } };
+    expect(nextMsg(md, M7_FROM, cfg)).toBeNull(); // not delivered yet: no M7
+    expect(nextMsg({ ...md, paidAt: 7, arrAt: 7 }, M7_FROM, cfg)).toBe("m7");
+    expect(nextMsg({ ...md, paidAt: 7, arrAt: 7, sent: { ...md.sent, m7: 8 } }, M8_FROM, cfg, true)).toBe("m8");
+    expect(stepOf({ ...md, paidAt: 7, arrAt: 7 })).toBe("done");
+    // refused at the door: it came back; nothing more to send
+    expect(stepOf({ ...md, retAt: 9 })).toBe("returned");
+    expect(nextMsg({ ...md, retAt: 9 }, M7_FROM, cfg)).toBeNull();
   });
 
   test("the step and the next message follow the family's progress and the date", () => {
@@ -200,10 +249,22 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     );
     // the default M1 with no video link and a channel as "who told": both lines go
     const m1 = MSGS.find((m) => m.id === "m1")!.text;
-    const out = fillMsg(m1, { name: "Test Student", me: "", ref: personRef("Facebook"), video: "", link: "https://app.aristora.org/b/#x", code: "OL26-AB2C", deadline: "D" }, { post: false, collect: false, app: false, paid: false });
+    const out = fillMsg(
+      m1,
+      { name: "Test Student", me: "", ref: personRef("Facebook"), video: "", link: "https://app.aristora.org/b/#x", code: "OL26-AB2C", deadline: "D", codline: "" },
+      { post: false, collect: false, app: false, paid: false },
+    );
     expect(out).not.toMatch(/\{/);
-    expect(out).not.toMatch(/video-ல/);
-    expect(out).toMatch(/OL26-AB2C/);
+    expect(out).not.toMatch(/video/);
+    expect(out).not.toMatch(/Cash on delivery/); // not offered: its line goes
+    expect(out).toMatch(/book பண்ணினதுக்கு நன்றி!/); // the thanks stays when nobody told them
+    expect(out).toMatch(/app\.aristora\.org\/b\/#x/);
+    // with the video: it comes first, before the link (WhatsApp shows the first link's picture)
+    const withVideo = fillMsg(m1, { name: "A", me: "M", ref: "Test Friend", video: "https://youtu.be/x", link: "https://app.aristora.org/b/#x", deadline: "D", codline: "C" }, { post: false, collect: false, app: false, paid: false });
+    expect(withVideo.indexOf("https://youtu.be/x")).toBeGreaterThan(0);
+    expect(withVideo.indexOf("https://youtu.be/x")).toBeLessThan(withVideo.indexOf("https://app.aristora.org/b/#x"));
+    expect(withVideo).toMatch(/Test Friend சொல்லித்தான்/);
+    expect(withVideo).toMatch(/Cash on delivery: கடைசி நாள் C/);
     expect(personRef("Test Friend")).toBe("Test Friend");
     expect(personRef(NOBODY)).toBe("");
     expect(personRef(" whatsapp status ")).toBe("");
@@ -319,6 +380,94 @@ describe("after the booking: on the server", () => {
     const pic = await raw.run(async (ctx) => await ctx.storage.store(new Blob(["x"], { type: "image/png" })));
     await owner.mutation(api.bookings.setTaste, { file: pic });
     expect((await owner.query(api.bookings.cfg, {})).taste).toBe(pic);
+  });
+
+  test("cash on delivery (29 Nov 2026): only when offered and before its day; sent before it is paid; the app at Sent; delivered = paid; or it came back", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    const id = await book(raw);
+    await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+    const get = async () => (await owner.query(api.bookings.list, {})).items[0];
+    const cod = { ...det, way: "cod" };
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...cod })).rejects.toThrow(/not open/);
+    await expect(owner.mutation(api.bookings.setCfg, { codFee: -5 })).rejects.toThrow();
+    await owner.mutation(api.bookings.setCfg, { cod: true, codFee: 400, courier: "Test Courier", codLastAt: Date.now() + 86_400_000 });
+    expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ cod: true, codFee: 400, courier: "Test Courier" });
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...cod });
+    expect((await get()).det).toMatchObject({ way: "cod" });
+    // no money yet: Sent with the courier's number; the app comes then
+    await expect(owner.mutation(api.bookings.setDelivered, { id, cash: 900 })).rejects.toThrow(/sent first/);
+    await owner.mutation(api.bookings.setPost, { id, no: "cod 777" });
+    expect(await get()).toMatchObject({ post: "COD 777", paidAt: null });
+    await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: "a".repeat(64) });
+    expect((await get()).app).toMatchObject({ code: "4821" });
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...cod })).rejects.toThrow(/Already sent/);
+    // delivered: the cash the courier collected is the payment, and it arrived
+    await owner.mutation(api.bookings.setDelivered, { id, cash: 900 });
+    expect(await get()).toMatchObject({ paid: 900 });
+    expect((await get()).arrAt).toBeGreaterThan(0);
+    await expect(owner.mutation(api.bookings.setReturned, { id, on: true })).rejects.toThrow(/paid/);
+    await owner.mutation(api.bookings.setDelivered, { id, cash: null });
+    expect(await get()).toMatchObject({ paid: null, paidAt: null, arrAt: null });
+    await owner.mutation(api.bookings.setReturned, { id, on: true });
+    expect((await get()).retAt).toBeGreaterThan(0);
+    expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ ready: false });
+    // only for cash on delivery
+    const other = await owner.mutation(api.bookings.addHand, { name: "Bank Student", phone: "077 000 0008", ref: NOBODY, code: "OL26-BB8B" });
+    await expect(owner.mutation(api.bookings.setDelivered, { id: other.id, cash: 500 })).rejects.toThrow(/Only for cash on delivery/);
+    // bank + post can't be chosen after its day (unpaid); cash on delivery says it is still open
+    await owner.mutation(api.bookings.setKeys, { items: [{ id: other.id, key: KEY.replace("0001", "0008") }] });
+    await owner.mutation(api.bookings.setCfg, { lastAt: Date.now() - 1000 });
+    await expect(raw.mutation(api.bookings.orderSave, { key: KEY.replace("0001", "0008"), ...det })).rejects.toThrow(/Cash on delivery-ஐத் தெரிவு/);
+    await raw.mutation(api.bookings.orderSave, { key: KEY.replace("0001", "0008"), ...cod });
+  });
+
+  test("the children they name (29 Nov 2026): their apps when it is paid; a gifted child's app thanks the family; the apps follow the names; the 3 links stay 3", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    const id = await book(raw);
+    await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+    const sibs = [{ name: "Test Brother", grade: 7 }];
+    const gifts = [
+      { name: "Test Cousin", grade: 9, rel: "cousin", tel: "077 000 0042" },
+      { name: "Test Friend Kid", grade: 6, rel: "friend", tel: "" },
+    ];
+    await raw.mutation(api.bookings.orderSave, { key: KEY, ...det, sibs, gifts });
+    const item = (list: "sibs" | "gifts", i: number, n: number) => ({ list, i, code: `${4820 + n}`, linkHash: String(n).repeat(64).slice(0, 64) });
+    await expect(raw.mutation(api.bookings.orderKids, { key: KEY, items: [item("sibs", 0, 1)] })).rejects.toThrow(/After paying/);
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    const r = await raw.mutation(api.bookings.orderKids, { key: KEY, items: [item("sibs", 0, 1), item("gifts", 0, 2), item("gifts", 1, 3)] });
+    expect(r.map((x) => [x.list, x.i])).toEqual([
+      ["sibs", 0],
+      ["gifts", 0],
+      ["gifts", 1],
+    ]);
+    const v = await raw.query(api.bookings.order, { key: KEY });
+    expect(v?.kids.filter(Boolean)).toHaveLength(1);
+    expect(v?.gifted.filter(Boolean)).toHaveLength(2);
+    expect(v?.passes).toEqual([]); // the named children are not the 3 links
+    expect((await owner.query(api.bookings.list, {})).items[0].kidsMade).toBe(3);
+    // the gifted cousin: an online student with his pass (his first Level thanks the family), the parent's number kept
+    const kids = await raw.run(async (ctx) => (await ctx.db.query("students").collect()).filter((s) => s.online).map((s) => ({ name: s.name, grade: s.grade, gift: !!s.gift, bk: !!s.bk })));
+    expect(kids).toEqual([
+      { name: "Test B", grade: 7, gift: false, bk: true },
+      { name: "Test C", grade: 9, gift: true, bk: false },
+      { name: "Test K", grade: 6, gift: true, bk: false },
+    ]);
+    const named = await raw.run(async (ctx) => (await ctx.db.query("passes").collect()).map((p) => ({ named: p.named, used: !!p.usedAt, phone: p.phone ?? null })));
+    expect(named).toEqual([
+      { named: true, used: true, phone: "0770000042" },
+      { named: true, used: true, phone: null },
+    ]);
+    // again (new join links): the same children, no new passes
+    await raw.mutation(api.bookings.orderKids, { key: KEY, items: [item("gifts", 0, 4)] });
+    expect(await raw.run(async (ctx) => (await ctx.db.query("passes").collect()).length)).toBe(2);
+    // a list changed: each app follows its child's name, never its old place
+    await owner.mutation(api.bookings.saveDetails, { id, ...det, sibs, gifts: [gifts[1], { name: "New Kid", grade: 8, rel: "neighbour", tel: "" }, gifts[0]] });
+    const after = await raw.query(api.bookings.order, { key: KEY });
+    expect([!!after?.gifted[0], !!after?.gifted[1], !!after?.gifted[2]]).toEqual([true, false, true]);
+    expect(after?.gifted[0]?.index).toBe(v?.gifted[1]?.index);
+    expect(after?.gifted[2]?.index).toBe(v?.gifted[0]?.index);
   });
 
   test("a booking typed in by hand (a WhatsApp one): checked like the website's, the same person once", async () => {

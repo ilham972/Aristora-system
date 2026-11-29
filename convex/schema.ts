@@ -2064,10 +2064,12 @@ export default defineSchema({
         kid: v.string(),
         school: v.string(),
         district: v.string(),
-        way: v.union(v.literal("post"), v.literal("collect")),
+        way: v.union(v.literal("post"), v.literal("collect"), v.literal("cod")),
         addr: v.string(),
         tel: v.string(),
         sibs: v.array(v.object({ name: v.string(), grade: v.number() })),
+        /** Cousins', relatives', friends' and neighbours' children they give ARISTORA to (29 Nov 2026). */
+        gifts: v.optional(v.array(v.object({ name: v.string(), grade: v.number(), rel: v.string(), tel: v.string() }))),
         at: v.number(),
         by: v.union(v.literal("family"), v.literal("staff")),
       }),
@@ -2081,8 +2083,12 @@ export default defineSchema({
     missAt: v.optional(v.number()),
     refAt: v.optional(v.number()),
     sid: v.optional(v.id("students")),
-    /** After the exam: the younger brothers and sisters' online students (by their place in `det.sibs`). */
+    /** The younger brothers and sisters' online students (by their place in `det.sibs`). */
     kids: v.optional(v.array(v.union(v.id("students"), v.null()))),
+    /** The gifted children's online students (by their place in `det.gifts`; each has its used pass). */
+    gk: v.optional(v.array(v.union(v.id("students"), v.null()))),
+    /** Cash on delivery refused: the parcel came back. */
+    retAt: v.optional(v.number()),
     /** Free months earned after April (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
     bonus: v.optional(v.number()),
   })
@@ -2104,6 +2110,8 @@ export default defineSchema({
     sid: v.optional(v.id("students")),
     phone: v.optional(v.string()),
     doneAt: v.optional(v.number()),
+    /** A child the family named in its form (29 Nov 2026): made at payment, not one of its 3 links. */
+    named: v.optional(v.boolean()),
   })
     .index("by_key", ["key"])
     .index("by_bk", ["bk"])

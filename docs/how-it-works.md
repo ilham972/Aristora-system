@@ -3688,7 +3688,7 @@ unit ... so the AI can read this and read that easily"; `convex/lib/gov.ts`, `co
   volume he uploaded) and **U29 சமனிலிகள்** has none (the Grade 8 textbook has no Inequalities chapter: its unit 29 is
   Probability and its 30 Tessellation, which are the app's U30 and U31).
 
-## Bookings from the website (Settings → Bookings; 26 Nov 2026; the steps after it since 28 Nov 2026)
+## Bookings from the website (Settings → Bookings; 26 Nov 2026; the steps after it since 28 Nov 2026; cash on delivery, the gifts and the 4-step page since 29 Nov 2026)
 
 The founder's ask: students book the O/L Prediction Paper 2026 on **aristora.org/ol-prediction-2026** (the posters say
 `/Ol-Prediction-2026`; the website redirects every spelling) until 30 November, with their name, WhatsApp number and
@@ -3705,30 +3705,68 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
 - **Who**: the owner, and the people he gives the **Bookings** extra (Settings → People): the list, the messages, Paid,
   Posted, collected, arrived, refunded, the details. His settings (price, post, bank, his number and name, the place,
   the dates, the videos, the taste picture, the messages' words) and Remove are the owner's.
+- **Two ways to pay** (29 Nov 2026, his "two systems": bank, then the post office; or cash on delivery). `det.way`:
+  `post` (bank + registered post, until `lastAt`), `cod` (a courier brings it and collects the cash: only when he turns
+  it on in Settings, until its own `codLastAt`, 9 Dec 9 pm by default; its charge `codFee` and the courier's name), or
+  `collect` (the village, when he set the place). `totalOf`: the book + the post, or + the cash on delivery charge.
+  `lastOf(cfg, way)`: that way's last moment (nothing chosen = the later one). Cash on delivery's road: no money first;
+  **Sent** (`setPost`, allowed unpaid for `cod`: the courier's tracking number; the app is made then, like Paid) →
+  **Delivered** (`setDelivered`: the cash the courier collected = paid, and arrived) or **Came back** (`setReturned`:
+  refused at the door; the step "Returned"). The labels sheet takes the cash on delivery ones not sent yet, each with
+  "COD: Rs …" for the courier.
 - **The steps** (`stepOf`): Booked → Messaged (M1 sent) → Address in (the family's details) → Paid → Posted (the
-  registered number) → Done (arrived, or collected at the class); Closed (M9: too late for the post) and Refunded
-  apart. Each booking shows its step, the details (student, school, district in Tamil, post or the class, younger
-  ones), paid / posted. Filters: All, **To send** (a next message waits), and each step; a search box.
-- **The next message** (`nextMsg`): M1 (first message + their link) → M2 (reminder, once, before the last day) or M9
-  (too late, once) → after Paid M3 (receipt; the family app's code when he has one) → after Posted M4 (the registered
-  number, the money-back date when set) → M5 (village: ready to collect) → M6 from 9 Dec (arrived? + the plan) → M7
-  from 14 Dec 4 pm (after maths). The green button opens WhatsApp (`wa.me/94…?text=`) with that family's words filled
+  registered number, or sent by the courier) → Done (arrived, delivered, or collected at the class); Closed (M9: too
+  late), Returned and Refunded apart. Each booking shows its step, the details (student, school, district in Tamil, the
+  way, younger ones, 🎁 the gifted children), paid / posted / sent. Filters: All, **To send** (a next message waits), and
+  each step; a search box. Warnings on top: no bank text, the post not weighed, the cash on delivery charge not set,
+  **M1 has no video link**.
+- **The next message** (`nextMsg`): M1 (the 3-minute video FIRST, so WhatsApp shows its picture, then their link and
+  both last days; 29 Nov 2026: "one ~3-minute video with all components, sent in the first message") → M2 (reminder,
+  once, before the bank day) → ME (the bank day passed while cash on delivery is still open: "switch to cash on
+  delivery", once) → M9 (too late for every way, once) → after Paid M3 (receipt; the family app's code) → after Posted
+  M4 (the registered number, the money-back date when set) → M5 (village: ready to collect) → M6 from 9 Dec (arrived? +
+  the plan) → M7 from 14 Dec 4 pm (after maths). Cash on delivery: M1 → MC (confirmed: the courier, what to give the
+  delivery person; or M9 after its day) → his tap Sent → MD (the tracking number, the app's join link, index and code,
+  the children's codes on their link) → when delivered M7, M8. The green button opens WhatsApp (`wa.me/94…?text=`) with that family's words filled
   in and marks it sent (`mark`; ⋯ → undo); ⋯ lists every message. The words: `MSGS` (drafts in his spoken Tamil), his
   own per message in Settings (`setCfg` `msg`). Braces (`{name}`, `{ref}` = a person's name only, never "Facebook",
-  `{link}`, `{code}`, `{deadline}`, `{amount}`, `{total}`, `{date}`, `{place}`, `{post}`, `{back}`, `{video}`,
+  `{link}`, `{code}`, `{deadline}` (empty after the bank day), `{codline}` (cash on delivery's last day; empty when it is
+  off or over), `{courier}`, `{amount}`, `{total}`, `{codtotal}`, `{date}`, `{place}`, `{post}`, `{back}`, `{video}`,
   `{video2}`, `{me}`): a line with an empty brace is left out; a line starting `[post]`, `[collect]`, `[app]`, `[paid]`
   or `[unpaid]` is kept only for such a family (`fillMsg`). M8 (gift passes) is the after-exam step.
 - **The family's link** (`orderLink`: `app.aristora.org/b/#<secret>`): the list's phone makes a secret for every
   booking without one (`randomKey(18)` → `setKeys`; kept for good, never by the server: Convex's random numbers are
-  seeded). The page (src/order/main.ts + public/order/index.html → dist/b/; plain DOM, ~29 KB, Tamil first) reads
-  `bookings.order` and saves `bookings.orderSave`: the student's name, school, district (25, in Tamil), post or the
-  class (only when he set the place), the full address (post), a phone for the postman, younger brothers and sisters
-  (grade 6–11, 4 at most). Then: what to pay (the book, + the post when posted; "+ post" until he weighs it), his bank
-  text, the code as the reference (copy), "send the slip on WhatsApp" (his number), the last day, the money-back date
-  when set; later paid, posted with the number, collected, the family app's index and code. Changeable until posted.
-  The 3-question taste picture (his, in storage; `photos.sweep` keeps it) under it.
+  seeded). The page (src/order/main.ts + public/order/index.html → dist/b/; plain DOM, ~52 KB, 16 KB over the wire,
+  Tamil first; the family app's font file, the same name and hash, `%FONT%` in the build) reads `bookings.order` and
+  saves `bookings.orderSave`. Since 29 Nov 2026 (his "very attractive ... timeline elements ... easy to fill ... show the
+  steps ... smooth transition ... professional onboarding"): **a welcome** (the video card when he set the link, 3
+  things they get, "what happens next" as a 4-point timeline, the gold "தொடங்குவோம்") then **4 steps**, one card each,
+  a stepper on top (done ✓ purple, now gold), each sliding in (back slides the other way), the gold Next in a bar held
+  at the bottom: 1 the student (name, school, district: 25, in Tamil), 2 how the book comes = how they pay (cards with
+  the price and the last day; a closed one says so; the address and a delivery phone appear with post or cash on
+  delivery), 3 the family (younger brothers and sisters, 4 at most; the cousins', relatives', friends' and
+  neighbours' children they give the app to, 6 at most: name, the grade as 6 chips in one row, who (4 chips), the
+  parent's WhatsApp if they like), 4 check (each part with Change, the total in purple: to pay at the bank, to give
+  the delivery person, or at the class) → Confirm → a drawn ✓ "நன்றி!". Each field says what is wrong under itself.
+  What they type is kept on that phone (`localStorage` `aristora-b:<secret>`, the step too) until it is sent: a reload
+  or a trip to WhatsApp comes back to the same step. Then **their order** as a timeline (booked, details, pay or cash
+  on delivery confirmed, the app, posted / sent with its number, arrived), the current point gold with what to do: his
+  bank text (the account number with Copy), the reference code (Copy), "send the slip on WhatsApp", the money-back
+  date; after the bank day "switch to cash on delivery" while it is open. Then the app card (index, code, open), the
+  children's card (below), the video again, the 3-question taste picture (his, in storage; `photos.sweep` keeps it),
+  WhatsApp for questions. Changeable until posted, sent or collected (not cash on delivery once paid; not a closed way
+  while unpaid: `orderSave` says which way is still open).
+- **The children they name** (29 Nov 2026, his: "they never put the cousin's name" unless the video and the form ask):
+  once it is paid (or the cash on delivery parcel is sent: `familyReady`), their page's "Make their apps"
+  (`orderKids`, `list` `sibs` or `gifts`; codes and one-time join links made on their phone) makes an online student
+  for each: a younger brother or sister (`kids`, with `bk`), a gifted child (`gk`, with a `passes` row `named: true`,
+  used, the parent's number: his first Level thanks the family through `rewardGift`; named passes are not one of the 3
+  links, and `passesOf` leaves them out). Each child's index and code there; a gifted child's "send on WhatsApp" goes
+  straight to the parent's number when given (the join link while this visit made it), a brother's "open here". When
+  a list changes later (`saveDetails`, `orderSave`), each app follows its child's NAME, never its old place
+  (`appsFollow`).
 - **Paid** (`pay`: the amount, prefilled with their total; only when he sees the money in his bank app, never a slip
-  photo alone), **Posted** (`setPost`: the registered number; paid first), **Collected** (`setCollected`: the cash taken
+  photo alone), **Posted** (`setPost`: the registered number; paid first, except cash on delivery), **Collected** (`setCollected`: the cash taken
   then, when unpaid), **Arrived / Not yet** (`setArrived`), **Refunded** (`setRefund`), **Called** (`confirm`, the old
   "confirmed" field `ok`), every one with its take-back.
 - **Labels**: everyone paid, by post, not posted yet: 14 to an A4 page (2 × 7, 38.1 mm rows), printed from this page
@@ -3752,10 +3790,11 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   Level (`family.check` → `rewardGift`, once per pass): the giving family gets one more pass (earned; its secret given by
   their page) and one more free month after April for its own online students (`bonus`, `BONUS_MAX` 6).
 - **The numbers line** (`list` `stats`): posted or collected, apps made and signed in, gift passes given / used /
-  started, younger children's apps.
-- **His settings** (meta `bookingsCfg`, `readCfg`): price 500, post 0 (= not weighed), bank text, his WhatsApp, his
-  name, the place (empty = post only), the last moment to pay for the post (3 Dec 2026, 9 pm), the money-back date (0 =
-  no promise), the two videos' links, the taste picture, his words per message. Names, numbers and bank details live
+  started, children's apps from their lists (younger ones and gifted).
+- **His settings** (meta `bookingsCfg`, `readCfg`): **the 3-minute video's link first** (M1's first line), price 500,
+  post 0 (= not weighed), bank text, his WhatsApp, his name, the place (empty = post only), the last moment for bank +
+  post (3 Dec 2026, 9 pm), the money-back date (0 = no promise), **cash on delivery** (Offer it / Off, its charge, the
+  courier's name, its last moment: 9 Dec 2026, 9 pm), the second video (M6), the taste picture, his words per message. Names, numbers and bank details live
   only in the database (the repo is public).
 
 ## Online students (28 Nov 2026; the O/L book's families, far from the class)

@@ -35,6 +35,8 @@ import {
   MSG_MAX,
   readCfg,
   sameName,
+  lastOf,
+  taDate,
   type BookCfg,
   type BookDetails,
 } from "./lib/bookings";
@@ -52,6 +54,7 @@ const details = {
   addr: v.string(),
   tel: v.string(),
   sibs: v.array(v.object({ name: v.string(), grade: v.number() })),
+  gifts: v.optional(v.array(v.object({ name: v.string(), grade: v.number(), rel: v.string(), tel: v.string() }))),
 };
 
 /** His settings (Settings → Bookings), read the same way everywhere. */
@@ -62,6 +65,9 @@ export async function bookCfg(ctx: QueryCtx): Promise<BookCfg> {
     .first();
   return readCfg(row?.value);
 }
+
+/** The app and the children's apps come when it is paid, or (cash on delivery) when the parcel leaves. */
+const familyReady = (r: Doc<"bookings">) => !r.refAt && !r.retAt && (!!r.paidAt || (r.det?.way === "cod" && !!r.postAt));
 
 async function getBooking(ctx: QueryCtx, id: Id<"bookings">): Promise<Doc<"bookings">> {
   const r = await ctx.db.get(id);
@@ -150,6 +156,9 @@ export type BookingRow = {
   arrAt: number | null;
   missAt: number | null;
   refAt: number | null;
+  retAt: number | null;
+  /** Children's apps made from their list (younger brothers and sisters, gifted children). */
+  kidsMade: number;
   sid: Id<"students"> | null;
   /** The family app made for them: his index and 4-digit code (the join link lives only on the phone that made it). */
   app: { index: number; code: string } | null;
@@ -166,7 +175,7 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
   key: r.key ?? null,
   hand: !!r.hand,
   sent: r.sent ?? {},
-  det: r.det ?? null,
+  det: r.det ? { ...r.det, gifts: r.det.gifts ?? [] } : null,
   paidAt: r.paidAt ?? null,
   paid: r.paid ?? null,
   postAt: r.postAt ?? null,
@@ -175,6 +184,8 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
   arrAt: r.arrAt ?? null,
   missAt: r.missAt ?? null,
   refAt: r.refAt ?? null,
+  retAt: r.retAt ?? null,
+  kidsMade: [...(r.kids ?? []), ...(r.gk ?? [])].filter(Boolean).length,
   sid: r.sid ?? null,
   app,
 });
@@ -194,11 +205,11 @@ async function statsOf(ctx: QueryCtx, rows: Doc<"bookings">[]): Promise<BookStat
       s.apps++;
       if (await signedIn(r.sid)) s.inApp++;
     }
-    s.kids += (r.kids ?? []).filter(Boolean).length;
+    s.kids += [...(r.kids ?? []), ...(r.gk ?? [])].filter(Boolean).length;
   }
   for (const p of await ctx.db.query("passes").take(5000)) {
     if (p.key) s.passes++;
-    if (p.usedAt) s.used++;
+    if (p.usedAt && !p.named) s.used++;
     if (p.doneAt) s.done++;
   }
   return s;
@@ -321,9 +332,26 @@ export const saveDetails = mutation({
     const r = await getBooking(ctx, args.id);
     const d = cleanDetails(args);
     if (typeof d === "string") fail(d);
-    await ctx.db.patch(r._id, { det: { ...d, at: Date.now(), by: "staff" } });
+    await ctx.db.patch(r._id, { det: { ...d, at: Date.now(), by: "staff" }, ...appsFollow(r, d) });
     return true;
   },
+});
+
+/** A list changed (a child added, removed or moved): each child's app follows his name, never his old place. */
+function follow(old: { name: string }[], ids: (Id<"students"> | null)[] | undefined, now: { name: string }[]): (Id<"students"> | null)[] | undefined {
+  if (!ids?.some(Boolean)) return ids;
+  const left = old.map((c, i) => ({ n: c.name.trim().toLowerCase(), id: ids[i] ?? null }));
+  return now.map((c) => {
+    const at = left.findIndex((x) => x.id && x.n === c.name.trim().toLowerCase());
+    if (at < 0) return null;
+    const id = left[at].id;
+    left.splice(at, 1);
+    return id;
+  });
+}
+const appsFollow = (r: Doc<"bookings">, d: BookDetails) => ({
+  kids: follow(r.det?.sibs ?? [], r.kids, d.sibs),
+  gk: follow(r.det?.gifts ?? [], r.gk, d.gifts),
 });
 
 /** Paid (he saw the money in his bank, or took the cash): how much; or not paid (a wrong tap). */
@@ -355,9 +383,9 @@ export const setPost = mutation({
       return true;
     }
     const no = args.no.replace(/\s+/g, " ").trim().toUpperCase().slice(0, 40);
-    if (no.length < 3) fail("Type the registered post number from the receipt.");
-    if (!r.paidAt) fail("Mark it paid first.");
-    await ctx.db.patch(r._id, { postAt: r.postAt ?? Date.now(), post: no, collAt: undefined });
+    if (no.length < 3) fail("Type the registered post number (or the courier's tracking number) from the receipt.");
+    if (!r.paidAt && r.det?.way !== "cod") fail("Mark it paid first.");
+    await ctx.db.patch(r._id, { postAt: r.postAt ?? Date.now(), post: no, collAt: undefined, retAt: undefined });
     return true;
   },
 });
@@ -381,6 +409,38 @@ export const setCollected = mutation({
       patch.paid = a;
     }
     await ctx.db.patch(r._id, patch);
+    return true;
+  },
+});
+
+/** Cash on delivery: delivered and the cash collected by the courier (how much), or not (a wrong tap). */
+export const setDelivered = mutation({
+  args: { token, id: v.id("bookings"), cash: v.union(v.number(), v.null()) },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, STAFF);
+    const r = await getBooking(ctx, args.id);
+    if (r.det?.way !== "cod") fail("Only for cash on delivery.");
+    if (args.cash === null) {
+      await ctx.db.patch(r._id, { paidAt: undefined, paid: undefined, arrAt: undefined });
+      return true;
+    }
+    if (!r.postAt) fail("Mark it sent first.");
+    const a = Math.round(args.cash);
+    if (!Number.isFinite(a) || a <= 0 || a > 100_000) fail("Type the cash collected, in rupees.");
+    const now = Date.now();
+    await ctx.db.patch(r._id, { paidAt: r.paidAt ?? now, paid: a, arrAt: r.arrAt ?? now, retAt: undefined });
+    return true;
+  },
+});
+
+/** Cash on delivery refused: the parcel came back (or not: a wrong tap). */
+export const setReturned = mutation({
+  args: { token, id: v.id("bookings"), on: v.boolean() },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, STAFF);
+    const r = await getBooking(ctx, args.id);
+    if (args.on && r.paidAt) fail("It was paid.");
+    await ctx.db.patch(r._id, { retAt: args.on ? Date.now() : undefined });
     return true;
   },
 });
@@ -421,7 +481,7 @@ export const makeApp = mutation({
   handler: async (ctx, args): Promise<{ index: number; code: string }> => {
     const me = await actor(ctx, args.token, STAFF);
     const r = await getBooking(ctx, args.id);
-    if (!r.paidAt || r.refAt) fail("Mark it paid first.");
+    if (!familyReady(r)) fail("Mark it paid first (for cash on delivery: sent).");
     const made = await makeOnline(ctx, { existing: r.sid, name: r.det?.kid ?? r.name, grade: 11, bk: r._id, code: args.code, linkHash: args.linkHash, by: me._id });
     if (r.sid !== made.sid) await ctx.db.patch(r._id, { sid: made.sid });
     return { index: made.index, code: made.code };
@@ -456,6 +516,10 @@ export const setCfg = mutation({
     video2: v.optional(v.string()),
     lastAt: v.optional(v.number()),
     backAt: v.optional(v.number()),
+    cod: v.optional(v.boolean()),
+    codFee: v.optional(v.number()),
+    courier: v.optional(v.string()),
+    codLastAt: v.optional(v.number()),
     /** One message's words (empty text = back to the default). */
     msg: v.optional(v.object({ id: msgId, text: v.string() })),
   },
@@ -499,6 +563,14 @@ export const setCfg = mutation({
       next.lastAt = args.lastAt;
     }
     if (args.backAt !== undefined) next.backAt = Number.isFinite(args.backAt) && args.backAt > 0 ? args.backAt : 0;
+    if (args.cod !== undefined) next.cod = args.cod;
+    const codFee = money(args.codFee, "The cash on delivery charge");
+    if (codFee !== undefined) next.codFee = codFee;
+    if (args.courier !== undefined) next.courier = readCfg({ courier: args.courier }).courier;
+    if (args.codLastAt !== undefined) {
+      if (!Number.isFinite(args.codLastAt) || args.codLastAt <= 0) fail("Pick the last day for cash on delivery.");
+      next.codLastAt = args.codLastAt;
+    }
     if (args.msg) {
       const t = args.msg.text.replace(/\r\n?/g, "\n").trim();
       if (t.length > MSG_MAX) fail(`A message holds ${MSG_MAX} letters at most.`);
@@ -549,6 +621,9 @@ export type OrderView = {
   name: string;
   code: string;
   phone: string;
+  /** When they booked, and when they gave the details (the page's timeline). */
+  at: number;
+  detAt: number | null;
   det: BookDetails | null;
   price: number;
   post: number;
@@ -557,6 +632,12 @@ export type OrderView = {
   place: string;
   lastAt: number;
   backAt: number;
+  cod: boolean;
+  codFee: number;
+  courier: string;
+  codLastAt: number;
+  video: string;
+  retAt: number | null;
   paidAt: number | null;
   paid: number | null;
   postAt: number | null;
@@ -572,6 +653,10 @@ export type OrderView = {
   giftsFrom: number;
   passes: { key: string | null; earned: boolean; used: boolean; child: string | null; grade: number | null; done: boolean }[];
   kids: ({ index: number; pin: string } | null)[];
+  /** The gifted children's apps (by their place in det.gifts). */
+  gifted: ({ index: number; pin: string } | null)[];
+  /** True once the children's apps can be made (paid, or the cash on delivery parcel sent). */
+  ready: boolean;
   bonus: number;
   until: number;
 };
@@ -591,11 +676,15 @@ export const order = query({
         .first();
       if (s && s.online && typeof s.index === "number" && code) app = { index: s.index, pin: code.code };
     }
-    const det = r.det ? { kid: r.det.kid, school: r.det.school, district: r.det.district, way: r.det.way, addr: r.det.addr, tel: r.det.tel, sibs: r.det.sibs } : null;
+    const det = r.det
+      ? { kid: r.det.kid, school: r.det.school, district: r.det.district, way: r.det.way, addr: r.det.addr, tel: r.det.tel, sibs: r.det.sibs, gifts: r.det.gifts ?? [] }
+      : null;
     return {
       name: r.name,
       code: r.code,
       phone: r.phone,
+      at: r.at,
+      detAt: r.det?.at ?? null,
       det,
       price: c.price,
       post: c.post,
@@ -604,6 +693,12 @@ export const order = query({
       place: c.place,
       lastAt: c.lastAt,
       backAt: c.backAt,
+      cod: c.cod,
+      codFee: c.codFee,
+      courier: c.courier,
+      codLastAt: c.codLastAt,
+      video: c.video,
+      retAt: r.retAt ?? null,
       paidAt: r.paidAt ?? null,
       paid: r.paid ?? null,
       postAt: r.postAt ?? null,
@@ -617,6 +712,8 @@ export const order = query({
       giftsFrom: M8_FROM,
       passes: await passesOf(ctx, r._id),
       kids: await kidsOf(ctx, r.kids ?? []),
+      gifted: await kidsOf(ctx, r.gk ?? []),
+      ready: familyReady(r),
       bonus: r.bonus ?? 0,
       until: FREE_UNTIL,
     };
@@ -629,6 +726,7 @@ async function passesOf(ctx: QueryCtx, bk: Id<"bookings">): Promise<OrderView["p
     .query("passes")
     .withIndex("by_bk", (q) => q.eq("bk", bk))
     .collect()) {
+    if (p.named) continue;
     const s = p.sid ? await ctx.db.get(p.sid) : null;
     out.push({ key: p.key ?? null, earned: !!p.earned, used: !!p.usedAt, child: s ? s.name.split(" ")[0] : null, grade: s?.grade ?? null, done: !!p.doneAt });
   }
@@ -664,7 +762,7 @@ export const orderPasses = mutation({
       .query("passes")
       .withIndex("by_bk", (q) => q.eq("bk", r._id))
       .collect();
-    for (let i = mine.filter((p) => !p.earned).length; i < PASSES; i++) await ctx.db.insert("passes", { bk: r._id, at: now });
+    for (let i = mine.filter((p) => !p.earned && !p.named).length; i < PASSES; i++) await ctx.db.insert("passes", { bk: r._id, at: now });
     mine = await ctx.db
       .query("passes")
       .withIndex("by_bk", (q) => q.eq("bk", r._id))
@@ -687,23 +785,46 @@ export const orderPasses = mutation({
   },
 });
 
-/** Their younger children's accounts (open: the family's own link): one online student each, his code and join link made on their phone. */
+/**
+ * Their children's apps (open: the family's own link; 29 Nov 2026: when it is paid, or the cash on delivery parcel
+ * sent): one online student for each younger brother or sister (`list: "sibs"`) and each gifted child (`"gifts"`: with
+ * a used pass, so his first Level thanks them); his code and join link made on their phone.
+ */
 export const orderKids = mutation({
-  args: { key: v.string(), items: v.array(v.object({ i: v.number(), code: v.string(), linkHash: v.string() })) },
-  handler: async (ctx, args): Promise<{ i: number; index: number; code: string }[]> => {
-    const r = await giftsBooking(ctx, args.key);
-    const sibs = r.det?.sibs ?? [];
+  args: { key: v.string(), items: v.array(v.object({ list: v.optional(v.union(v.literal("sibs"), v.literal("gifts"))), i: v.number(), code: v.string(), linkHash: v.string() })) },
+  handler: async (ctx, args): Promise<{ list: "sibs" | "gifts"; i: number; index: number; code: string }[]> => {
+    const r = await byKey(ctx, args.key);
+    if (!r) fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+    if (!familyReady(r)) fail("காசு செலுத்திய பிறகு. (After paying.)");
+    if (args.items.length > 12) fail("Too many.");
+    const now = Date.now();
     const kids = [...(r.kids ?? [])];
-    const out: { i: number; index: number; code: string }[] = [];
+    const gk = [...(r.gk ?? [])];
+    const out: { list: "sibs" | "gifts"; i: number; index: number; code: string }[] = [];
     for (const it of args.items) {
-      const sib = sibs[it.i];
-      if (!sib) continue;
-      const made = await makeOnline(ctx, { existing: kids[it.i] ?? null, name: sib.name, grade: sib.grade, bk: r._id, code: it.code, linkHash: it.linkHash, by: null });
-      while (kids.length <= it.i) kids.push(null);
-      kids[it.i] = made.sid;
-      out.push({ i: it.i, index: made.index, code: made.code });
+      const list = it.list ?? "sibs";
+      const child = list === "sibs" ? r.det?.sibs[it.i] : r.det?.gifts?.[it.i];
+      if (!child) continue;
+      const have = list === "sibs" ? kids : gk;
+      const made = await makeOnline(ctx, {
+        existing: have[it.i] ?? null,
+        name: child.name,
+        grade: child.grade,
+        ...(list === "sibs" ? { bk: r._id } : {}),
+        code: it.code,
+        linkHash: it.linkHash,
+        by: null,
+      });
+      while (have.length <= it.i) have.push(null);
+      if (list === "gifts" && have[it.i] !== made.sid) {
+        const tel = (child as { tel?: string }).tel || undefined;
+        const pid = await ctx.db.insert("passes", { bk: r._id, at: now, usedAt: now, sid: made.sid, named: true, ...(tel ? { phone: tel } : {}) });
+        await ctx.db.patch(made.sid, { gift: pid });
+      }
+      have[it.i] = made.sid;
+      out.push({ list, i: it.i, index: made.index, code: made.code });
     }
-    await ctx.db.patch(r._id, { kids });
+    await ctx.db.patch(r._id, { kids, gk });
     return out;
   },
 });
@@ -765,10 +886,18 @@ export const orderSave = mutation({
   handler: async (ctx, args) => {
     const r = await byKey(ctx, args.key);
     if (!r) fail("இந்த link வேலை செய்யவில்லை. ARISTORA-க்கு WhatsApp பண்ணுங்க. (This link doesn't work.)");
-    if (r.postAt || r.collAt || r.refAt) fail("Book அனுப்பியாச்சு: இனி மாற்ற முடியாது. WhatsApp பண்ணுங்க. (Already sent.)");
+    if (r.postAt || r.collAt || r.refAt || r.retAt) fail("Book அனுப்பியாச்சு: இனி மாற்ற WhatsApp பண்ணுங்க. (Already sent.)");
     const d = cleanDetails(args);
     if (typeof d === "string") fail(d);
-    await ctx.db.patch(r._id, { det: { ...d, at: Date.now(), by: "family" } });
+    const c = await bookCfg(ctx);
+    const now = Date.now();
+    if (d.way === "cod" && r.paidAt) fail("காசு ஏற்கனவே வந்துட்டு: cash on delivery தேவையில்லை. (Already paid.)");
+    if (d.way === "cod" && !c.cod) fail("Cash on delivery இப்போது இல்லை. Bank + post-ஐத் தெரிவு செய்யுங்க. (Cash on delivery is not open.)");
+    if (!r.paidAt && d.way !== "collect" && now > lastOf(c, d.way)) {
+      const other = d.way === "post" && c.cod && now <= c.codLastAt;
+      fail(`${d.way === "post" ? "Bank + post" : "Cash on delivery"}: நேரம் முடிஞ்சுது (${taDate(lastOf(c, d.way), true)}).${other ? " Cash on delivery-ஐத் தெரிவு செய்யுங்க." : ""} (Too late.)`);
+    }
+    await ctx.db.patch(r._id, { det: { ...d, at: now, by: "family" }, ...appsFollow(r, d) });
     return true;
   },
 });
