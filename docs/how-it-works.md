@@ -3851,7 +3851,7 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   the join link (`linkProblem`) and `feedback`; the app shows its closed screen (the owl, the words, Try again). Paying
   moves `until` and it opens again. Photos from home are refused to every online student (`photoUrl`).
 - **The O/L Prediction Paper 2026** (`convex/lib/predPaper.ts`): an ordinary workbook on a unit of its own (key = the
-  bookings settings' `predKey`, default `OLS-U00-SK`): when it is in the app, it is the first World of the BUYING
+  bookings settings' `predKey`, default `OLS-U99-SK`): when it is in the app, it is the first World of the BUYING
   student's map (`pp`; never a younger brother's, a gifted cousin's or a class student's; never a Stage anywhere
   else). **Its PDF** (`convex/paper.ts` `pdf`, an action; paid and the buyer only): the master print PDF
   (`bookCfg.paper`, Settings → Bookings) stamped with pdf-lib on every page's bottom margin: "Only for <name (Latin

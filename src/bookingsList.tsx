@@ -1123,7 +1123,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
         </h3>
         {field("appLast", "Last moment to pay for the app", { type: "datetime-local" })}
         {field("trialHours", "Free hours before an unpaid app closes (0 = until that last moment)", { num: true })}
-        {field("predKey", "The prediction paper's book in the app (its key; empty = OLS-U00-SK)", { ph: "OLS-U00-SK" })}
+        {field("predKey", "The prediction paper's book in the app (its key; empty = OLS-U99-SK)", { ph: "OLS-U99-SK" })}
         <div class="bkg-acts">
           <label class="btn small">
             {c.paper ? `Change the print PDF (${c.paperKb} KB)` : "Add the print PDF (paid families download it)"}

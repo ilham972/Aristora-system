@@ -8,8 +8,8 @@
 import type { QueryCtx } from "../_generated/server";
 import { BOOK_CFG_KEY } from "./bookings";
 
-/** The prediction paper's unit key when the settings don't name one: the O/L Sakarath book's unit 0. */
-export const PRED_KEY_DEFAULT = "OLS-U00-SK";
+/** The prediction paper's unit key when the settings don't name one: an O/L Sakarath unit of its own, U99 (the link makes OL units from 1 up). */
+export const PRED_KEY_DEFAULT = "OLS-U99-SK";
 /** The World it is on the map (the phone keeps the same words: src/family/map.tsx). */
 export const PRED_TITLE = { ta: "O/L Prediction Paper 2026", en: "O/L Prediction Paper 2026" };
 /** What a locked Stage or Level says (a trial family: not paid yet). */
