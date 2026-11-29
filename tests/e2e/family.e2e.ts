@@ -5970,6 +5970,7 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
 
   const F = await open(backend, `${site.url}/f/#join=${code}`);
   F.on("console", (m) => console.log("[F]", m.type(), m.text().slice(0, 300)));
+  F.on("pageerror", (e) => console.log("[F pageerror]", e.message));
   // No network to the host here: its streams and posters fail at once.
   await F.route(/mux\.com/, (r) => r.abort());
   await F.getByRole("button", { name: "START" }).click();
@@ -6002,9 +6003,28 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
   // Watched to the end (the stream itself can't play here: its events stand in): counted, then START this Level.
   await F.locator(".f-vd").first().click();
   await visible(F.locator(".f-vp"));
+  await F.evaluate(() => {
+    const b = (window as unknown as { __ARISTORA_TEST_BACKEND__: { mutation(n: string, a: unknown): Promise<unknown> } }).__ARISTORA_TEST_BACKEND__;
+    const m = b.mutation.bind(b);
+    b.mutation = async (n: string, a: unknown) => {
+      const t0 = Date.now();
+      console.log("CALL>", n, JSON.stringify(a, (_k, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v)));
+      try {
+        const r = await m(n, a);
+        console.log("CALL<", n, "ok", Date.now() - t0, "ms");
+        return r;
+      } catch (e) {
+        console.log("CALL<", n, "ERR", String((e as Error).message), Date.now() - t0, "ms");
+        throw e;
+      }
+    };
+  });
   await F.locator(".f-vp-v").evaluate((v) => v.dispatchEvent(new Event("playing")));
   await until(async () => !!(await t.run(async (ctx) => await ctx.db.query("videoViews").withIndex("by_video", (q) => q.eq("videoId", v1)).first())), "his watching counted");
+  console.log("DIAG before ended:", await F.locator(".f-vp-v").evaluate((v: HTMLVideoElement) => JSON.stringify({ t: v.currentTime, d: String(v.duration), rs: v.readyState, src: (v.currentSrc || v.src).slice(0, 40) })));
   await F.locator(".f-vp-v").evaluate((v) => v.dispatchEvent(new Event("ended")));
+  await F.waitForTimeout(500);
+  console.log("DIAG after ended:", JSON.stringify(await t.run(async (ctx) => await ctx.db.query("videoViews").collect())));
   await visible(F.getByRole("button", { name: "START · Level 1" }));
   await shot(F, "vd03-end");
   await F.getByRole("button", { name: "START · Level 1" }).click();
