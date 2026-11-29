@@ -1,0 +1,13 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+ [2m[90m↓[39m[22m tests/e2e/class.e2e.ts [2m([22m[2m34 tests[22m[2m | [22m[33m34 skipped[39m[2m)[22m
+ [32m✓[39m tests/e2e/family.e2e.ts [2m([22m[2m37 tests[22m[2m | [22m[33m36 skipped[39m[2m)[22m[33m 4995[2mms[22m[39m
+   [33m[2m✓[22m[39m Videos on the road (23 Nov 2026): a skill's video right before its Level, nothing without one; the player as a sheet; START after it[33m 3527[2mms[22m[39m
+ [2m[90m↓[39m[22m tests/e2e/familyOpen.e2e.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (3)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[2m | [22m[33m72 skipped[39m[90m (73)[39m
+[2m   Start at [22m 17:32:41
+[2m   Duration [22m 7.73s[2m (tests 67%, import 17%, transform 16%)[22m
+
