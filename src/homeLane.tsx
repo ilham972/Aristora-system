@@ -587,6 +587,8 @@ function HomeCard(props: {
           ai={ai.button}
         />
         {ai.sheet}
+        {/* He left the app with this question on his screen (29 Nov 2026): a hint, before she reads his answer. */}
+        {it.left && <p class="fc-away">📱 He left the app while this question was on his screen at home. Check it's his own work.</p>}
         {/* Her message and his answer first: what she reads before the photo. */}
         {it.ask && (
           <div class="hl-asked">

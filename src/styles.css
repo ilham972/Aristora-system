@@ -4157,6 +4157,7 @@ body.locked.fc-marking .toasts {
 }
 .fc-warn,
 .fc-nokey,
+.fc-away,
 .fc-carried {
   padding: 7px 10px;
   border-radius: 10px;
@@ -4170,6 +4171,15 @@ body.locked.fc-marking .toasts {
 .fc-nokey {
   background: var(--amber-soft);
   color: var(--amber-ink);
+}
+/* 📱 He left the app while doing a level at home (29 Nov 2026): amber; red from 3 times. */
+.fc-away {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+.fc-away.many {
+  background: var(--red-soft);
+  color: var(--red-ink);
 }
 .fc-carried {
   background: var(--yellow-soft);

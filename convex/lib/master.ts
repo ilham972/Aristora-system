@@ -92,6 +92,33 @@ export interface MLevel {
   hc?: number;
   /** Who checked it in class (her name): his phone shows it. */
   cn?: string;
+  /** Marked at home: the times he left the app while it was open (`Away`). */
+  aw?: Away;
+}
+
+/**
+ * The times he left the family app while a level was open at home (29 Nov 2026, his report: students screenshot a
+ * question, ask an AI and type its answer; no website can block a screenshot, but going to an AI app means leaving
+ * ARISTORA): n times, s seconds away in all, q = the questions on his screen then. His phone counts it
+ * (src/family/away.ts), so it is a hint for the teacher, never a mark: a WhatsApp reply counts too.
+ */
+export interface Away {
+  n: number;
+  s: number;
+  q: number[];
+}
+
+/** What his phone sent, made safe: whole numbers, at most 99 times of 30 minutes, 20 questions; nothing = never left. */
+export function awayIn(a: Away | undefined): Away | null {
+  const n = Math.min(99, Math.floor(a?.n ?? 0));
+  if (!a || !(n > 0)) return null;
+  const s = Math.min(n * 1800, Math.floor(a.s));
+  return { n, s: s > 0 ? s : 0, q: [...new Set(a.q.filter((x) => Number.isInteger(x) && x > 0 && x < 1000))].slice(0, 20) };
+}
+
+/** "left the app 3× · 4 min · Q5, Q7" (the class's words). */
+export function awayWords(a: Away): string {
+  return `left the app ${a.n}× · ${a.s < 60 ? `${a.s} s` : `${Math.round(a.s / 60)} min`}${a.q.length ? ` · ${a.q.map((x) => `Q${x}`).join(", ")}` : ""}`;
 }
 
 /** A level marked at home that the corrector hasn't checked yet (⌂ on Correction). */

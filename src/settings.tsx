@@ -1134,8 +1134,8 @@ function describe(e: Doc<"events">): string {
       return `Ladder ${sec} done at home on the phone: ${marks} (its circles set)`;
     }
     case "level-home": {
-      const [n, marks] = v.split(" ");
-      return `Level ${lv(n)} marked at home on the phone: ${marks} (⌂ to check)`;
+      const [n, marks, away] = v.split(" ");
+      return `Level ${lv(n)} marked at home on the phone: ${marks} (⌂ to check)${away ? `, left the app ${away.slice(1)}×` : ""}`;
     }
     case "level-checked": {
       const [n, marks] = v.split(" ");

@@ -27,7 +27,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Fighter, lvLabel, PART_NAME, partOf, type MasterLevel } from "../convex/lib/book";
 import { skillLabel } from "../convex/lib/skillBook";
-import { homeToCheck, levelWaits, teachState, type TeachState } from "../convex/lib/master";
+import { awayWords, homeToCheck, levelWaits, teachState, type TeachState } from "../convex/lib/master";
 import { isBirthday, slClock, slDate, slDay } from "../convex/lib/day";
 import { claimLive, CLAIM_PING_MS, type Claim } from "../convex/lib/claims";
 import type { KeyAnswer } from "../convex/lib/key";
@@ -1951,7 +1951,7 @@ function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: numbe
   const skill = v.mb!.skills && l.skill ? ` · ${skillLabel(v.unit?.key ?? "", l.skill)}` : "";
   const state =
     (props.remark || look === "fixed") && lv?.home
-      ? `⌂ marked at home ${lv.got ?? 0} / ${l.max}${lv.hc ? " · checked" : " · to check"}`
+      ? `⌂ marked at home ${lv.got ?? 0} / ${l.max}${lv.hc ? " · checked" : " · to check"}${lv.aw ? ` · 📱 ${lv.aw.n}×` : ""}`
       : props.remark || look === "fixed"
       ? `corrected ${lv?.got ?? 0} / ${l.max}`
       : look === "waiting" && lv?.done
@@ -2616,6 +2616,7 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
   const back = remark ? autoLevel(v, latestDrafts) : null;
   // Marked at home by the phone (⌂): she looks at his working; Checked when the marks stand, else change and save.
   const home = !!remark && homeToCheck(v.mm.lv[String(level.n)]);
+  const aw = remark ? v.mm.lv[String(level.n)]?.aw : undefined;
   const checkOk = home && !changed && missing.length === 0;
   const checked = async () => {
     if (!ready || busy) return;
@@ -2681,6 +2682,12 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
                 </button>
               </>
             )}
+          </p>
+        )}
+        {/* He left the app while doing it at home (29 Nov 2026): a hint for her, never a mark (a WhatsApp counts too). */}
+        {aw && (
+          <p class={`fc-away${aw.n >= 3 ? " many" : ""}`}>
+            📱 At home he {awayWords(aw)}. Look hard at that working, or ask him to explain one.
           </p>
         )}
         {missing.length > 0 && (

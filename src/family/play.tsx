@@ -20,6 +20,7 @@ import type { Trophy, World } from "../../convex/lib/family";
 import type { LevelBook } from "../../convex/lib/homeWork";
 import type { Box, FormPart } from "../../convex/lib/phone";
 import { drawQuestion, showStep, stepsOf, type Steps } from "../questionView";
+import { AWAY_HELLO, awayDone, awayNow, awayOn, awayStart, awayStop } from "./away";
 import { Book, Taker } from "./book";
 import { fracCells, fracJoin, MatchPairs, OrderLine, paintSlots, PickBelow, SayBelow, slotRuns, slotsFit, tapOf, tapped, TfDeck, typing, WhyBelow, WordBox, type Live, type SlotRun } from "./kinds";
 import { addLevelStyle } from "./levelStyle";
@@ -591,7 +592,14 @@ export function Play(props: {
   // the phone (the signal dropped), or a teacher marked it in class. What the phone kept for it is no use any more:
   // a level marked at home opens its book (the marks, the solutions, the photos it asks for).
   const marked = (e: unknown) => e instanceof NetError && !e.offline && /already marked|already has this level/.test(e.message);
+  // Each time he left the app while this Level was open (29 Nov 2026, src/family/away.ts): 📱 n here, sent with Check.
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!props.look) setLeft(awayStart(props.world.unitId, props.n, setLeft));
+    return awayStop;
+  }, [props.world.unitId, props.n]);
   const forget = () => {
+    awayDone();
     keep(draftKey, null);
     keep(formKey, null);
     keep(spotKey, null);
@@ -682,6 +690,7 @@ export function Play(props: {
   };
   const each = !!form.each && !props.look;
   const q = form.qs[at.qi];
+  awayOn(q.q);
   /** This question, checked already: whole, or one sub-question at a time (its `ps`). */
   const lock = each ? locks[q.q] : undefined;
   // Which part each of its boxes belongs to (his answers come part after part, as the server reads them).
@@ -926,6 +935,7 @@ export function Play(props: {
         // A box he skipped is a gap in his list (or null, kept on the phone): it goes as "" (the server's ✗).
         // b = the boxes this screen showed: a question the server reads differently now is never marked against it.
         typed: form.qs.map((x) => ({ q: x.q, a: Array.from(typed[x.q] ?? [], (s) => (s ?? "").trim()), b: x.parts.reduce((n, p) => n + (p.boxes?.length ?? 0), 0) })),
+        away: awayNow(),
       })) as Checked;
       forget();
       // He saw each answer as he went: the reveal goes straight to the score.
@@ -1146,7 +1156,7 @@ export function Play(props: {
                   : q.re
                     ? "இது மீண்டும் வந்தது: இப்போது வெல்!"
                     : at.qi === 0 && done === 0
-                      ? "தொடங்குவோம்! தாளில் செய்து, விடையை இங்கே போடு."
+                      ? AWAY_HELLO
                       : each && run >= 2
                         ? `${run} சரி தொடர்ச்சியாக! அப்படியே தொடர்.`
                         : at.qi === form.qs.length - 1 && form.qs.length > 1
@@ -1180,6 +1190,11 @@ export function Play(props: {
         {each && (
           <span class="f-bank up" key={bank} aria-label={`${bank} XP in this level`}>
             <Gem size={16} /> {bank}
+          </span>
+        )}
+        {left > 0 && (
+          <span class="f-awayn" aria-label={`Left the app ${left} times`}>
+            📱 {left}
           </span>
         )}
       </header>

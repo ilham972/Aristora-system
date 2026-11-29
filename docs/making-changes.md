@@ -50,8 +50,11 @@ npx convex codegen --system-udfs --typecheck disable
    screen", "Owner page", "Whole class", "Consultation"), the family "photos from home" (web-push is a stub), and the
    family app's size budgets. So: iterate here, then one `ci-<topic>` round before main.
    **A Level's size budget is tight** (24 Nov 2026: the later parts were 74.5 of 75 KB before the sub-question Check
-   and 74.9 after): measure with `… build` before and after a change to `play.tsx`, and trim your own code before
-   asking him to raise `FAMILY_LATER_KB`.
+   and 74.9 after; 29 Nov 2026: 74.2 after the family build wrote its Tamil as UTF-8 instead of \u escapes and the
+   away count went in, the first load 65.2 of 67): measure with `… build` before and after a change to `play.tsx`,
+   and trim your own code before asking him to raise `FAMILY_LATER_KB`. The exact bytes: a `console.log` of `wire`
+   and `after` at the end of `scripts/build.mjs` (never committed). Code the first screen never needs can still live
+   in the first load when only it has room (`away.ts`, imported by `main.tsx`).
 4. **For UI changes, look at the screenshots** at 390, 360 and 320 px, cropped with PIL first. No page scrolls
    sideways (the tests check `scrollWidth`); rows that scroll inside themselves are fine. Also look at one screen
    you did NOT change (Settings) when you add CSS: a class name clash shows there.
@@ -576,6 +579,16 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **A website can't block a screenshot** (29 Nov 2026, his ask for the Level's questions): no browser gives a page a
+  way, on Android or iPhone; only a native Android app can (FLAG_SECURE on its own window: a WebView app, not a
+  Trusted Web Activity, whose window is Chrome's; and a WebView has no web push, so the family app's alerts would need
+  Firebase), iPhones never. Asked once, his answer: "don't need android app now". What the app does instead is in
+  docs/how-it-works.md, "Screenshots and AI answers".
+- **A run-through types into a Level's typing box a letter at a time** (`pressSequentially`, 29 Nov 2026): `fill()`
+  inserts the whole text in one input event, which the no-paste guard refuses from 20 letters (a keyboard's clipboard
+  chip does the same). Short fills (a name, "Made-up") still pass. `leaveApp(p, ms)` in `family.e2e.ts` hides the
+  page and shows it again; headless Chrome may refuse the wake lock, so a leave counts only with a tap less than 14 s
+  before (the run-throughs tap the pad just before) and 3 s away or more.
 - **Printing a book from the app (Chrome's Save as PDF)** (22 Nov 2026, the skill book's PDF, `src/skillPrint.ts`):
   - The engine's fonts must come with the app (`src/printFonts.ts`): an upload's CSS has none (`bookCssOf` drops
     `@font-face`; the CSP allows fonts from the app only), and the phone's own Tamil font is wider and taller than the

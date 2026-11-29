@@ -159,6 +159,9 @@ const fam = await build({
   // dark.css: his Dark from Me (13 Nov 2026), its own file so a light phone's first load carries none of it; boot.ts:
   // the few lines that put it on the page before the first paint (a page's own script must be a file here).
   entryPoints: { fam: "src/family/main.tsx", later: "src/family/profile.css", dark: "src/family/dark.css", boot: "src/family/boot.ts" },
+  // Its Tamil words as they are, as the O/L book page's (a module script is always UTF-8; the page and its style are
+  // UTF-8 too): a \u escape is 6 bytes a letter, UTF-8 3 (29 Nov 2026: the later parts 0.7 KB lighter, Us 0.6 KB).
+  charset: "utf8",
   bundle: true,
   minify: true,
   format: "esm",
