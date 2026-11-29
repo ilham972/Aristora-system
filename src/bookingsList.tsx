@@ -1050,7 +1050,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
         {field("courier", "The courier's name (in the messages)", { ph: "Courier" })}
         {field("codLast", "Last moment to order cash on delivery", { type: "datetime-local" })}
       </section>
-      {field("video2", "The second video's link (M6, after the exam: the prediction vs the paper)", { ph: "https://…" })}
+      {field("video2", "The after-exam video's link: our prediction vs the real paper (M8)", { ph: "https://…" })}
       <div class="bkg-acts">
         <button type="button" class="btn primary" disabled={busy} onClick={() => void save()}>
           Save

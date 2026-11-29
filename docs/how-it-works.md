@@ -3794,7 +3794,8 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
 - **His settings** (meta `bookingsCfg`, `readCfg`): **the 3-minute video's link first** (M1's first line), price 500,
   post 0 (= not weighed), bank text, his WhatsApp, his name, the place (empty = post only), the last moment for bank +
   post (3 Dec 2026, 9 pm), the money-back date (0 = no promise), **cash on delivery** (Offer it / Off, its charge, the
-  courier's name, its last moment: 9 Dec 2026, 9 pm), the second video (M6), the taste picture, his words per message. Names, numbers and bank details live
+  courier's name, its last moment: 9 Dec 2026, 9 pm), the after-exam video (our prediction vs the real paper: M8; M6
+  points back to the 3-minute video's study plan), the taste picture, his words per message. Names, numbers and bank details live
   only in the database (the repo is public).
 
 ## Online students (28 Nov 2026; the O/L book's families, far from the class)
