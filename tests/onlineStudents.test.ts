@@ -43,7 +43,8 @@ describe("online students: the O/L book's paid families in the family app", () =
     expect(made.code).toBe("4821");
     const s = await raw.run(async (ctx) => (await ctx.db.query("students").collect())[0]);
     expect(s).toMatchObject({ name: "Test S", archived: true, online: true, grade: 11, olMap: true, until: FREE_UNTIL, index: made.index });
-    expect((await owner.query(api.bookings.list, {})).items[0].app).toEqual({ index: made.index, code: "4821", trial: false, until: FREE_UNTIL });
+    // (on: never opened on a phone yet: his list says "not opened yet")
+    expect((await owner.query(api.bookings.list, {})).items[0].app).toEqual({ index: made.index, code: "4821", trial: false, until: FREE_UNTIL, on: false });
     expect((await raw.query(api.bookings.order, { key: KEY }))?.app).toEqual({ index: made.index, pin: "4821", trial: false, until: FREE_UNTIL });
     const again = await owner.mutation(api.bookings.makeApp, { id, code: "7395", linkHash: secretHash("family-link", LINK + "x") });
     expect(again).toEqual({ index: made.index, code: "4821" });

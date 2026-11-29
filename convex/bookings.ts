@@ -163,8 +163,11 @@ export type BookingRow = {
   /** Children's apps made from their list (younger brothers and sisters, gifted children). */
   kidsMade: number;
   sid: Id<"students"> | null;
-  /** The family app made for them: his index and 4-digit code (the join link lives only on the phone that made it). */
-  app: { index: number; code: string; trial?: boolean; until?: number | null } | null;
+  /**
+   * The family app made for them: his index and 4-digit code (the join link lives only on the phone that made it);
+   * `on` = opened on a phone at least once (29 Nov 2026: for a digital book, "tried it or not" is who to call).
+   */
+  app: { index: number; code: string; trial?: boolean; until?: number | null; on?: boolean } | null;
   /** When they sent a bank slip from their link (the picture: `slipUrl`). */
   slipAt: number | null;
 };
@@ -199,20 +202,23 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
 /** The numbers line (the plan's last step): accounts made and used, passes given, used, and gifted children who started. */
 export type BookStats = { apps: number; inApp: number; kids: number; passes: number; used: number; done: number };
 
-async function statsOf(ctx: QueryCtx, rows: Doc<"bookings">[]): Promise<BookStats> {
+/** A family's app was opened on a phone (it has a family device). */
+const signedIn = async (ctx: QueryCtx, sid: Id<"students">) =>
+  !!(await ctx.db
+    .query("familyDevices")
+    .withIndex("by_student", (q) => q.eq("studentId", sid))
+    .first());
+
+/** (`items`: the same rows as the list shows them, so each app's "opened" is read once.) */
+async function statsOf(ctx: QueryCtx, rows: Doc<"bookings">[], items: BookingRow[]): Promise<BookStats> {
   const s: BookStats = { apps: 0, inApp: 0, kids: 0, passes: 0, used: 0, done: 0 };
-  const signedIn = async (sid: Id<"students">) =>
-    !!(await ctx.db
-      .query("familyDevices")
-      .withIndex("by_student", (q) => q.eq("studentId", sid))
-      .first());
-  for (const r of rows) {
+  rows.forEach((r, i) => {
     if (r.sid) {
       s.apps++;
-      if (await signedIn(r.sid)) s.inApp++;
+      if (items[i]?.app?.on) s.inApp++;
     }
     s.kids += [...(r.kids ?? []), ...(r.gk ?? [])].filter(Boolean).length;
-  }
+  });
   for (const p of await ctx.db.query("passes").take(5000)) {
     if (p.key) s.passes++;
     if (p.usedAt && !p.named) s.used++;
@@ -229,7 +235,7 @@ async function appOf(ctx: QueryCtx, sid: Id<"students"> | undefined): Promise<Bo
     .query("familyCodes")
     .withIndex("by_student", (q) => q.eq("studentId", sid))
     .first();
-  return c ? { index: s.index, code: c.code, trial: !!s.trial, until: s.until ?? null } : null;
+  return c ? { index: s.index, code: c.code, trial: !!s.trial, until: s.until ?? null, on: await signedIn(ctx, sid) } : null;
 }
 
 // ---- The digital book (29 Nov 2026): the app opens before they pay (its first parts), everything at Paid. ----
@@ -259,7 +265,7 @@ export const list = query({
     const rows = await ctx.db.query("bookings").withIndex("by_at").order("desc").take(2000);
     const items: BookingRow[] = [];
     for (const r of rows) items.push(row(r, await appOf(ctx, r.sid)));
-    return { seenAt: me.bookingsSeenAt ?? 0, items, stats: await statsOf(ctx, rows) };
+    return { seenAt: me.bookingsSeenAt ?? 0, items, stats: await statsOf(ctx, rows, items) };
   },
 });
 
@@ -411,6 +417,9 @@ export const setPost = mutation({
     }
     const no = args.no.replace(/\s+/g, " ").trim().toUpperCase().slice(0, 40);
     if (no.length < 3) fail("Type the registered post number (or the courier's tracking number) from the receipt.");
+    // The book in the app and the class's printed book are never posted (29 Nov 2026: his list offered "Posted…" to every
+    // paid family): change their way first.
+    if (r.det?.way === "app" || r.det?.way === "collect") fail(r.det.way === "app" ? "This family has the book in the app: nothing to post." : "This family collects at the class.");
     if (!r.paidAt && r.det?.way !== "cod") fail("Mark it paid first.");
     await ctx.db.patch(r._id, { postAt: r.postAt ?? Date.now(), post: no, collAt: undefined, retAt: undefined });
     // Cash on delivery: the app opens fully with the parcel (MD carries it), as at Paid.

@@ -3757,8 +3757,10 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   owner, PDF only: paid families download it from the app with their name on each page), Bank + post Offer it / Off.
   Messages: M1 (the video, then "4 steps, then your app opens", the free part, the price, the last day), M2 (`[digital]`
   lines: "still locked: pay and send the slip"), ME (their way closed, the app open), M3 (`[digital]`: everything open,
-  the PDF in the app), M6 for app families too (`[post]` / `[digital]` first lines), M7. A paid app family's step is
-  Done.
+  the PDF in the app), M6 for app families too (`[post]` / `[digital]` first lines), M7, M9 (`[digital]`: the paying
+  time is over, all the best for maths; `[printed]`: the post's "it won't reach you in time"). A paid app family's step
+  is **Paid** (the last one: everything opens then; before 29 Nov 2026 evening it said Done, which also counted it as
+  "posted or collected").
 - **Two ways to pay** (29 Nov 2026, his "two systems": bank, then the post office; or cash on delivery). `det.way`:
   `post` (bank + registered post, until `lastAt`), `cod` (a courier brings it and collects the cash: only when he turns
   it on in Settings, until its own `codLastAt`, 9 Dec 9 pm by default; its charge `codFee` and the courier's name), or
@@ -3768,9 +3770,25 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   **Delivered** (`setDelivered`: the cash the courier collected = paid, and arrived) or **Came back** (`setReturned`:
   refused at the door; the step "Returned"). The labels sheet takes the cash on delivery ones not sent yet, each with
   "COD: Rs …" for the courier.
-- **The steps** (`stepOf`): Booked → Messaged (M1 sent) → Address in (the family's details) → Paid → Posted (the
-  registered number, or sent by the courier) → Done (arrived, delivered, or collected at the class); Closed (M9: too
-  late), Returned and Refunded apart. Each booking shows its step, the details (student, school, district in Tamil, the
+- **Only what is on** (29 Nov 2026 evening, his screenshot of ⋯ with M4, M5, MC, MD and "Posted…" while the post and
+  cash on delivery were off: "I want to see only the digital selling"). Everything on his list follows the family's own
+  way, or, before it chooses, the ways offered now (`waysFor`; the app always, the class when the place is set, the
+  post and cash on delivery when turned on): **⋯'s messages** (`msgsFor`: `MSG_WAYS` says which ways each message is
+  for; one already sent always stays, with its undo; named for the app by `msgLabel`: "M2 · Reminder: pay, send the
+  slip", "M3 · Paid: receipt, everything opens", "M6 · How far? + the last days' plan"), **⋯'s Payment** (for the app:
+  the slip to check, Paid… / Not paid, Refunded…; Posted… only for the post, Collected… only for the class, Sent… /
+  Delivered… / Came back only for cash on delivery; the server refuses to post a family of the app or the class),
+  **⋯'s app** (shown for every family of the app: "not made yet: it opens when they finish the 4 steps"; "not opened
+  yet: call them, or send their link again" while no phone has signed in, `app.on`), **his details form** (only the
+  ways on and the family's own; no chooser when the app is the only one), **the card** (the way's name only when it
+  tells something: not "In the app" when it is the only way; "· not opened yet"), **the top** (the numbers line says
+  "N apps made, M opened on a phone" and the slips to check; "posted or collected", the post's warning and Labels only
+  while a printed way is on or chosen) and **Settings** (below). The messages that `nextMsg` can give a family are
+  always among its way's (a unit test sweeps ways, taps and days); ME (the post's day over) is never for a family of
+  the app.
+- **The steps** (`stepOf`): Booked → Messaged (M1 sent) → Address in (the family's details) → Paid (for the book in the
+  app the last step) → Posted (the registered number, or sent by the courier) → Done (arrived, delivered, or collected
+  at the class); Closed (M9: too late), Returned and Refunded apart. Each booking shows its step, the details (student, school, district in Tamil, the
   way, younger ones, 🎁 the gifted children), paid / posted / sent. Filters: All, **To send** (a next message waits), and
   each step; a search box. Warnings on top: no bank text, the post not weighed, the cash on delivery charge not set,
   **M1 has no video link**.
@@ -3795,7 +3813,8 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   saves `bookings.orderSave`. Since 29 Nov 2026 (his "very attractive ... timeline elements ... easy to fill ... show the
   steps ... smooth transition ... professional onboarding"): **a welcome** (the video card when he set the link, 3
   things they get, "what happens next" as a 4-point timeline, the gold "தொடங்குவோம்") then **4 steps**, one card each,
-  a stepper on top (done ✓ purple, now gold), each sliding in (back slides the other way), the gold Next in a bar held
+  a stepper on top (done ✓ purple, now gold), each sliding in (back slides the other way: the step's `data-dir`, never
+  a class; a step that came back by ← or the Check step's "மாற்ற" looks exactly as it did going forward), the gold Next in a bar held
   at the bottom: 1 the student (name, school, district: 25, in Tamil), 2 how the book comes = how they pay (cards with
   the price and the last day; a closed one says so; the address and a delivery phone appear with post or cash on
   delivery), 3 the family (younger brothers and sisters, 4 at most; the cousins', relatives', friends' and
@@ -3809,7 +3828,9 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   date; after the bank day "switch to cash on delivery" while it is open. Then the app card (index, code, open), the
   children's card (below), the video again, the 3-question taste picture (his, in storage; `photos.sweep` keeps it),
   WhatsApp for questions. Changeable until posted, sent or collected (not cash on delivery once paid; not a closed way
-  while unpaid: `orderSave` says which way is still open).
+  while unpaid: `orderSave` says which way is still open). Too late (every way closed, or M9 sent): for the book in the
+  app "the paying time is over (its day), all the best for maths" (`closedCard`, `sorry(appLastAt)`); a printed book's
+  family still reads the post's "it won't reach you before maths".
 - **The children they name** (29 Nov 2026, his: "they never put the cousin's name" unless the video and the form ask):
   once it is paid (or the cash on delivery parcel is sent: `familyReady`), their page's "Make their apps"
   (`orderKids`, `list` `sibs` or `gifts`; codes and one-time join links made on their phone) makes an online student
@@ -3845,11 +3866,15 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   their page) and one more free month after April for its own online students (`bonus`, `BONUS_MAX` 6).
 - **The numbers line** (`list` `stats`): posted or collected, apps made and signed in, gift passes given / used /
   started, children's apps from their lists (younger ones and gifted).
-- **His settings** (meta `bookingsCfg`, `readCfg`): **the 3-minute video's link first** (M1's first line), price 500,
-  post 0 (= not weighed), bank text, his WhatsApp, his name, the place (empty = post only), the last moment for bank +
-  post (3 Dec 2026, 9 pm), the money-back date (0 = no promise), **cash on delivery** (Offer it / Off, its charge, the
-  courier's name, its last moment: 9 Dec 2026, 9 pm), the after-exam video (our prediction vs the real paper: M8; M6
-  points back to the 3-minute video's study plan), the taste picture, his words per message. Names, numbers and bank details live
+- **His settings** (meta `bookingsCfg`, `readCfg`; since 29 Nov 2026 evening the book in the app first): **the
+  3-minute video's link first** (M1's first line), price 500, bank text, his WhatsApp, his name; **the book in the
+  app** (its last moment, the free hours, the paper's key, its print PDF); the after-exam video (our prediction vs the
+  real paper: M8; M6 points back to the 3-minute video's study plan); then **the printed book**, other ways, each off
+  until he turns it on and each one's fields shown only while it is on: the village's place (empty = not offered),
+  **Bank + post** (Offer it / Off; the post, 0 = not weighed; its last moment, 3 Dec 2026, 9 pm; the money-back date,
+  0 = no promise), **cash on delivery** (Offer it / Off; its charge, the courier's name, its last moment: 9 Dec 2026, 9
+  pm). A way turned off keeps its values. Then the taste picture, and his words per message: only the messages of the
+  ways on (`msgsOn`; turning a way on in the sheet lists its messages at once). Names, numbers and bank details live
   only in the database (the repo is public).
 
 ## Online students (28 Nov 2026; the O/L book's families, far from the class)

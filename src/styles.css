@@ -15655,3 +15655,16 @@ span.vs-play {
   display: block;
   font-weight: 700;
 }
+/* Settings → Bookings → Settings: a printed-book way's name and its Offer it / Off, its fields below only while on
+   (29 Nov 2026 evening: the book in the app first). */
+.bkg-way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin: 12px 0 4px;
+}
+.bkg-way > b {
+  font-weight: 800;
+}

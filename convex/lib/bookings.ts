@@ -351,11 +351,15 @@ export const STEP_WORDS: Record<BookStep, string> = {
   refund: "Refunded",
 };
 
-/** The furthest step: refunded, done (arrived or collected), posted, paid, closed (too late), address in, messaged, new. */
+/**
+ * The furthest step: refunded, done (arrived or collected), posted, paid, closed (too late), address in, messaged, new.
+ * The book in the app ends at Paid (everything opens then): "Paid", the word he taps and counts (29 Nov 2026 evening;
+ * before, "Done", which also inflated the list's "posted or collected").
+ */
 export function stepOf(b: BookState): BookStep {
   if (b.refAt) return "refund";
   if (b.retAt) return "returned";
-  if (b.arrAt || b.collAt || (b.paidAt && b.det?.way === "app")) return "done";
+  if (b.arrAt || b.collAt) return "done";
   if (b.postAt) return "posted";
   if (b.paidAt) return "paid";
   if (b.sent?.m9) return "closed";
@@ -375,7 +379,8 @@ export const M8_FROM = Date.parse("2026-12-18T00:00:00+05:30");
 /**
  * The messages (the plan's M1 to M9, drafts in his spoken Tamil; he changes the words in Settings → Bookings). {name}
  * and the other braces are filled in; a line whose brace is empty is left out (no video link yet: that line goes). A
- * line starting [post], [collect], [app], [paid] or [unpaid] is kept only for such a family.
+ * line starting [post], [collect], [app], [paid], [unpaid], [digital] (the book in the app) or [printed] (a printed
+ * book: post, cash on delivery, the class) is kept only for such a family.
  */
 export const MSGS: { id: MsgId; label: string; text: string }[] = [
   {
@@ -504,15 +509,58 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
     id: "m9",
     label: "M9 · Too late",
     text: [
-      "{name}, மன்னிக்கவும்: book அனுப்பும் நேரம் முடிஞ்சுது. இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால உங்க கைக்கு வராது, அதனால காசு வாங்க மாட்டோம்.",
+      "[printed] {name}, மன்னிக்கவும்: book அனுப்பும் நேரம் முடிஞ்சுது. இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால உங்க கைக்கு வராது, அதனால காசு வாங்க மாட்டோம்.",
+      "[digital] {name}, மன்னிக்கவும்: O/L prediction paper-க்கு காசு செலுத்தும் நேரம் முடிஞ்சுது.",
+      "[digital] கணக்கு paper-க்கு all the best!",
       "O/L முடிஞ்ச பிறகு, உங்கட வீட்டுல தரம் 6 முதல் 11 பிள்ளைகள் இருந்தா, அவங்களுக்கு ARISTORA app பற்றிச் சொல்லுவோம்.",
     ].join("\n"),
   },
 ];
 export const msgText = (cfg: BookCfg, id: MsgId) => cfg.msgs[id] ?? MSGS.find((m) => m.id === id)!.text;
 
-/** `digital`: the family takes the book in the app (or chose nothing yet: the app is the main way since 29 Nov 2026). */
-export type MsgFlags = { post: boolean; collect: boolean; app: boolean; paid: boolean; digital?: boolean };
+/**
+ * Which ways each message is for (29 Nov 2026 evening, his: "I switched off the post and cash on delivery ... why am I
+ * seeing this? ... only the digital selling"): his list shows a family only its own way's messages, or, before it
+ * chooses, those of the ways offered now; Settings lists the words of the ways offered. Every message `nextMsg` can
+ * give a family is among its way's (a test sweeps them).
+ */
+export const MSG_WAYS: Record<MsgId, readonly BookWay[]> = {
+  m1: ["app", "post", "cod", "collect"],
+  m2: ["app", "post"],
+  me: ["post"],
+  mc: ["cod"],
+  m3: ["app", "post", "collect"],
+  md: ["cod"],
+  m4: ["post"],
+  m5: ["collect"],
+  m6: ["app", "post"],
+  m7: ["app", "post", "cod", "collect"],
+  m8: ["app", "post", "cod", "collect"],
+  m9: ["app", "post", "cod"],
+};
+/** The ways a family's messages and buttons follow: its own, or (nothing chosen yet) the ways offered now. */
+export const waysFor = (cfg: BookCfg, way: BookWay | null | undefined): BookWay[] => (way ? [way] : waysOn(cfg));
+/** One family's messages, in order: its way's, and every one already sent (it keeps its "sent · undo"). */
+export const msgsFor = (cfg: BookCfg, way: BookWay | null | undefined, sent: Record<string, number> = {}): MsgId[] => {
+  const ways = waysFor(cfg, way);
+  return MSG_IDS.filter((id) => !!sent[id] || MSG_WAYS[id].some((w) => ways.includes(w)));
+};
+/** The messages of the ways offered now (Settings: their words). */
+export const msgsOn = (cfg: BookCfg): MsgId[] => MSG_IDS.filter((id) => MSG_WAYS[id].some((w) => waysOn(cfg).includes(w)));
+/** For the book in the app (the main way since 29 Nov 2026), some messages are named for what they do there. */
+const DIGITAL_LABELS: Partial<Record<MsgId, string>> = {
+  m2: "M2 · Reminder: pay, send the slip",
+  m3: "M3 · Paid: receipt, everything opens",
+  m6: "M6 · How far? + the last days' plan",
+};
+/** A message's name on his phone for a family of this way (nothing chosen yet: the app's). */
+export const msgLabel = (id: MsgId, way?: BookWay | null): string => ((!way || way === "app") && DIGITAL_LABELS[id]) || MSGS.find((m) => m.id === id)!.label;
+
+/**
+ * `digital`: the family takes the book in the app (or chose nothing yet: the app is the main way since 29 Nov 2026).
+ * `printed`: a printed book (post, cash on delivery, the class).
+ */
+export type MsgFlags = { post: boolean; collect: boolean; app: boolean; paid: boolean; digital?: boolean; printed?: boolean };
 
 /** A message filled in: tagged lines kept only when they fit, a line with an empty brace left out, the rest as written. */
 export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFlags): string {
@@ -521,7 +569,7 @@ export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFl
     let line = raw;
     let keep = true;
     for (;;) {
-      const m = /^\s*\[(post|collect|app|paid|unpaid|digital)\]\s*/.exec(line);
+      const m = /^\s*\[(post|collect|app|paid|unpaid|digital|printed)\]\s*/.exec(line);
       if (!m) break;
       const t = m[1];
       if (
@@ -530,7 +578,8 @@ export function fillMsg(text: string, vars: Record<string, string>, flags: MsgFl
         (t === "app" && !flags.app) ||
         (t === "paid" && !flags.paid) ||
         (t === "unpaid" && flags.paid) ||
-        (t === "digital" && !flags.digital)
+        (t === "digital" && !flags.digital) ||
+        (t === "printed" && !flags.printed)
       )
         keep = false;
       line = line.slice(m[0].length);
@@ -585,9 +634,10 @@ export function nextMsg(b: BookState, now: number, cfg: BookCfg, hasPasses = fal
   }
   if (!b.paidAt) {
     if (way === "collect") return s.m5 ? null : "m5";
-    // Every way over: too late (M9). Their own way over while another is open (the app): ME. Else one reminder.
-    if (now > lastOf(cfg, null)) return s.m9 ? null : "m9";
-    if (way && now > lastOf(cfg, way)) return s.me ? null : "me";
+    // Every way over, or the book in the app's own day: too late (M9). The post's day over while the app is open: ME
+    // (its words are the post's: never for a family of the app). Else one reminder.
+    if (now > lastOf(cfg, null) || (way === "app" && now > cfg.appLastAt)) return s.m9 ? null : "m9";
+    if (way === "post" && now > cfg.lastAt) return s.me ? null : "me";
     return s.m2 ? null : "m2";
   }
   if (!s.m3) return "m3";

@@ -586,9 +586,14 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 ## Gotchas learned the hard way
 
 - **The families' order page (`src/order/`, `public/order/index.html`) has one flat set of class names** (29 Nov 2026,
-  his screenshot: step 1 came back as a 56 px strip after ←): a step going back took the class `back`, which is the ←
-  button's own class (56 px wide, a border). The step's class is `rev` now. Before giving an element a new class there,
-  `grep -n "^      \.<name>" public/order/index.html`; the e2e "The book in the app" presses ← and checks the width.
+  twice in one evening): a step going back took the class `back` (the ← button's own: a 56 px strip), and the "fix"
+  gave it `rev` (the Check step's row: a 3-column grid, every field squeezed into a column, on every step he came back
+  to). A class added at run time gives the element every style of that name. **State on an element = a data
+  attribute** (the step's slide: `data-dir`, `.panel[data-dir="back"]`); a state class (`on`, `bad`, `busy`) only if
+  no element is made with that class (`tests/orderPage.test.ts` reads main.ts and fails on a clash; a new state class
+  goes into its list). Check a look by its parts, not by one box: the run-through "The book in the app" compares every
+  part's place and width of each step coming back (← and "மாற்ற") with the same step going forward; the old check
+  measured only the step's own width, which a grid keeps, and passed while the page was broken.
 - **A website can't block a screenshot** (29 Nov 2026, his ask for the Level's questions): no browser gives a page a
   way, on Android or iPhone; only a native Android app can (FLAG_SECURE on its own window: a WebView app, not a
   Trusted Web Activity, whose window is Chrome's; and a WebView has no web push, so the family app's alerts would need

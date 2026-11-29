@@ -188,13 +188,20 @@ function draw() {
 }
 
 function closedCard(v: OrderView) {
+  // Every way closed (the book in the app's day is the last since 29 Nov 2026): its words, never the post's "it won't
+  // reach you in time", which means nothing for a book on the phone.
+  const digital = v.ways.includes("app");
   root.replaceChildren(
     h(
       "div",
       { class: "card msgcard" },
       h("div", { class: "big", "aria-hidden": "true" }, "⏰"),
-      h("h3", null, "மன்னிக்கவும்: book அனுப்பும் நேரம் முடிஞ்சுது."),
-      h("p", { class: "muted" }, "இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால வராது, அதனால காசு வாங்க மாட்டோம்."),
+      h("h3", null, digital ? "மன்னிக்கவும்: காசு செலுத்தும் நேரம் முடிஞ்சுது." : "மன்னிக்கவும்: book அனுப்பும் நேரம் முடிஞ்சுது."),
+      h(
+        "p",
+        { class: "muted" },
+        digital ? `O/L prediction paper-இன் கடைசி நாள்: ${day(v.appLastAt)}. கணக்கு paper-க்கு all the best!` : "இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால வராது, அதனால காசு வாங்க மாட்டோம்.",
+      ),
     ),
     help(v),
   );
@@ -279,8 +286,10 @@ function wizard(v: OrderView, dir: "fwd" | "back" | "" = "") {
   if (!started) startWizard(v, 1);
   const s = [welcome, stepKid, stepWay, stepFamily, stepCheck][step](v);
   s.el.classList.add("panel");
-  // "rev", never "back": .back is the ← button's own class (56 px wide), and a step that took it shrank to a strip.
-  if (dir === "back") s.el.classList.add("rev");
+  // The slide's direction is an attribute, never a class: this page's classes are global, and a step that took one
+  // took its look too (29 Nov 2026: "back" made it the ← button's 56 px strip; then "rev" made it the Check step's
+  // 3-column row, every field squeezed into a column). tests/orderPage.test.ts keeps it so.
+  s.el.dataset.dir = dir === "back" ? "back" : "fwd";
   const parts: Node[] = [];
   if (step > 0) parts.push(stepper());
   parts.push(h("div", { class: "card" }, s.el));
@@ -758,7 +767,7 @@ function orderCard(v: OrderView): HTMLElement {
       appFirst(),
       v.paidAt
         ? { t: "காசு வந்துட்டு", d: `${rs(v.paid ?? 0)} · ${day(v.paidAt)}. நன்றி!`, state: "done" }
-        : { t: "காசு செலுத்துங்க", d: `கடைசி நாள்: ${taDate(v.appLastAt, true)}`, state: "now", body: v.closed || now > v.appLastAt ? sorry() : payBox(v, "app") },
+        : { t: "காசு செலுத்துங்க", d: `கடைசி நாள்: ${taDate(v.appLastAt, true)}`, state: "now", body: v.closed || now > v.appLastAt ? sorry(v.appLastAt) : payBox(v, "app") },
       v.paidAt
         ? { t: "எல்லாம் திறந்தாச்சு", d: "முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்: app-க்குள்ளே.", state: "done" }
         : { t: "எல்லாம் திறக்கும்", d: "நாங்க bank-ல பார்த்த உடனே: முழு prediction paper, அதன் PDF, ஸகராத் புத்தகம் முழுதும்.", state: "next" },
@@ -837,7 +846,9 @@ function orderCard(v: OrderView): HTMLElement {
   return card;
 }
 
-function sorry(): HTMLElement {
+/** Too late to pay: for the book in the app (its last day given) its own words; for a printed book, the post's. */
+function sorry(appLastAt?: number): HTMLElement {
+  if (appLastAt) return h("div", { class: "warn" }, `மன்னிக்கவும்: காசு செலுத்தும் நேரம் முடிஞ்சுது (${day(appLastAt)}). கணக்கு paper-க்கு all the best!`);
   return h("div", { class: "warn" }, "மன்னிக்கவும்: நேரம் முடிஞ்சுது. இப்ப அனுப்பினா கணக்கு paper-க்கு முன்னால வராது, அதனால காசு வாங்க மாட்டோம்.");
 }
 

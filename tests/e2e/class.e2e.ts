@@ -6321,17 +6321,49 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await B.getByRole("button", { name: /தொடங்குவோம்/ }).click();
   await B.locator('input[name="school"]').fill("Test School");
   await B.locator('select[name="district"]').selectOption("Mannar");
+  // A step that comes back (← or the Check step's "Change") must look exactly as it did going forward. His reports, 29
+  // Nov 2026: at 5:44 pm it came back as a 56 px strip (the ← button's class); at 6:02 pm as 3 squeezed columns (the
+  // Check step's row class). The old check measured only the step's own width, which a 3-column grid keeps.
+  const looks: Record<number, string> = {};
+  const look = async () => {
+    await until(async () => (await B.locator(".panel").count()) === 1, "one step on the page");
+    return B.evaluate(() => {
+      const p = document.querySelector<HTMLElement>(".panel")!;
+      const pr = p.getBoundingClientRect();
+      const kids = [...p.children] as HTMLElement[];
+      // Parts one under the other (never side by side), each at its own place and width inside the step.
+      const shown = kids.filter((k) => k.getBoundingClientRect().height > 0);
+      const stacked = shown.every((k, i) => i === 0 || k.getBoundingClientRect().top >= shown[i - 1].getBoundingClientRect().bottom - 1);
+      const parts = [...p.querySelectorAll<HTMLElement>(":scope > *, .fld, .opt, .kid, .rev, .total, .lab, .msg, .hint")].map((e) => {
+        const r = e.getBoundingClientRect();
+        // (a part not drawn, like an empty error line, has no place: the step may still be sliding in)
+        return `${e.tagName}.${e.className}:${r.width || r.height ? `${Math.round(r.left - pr.left)}/${Math.round(r.width)}` : "hidden"}`;
+      });
+      return JSON.stringify({ display: getComputedStyle(p).display, stacked, w: Math.round(pr.width), parts });
+    });
+  };
+  const forward = async (n: number) => {
+    looks[n] = await look();
+    expect(JSON.parse(looks[n]).display).toBe("block");
+    expect(JSON.parse(looks[n]).stacked).toBe(true);
+  };
+  const sameAsForward = async (n: number, what: string) => {
+    await contains(B.locator(".st.now"), ["மாணவர்", "Book", "குடும்பம்"][n - 1]);
+    expect(await look(), what).toBe(looks[n]);
+  };
+  await forward(1);
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   // The ways now: the app (Rs 500) and the printed book at the class; no post, no cash on delivery, no address.
   await count(B.getByRole("radio"), 2);
   await contains(B.getByRole("radio", { name: /ARISTORA app-ல/ }), "Rs 500");
   await B.getByRole("radio", { name: /ARISTORA app-ல/ }).click();
   expect(await B.locator('textarea[name="addr"]').isVisible()).toBe(false);
-  // ← back to step 1 (his report, 29 Nov 5:44 pm: the step came back as a 56 px strip, the ← button's own class).
+  await forward(2);
+  // ← back to step 1.
   await B.getByRole("button", { name: /பின்/ }).click();
   await expect(B.locator('input[name="school"]').inputValue()).resolves.toBe("Test School");
-  const [panelW, cardW] = await B.evaluate(() => [document.querySelector(".panel")!.getBoundingClientRect().width, document.querySelector(".panel")!.parentElement!.getBoundingClientRect().width]);
-  expect(panelW).toBeGreaterThan(cardW * 0.8);
+  await sameAsForward(1, "step 1 after ←");
+  expect(await B.locator(".panel").getAttribute("data-dir")).toBe("back"); // it still slides in from the left
   await shot(B, "bkg11b-back-to-step-1", true);
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await expect(B.getByRole("radio", { name: /ARISTORA app-ல/ }).isChecked()).resolves.toBe(true);
@@ -6339,6 +6371,29 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await B.getByRole("button", { name: /Add a child/ }).click();
   await B.locator(".kid input").first().fill("Test Cousin");
+  await forward(3);
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await contains(B.locator(".total"), "Rs 500");
+  // ← from the Check step to step 3, then each "மாற்ற" (Change) to its step: all as they were going forward.
+  await B.getByRole("button", { name: /பின்/ }).click();
+  await sameAsForward(3, "step 3 after ←");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /^Book எப்படி.*Change/ }).click();
+  await sameAsForward(2, "step 2 after Change");
+  await B.getByRole("button", { name: /பின்/ }).click();
+  await sameAsForward(1, "step 1 after ← again");
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /^மாணவர்.*Change/ }).click();
+  await sameAsForward(1, "step 1 after Change");
+  for (const w of [360, 320]) {
+    await B.setViewportSize({ width: w, height: 760 });
+    expect(JSON.parse(await look()).stacked, `step 1 after Change at ${w} px`).toBe(true);
+  }
+  await B.setViewportSize({ width: 390, height: 844 });
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
+  await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await B.getByRole("button", { name: /அடுத்தது/ }).click();
   await contains(B.locator(".total"), "Rs 500");
   await B.getByRole("button", { name: /உறுதிப்படுத்து/ }).click();
@@ -6390,6 +6445,52 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await B.getByRole("button", { name: /Make their apps/ }).click();
   await until(async () => (await B.getByRole("link", { name: /WhatsApp-ல அனுப்ப/ }).count()) === 1, "the cousin's code, ready to send");
   await shot(B, "bkg14-app-paid", true);
+  // His CRM for a family of the app (his screenshot, 29 Nov 2026 evening: the post and cash on delivery were off, yet ⋯
+  // listed their messages and buttons): only the app's messages, its Payment and its app; no post, courier or class.
+  await contains(row.locator(".bkg-step"), "Paid"); // the book in the app ends at Paid (it said "Done")
+  await count(F.getByRole("button", { name: /Labels/ }), 0); // nothing printed is offered or chosen
+  await contains(F.locator(".bkg-nums"), "1 apps made, 1 opened on a phone"); // (the class is on here: "collected" counts)
+  await row.getByRole("button", { name: /More for/ }).click();
+  const sheet = F.locator(".sheet");
+  await textsAre(sheet.locator(".bkg-msgs li > :first-child"), [
+    "M1 · First message: the video + their link",
+    "M2 · Reminder: pay, send the slip",
+    "M3 · Paid: receipt, everything opens",
+    "M6 · How far? + the last days' plan",
+    "M7 · After maths",
+    "M8 · Founding Family: gift passes",
+    "M9 · Too late",
+  ]);
+  await contains(sheet.locator(".mn-h").nth(2), "Payment");
+  const crm = await sheet.innerText();
+  for (const no of ["Posted…", "Collected…", "Sent…", "Delivered…", "Came back", "Cash on delivery", "Registered", "Ready to collect", "Arrived?"]) expect(crm, no).not.toContain(no);
+  expect(crm).toContain("Not paid (take back Rs 500)");
+  expect(crm).toContain("Refunded…");
+  for (const w of [390, 360, 320]) {
+    await F.setViewportSize({ width: w, height: 760 });
+    expect(await F.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await shot(F, `bkg15-crm-digital-${w}`);
+  }
+  await F.setViewportSize({ width: 390, height: 844 });
+  await sheet.locator('[aria-label="Payment"]').scrollIntoViewIfNeeded();
+  await shot(F, "bkg15b-crm-payment-app");
+  // His details form offers only the ways on (here the app and the class), never the post or cash on delivery.
+  await sheet.getByRole("button", { name: "Change the details" }).click();
+  await textsAre(sheet.locator('.bkg-form [aria-label="How"] .segc-b'), ["In the app", "Collects at class"]);
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  // His settings: the book in the app first; the post's and cash on delivery's settings only once he turns them on.
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await F.locator(".bkg-tools").getByRole("button", { name: "Settings" }).click();
+  const cfgSheet = F.locator(".sheet");
+  await visible(cfgSheet.getByText("The printed book"));
+  expect(await cfgSheet.getByText("Post for one packed book").count()).toBe(0);
+  expect(await cfgSheet.getByText("Its extra charge for one book").count()).toBe(0);
+  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 8); // the app's 7 and the class's M5
+  await cfgSheet.getByRole("group", { name: "Post" }).getByRole("button", { name: "Offer it" }).click();
+  await visible(cfgSheet.getByText("Post for one packed book"));
+  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 10); // + ME and M4
+  await shot(F, "bkg16-settings-digital-first", true);
+  await cfgSheet.getByRole("button", { name: "Close", exact: true }).click(); // not saved: the post stays off
   // His "deny the permission": Close the app (then Open again).
   await row.getByRole("button", { name: /More for/ }).click();
   F.once("dialog", (d) => void d.accept());

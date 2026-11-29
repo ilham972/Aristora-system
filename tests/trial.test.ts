@@ -127,6 +127,20 @@ describe("a trial family (not paid yet): the product with its locks", () => {
   });
 });
 
+describe("his list: was the family's app opened? (29 Nov 2026: for a book in the app, who to call)", () => {
+  test("opened once a phone signs in; not opened yet without one; the numbers line counts the opened ones", async () => {
+    const { raw, owner } = await setup();
+    const list = () => owner.query(api.bookings.list, {});
+    expect((await list()).items[0].app).toMatchObject({ on: true });
+    expect((await list()).stats).toMatchObject({ apps: 1, inApp: 1 });
+    await raw.run(async (ctx) => {
+      for (const d of await ctx.db.query("familyDevices").collect()) await ctx.db.delete(d._id);
+    });
+    expect((await list()).items[0].app).toMatchObject({ on: false });
+    expect((await list()).stats).toMatchObject({ apps: 1, inApp: 0 });
+  });
+});
+
 describe("a closed app (until passed: not paid in time, or closed by the class)", () => {
   test("every call, the index + code and a join link say why; signing out still works; paying (until moved) opens it again", async () => {
     const { raw, owner, id, made, set } = await setup();

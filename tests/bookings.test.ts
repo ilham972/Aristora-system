@@ -18,7 +18,12 @@ import {
   M6_FROM,
   M7_FROM,
   M8_FROM,
+  MSG_IDS,
+  MSG_WAYS,
+  msgLabel,
   MSGS,
+  msgsFor,
+  msgsOn,
   nextMsg,
   NOBODY,
   personRef,
@@ -210,7 +215,9 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(nextMsg({ ...dig, sent: { m1: 1, m2: 2 } }, cfg.lastAt + 1, cfg)).toBeNull();
     expect(nextMsg(dig, cfg.appLastAt + 1, cfg)).toBe("m9");
     const paidApp = { ...dig, paidAt: 5 };
-    expect(stepOf(paidApp)).toBe("done");
+    expect(stepOf(paidApp)).toBe("paid"); // the book in the app ends at Paid: the word he taps and counts
+    // the app's own day over while a later post day is open: too late for them (never ME: its words are the post's)
+    expect(nextMsg(dig, cfg.appLastAt + 1, { ...cfg, postOn: true, lastAt: cfg.appLastAt + 86_400_000 })).toBe("m9");
     expect(nextMsg(paidApp, cfg.lastAt, cfg)).toBe("m3");
     expect(nextMsg({ ...paidApp, sent: { m1: 1, m3: 2 } }, M6_FROM, cfg)).toBe("m6");
     expect(nextMsg({ ...paidApp, sent: { m1: 1, m3: 2, m6: 3 } }, M7_FROM, cfg)).toBe("m7");
@@ -289,6 +296,74 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
     expect(taDate(Date.parse("2026-12-12T10:30:00+05:30"), true)).toBe("டிசம்பர் 12, சனி காலை 10.30 மணி");
   });
 
+  test("each family sees only its own way's messages: the app's when post and cash on delivery are off (his ask, 29 Nov 2026 evening)", () => {
+    const dig = BOOK_CFG; // the default: the book in the app only (no post, no cash on delivery, no village)
+    const APP = ["m1", "m2", "m3", "m6", "m7", "m8", "m9"];
+    expect(msgsFor(dig, null)).toEqual(APP);
+    expect(msgsFor(dig, "app")).toEqual(APP);
+    expect(msgsOn(dig)).toEqual(APP);
+    expect(msgsFor(dig, "post")).toEqual(["m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    expect(msgsFor(dig, "cod")).toEqual(["m1", "mc", "md", "m7", "m8", "m9"]);
+    expect(msgsFor(dig, "collect")).toEqual(["m1", "m3", "m5", "m7", "m8"]);
+    // a message already sent stays (with its undo), whatever the way now
+    expect(msgsFor(dig, "app", { m1: 1, m4: 2 })).toEqual(["m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    // the ways he turns on bring their messages back (nothing chosen yet: every way offered)
+    expect(msgsFor({ ...dig, place: "the class" }, null)).toContain("m5");
+    expect(msgsOn({ ...dig, cod: true })).toEqual(["m1", "m2", "mc", "m3", "md", "m6", "m7", "m8", "m9"]);
+    expect(msgsOn({ ...dig, postOn: true })).toEqual(["m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    expect(Object.keys(MSG_WAYS).sort()).toEqual([...MSG_IDS].sort());
+    // named for what they do in the app; the post's names for a posted book
+    expect(msgLabel("m6", "app")).toBe("M6 · How far? + the last days' plan");
+    expect(msgLabel("m6", null)).toBe("M6 · How far? + the last days' plan");
+    expect(msgLabel("m6", "post")).toBe("M6 · Arrived? + the plan");
+    expect(msgLabel("m3", "collect")).toBe("M3 · Paid: receipt (+ app)");
+    expect(msgLabel("m1", "app")).toBe(MSGS[0].label);
+  });
+
+  test("every message the steps give a family is among its way's (a sweep over ways, taps and days)", () => {
+    const cfg = { ...BOOK_CFG, postOn: true, cod: true, codFee: 400, place: "the class" };
+    const days = [cfg.lastAt - 60_000, cfg.lastAt + 1, cfg.codLastAt + 1, M6_FROM, cfg.appLastAt + 1, M7_FROM, M8_FROM + 1];
+    let seen = 0;
+    for (const way of [null, "app", "post", "cod", "collect"] as const)
+      for (const paid of [false, true])
+        // (the server posts no book of the app or the class: setPost refuses)
+        for (const posted of way === "app" || way === "collect" ? [false] : [false, true])
+          for (const end of [false, true])
+            for (const now of days)
+              for (const passes of [false, true]) {
+                const b = {
+                  sent: {} as Record<string, number>,
+                  det: way ? { way } : null,
+                  paidAt: paid ? 5 : null,
+                  postAt: posted ? 6 : null,
+                  collAt: end && way === "collect" ? 7 : null,
+                  arrAt: end && way !== "collect" ? 7 : null,
+                };
+                // send each next message in turn, as he would
+                for (let i = 0; i < 12; i++) {
+                  const id = nextMsg(b, now, cfg, passes);
+                  if (!id) break;
+                  expect(msgsFor(cfg, way, {}), `${way} paid=${paid} posted=${posted} at ${now}: ${id}`).toContain(id);
+                  b.sent[id] = now;
+                  seen++;
+                }
+              }
+    expect(seen).toBeGreaterThan(300);
+  });
+
+  test("M9 (too late): the book in the app says the paying time is over; a printed book's words stay the post's", () => {
+    const m9 = MSGS.find((m) => m.id === "m9")!.text;
+    const vars = { name: "A" };
+    const dig = fillMsg(m9, vars, { post: false, collect: false, app: false, paid: false, digital: true });
+    expect(dig).toMatch(/காசு செலுத்தும் நேரம் முடிஞ்சுது/);
+    expect(dig).toMatch(/all the best/);
+    expect(dig).not.toMatch(/அனுப்பும் நேரம்/);
+    const posted = fillMsg(m9, vars, { post: true, collect: false, app: false, paid: false, printed: true });
+    expect(posted).toMatch(/book அனுப்பும் நேரம் முடிஞ்சுது/);
+    expect(posted).not.toMatch(/all the best/);
+    for (const out of [dig, posted]) expect(out).toMatch(/ARISTORA app பற்றிச் சொல்லுவோம்/);
+  });
+
   test("settings read safely: missing or odd values are the defaults", () => {
     expect(readCfg(undefined)).toEqual(BOOK_CFG);
     expect(readCfg({ price: -3, post: 150, wa: "77 000 0005", msgs: { m1: "Hi", zz: "x", m2: 5 } })).toMatchObject({ price: 500, post: 150, wa: "0770000005", msgs: { m1: "Hi" } });
@@ -325,8 +400,11 @@ describe("after the booking: on the server", () => {
     // his settings reach the page (the bank only as he typed it)
     await owner.mutation(api.bookings.setCfg, { post: 150, bank: "Test Bank\nAcc 000", wa: "077 000 0005" });
     expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ post: 150, bank: "Test Bank\nAcc 000", wa: "0770000005" });
-    // once posted, the family can't change it any more
+    // the book in the app is never posted (29 Nov 2026: his list offered "Posted…" to every paid family)
     await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    await expect(owner.mutation(api.bookings.setPost, { id, no: "rr 123 lk" })).rejects.toThrow(/in the app: nothing to post/);
+    // once posted (a family he moved to the post), the family can't change it any more
+    await owner.mutation(api.bookings.saveDetails, { id, ...det });
     await owner.mutation(api.bookings.setPost, { id, no: "rr 123 lk" });
     await expect(raw.mutation(api.bookings.orderSave, { key: KEY, ...app })).rejects.toThrow(/Already sent/);
     expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ paid: 650, postNo: "RR 123 LK" });
