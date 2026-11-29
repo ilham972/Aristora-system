@@ -23,6 +23,7 @@ import { keyRow } from "./backend";
 import { OL, olNumber } from "./syllabus";
 import { ladderOf, secDone } from "./ladder";
 import { examOn, plainNames, skGrade, SK_TITLE, skUnitsOf } from "./sakarath";
+import { PRED_TITLE, predInfo } from "./predPaper";
 
 export type LevelState =
   /** Marked (in class, or at home and checked). */
@@ -56,6 +57,8 @@ export type WorldLevel = {
   lt?: string;
   /** A skill workbook's level name (23 Nov 2026): "3", "3·2", as its book prints it. */
   nm?: string;
+  /** Locked until his family pays (29 Nov 2026: a trial online student; the prediction paper after its Level 1). */
+  pay?: true;
 };
 
 /** One unit of his grade (the phone shows it as a Stage of its term's World). */
@@ -95,6 +98,10 @@ export type World = {
    * O/L book's own unit (its own number and names; term = its part, 1–3).
    */
   sk?: true;
+  /** Locked until his family pays (29 Nov 2026: a trial online student's Stages after the first). */
+  pay?: true;
+  /** The O/L Prediction Paper 2026 (29 Nov 2026, lib/predPaper.ts): its own World, first on an online student's map. */
+  pp?: true;
 };
 
 /** His phone shows the O/L syllabus (Settings → Students → O/L map): Grade 10 and 11 students only. */
@@ -377,12 +384,26 @@ export async function worldsOf(ctx: QueryCtx, student: Doc<"students">, opts: { 
   };
 
   const out: World[] = [];
+  // The O/L Prediction Paper 2026 (29 Nov 2026): the first World of the student whose family bought it (his booking's
+  // own student: never a younger brother or a gifted cousin), when its book is in the app. Its unit is never a Stage
+  // anywhere else (its key is the settings', lib/predPaper.ts).
+  const pred = await predInfo(ctx);
+  const buyer = student.online && student.bk ? (await ctx.db.get(student.bk))?.sid === student._id : false;
+  if (buyer) {
+    const unit = await ctx.db
+      .query("units")
+      .withIndex("by_key", (q) => q.eq("key", pred.key))
+      .first();
+    const book = unit ? await workbook(unit) : null;
+    if (unit && book) out.push({ ...(await stage(unit, book, true)), no: 1, ta: unit.ta || PRED_TITLE.ta, en: unit.en || PRED_TITLE.en, term: 0, now: false, pp: true });
+  }
   // The chain: a Stage opens when the one before it is done. The O/L map opens its first topic in the app by itself
   // (his answer, 4 Nov 2026: "one by one"): the class may not have put him on any O/L book yet.
   let prevDone = ol;
   if (ol && exam) {
     // The O/L Sakarath book's own map (19 Nov 2026): each of its units a Stage of its part, open, in the book's order.
     for (const sk of await unitsOf(ctx, skGrade(OL))) {
+      if (sk.key === pred.key) continue;
       const skBook = await workbook(sk);
       if (!skBook) continue;
       const name = plainNames(sk);
@@ -391,6 +412,7 @@ export async function worldsOf(ctx: QueryCtx, student: Doc<"students">, opts: { 
   }
   const sks = exam && !ol ? await skUnitsOf(ctx, student.grade) : null;
   for (const unit of ol && exam ? [] : ol ? olUnits : gradeUnits) {
+    if (unit.key === pred.key) continue;
     if (sks) {
       // Exam mode: its Sakarath book, open; its own number, name and term (the syllabus map stays as it is).
       const sk = sks.get(unit.key);
@@ -425,12 +447,27 @@ export async function worldsOf(ctx: QueryCtx, student: Doc<"students">, opts: { 
   }
   // The other syllabus: only what he has there (his book now, a book given, levels done), always open.
   for (const unit of ol ? gradeUnits : olUnits) {
+    if (unit.key === pred.key) continue;
     const has = student.unitId === unit._id || given.has(unit._id) || rows.some((r) => r.unitId === unit._id && r.stage === "master" && r.m && started(r.m));
     if (!has) continue;
     const book = await workbook(unit);
     if (book) out.push({ ...(await stage(unit, book, true)), other: true });
   }
-  return out;
+  return student.online && student.trial ? trialLocks(out) : out;
+}
+
+/**
+ * A trial online student (29 Nov 2026, the founder's plan: "the product before purchase, with locks"): his family hasn't
+ * paid yet. Open: the first Stage of his map (the O/L Sakarath book's first unit, all its levels) and Level 1 of the
+ * prediction paper (its free questions); everything else shows its lock, and the server refuses it (`pay`).
+ */
+export function trialLocks(worlds: World[]): World[] {
+  const first = worlds.find((w) => !w.pp && w.book);
+  return worlds.map((w) => {
+    if (w.pp) return { ...w, levels: w.levels.map((l, i) => (i === 0 ? l : { ...l, s: l.s === "play" ? ("later" as const) : l.s, pay: true as const })) };
+    if (w === first || !w.book) return w;
+    return { ...w, open: false, pay: true as const, levels: w.levels.map((l) => ({ ...l, s: l.s === "play" ? ("later" as const) : l.s })) };
+  });
 }
 
 /**

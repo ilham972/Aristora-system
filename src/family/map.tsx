@@ -14,7 +14,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { FamilyMe } from "../../convex/family";
 import type { StageVideo, StageVideos } from "../../convex/familyVideos";
 import type { World, WorldLevel } from "../../convex/lib/family";
-import { keep, query, sameOr } from "./net";
+import { action, keep, query, sameOr } from "./net";
 import { nextPlay } from "./next";
 import { buzz, sound } from "./sound";
 import { Dashes, Flame, flameAtRisk, Gem, Icon, Owl, OwlBadge, OwlSays, PART_TA, showSheet, SK_PART_TA, Tag, TERM_TA, titleSize, toast, Waiting, type Mood } from "./ui";
@@ -61,23 +61,87 @@ const SK_PART_EN: Record<number, string> = { 1: "Numbers", 2: "Algebra", 3: "Geo
  * map (Paper I A … II B); then the other syllabus's books he has, as one more World ("O/L", or his grade's).
  */
 export function worldGroups(me: FamilyMe): WorldGroup[] {
-  const main = me.worlds.filter((w) => !w.other);
+  // The O/L Prediction Paper 2026 (29 Nov 2026): its own World, first (lib/predPaper.ts).
+  const pp = me.worlds.filter((w) => w.pp);
+  const main = me.worlds.filter((w) => !w.other && !w.pp);
   const terms = [...new Set(main.map((w) => w.term ?? 0))].sort((a, b) => (a || 9) - (b || 9));
   // Exam mode OL (19 Nov 2026): the O/L map is the O/L Sakarath book's own, its Worlds the book's parts.
   const skOl = me.ol && main.length > 0 && main.every((w) => w.sk);
-  const out: WorldGroup[] = terms.map((term, i) => ({
+  const out: WorldGroup[] = pp.length ? [{ key: "pp", no: 1, name: "O/L Prediction Paper 2026", en: "Prediction", stages: pp }] : [];
+  out.push(...terms.map((term, i) => ({
     key: `t${term}`,
-    no: i + 1,
+    no: out.length + i + 1,
     name: (skOl ? SK_PART_TA[term] : me.ol ? PART_TA[term] : TERM_TA[term]) ?? `World ${i + 1}`,
     en: (skOl ? SK_PART_EN[term] : me.ol ? PART_EN[term] : term ? `Term ${term}` : "Extra") ?? "",
     stages: main.filter((w) => (w.term ?? 0) === term),
-  }));
+  })));
   const other = me.worlds.filter((w) => w.other);
   if (other.length) {
     const own = me.ol ? (me.grade ? `Grade ${me.grade}` : "") : "O/L";
     out.push({ key: "other", no: out.length + 1, name: own || "பாடசாலை", en: own || "School", stages: other });
   }
   return out;
+}
+
+/**
+ * Locked until his family pays (29 Nov 2026, a trial online student): what it opens, and the family's own order page
+ * (me.payLink) to pay. Shown from a locked Stage or Level, and from the closed app (app.tsx).
+ */
+export function payNow(payLink: string | undefined) {
+  sound("wrong");
+  const pay = (
+    <>
+      <p class="f-muted">Rs 500 செலுத்தினா எல்லாம் திறக்கும்: ஸகராத் புத்தகத்தின் எல்லா unit-உம், prediction paper-இன் எல்லாக் கேள்விகளும், அதன் PDF-உம்.</p>
+      {payLink ? (
+        <a class="f-btn gold big" href={payLink} target="_blank" rel="noopener">
+          Rs 500 செலுத்த (Pay)
+        </a>
+      ) : (
+        <p class="f-muted">WhatsApp-ல வந்த ARISTORA link-ஐத் திறங்க.</p>
+      )}
+    </>
+  );
+  if (!showSheet((close) => <PaySheet onClose={close}>{pay}</PaySheet>)) toast("Rs 500 செலுத்தினா இது திறக்கும்.");
+}
+function PaySheet(props: { onClose: () => void; children: ComponentChildren }) {
+  return (
+    <div class="f-sheet-wrap" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
+      <section class="f-sheet f-pay" role="dialog" aria-modal="true" aria-label="Pay to open">
+        <span class="f-grab" aria-hidden="true" />
+        <div class="f-sheet-h">
+          <b>🔒 இது பூட்டப்பட்டுள்ளது</b>
+          <button type="button" class="f-x" aria-label="Close" onClick={props.onClose}>
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+        {props.children}
+      </section>
+    </div>
+  );
+}
+
+/** The prediction paper's PDF (29 Nov 2026, a paid family): his own copy, his name on every page (convex/paper.ts). */
+function PaperButton() {
+  const [busy, setBusy] = useState(false);
+  const get = () => {
+    if (busy) return;
+    buzz();
+    setBusy(true);
+    action("paper:pdf")
+      .then((url) => {
+        // A new tab: the app stays where it was; the phone opens or saves the PDF there (blocked: this tab).
+        const tab = window.open(url as string, "_blank");
+        if (tab) tab.opener = null;
+        else location.href = url as string;
+      })
+      .catch((e: Error) => toast(e.message || "PDF: try again.", true))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <button type="button" class="f-btn white big f-pdf" disabled={busy} onClick={get}>
+      {busy ? "…" : "📄 PDF பதிவிறக்க (Download)"}
+    </button>
+  );
 }
 
 /** A Stage's levels finished (handed in, marked, or done before the app). */
@@ -114,7 +178,7 @@ const STAGE_STEP = 132;
 const STAGE_HEAD = 104;
 const stagePos = (i: number, g: number) => ({ x: 50 + 25 * Math.sin(i * 1.6 + g * 1.7), y: STAGE_HEAD + i * STAGE_STEP });
 
-function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number }; shut: boolean; onOpen: () => void; owl?: ComponentChildren }) {
+function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number }; shut: boolean; onOpen: () => void; owl?: ComponentChildren; payLink?: string }) {
   const { w, st, at } = props;
   const done = levelsDone(w);
   const pct = w.levels.length ? Math.round((done / w.levels.length) * 100) : 0;
@@ -122,6 +186,7 @@ function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number 
   const tap = () => {
     buzz();
     if (st === "soon") return toast(`Stage ${w.no}: விரைவில் app இல் வரும்.`);
+    if (w.pay) return payNow(props.payLink);
     if (st === "lock") {
       sound("wrong");
       // Shut by the gate: its screen says why and opens the Stage to fix.
@@ -156,7 +221,7 @@ function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number 
       <span class="f-cap">
         <small>
           Stage {w.no}
-          {st === "soon" ? " · soon" : st === "open" || st === "now" ? ` · ${done}/${w.levels.length}` : ""}
+          {st === "soon" ? " · soon" : w.pay ? " · 🔒 Rs 500" : st === "open" || st === "now" ? ` · ${done}/${w.levels.length}` : ""}
         </small>
         <b>{w.ta}</b>
       </span>
@@ -204,7 +269,7 @@ function WorldMap(props: { g: WorldGroup; focus: World | null; me: FamilyMe; onS
       <div class="f-roadbox" style={{ height: `${height}px` }}>
         <Road pts={[...pts, chest]} height={height} reached={reached} />
         {g.stages.map((w, i) => (
-          <StageNode key={w.unitId} w={w} st={states[i]} at={pts[i]} shut={!!shutBy(props.me, w)} onOpen={() => props.onStage(w.unitId)} owl={props.owl} />
+          <StageNode key={w.unitId} w={w} st={states[i]} at={pts[i]} shut={!!shutBy(props.me, w)} onOpen={() => props.onStage(w.unitId)} owl={props.owl} payLink={props.me.payLink} />
         ))}
         <span class={`f-chest${allDone ? " won" : ""}`} style={{ left: `${chest.x}%`, top: `${chest.y}px` }} aria-label={allDone ? `World ${g.no}: won` : undefined}>
           <Icon name="trophy" size={26} />
@@ -451,6 +516,7 @@ export function StageScreen(props: {
   const shut = shutBy(me, w);
   const tap = (l: WorldLevel) => {
     buzz();
+    if (l.pay || w.pay) return payNow(me.payLink);
     if (l.s === "play" && canPlay) return props.onPlay(l.n);
     // A level marked at home: its book (solutions, photos, the teacher's answers).
     if (l.hm) {
@@ -466,7 +532,7 @@ export function StageScreen(props: {
     toast(`Level ${l.nm ?? l.d ?? l.n}: ${l.got !== undefined ? `${l.got} / ${l.max} XP · ` : ""}${STATE_WORDS[l.s]}`);
   };
   return (
-    <div class={`f-stage${shut ? " stopped" : ""}`}>
+    <div class={`f-stage${shut || w.pay ? " stopped" : ""}`}>
       <header class="f-hero">
         <div class="f-toprow">
           <button type="button" class="f-round on-brand" aria-label="Back" onClick={props.onBack}>
@@ -509,7 +575,18 @@ export function StageScreen(props: {
         </div>
       ) : (
         <>
+          {w.pay ? (
+            // A trial family (29 Nov 2026): the Stage waits for the payment, and says so where he looks.
+            <button type="button" class="f-note f-stopnote" onClick={() => payNow(me.payLink)}>
+              <Icon name="lock" size={18} />
+              <span>Rs 500 செலுத்தினா இந்த Stage திறக்கும்.</span>
+              <b class="f-stopgo">Pay →</b>
+            </button>
+          ) : w.pp && !me.trial && me.online ? (
+            <PaperButton />
+          ) : null}
           {!w.open &&
+            !w.pay &&
             (shut ? (
               // Shut by the gate (10 Nov 2026): why, and the way to open it, where he looks.
               <button type="button" class="f-note f-stopnote" onClick={() => {

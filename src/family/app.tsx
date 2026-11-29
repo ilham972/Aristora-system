@@ -32,6 +32,7 @@ import {
   accounts,
   addAccount,
   current,
+  isClosed,
   isSignedOut,
   join,
   keep,
@@ -159,6 +160,8 @@ export function App() {
   // The tab he was on before his face opened Me: the phone's Back returns there.
   const beforeMe = useRef<Tab>("home");
   const [offline, setOffline] = useState(false);
+  // An online student's app closed (29 Nov 2026: not paid in time, or closed by the class): its words, until it opens.
+  const [closed, setClosed] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "feedback" | "zoom" | { render: SheetRender }>(null);
   const [zoomed, setZoomed] = useState<Zoomed | null>(null);
   const [ready, setReady] = useState(false);
@@ -239,6 +242,7 @@ export function App() {
       setMe((shown) => sameOr(shown, m));
       setAcc(current());
       setOffline(false);
+      setClosed(null);
     } catch (e) {
       if (current()?.id !== a.id) return;
       if (isSignedOut(e)) {
@@ -250,7 +254,8 @@ export function App() {
           toast(`${firstName(a.name) || "இவர்"}: இந்த phone இலிருந்து வெளியேற்றப்பட்டார்.`, true);
           void loadMe();
         } else setScreen({ k: "signin", why: "இந்த phone இலிருந்து வெளியேற்றப்பட்டது." });
-      } else if (e instanceof NetError && e.offline) setOffline(true);
+      } else if (isClosed(e)) setClosed((e as Error).message);
+      else if (e instanceof NetError && e.offline) setOffline(true);
       else toast(problemWords(e), true);
     } finally {
       setReady(true);
@@ -544,7 +549,27 @@ export function App() {
   };
 
   let body: ComponentChildren;
-  if (screen.k === "join") {
+  if (closed && screen.k !== "join" && screen.k !== "signin" && screen.k !== "add") {
+    // The closed app (29 Nov 2026): the owl, why, the way to pay (the family's order page, kept from his last look).
+    const payLink = (keep<FamilyMe>("me") ?? me)?.payLink;
+    body = (
+      <div class="f-signin">
+        <div class="f-center f-pad">
+          <Owl mood="sleep" class="big" />
+          <h1 class="f-h1">ARISTORA</h1>
+          <p class="f-lead">{closed}</p>
+          {payLink && (
+            <a class="f-btn gold big" href={payLink} target="_blank" rel="noopener">
+              Rs 500 செலுத்த (Pay)
+            </a>
+          )}
+          <button type="button" class="f-btn white big" onClick={() => void loadMe()}>
+            மீண்டும் பார் (Try again)
+          </button>
+        </div>
+      </div>
+    );
+  } else if (screen.k === "join") {
     body = (
       <Join
         code={screen.code}

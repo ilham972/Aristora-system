@@ -83,6 +83,17 @@ export function makeBackend(modules: Record<string, () => Promise<unknown>>, opt
     await context.exposeBinding("__abUnsubscribe", (_src, id: string) => {
       subs.delete(id);
     });
+    // An action (29 Nov 2026: the prediction paper's PDF).
+    await context.exposeBinding("__abAction", (_src, name: string, args: Record<string, unknown>) =>
+      serial(async () => {
+        try {
+          return { value: (await t.action(makeFunctionReference<"action">(name), args as never)) ?? null };
+        } catch (e) {
+          const data = (e as { data?: unknown }).data;
+          return { __error: typeof data === "string" ? data : String((e as Error).message ?? e) };
+        }
+      }),
+    );
     // One answer to a query (the family app asks, it doesn't watch).
     await context.exposeBinding("__abQuery", (_src, name: string, args: Record<string, unknown>) =>
       serial(async () => {
@@ -123,6 +134,7 @@ export function makeBackend(modules: Record<string, () => Promise<unknown>>, opt
         __abUnsubscribe(id: string): Promise<void>;
         __abMutation(n: string, a: unknown): Promise<{ value?: unknown; __error?: string }>;
         __abQuery(n: string, a: unknown): Promise<{ value?: unknown; __error?: string }>;
+        __abAction(n: string, a: unknown): Promise<{ value?: unknown; __error?: string }>;
         __abUpload(b64: string, type: string): Promise<{ value?: string; __error?: string }>;
       };
       const cbs: Record<string, (v: unknown) => void> = {};
@@ -148,6 +160,15 @@ export function makeBackend(modules: Record<string, () => Promise<unknown>>, opt
         },
         async mutation(name: string, args: unknown) {
           const r = await w.__abMutation(name, args);
+          if (r && r.__error) {
+            const e = new Error(r.__error) as Error & { data?: string };
+            e.data = r.__error;
+            throw e;
+          }
+          return r.value;
+        },
+        async action(name: string, args: unknown) {
+          const r = await w.__abAction(name, args);
           if (r && r.__error) {
             const e = new Error(r.__error) as Error & { data?: string };
             e.data = r.__error;

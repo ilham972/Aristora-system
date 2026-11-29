@@ -2101,6 +2101,18 @@ export default defineSchema({
     .index("by_phone", ["phone"])
     .index("by_key", ["key"]),
   /**
+   * A paid online family's own copy of the O/L prediction paper (29 Nov 2026, his "put the name in the PDF, who is
+   * buying"): the master PDF with his name, booking code and index on every page (convex/paper.ts); one per student,
+   * made again only when the master changes.
+   */
+  paperCopies: defineTable({
+    studentId: v.id("students"),
+    /** The master's storage id it was made from. */
+    master: v.string(),
+    file: v.id("_storage"),
+    at: v.number(),
+  }).index("by_student", ["studentId"]),
+  /**
    * Gift passes (28 Nov 2026, the plan: a Founding Family, a family that paid for the O/L book, gives ARISTORA to a child
    * it loves, grade 6 to 11, free till 30 April 2027). PASSES per family from 18 Dec, made on the family's own link
    * (the secret made on their phone), one more each time a gifted child finishes his first Level (`earned`, no secret

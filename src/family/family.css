@@ -267,6 +267,17 @@ p {
   flex: none;
   font: 800 14px/1 var(--display);
 }
+/* The O/L prediction paper (29 Nov 2026): its PDF for a paid family; the pay sheet of a trial one. */
+.f-pdf {
+  display: flex;
+  margin: 12px auto 0;
+  width: calc(100% - 32px);
+  max-width: 420px;
+}
+.f-pay .f-btn {
+  display: flex;
+  margin-top: 14px;
+}
 .f-err {
   color: var(--wrong-ink);
   background: var(--wrong-soft);

@@ -8,6 +8,7 @@ declare const __CONVEX_URL__: string;
 type TestBackend = {
   mutation(name: string, args: unknown): Promise<unknown>;
   query?(name: string, args: unknown): Promise<unknown>;
+  action?(name: string, args: unknown): Promise<unknown>;
   /** Tests: keep a photo in the fake backend's storage (the real phone posts it to Convex). */
   upload?(blob: Blob): Promise<string>;
 };
@@ -26,6 +27,8 @@ export class NetError extends Error {
 
 /** The words a signed-out family phone gets (convex/lib/auth.ts FAMILY_SIGNED_OUT). */
 export const isSignedOut = (e: unknown) => e instanceof NetError && /signed out of ARISTORA/.test(e.message);
+/** The words an online student's closed app gets (convex/lib/auth.ts ONLINE_CLOSED, 29 Nov 2026). */
+export const isClosed = (e: unknown) => e instanceof NetError && /app பூட்டப்பட்டுள்ளது/.test(e.message);
 
 export function words(e: unknown): string {
   const data = (e as { data?: unknown })?.data;
@@ -124,7 +127,8 @@ export function staffWith(t: string): void {
   staff = t;
 }
 
-export async function call(kind: "query" | "mutation", path: string, args: Record<string, unknown>): Promise<unknown> {
+export async function call(kind: "query" | "mutation" | "action", path: string, args: Record<string, unknown>): Promise<unknown> {
+  if (kind === "action" && (staff !== null || look !== null)) throw new NetError("Preview: only looking, nothing is sent.");
   if (staff !== null) {
     const map = kind === "query" ? STAFF : STAFF_CHANGES;
     const to = Object.prototype.hasOwnProperty.call(map, path) ? map[path] : undefined;
@@ -155,9 +159,10 @@ export async function call(kind: "query" | "mutation", path: string, args: Recor
 /** How long a read waits for the server's answer to start before it is asked again. */
 export const QUERY_WAIT_MS = 12_000;
 
-async function ask(kind: "query" | "mutation", path: string, args: Record<string, unknown>): Promise<unknown> {
+async function ask(kind: "query" | "mutation" | "action", path: string, args: Record<string, unknown>): Promise<unknown> {
   if (testBackend) {
     try {
+      if (kind === "action") return await testBackend.action!(path, args);
       return kind === "mutation" || !testBackend.query ? await testBackend.mutation(path, args) : await testBackend.query(path, args);
     } catch (e) {
       throw new NetError(words(e));
@@ -330,6 +335,8 @@ export function removeAccount(id: string): Account | null {
 
 export const query = (path: string, args: Record<string, unknown> = {}) => call("query", path, { token: token() ?? undefined, ...args });
 export const mutation = (path: string, args: Record<string, unknown> = {}) => call("mutation", path, { token: token() ?? undefined, ...args });
+/** An action of the server (29 Nov 2026: the prediction paper's PDF, stamped there). */
+export const action = (path: string, args: Record<string, unknown> = {}) => call("action", path, { token: token() ?? undefined, ...args });
 /** The child on screen: photos waiting on this phone are his (4 Nov 2026). */
 /**
  * A mutation that must go out as the page leaves the screen (the app's `bye` beat, 12 Nov 2026): `keepalive`, so the

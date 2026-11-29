@@ -17,6 +17,18 @@ import { familyActor, familyViewer, ONLINE_OK } from "./lib/auth";
 import { bookFor, fail } from "./lib/backend";
 import { mutation } from "./lib/fn";
 import { hostLinks, placeVideos, resumeAt, viewNext } from "./lib/videos";
+import { worldsOf } from "./lib/family";
+import { PAY_LOCKED } from "./lib/predPaper";
+
+/**
+ * A trial online student (29 Nov 2026: his family hasn't paid): what of this Stage is locked: `all` (a locked Stage, or
+ * not on his map), or its locked Levels (the prediction paper after Level 1). Everyone else: nothing.
+ */
+async function payLocks(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units">): Promise<{ all: boolean; levels: Set<number> }> {
+  if (!s.online || !s.trial) return { all: false, levels: new Set() };
+  const w = (await worldsOf(ctx, s)).find((x) => x.unitId === unitId);
+  return { all: !w || !!w.pay, levels: new Set((w?.levels ?? []).filter((l) => l.pay).map((l) => l.n)) };
+}
 import { signKeys } from "./videos";
 
 const token = v.optional(v.string());
@@ -39,6 +51,8 @@ export const stage = query({
   args: { token, unitId: v.id("units") },
   handler: async (ctx, args): Promise<StageVideos> => {
     const s = await familyViewer(ctx, args.token, ONLINE_OK);
+    const locks = await payLocks(ctx, s, args.unitId);
+    if (locks.all) return { at: [] };
     const vids = (
       await ctx.db
         .query("videos")
@@ -71,6 +85,7 @@ export const stage = query({
     const byId = new Map(vids.map((r) => [r._id as string, r]));
     const nameOf = new Map(tags.skills.filter((x) => x.k).map((x) => [x.k as string, x.ta]));
     const at = [...placed.entries()]
+      .filter(([n]) => !locks.levels.has(n))
       .sort((a, b) => a[0] - b[0])
       .map(([n, list]) => {
         const l = data.levels.find((x) => x.n === n);
@@ -115,6 +130,7 @@ export const links = mutation({
     const s = await familyActor(ctx, args.token, ONLINE_OK);
     const r = await ctx.db.get(args.videoId);
     if (!r || r.state !== "ready" || !r.live) fail("This video isn't here any more.");
+    if (r.unitId && (await payLocks(ctx, s, r.unitId)).all) fail(PAY_LOCKED);
     const l = hostLinks(r.host, await signKeys(ctx), Date.now(), r.sec);
     if (!l) fail("This video can't play yet: try again in a minute.");
     return { ...l, sec: r.sec ?? 0, ratio: r.ratio ?? "16:9", at: resumeAt(await viewOf(ctx, r._id, s._id)) };

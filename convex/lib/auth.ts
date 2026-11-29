@@ -208,23 +208,34 @@ export async function familyOf(
   return { device, student };
 }
 
+/**
+ * An online student whose time is over (29 Nov 2026, the founder's digital plan): the family didn't pay within the trial
+ * (`until` = trial end), or the class closed the app (Settings → Bookings: `until` = now). Every family call and sign-in
+ * says so; paying opens it again (the bookings side moves `until`). The family app shows its closed screen for these words.
+ */
+export const ONLINE_CLOSED = "உங்கட ARISTORA app பூட்டப்பட்டுள்ளது. Rs 500 செலுத்தினா எல்லாம் திறக்கும்: WhatsApp-ல வந்த link-ஐத் திறங்க.";
+/** True when this online student's app is closed (`until` passed). Class students never are. */
+export const onlineClosed = (s: Pick<Doc<"students">, "online" | "until">, now = Date.now()): boolean => !!s.online && typeof s.until === "number" && s.until < now;
+
 /** What an online student is told where the app is the class's only (Us, the race, the chats, photos, the Shop). */
 export const ONLINE_NOT = "This part of ARISTORA is for the class's students.";
 /** A family function an online student may use too (28 Nov 2026: the map, levels, Check, his profile, feedback, videos). */
 export const ONLINE_OK = { online: true } as const;
 
 /** Family queries: the student this phone belongs to (an online student only where `opts.online` says so). */
-export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean } = {}): Promise<Doc<"students">> {
+export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
+  if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
   if (s.student.online && !opts.online) fail(ONLINE_NOT);
   return s.student;
 }
 
 /** Family mutations: the student this phone belongs to; keeps the phone's "last used" time. */
-export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean } = {}): Promise<Doc<"students">> {
+export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
+  if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
   if (s.student.online && !opts.online) fail(ONLINE_NOT);
   const now = Date.now();
   if (now - s.device.lastSeenAt > SEEN_EVERY_MS) await ctx.db.patch(s.device._id, { lastSeenAt: now });

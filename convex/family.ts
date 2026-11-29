@@ -43,7 +43,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { mutation } from "./lib/fn";
 import { feedbackTopic } from "./schema";
-import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_OK, secretHash } from "./lib/auth";
+import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_CLOSED, ONLINE_NOT, ONLINE_OK, onlineClosed, secretHash } from "./lib/auth";
+import { orderLink } from "./lib/bookings";
+import { PAY_LOCKED } from "./lib/predPaper";
 import { asMaster, bookFor, cleanName, currentSession, ensureProgress, fail, keyRow, log, masterState, progressFor, refresh } from "./lib/backend";
 import { outOf, partOf, type MasterData, type MasterLevel } from "./lib/book";
 import { freeRow, isFree } from "./lib/free";
@@ -132,6 +134,8 @@ function linkProblem(link: Doc<"familyLinks"> | null, student: Doc<"students"> |
   if (link.usedAt !== undefined) return "This link was already used. Ask the class for a new one.";
   if (link.cancelledAt !== undefined) return "This link was stopped (a newer one was sent, or the phones were signed out). Ask the class for a new one.";
   if (now > link.expiresAt) return "This link is too old. Ask the class for a new one.";
+  // An online student's app closed (29 Nov 2026: not paid in time, or closed by the class): the link waits for payment.
+  if (onlineClosed(student, now)) return ONLINE_CLOSED;
   return null;
 }
 
@@ -199,6 +203,8 @@ export const signIn = mutation({
       await ctx.db.patch(row._id, { fails, lockedUntil: undefined });
       return wrong;
     }
+    // The right code, but an online student's app is closed (29 Nov 2026): he is told why (nothing is counted).
+    if (onlineClosed(s, now)) fail(ONLINE_CLOSED);
     await ctx.db.patch(row._id, { fails: undefined, lockedUntil: undefined });
     await ctx.db.insert("familyDevices", {
       studentId: s._id,
@@ -225,7 +231,7 @@ export const hello = mutation({
 export const signOut = mutation({
   args: { token },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token, ONLINE_OK);
+    const s = await familyActor(ctx, args.token, { online: true, closed: true });
     const hash = secretHash("family-token", args.token!);
     const d = await ctx.db
       .query("familyDevices")
@@ -265,6 +271,12 @@ export type FamilyMe = {
   /** An online student (28 Nov 2026): the map and levels only (no Home, Us, race, chats, Shop); free until `until`. */
   online?: boolean;
   until?: number | null;
+  /**
+   * His family hasn't paid yet (29 Nov 2026, a trial): the map shows its locks, and `payLink` is the family's own order
+   * page (app.aristora.org/b/#…) where they pay.
+   */
+  trial?: boolean;
+  payLink?: string;
   /**
    * Every unit of his map, in book order (the phone groups them by term, or by paper part on the O/L map: its Worlds),
    * then the other syllabus's books he has (`other`: one more World).
@@ -462,7 +474,10 @@ export const me = query({
       worlds,
     };
     // An online student (28 Nov 2026): nothing of the class reaches his phone (no classmates, Us, chats, the Shop).
-    return s.online ? { ...out, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined } : out;
+    // A trial one (29 Nov 2026): the way to pay, his own family's order page only.
+    const bk = s.online && s.trial && s.bk ? await ctx.db.get(s.bk) : null;
+    const pay = s.online && s.trial ? { trial: true, ...(bk?.key && bk.sid === s._id ? { payLink: orderLink(bk.key) } : {}) } : {};
+    return s.online ? { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined } : out;
   },
 });
 
@@ -498,6 +513,8 @@ async function playable(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units">, 
   const worlds = await worldsOf(ctx, s);
   const world = worlds.find((w) => w.unitId === unitId);
   if (!world) fail("This Stage is not on your map.");
+  if (world.pay) fail(PAY_LOCKED);
+  if (world.levels.find((l) => l.n === n)?.pay) fail(PAY_LOCKED);
   if (!world.open) fail("This Stage is locked. Finish the Stage before it.");
   const book = await bookFor(ctx, unitId, "master");
   if (!book) fail("This Stage has no levels yet.");
@@ -522,6 +539,7 @@ async function redoPlayable(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units
   const worlds = await worldsOf(ctx, s);
   const world = worlds.find((w) => w.unitId === unitId);
   if (!world) fail("This Stage is not on your map.");
+  if (world.pay) fail(PAY_LOCKED);
   if (!world.open) fail("This Stage is locked. Finish the Stage before it.");
   const book = await bookFor(ctx, unitId, "master");
   if (!book) fail("This Stage has no levels yet.");
@@ -594,6 +612,8 @@ async function ladderPlayable(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"uni
   const worlds = await worldsOf(ctx, s);
   const world = worlds.find((w) => w.unitId === unitId);
   if (!world) fail("This Stage is not on your map.");
+  if (world.pay) fail(PAY_LOCKED);
+  if (world.levels.find((l) => l.n === n)?.pay) fail(PAY_LOCKED);
   if (!world.open) fail("This Stage is locked. Finish the Stage before it.");
   const lad = await ladderOf(ctx, unitId, await bookFor(ctx, unitId, "master"));
   const sec = lad?.secs[-n - 1];
@@ -1201,6 +1221,8 @@ export const photoUrl = mutation({
   handler: async (ctx, args): Promise<string> => {
     const f = await familyOf(ctx, args.token);
     if (!f) fail(FAMILY_SIGNED_OUT);
+    // Photos from home are the class's (an online student never sends one: 29 Nov 2026, no address for him either).
+    if (f.student.online) fail(ONLINE_NOT);
     const day = slDayNo(Date.now());
     const asked = f.device.phDay === day ? (f.device.phN ?? 0) : 0;
     if (asked >= PHOTO_URLS_PER_DAY) fail("இன்றைக்கு போதுமான படங்கள் அனுப்பினாய். நாளை தொடர்.");
@@ -1571,6 +1593,8 @@ export const questions = query({
     const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const world = (await worldsOf(ctx, s)).find((w) => w.unitId === args.unitId);
     if (!world) fail("This Stage is not on your map.");
+    // A trial family (29 Nov 2026): never the pages it hasn't paid for (the prediction paper's after Level 1).
+    if (world.pay || world.levels.find((l) => l.n === args.n)?.pay) fail(PAY_LOCKED);
     if (!world.open) fail("This Stage is locked. Finish the Stage before it.");
     const book = await bookFor(ctx, args.unitId, "master");
     if (!book) fail("This Stage has no levels yet.");
@@ -1651,6 +1675,7 @@ export const feedback = mutation({
   handler: async (ctx, args) => {
     const f = await familyOf(ctx, args.token);
     if (!f) fail(FAMILY_SIGNED_OUT);
+    if (onlineClosed(f.student)) fail(ONLINE_CLOSED);
     const { device, student: s } = f;
     const now = Date.now();
     const text = (args.text ?? "").trim();
