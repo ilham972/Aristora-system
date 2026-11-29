@@ -21,7 +21,7 @@ const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
 const LINK = "trial-join-link-made-on-phone-0001";
 const FAM = "family-phone-token-trial-0123456789abcdefghijklmnop";
 const KEY = "Tr1alL1nk_made-on-phone_00001";
-const det = { kid: "Test Trial Student", school: "Test School", district: "Jaffna", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] };
+const det = { kid: "Test Trial Student", school: "Test School", district: "Jaffna", way: "app", addr: "", tel: "", sibs: [] };
 
 /** A made-up book of 3 one-mark questions in 2 levels (Level 1 = Q1–2, Level 2 = Q3). */
 const DATA: MasterData = {
@@ -141,6 +141,7 @@ describe("a closed app (until passed: not paid in time, or closed by the class)"
     expect(await raw.run(async (ctx) => (await ctx.db.query("familyDevices").collect()).length)).toBe(1);
     // A new join link (the class's ⋯): it waits too.
     await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", `${LINK}2`) });
+    await set({ trial: true, until: Date.now() - 1000 }); // (Make the app opens a paid family's app: closed again here)
     expect(await raw.query(api.family.peek, { code: `${LINK}2` })).toEqual({ name: null, problem: ONLINE_CLOSED });
     await expect(raw.mutation(api.family.join, { code: `${LINK}2`, token: other, label: "iPhone" })).rejects.toThrow(ONLINE_CLOSED);
     // Paid: the bookings side moves until; the same phone is in again.

@@ -3839,6 +3839,24 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   fees); the app opens on Learn with no bottom bar (`src/family/app.tsx`); his map is his grade's Sakarath book, all
   open, whatever the class's exam switch says (`worldsOf`: `exam` true for an online student; Grade 11 = the O/L book's
   own map).
+- **Before they pay: the trial** (29 Nov 2026, his "the product before purchase, with locks"): `students.trial` (set by
+  `bookings.orderTrial`, cleared by Paid). `worldsOf` → `trialLocks`: open = the first Stage of his map (all its
+  levels) and Level 1 of the prediction paper; every other Stage and Level `pay: true`, its ⦁ "🔒 Rs 500", a tap → the
+  pay sheet (`payNow` in `src/family/map.tsx`: what paying opens, "Rs 500 செலுத்த (Pay)" → `me.payLink` = his own
+  family's order page). The server refuses what is locked (`PAY_LOCKED`: `playable`, `redoPlayable`, `ladderPlayable`,
+  `questions`, `familyVideos.stage` / `links` via `payLocks`).
+- **A closed app** (`until` passed: not paid within the free hours, or the class's Close the app, or a refund):
+  `onlineClosed` → `ONLINE_CLOSED` (Tamil: "…பூட்டப்பட்டுள்ளது. Rs 500 செலுத்தினா எல்லாம் திறக்கும்…") from
+  `familyViewer` / `familyActor` (except `signOut`: `closed: true`), `signIn` (the right code: told why, no phone added),
+  the join link (`linkProblem`) and `feedback`; the app shows its closed screen (the owl, the words, Try again). Paying
+  moves `until` and it opens again. Photos from home are refused to every online student (`photoUrl`).
+- **The O/L Prediction Paper 2026** (`convex/lib/predPaper.ts`): an ordinary workbook on a unit of its own (key = the
+  bookings settings' `predKey`, default `OLS-U00-SK`): when it is in the app, it is the first World of the BUYING
+  student's map (`pp`; never a younger brother's, a gifted cousin's or a class student's; never a Stage anywhere
+  else). **Its PDF** (`convex/paper.ts` `pdf`, an action; paid and the buyer only): the master print PDF
+  (`bookCfg.paper`, Settings → Bookings) stamped with pdf-lib on every page's bottom margin: "Only for <name (Latin
+  letters only)> · <code> · Index <n> · Sharing is prohibited · ARISTORA"; one copy per student (`paperCopies`), made
+  again when the master changes; the 📄 button on the prediction paper's Stage (`PaperButton`) opens it in a new tab.
 
 ## Accounts and security (built 2026-10-28)
 

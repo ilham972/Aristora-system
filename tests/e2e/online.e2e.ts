@@ -89,7 +89,7 @@ test("A trial family: the prediction paper and the first unit open, the rest loc
   await t.mutation(api.bookings.add, { item: "ol-2026", name: "Online Student", phone: "077 000 0071", ref: "Test Friend", code: "OL26-WEBE" });
   const id = await t.run(async (ctx) => (await ctx.db.query("bookings").first())!._id);
   await t.mutation(api.bookings.setKeys, { token: OWNER_TOKEN, items: [{ id, key: KEY }] });
-  await t.mutation(api.bookings.orderSave, { key: KEY, kid: "Online Student", school: "Test School", district: "Jaffna", way: "post", addr: "No 1, Test Road\nTest Town", tel: "", sibs: [] });
+  await t.mutation(api.bookings.orderSave, { key: KEY, kid: "Online Student", school: "Test School", district: "Jaffna", way: "app", addr: "", tel: "", sibs: [] });
   await t.mutation(api.bookings.pay, { token: OWNER_TOKEN, id, amount: 650 });
   await t.mutation(api.bookings.makeApp, { token: OWNER_TOKEN, id, code: "4821", linkHash: secretHash("family-link", LINK) });
   const sid = await t.run(async (ctx) => (await ctx.db.query("students").first())!._id);
