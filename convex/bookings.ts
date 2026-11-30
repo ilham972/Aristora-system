@@ -170,6 +170,8 @@ export type BookingRow = {
   app: { index: number; code: string; trial?: boolean; until?: number | null; on?: boolean } | null;
   /** When they sent a bank slip from their link (the picture: `slipUrl`). */
   slipAt: number | null;
+  /** When they wrote first on WhatsApp (their page's button, or his "They wrote" tap), or null. */
+  hiAt: number | null;
 };
 const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => ({
   id: r._id,
@@ -197,6 +199,7 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
   sid: r.sid ?? null,
   app,
   slipAt: r.slip ? (r.slipAt ?? r.at) : null,
+  hiAt: r.hiAt ?? null,
 });
 
 /** The numbers line (the plan's last step): accounts made and used, passes given, used, and gifted children who started. */
@@ -341,7 +344,21 @@ export const setKeys = mutation({
   },
 });
 
-/** A message opened on WhatsApp (M1 to M9: when), or taken back (a wrong tap). */
+/**
+ * "They wrote" (30 Nov 2026): the family wrote to him on WhatsApp itself (not from their page's button), so his WhatsApp
+ * messages go into their chat; or not (a wrong tap).
+ */
+export const setHi = mutation({
+  args: { token, id: v.id("bookings"), on: v.boolean() },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, STAFF);
+    await getBooking(ctx, args.id);
+    await ctx.db.patch(args.id, { hiAt: args.on ? Date.now() : undefined });
+    return true;
+  },
+});
+
+/** A message opened on WhatsApp (M1 to M9: when) or as an SMS (`sms`), or taken back (a wrong tap). */
 export const mark = mutation({
   args: { token, id: v.id("bookings"), m: msgId, on: v.boolean() },
   handler: async (ctx, args) => {
@@ -787,6 +804,8 @@ export type OrderView = {
   ready: boolean;
   bonus: number;
   until: number;
+  /** When they pressed WhatsApp on this page (they write first: 30 Nov 2026), or null. */
+  hiAt: number | null;
 };
 
 export const order = query({
@@ -848,7 +867,23 @@ export const order = query({
       ready: familyReady(r),
       bonus: r.bonus ?? 0,
       until: FREE_UNTIL,
+      hiAt: r.hiAt ?? null,
     };
+  },
+});
+
+/**
+ * The family pressed WhatsApp on their page (30 Nov 2026, open: only with their secret): they write "Hi" to ARISTORA
+ * first, with their code and link, so his messages go into a chat they started (WhatsApp restricts a number that starts
+ * many chats with people who never wrote). The first press is kept.
+ */
+export const orderHi = mutation({
+  args: { key: v.string() },
+  handler: async (ctx, args) => {
+    const r = await byKey(ctx, args.key);
+    if (!r) fail("இந்த link வேலை செய்யவில்லை. (This link doesn't work.)");
+    if (!r.hiAt) await ctx.db.patch(r._id, { hiAt: Date.now() });
+    return true;
   },
 });
 

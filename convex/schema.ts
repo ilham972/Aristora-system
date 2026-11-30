@@ -2106,6 +2106,12 @@ export default defineSchema({
     slips: v.optional(v.number()),
     /** Free months earned after the free time (a gifted child finished his first Level: +1 each, BONUS_MAX at most). */
     bonus: v.optional(v.number()),
+    /**
+     * They wrote first on WhatsApp (30 Nov 2026, after WhatsApp restricted his number for starting chats): when the family
+     * pressed WhatsApp on their page (`orderHi`), or he ticked "They wrote" (`setHi`). His WhatsApp messages go only to a
+     * family on WhatsApp with him (`onWhatsApp`); the others get their link by SMS.
+     */
+    hiAt: v.optional(v.number()),
   })
     .index("by_at", ["at"])
     .index("by_phone", ["phone"])

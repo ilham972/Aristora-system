@@ -25,7 +25,9 @@ import {
   msgsFor,
   msgsOn,
   nextMsg,
+  nextStep,
   NOBODY,
+  onWhatsApp,
   personRef,
   prettyPhone,
   readCfg,
@@ -298,19 +300,20 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
 
   test("each family sees only its own way's messages: the app's when post and cash on delivery are off (his ask, 29 Nov 2026 evening)", () => {
     const dig = BOOK_CFG; // the default: the book in the app only (no post, no cash on delivery, no village)
-    const APP = ["m1", "m2", "m3", "m6", "m7", "m8", "m9"];
+    // (the SMS first since 30 Nov 2026: the first contact for a family not on WhatsApp with him)
+    const APP = ["sms", "m1", "m2", "m3", "m6", "m7", "m8", "m9"];
     expect(msgsFor(dig, null)).toEqual(APP);
     expect(msgsFor(dig, "app")).toEqual(APP);
     expect(msgsOn(dig)).toEqual(APP);
-    expect(msgsFor(dig, "post")).toEqual(["m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
-    expect(msgsFor(dig, "cod")).toEqual(["m1", "mc", "md", "m7", "m8", "m9"]);
-    expect(msgsFor(dig, "collect")).toEqual(["m1", "m3", "m5", "m7", "m8"]);
+    expect(msgsFor(dig, "post")).toEqual(["sms", "m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    expect(msgsFor(dig, "cod")).toEqual(["sms", "m1", "mc", "md", "m7", "m8", "m9"]);
+    expect(msgsFor(dig, "collect")).toEqual(["sms", "m1", "m3", "m5", "m7", "m8"]);
     // a message already sent stays (with its undo), whatever the way now
-    expect(msgsFor(dig, "app", { m1: 1, m4: 2 })).toEqual(["m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    expect(msgsFor(dig, "app", { m1: 1, m4: 2 })).toEqual(["sms", "m1", "m2", "m3", "m4", "m6", "m7", "m8", "m9"]);
     // the ways he turns on bring their messages back (nothing chosen yet: every way offered)
     expect(msgsFor({ ...dig, place: "the class" }, null)).toContain("m5");
-    expect(msgsOn({ ...dig, cod: true })).toEqual(["m1", "m2", "mc", "m3", "md", "m6", "m7", "m8", "m9"]);
-    expect(msgsOn({ ...dig, postOn: true })).toEqual(["m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
+    expect(msgsOn({ ...dig, cod: true })).toEqual(["sms", "m1", "m2", "mc", "m3", "md", "m6", "m7", "m8", "m9"]);
+    expect(msgsOn({ ...dig, postOn: true })).toEqual(["sms", "m1", "m2", "me", "m3", "m4", "m6", "m7", "m8", "m9"]);
     expect(Object.keys(MSG_WAYS).sort()).toEqual([...MSG_IDS].sort());
     // named for what they do in the app; the post's names for a posted book
     expect(msgLabel("m6", "app")).toBe("M6 · How far? + the last days' plan");
@@ -375,6 +378,51 @@ describe("after the booking: the rules (lib/bookings.ts)", () => {
   test("settings read safely: missing or odd values are the defaults", () => {
     expect(readCfg(undefined)).toEqual(BOOK_CFG);
     expect(readCfg({ price: -3, post: 150, wa: "77 000 0005", msgs: { m1: "Hi", zz: "x", m2: 5 } })).toMatchObject({ price: 500, post: 150, wa: "0770000005", msgs: { m1: "Hi" } });
+  });
+});
+
+describe("families write first (30 Nov 2026: WhatsApp restricted his number for starting chats with families who never wrote)", () => {
+  const cfg = BOOK_CFG;
+  const now = cfg.lastAt - 60_000;
+
+  test("on WhatsApp with him = they wrote first, booked on WhatsApp, or a WhatsApp message already went; an SMS is not one", () => {
+    expect(onWhatsApp({})).toBe(false); // a website booking nobody has written to
+    expect(onWhatsApp({ sent: { sms: 1 } })).toBe(false);
+    expect(onWhatsApp({ sent: { m1: 1 } })).toBe(true); // he wrote before: the chat exists
+    expect(onWhatsApp({ hand: true })).toBe(true); // it came on WhatsApp
+    expect(onWhatsApp({ hiAt: 5 })).toBe(true); // their page's button, or his "They wrote"
+    expect(onWhatsApp({ hiAt: null, hand: false, sent: {} })).toBe(false);
+  });
+
+  test("his list: an SMS first, once, then nothing on WhatsApp until they write; then the next message as before", () => {
+    expect(nextStep({}, now, cfg)).toBe("sms");
+    expect(nextStep({ sent: { sms: 1 } }, now, cfg)).toBeNull(); // waiting for them (⋯ sends the SMS again)
+    // they wrote after the SMS: it did M1's work (their link), so the next is M2 (pay, send the slip), or M3 once paid
+    expect(nextStep({ sent: { sms: 1 }, hiAt: 2 }, now, cfg)).toBe("m2");
+    expect(nextStep({ sent: { sms: 1 }, hiAt: 2, paidAt: 3 }, now, cfg)).toBe("m3");
+    // a WhatsApp booking (or one who wrote with no SMS): M1 first, as before
+    expect(nextStep({ hand: true }, now, cfg)).toBe("m1");
+    expect(nextStep({ hiAt: 2 }, now, cfg)).toBe("m1");
+    expect(nextStep({ sent: { m1: 1 } }, now, cfg)).toBe(nextMsg({ sent: { m1: 1 } }, now, cfg));
+    // a paid family that never wrote still never gets a new WhatsApp chat
+    expect(nextStep({ paidAt: 5, sent: { sms: 1 } }, now, cfg)).toBeNull();
+    expect(nextStep({ refAt: 5 }, now, cfg)).toBeNull();
+    // the SMS is a first contact: "Messaged"; never one of nextMsg's
+    expect(stepOf({ sent: { sms: 1 } })).toBe("messaged");
+    expect(nextMsg({ sent: {} }, now, cfg)).toBe("m1");
+  });
+
+  test("the SMS: their name, code and link, short (an SMS in Tamil letters goes in paid parts of 67)", () => {
+    const link = "https://app.aristora.org/b/#Fam1lyL1nk_made-on-pho";
+    const t = fillMsg(MSGS.find((m) => m.id === "sms")!.text, { name: "Test Student", code: "OL26-AB2C", link }, { post: false, collect: false, app: false, paid: false, digital: true });
+    expect(t).toContain("Test Student");
+    expect(t).toContain("OL26-AB2C");
+    expect(t.endsWith(link)).toBe(true);
+    expect(t).toContain("WhatsApp");
+    expect(t.length).toBeLessThanOrEqual(67 * 3);
+    // no link made yet: the line with the link goes, so his list waits for the link before it offers the SMS
+    expect(fillMsg(MSGS.find((m) => m.id === "sms")!.text, { name: "A", code: "B", link: "" }, { post: false, collect: false, app: false, paid: false })).not.toContain("https://");
+    expect(msgLabel("sms")).toMatch(/^SMS · /);
   });
 });
 
@@ -450,6 +498,39 @@ describe("after the booking: on the server", () => {
     await owner.mutation(api.bookings.setCollected, { id, on: true, cash: 500 });
     expect(await get()).toMatchObject({ paid: 500 });
     expect((await get()).collAt).toBeGreaterThan(0);
+  });
+
+  test("families write first (30 Nov 2026): their page's WhatsApp button marks it once; his \"They wrote\"; the SMS marked like a message", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    const id = await book(raw);
+    await owner.mutation(api.bookings.setKeys, { items: [{ id, key: KEY }] });
+    const get = async () => (await owner.query(api.bookings.list, {})).items[0];
+    expect(await get()).toMatchObject({ hiAt: null });
+    expect(await raw.query(api.bookings.order, { key: KEY })).toMatchObject({ hiAt: null });
+    // his SMS, marked (and taken back) like a WhatsApp message; still not on WhatsApp with him
+    await owner.mutation(api.bookings.mark, { id, m: "sms", on: true });
+    expect((await get()).sent.sms).toBeGreaterThan(0);
+    expect(onWhatsApp(await get())).toBe(false);
+    // the family presses WhatsApp on their page: only with their secret; the first press is kept
+    await expect(raw.mutation(api.bookings.orderHi, { key: KEY.replace("0001", "9999") })).rejects.toThrow(/link/);
+    await expect(raw.mutation(api.bookings.orderHi, { key: "OL26-AB2C" })).rejects.toThrow(/link/);
+    await raw.mutation(api.bookings.orderHi, { key: KEY });
+    const first = (await get()).hiAt!;
+    expect(first).toBeGreaterThan(0);
+    await raw.mutation(api.bookings.orderHi, { key: KEY });
+    expect((await get()).hiAt).toBe(first);
+    expect((await raw.query(api.bookings.order, { key: KEY }))!.hiAt).toBe(first);
+    expect(onWhatsApp(await get())).toBe(true);
+    // his "They wrote": off (a wrong tap) and on; only his helpers
+    await owner.mutation(api.bookings.setHi, { id, on: false });
+    expect(await get()).toMatchObject({ hiAt: null });
+    await owner.mutation(api.bookings.setHi, { id, on: true });
+    expect((await get()).hiAt).toBeGreaterThan(0);
+    await expect(raw.mutation(api.bookings.setHi, { id, on: false })).rejects.toThrow();
+    const other = "teacher-phone-raj-0123456789abcdefghijklmnopqrstu";
+    await addPerson(raw, { name: "Raj", token: other, tabs: ["correction"], can: ["money"] });
+    await expect(asPhone(raw, other).mutation(api.bookings.setHi, { id, on: false })).rejects.toThrow(/Bookings/);
   });
 
   test("a helper with the Bookings extra works the bookings, but not the settings or Remove; a teacher without it can't", async () => {

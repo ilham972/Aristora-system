@@ -348,6 +348,10 @@ export type BookState = {
   refAt?: number | null;
   /** Cash on delivery refused: the parcel came back. */
   retAt?: number | null;
+  /** They wrote first on WhatsApp (the button on their page, or his "They wrote" tap: 30 Nov 2026). */
+  hiAt?: number | null;
+  /** Typed in by him: a booking that came on WhatsApp (they wrote first). */
+  hand?: boolean;
 };
 export const BOOK_STEPS = ["new", "messaged", "address", "paid", "posted", "done", "closed", "returned", "refund"] as const;
 export type BookStep = (typeof BOOK_STEPS)[number];
@@ -376,11 +380,12 @@ export function stepOf(b: BookState): BookStep {
   if (b.paidAt) return "paid";
   if (b.sent?.m9) return "closed";
   if (b.det) return "address";
-  if (b.sent?.m1) return "messaged";
+  if (b.sent?.m1 || b.sent?.sms) return "messaged";
   return "new";
 }
 
-export const MSG_IDS = ["m1", "m2", "me", "mc", "m3", "md", "m4", "m5", "m6", "m7", "m8", "m9"] as const;
+/** "sms" (30 Nov 2026): the first contact by SMS for a family not on WhatsApp with him (`onWhatsApp`); never `nextMsg`'s. */
+export const MSG_IDS = ["sms", "m1", "m2", "me", "mc", "m3", "md", "m4", "m5", "m6", "m7", "m8", "m9"] as const;
 export type MsgId = (typeof MSG_IDS)[number];
 
 /** From these moments (Sri Lanka) the later messages come up as the next one. */
@@ -527,6 +532,18 @@ export const MSGS: { id: MsgId; label: string; text: string }[] = [
       "O/L முடிஞ்ச பிறகு, உங்கட வீட்டுல தரம் 6 முதல் 11 பிள்ளைகள் இருந்தா, அவங்களுக்கு ARISTORA app பற்றிச் சொல்லுவோம்.",
     ].join("\n"),
   },
+  {
+    // 30 Nov 2026 (WhatsApp restricted his number for starting chats with families who had never written to him): a
+    // family that booked on the website gets its link by SMS; its page then asks it to write "Hi" on WhatsApp first.
+    // Short: an SMS in Tamil letters goes in parts of 67 letters, each paid.
+    id: "sms",
+    label: "SMS · First contact: their link",
+    text: [
+      "ARISTORA: நன்றி {name}! ({code})",
+      "இந்த link-ல 2 நிமிஷம்: உங்கட app திறக்கும். பிறகு அங்க உள்ள பச்சை WhatsApp button-ஐ அழுத்துங்க.",
+      "{link}",
+    ].join("\n"),
+  },
 ];
 export const msgText = (cfg: BookCfg, id: MsgId) => cfg.msgs[id] ?? MSGS.find((m) => m.id === id)!.text;
 
@@ -537,6 +554,7 @@ export const msgText = (cfg: BookCfg, id: MsgId) => cfg.msgs[id] ?? MSGS.find((m
  * give a family is among its way's (a test sweeps them).
  */
 export const MSG_WAYS: Record<MsgId, readonly BookWay[]> = {
+  sms: ["app", "post", "cod", "collect"],
   m1: ["app", "post", "cod", "collect"],
   m2: ["app", "post"],
   me: ["post"],
@@ -625,6 +643,26 @@ export function taDate(at: number, time = false): string {
   const m = d.getUTCMinutes();
   const part = h < 12 ? "காலை" : h < 16 ? "மதியம்" : h < 19 ? "மாலை" : "இரவு";
   return `${day} ${part} ${h % 12 || 12}${m ? `.${String(m).padStart(2, "0")}` : ""} மணி`;
+}
+
+/**
+ * On WhatsApp with him already (30 Nov 2026, after WhatsApp restricted his number for starting new chats with families
+ * who had never written: "It looks like you may be using tools ... to send automated or bulk messages"): they wrote first
+ * (`hiAt`: the WhatsApp button on their page, or his "They wrote" tap), booked on WhatsApp (`hand`), or a WhatsApp
+ * message already went to them (the chat exists; the SMS is not one). Anyone else gets the SMS, never a new chat.
+ */
+export const onWhatsApp = (b: BookState): boolean => !!b.hiAt || !!b.hand || Object.keys(b.sent ?? {}).some((k) => k !== "sms");
+
+/**
+ * What his list offers next: a family not on WhatsApp with him gets the SMS (once: ⋯ sends it again), then waits for
+ * them to write; everyone else the next WhatsApp message (`nextMsg`). The SMS did M1's work (their link; the video is on
+ * their page), so a family that wrote after it gets the next one: M2's "pay, send the slip", or M3 once paid.
+ */
+export function nextStep(b: BookState, now: number, cfg: BookCfg, hasPasses = false): MsgId | null {
+  if (b.refAt || b.retAt) return null;
+  const s = b.sent ?? {};
+  if (!onWhatsApp(b)) return s.sms ? null : "sms";
+  return nextMsg(s.sms && !s.m1 ? { ...b, sent: { ...s, m1: s.sms } } : b, now, cfg, hasPasses);
 }
 
 /** The message that comes next for this family (null: nothing to send now; the next thing is a tap: Paid, Posted). */

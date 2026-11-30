@@ -856,6 +856,8 @@ function timeline(nodes: Node2[]): HTMLElement {
 
 function status(v: OrderView) {
   const parts: Node[] = [];
+  // They write first (30 Nov 2026): at the top of their order until they press it.
+  if (v.wa && !v.hiAt && !v.refAt && !v.retAt) parts.push(hiCard(v));
   if (v.refAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, icon("cash")), h("h3", null, "காசு திரும்பத் தரப்பட்டது."), h("p", { class: "muted" }, "Your money was given back.")));
   else if (v.retAt) parts.push(h("div", { class: "card msgcard" }, h("div", { class: "big" }, icon("box")), h("h3", null, "Book திரும்பி வந்துட்டு."), h("p", { class: "muted" }, "ARISTORA-க்கு WhatsApp பண்ணுங்க. (The parcel came back.)")));
   else parts.push(orderCard(v));
@@ -884,6 +886,37 @@ function status(v: OrderView) {
   }
   parts.push(help(v));
   root.replaceChildren(...parts);
+}
+
+/**
+ * "Send ARISTORA Hi on WhatsApp" (30 Nov 2026, after WhatsApp restricted his number for starting chats with families who
+ * had never written to him). The family writes first, with their code and this page's link typed in: his messages (the
+ * app's code, the receipt, the reminders) then go into a chat they started, and their link stays in it. The press is kept
+ * (bookings.orderHi: a tick on his list); after it, the card says to press Send there, and is gone on their next visit.
+ */
+function hiCard(v: OrderView, pressed = false): HTMLElement {
+  const words = `வணக்கம் ARISTORA!\n${v.det?.kid || v.name} · ${v.code}\nஎன் page: ${location.href}`;
+  const go = link(pressed ? "ghost wide" : "wab wide", [icon("chat"), pressed ? say("WhatsApp-ஐ மீண்டும் திறக்க", "Open again") : say("WhatsApp-ல Hi அனுப்ப", "Send")], waTo(v.wa, words));
+  const card = h(
+    "div",
+    { class: "card wafirst" },
+    h("h3", null, icon(pressed ? "check" : "chat"), pressed ? "இப்ப WhatsApp-ல Send அழுத்துங்க" : "கடைசியா ஒன்று: WhatsApp-ல Hi அனுப்புங்க"),
+    h(
+      "p",
+      { class: "muted" },
+      pressed
+        ? "அனுப்பினதும் உங்கட app code, receipt எல்லாம் அந்த chat-லதான் வரும்."
+        : "உங்கட app code, receipt, நினைவூட்டல் எல்லாம் ARISTORA WhatsApp chat-லதான் வரும். இந்த page-ன் link-உம் அதுல இருக்கும்.",
+    ),
+    go,
+  );
+  go.addEventListener("click", () => {
+    void call("mutation", "bookings:orderHi", { key }).catch(() => {});
+    if (view) view.hiAt = view.hiAt ?? Date.now();
+    // (after WhatsApp has opened: the link's own tab)
+    if (!pressed) window.setTimeout(() => card.replaceWith(hiCard(v, true)), 300);
+  });
+  return card;
 }
 
 function orderCard(v: OrderView): HTMLElement {

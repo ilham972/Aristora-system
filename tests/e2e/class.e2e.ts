@@ -6016,21 +6016,31 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   await contains(F.locator(".bkg-item").nth(1), "from Test Friend");
   await contains(F.locator(".bkg-refs"), "Test Friend 1");
   await until(async () => (await F.locator(".gear-n").count()) === 0, "the count goes once read");
-  // Every family gets its secret link (made on this phone); then M1 is a WhatsApp link with its words filled in.
-  const m1 = F.locator(".bkg-item").nth(1).locator("a.bkg-next");
-  await until(async () => (await m1.count()) === 1, "M1 becomes a WhatsApp link once the family's link is made");
-  const href = decodeURIComponent((await m1.getAttribute("href")) ?? "");
-  expect(href).toContain("https://wa.me/94770000001?text=");
-  expect(href).toContain("Test Friend சொல்லித்தான்");
-  // the 3-minute video first (WhatsApp shows the first link's picture), then their link
-  expect(href.indexOf("https://youtu.be/test-video")).toBeLessThan(href.indexOf("app.aristora.org/b/#"));
-  expect(href).not.toContain("Cash on delivery"); // not offered here
-  const key = /app\.aristora\.org\/b\/#([A-Za-z0-9_-]+)/.exec(href)?.[1];
+  // Every family gets its secret link (made on this phone). A website booking has never written to him, so never a new
+  // WhatsApp chat (30 Nov 2026: WhatsApp restricted his number for starting them): its link goes by SMS, filled in.
+  const first = F.locator(".bkg-item").nth(1).locator("a.bkg-next");
+  await until(async () => (await first.count()) === 1, "the SMS becomes a link once the family's link is made");
+  await contains(first, "SMS");
+  await contains(F.locator(".bkg-item").nth(1), "Not on WhatsApp with you yet");
+  const smsHref = decodeURIComponent((await first.getAttribute("href")) ?? "");
+  expect(smsHref).toContain("sms:+94770000001?body=ARISTORA");
+  expect(smsHref).toContain("OL26-AB2C");
+  expect(smsHref).not.toContain("wa.me");
+  const key = /app\.aristora\.org\/b\/#([A-Za-z0-9_-]+)/.exec(smsHref)?.[1];
   expect(key).toBeTruthy();
-  const wa = F.context().waitForEvent("page");
-  await m1.click();
-  await (await wa).close();
+  // ⋯: the WhatsApp messages stay pale (never a link) until they write; the SMS is the only link.
+  await F.locator(".bkg-item").nth(1).getByRole("button", { name: /More for/ }).click();
+  await contains(F.locator(".sheet .bkg-coldbox"), "Not on WhatsApp with you yet");
+  await count(F.locator(".sheet .bkg-msgs a"), 1);
+  expect(await F.locator(".sheet .bkg-msgs a").getAttribute("href")).toMatch(/^sms:/);
+  await shot(F, "bkg01b-sms-first");
+  await F.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
+  // (the phone's SMS app: nothing to open here)
+  await F.evaluate(() => document.addEventListener("click", (e) => (e.target as Element).closest?.('a[href^="sms:"]') && e.preventDefault(), true));
+  await first.click();
   await contains(F.locator(".bkg-item").nth(1), "Messaged");
+  await contains(F.locator(".bkg-item").nth(1), "SMS sent");
+  await until(async () => (await F.locator(".bkg-item").nth(1).locator(".bkg-next").count()) === 0, "nothing more until they write");
   // The family's own page (29 Nov 2026): the welcome (the video, what they get, what happens next), then 4 steps.
   const B = await phone(backend, "focus", PHONE, null, `${site.url}/b/#${key}`);
   await contains(B.locator("h1"), "வணக்கம் Test Student");
@@ -6058,11 +6068,43 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   await contains(B.locator(".pay"), "Rs 650");
   await contains(B.locator(".pay"), "Test Bank");
   await contains(B.locator(".pay"), "OL26-AB2C");
+  // They write first (30 Nov 2026): at the top of their order, WhatsApp to ARISTORA with their code and this page's link.
+  await contains(B.locator(".wafirst"), "WhatsApp-ல Hi");
+  const hiHref = decodeURIComponent((await B.locator(".wafirst a").getAttribute("href")) ?? "");
+  expect(hiHref).toContain("https://wa.me/94770000009?text=");
+  expect(hiHref).toContain("Test Student · OL26-AB2C");
+  expect(hiHref).toContain(`/b/#${key}`);
   for (const w of [390, 360, 320]) {
     await B.setViewportSize({ width: w, height: 760 });
     expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(B, `bkg02-family-${w}`);
   }
+  await B.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
+  const opened = B.context().waitForEvent("page");
+  await B.locator(".wafirst a").click();
+  await (await opened).close();
+  await contains(B.locator(".wafirst"), "Send அழுத்துங்க");
+  await shot(B, "bkg02b-family-wrote");
+  // His list: ✓ WhatsApp, and WhatsApp opens their chat now. The SMS did M1's work, so the next is M2 (pay, send the slip).
+  await contains(F.locator(".bkg-item").nth(1), "✓ WhatsApp");
+  await contains(F.locator(".bkg-item").nth(1).locator("a.bkg-next"), "M2");
+  expect(decodeURIComponent((await F.locator(".bkg-item").nth(1).locator("a.bkg-next").getAttribute("href")) ?? "")).toContain("https://wa.me/94770000001?text=");
+  // M1's words (⋯ sends any message): Test Friend's line, the 3-minute video first (WhatsApp shows the first link's
+  // picture), then their link; not cash on delivery's words (not offered here).
+  await F.locator(".bkg-item").nth(1).getByRole("button", { name: /More for/ }).click();
+  await contains(F.locator(".sheet .bkg-hiline"), "They wrote to you first");
+  const href = decodeURIComponent((await F.locator(".sheet .bkg-msgs a", { hasText: "M1" }).getAttribute("href")) ?? "");
+  expect(href).toContain("https://wa.me/94770000001?text=");
+  expect(href).toContain("Test Friend சொல்லித்தான்");
+  expect(href.indexOf("https://youtu.be/test-video")).toBeLessThan(href.indexOf("app.aristora.org/b/#"));
+  expect(href).not.toContain("Cash on delivery");
+  await shot(F, "bkg01c-they-wrote");
+  await F.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
+  // The other website booking: still the SMS first; his "They wrote" (they wrote on WhatsApp itself) opens WhatsApp.
+  await contains(F.locator(".bkg-item").first().locator("a.bkg-next"), "SMS");
+  await F.locator(".bkg-item").first().getByRole("button", { name: "They wrote ✓" }).click();
+  await contains(F.locator(".bkg-item").first(), "✓ WhatsApp");
+  await contains(F.locator(".bkg-item").first().locator("a.bkg-next"), "M1");
   // Back on his phone: the details came in; Paid (he saw the money in his bank); the receipt is next.
   await contains(F.locator(".bkg-item").nth(1), "மட்டக்களப்பு");
   await contains(F.locator(".bkg-item").nth(1), "1 younger");
@@ -6258,6 +6300,11 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
     expect(await B.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(B, `bkg10-cod-status-${w}`, true);
   }
+  // They write first (30 Nov 2026): "Hi" on WhatsApp from the top of their order, so his messages go into their chat.
+  await B.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
+  const said = B.context().waitForEvent("page");
+  await B.locator(".wafirst a").click();
+  await (await said).close();
   // His phone: cash on delivery with 2 gifts; MC; Sent with the courier's number (the app is made); MD; Delivered.
   const F = await phone(backend, "focus");
   await F.context().route("https://wa.me/**", (r) => r.fulfill({ status: 200, body: "WhatsApp" }));
@@ -6266,6 +6313,7 @@ test("The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and f
   const row = F.locator(".bkg-item").first();
   await contains(row, "Cash on delivery");
   await contains(row, "🎁 2");
+  await contains(row, "✓ WhatsApp");
   await contains(row.locator("a.bkg-next"), "M1");
   const m1 = F.context().waitForEvent("page");
   await row.locator("a.bkg-next").click();
@@ -6463,6 +6511,7 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await row.getByRole("button", { name: /More for/ }).click();
   const sheet = F.locator(".sheet");
   await textsAre(sheet.locator(".bkg-msgs li > :first-child"), [
+    "SMS · First contact: their link",
     "M1 · First message: the video + their link",
     "M2 · Reminder: pay, send the slip",
     "M3 · Paid: receipt, everything opens",
@@ -6495,10 +6544,10 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await visible(cfgSheet.getByText("The printed book"));
   expect(await cfgSheet.getByText("Post for one packed book").count()).toBe(0);
   expect(await cfgSheet.getByText("Its extra charge for one book").count()).toBe(0);
-  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 8); // the app's 7 and the class's M5
+  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 9); // the SMS (30 Nov 2026), the app's 7 and the class's M5
   await cfgSheet.getByRole("group", { name: "Post" }).getByRole("button", { name: "Offer it" }).click();
   await visible(cfgSheet.getByText("Post for one packed book"));
-  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 10); // + ME and M4
+  await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 11); // + ME and M4
   await shot(F, "bkg16-settings-digital-first", true);
   await cfgSheet.getByRole("button", { name: "Close", exact: true }).click(); // not saved: the post stays off
   // His "deny the permission": Close the app (then Open again).

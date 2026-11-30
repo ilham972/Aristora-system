@@ -24,8 +24,9 @@ import {
   msgsFor,
   msgsOn,
   msgText,
-  nextMsg,
+  nextStep,
   NOBODY,
+  onWhatsApp,
   orderLink,
   personRef,
   prettyPhone,
@@ -94,6 +95,8 @@ function whenWords(at: number, now: number): string {
 }
 
 const wa = (phone: string, text?: string) => `https://wa.me/94${phone.slice(1)}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+/** The phone's own SMS with the words in (30 Nov 2026; an iPhone takes them after "&"). */
+const sms = (phone: string, text: string) => `sms:+94${phone.slice(1)}${/iPhone|iPad|iPod/.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(text)}`;
 const rs = (n: number) => `Rs ${n.toLocaleString("en-US")}`;
 const districtTa = (en: string) => DISTRICTS.find(([e]) => e === en)?.[1] ?? en;
 
@@ -189,8 +192,9 @@ export function BookingsList() {
   const all = data.items;
   const seen = before ?? data.seenAt;
   const steps = new Map(all.map((x) => [x.id, stepOf(x)]));
-  // After the exam M8 (Founding Family): every paid family's passes live on its own link.
-  const nexts = new Map(all.map((x) => [x.id, nextMsg(x, now, cfg, !!x.paidAt && !x.refAt)]));
+  // After the exam M8 (Founding Family): every paid family's passes live on its own link. A family not on WhatsApp with
+  // him gets the SMS first, never a new WhatsApp chat (30 Nov 2026: `nextStep`).
+  const nexts = new Map(all.map((x) => [x.id, nextStep(x, now, cfg, !!x.paidAt && !x.refAt)]));
   const n = (s: BookStep) => all.filter((x) => steps.get(x.id) === s).length;
   const paidRows = all.filter((x) => x.paidAt && !x.refAt);
   const money = paidRows.reduce((a, x) => a + (x.paid ?? 0), 0);
@@ -220,7 +224,8 @@ export function BookingsList() {
           </span>
         </b>
         <small class="muted">
-          Tap the green button: WhatsApp opens with that family's next message; press Send there. Last day for the app: {taDate(cfg.appLastAt, true)}
+          Tap the green button: that family's next message opens, filled in; press Send there. WhatsApp only for families who wrote to you (✓ WhatsApp); the
+          others get their link by SMS, and their page asks them to write to you first. Last day for the app: {taDate(cfg.appLastAt, true)}
           {cfg.postOn ? `; for bank + post: ${taDate(cfg.lastAt, true)}` : ""}
           {cfg.cod ? `; for cash on delivery: ${taDate(cfg.codLastAt, true)}` : ""}.
         </small>
@@ -346,22 +351,28 @@ const act = async (fn: () => Promise<unknown>, done?: string): Promise<boolean> 
   }
 };
 
-/** A message's WhatsApp button: opens WhatsApp with it filled in, and notes it was sent. */
+/**
+ * A message's button: WhatsApp (the SMS: the phone's own messages) opens with it filled in, and it is noted as sent.
+ * Never a WhatsApp message to a family not on WhatsApp with him (30 Nov 2026: starting chats with families who had never
+ * written got his number restricted): that button stays pale until they write; the SMS goes first.
+ */
 function MsgLink(props: { x: BookingRow; cfg: BookCfg; id: MsgId; cls?: string; children: ComponentChildren }) {
   const { x, id } = props;
   const needsLink = /\{link\}/.test(msgText(props.cfg, id));
-  if (needsLink && !x.key) {
+  const cold = id !== "sms" && !onWhatsApp(x);
+  if ((needsLink && !x.key) || cold) {
     return (
-      <button type="button" class={props.cls ?? "btn small"} disabled title="Making the family's link…">
+      <button type="button" class={props.cls ?? "btn small"} disabled title={cold ? "Not on WhatsApp with you yet: the SMS first" : "Making the family's link…"}>
         {props.children}
       </button>
     );
   }
+  const text = msgFor(x, props.cfg, id);
   return (
     <a
       class={props.cls ?? "btn small"}
-      href={wa(x.phone, msgFor(x, props.cfg, id))}
-      target="_blank"
+      href={id === "sms" ? sms(x.phone, text) : wa(x.phone, text)}
+      target={id === "sms" ? undefined : "_blank"}
       rel="noopener"
       onClick={() => void mutate(api.bookings.mark, { id: x.id, m: id, on: true }).catch(() => {})}
     >
@@ -370,9 +381,13 @@ function MsgLink(props: { x: BookingRow; cfg: BookCfg; id: MsgId; cls?: string; 
   );
 }
 
+/** "They wrote" (30 Nov 2026): the family wrote to him on WhatsApp itself; their WhatsApp messages open. */
+const wrote = (x: BookingRow, on = true) => void act(() => mutate(api.bookings.setHi, { id: x.id, on }), on ? `${x.name}: their WhatsApp messages are open.` : undefined);
+
 function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cfg: BookCfg; now: number; isNew: boolean; onOpen: (k: Sheetkind) => void }) {
   const { x, step, next, cfg } = props;
   const d = x.det;
+  const warm = onWhatsApp(x);
   return (
     <li class={`fbk-item bkg-item s-${step}${props.isNew ? " new" : ""}`}>
       <div class="fbk-w">
@@ -380,6 +395,11 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
           <b>{x.name}</b>
           <span class="fbk-topic">{x.code}</span>
           <span class={`bkg-step s-${step}`}>{STEP_WORDS[step]}</span>
+          {x.hiAt && (
+            <span class="bkg-hi" title="They wrote to you first on WhatsApp">
+              ✓ WhatsApp
+            </span>
+          )}
           {props.isNew && <span class="fbk-new">New</span>}
         </div>
         <p class="bkg-line">
@@ -432,11 +452,20 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
             {x.refAt && <span class="bkg-warnw"> · refunded</span>}
           </p>
         )}
+        {!warm && !x.refAt && !x.retAt && (
+          <p class="bkg-det bkg-cold">
+            {x.sent.sms ? `SMS sent ${whenWords(x.sent.sms, props.now)}: waiting for them to write on WhatsApp` : "Not on WhatsApp with you yet: their link goes by SMS"}
+            {" · "}
+            <button type="button" class="linklike" onClick={() => wrote(x)}>
+              They wrote ✓
+            </button>
+          </p>
+        )}
         <small class="muted">{whenWords(x.at, props.now)}</small>
         <div class="bkg-acts">
           {next && (
             <MsgLink x={x} cfg={cfg} id={next} cls="btn small primary bkg-next">
-              {shortLabel(next)} ▸ WhatsApp
+              {next === "sms" ? "SMS ▸ their link" : `${shortLabel(next)} ▸ WhatsApp`}
             </MsgLink>
           )}
           {!x.paidAt && d?.way !== "collect" && d?.way !== "cod" && (
@@ -491,6 +520,26 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
     <Sheet title={x.name} sub={`${x.code} · ${prettyPhone(x.phone)} · ${STEP_WORDS[stepOf(x)]}`} onClose={props.onClose} cls="bkg-sheet">
       <section class="mn-sec" aria-label="Messages">
         <h3 class="mn-h">Messages</h3>
+        {onWhatsApp(x) ? (
+          x.hiAt && (
+            <p class="bkg-det bkg-hiline">
+              ✓ They wrote to you first on WhatsApp · {slDate(x.hiAt)}{" "}
+              <button type="button" class="linklike" onClick={() => wrote(x, false)}>
+                undo
+              </button>
+            </p>
+          )
+        ) : (
+          <div class="bkg-cold bkg-coldbox">
+            <p>
+              Not on WhatsApp with you yet: a WhatsApp message would start a new chat (WhatsApp restricts a number that starts many). Send their link by SMS; their page
+              asks them to write to you, and then the WhatsApp messages open here.
+            </p>
+            <button type="button" class="btn small ghost" onClick={() => wrote(x)}>
+              They wrote to me on WhatsApp ✓
+            </button>
+          </div>
+        )}
         <ul class="bkg-msgs">
           {msgsFor(cfg, way, x.sent).map((id) => {
             const at = x.sent[id];

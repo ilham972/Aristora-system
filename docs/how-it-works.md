@@ -3788,7 +3788,7 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   while a printed way is on or chosen) and **Settings** (below). The messages that `nextMsg` can give a family are
   always among its way's (a unit test sweeps ways, taps and days); ME (the post's day over) is never for a family of
   the app.
-- **The steps** (`stepOf`): Booked → Messaged (M1 sent) → Address in (the family's details) → Paid (for the book in the
+- **The steps** (`stepOf`): Booked → Messaged (M1 or the SMS sent) → Address in (the family's details) → Paid (for the book in the
   app the last step) → Posted (the registered number, or sent by the courier) → Done (arrived, delivered, or collected
   at the class); Closed (M9: too late), Returned and Refunded apart. Each booking shows its step, the details (student, school, district in Tamil, the
   way, younger ones, 🎁 the gifted children), paid / posted / sent. Filters: All, **To send** (a next message waits), and
@@ -3808,6 +3808,26 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   off or over), `{courier}`, `{amount}`, `{total}`, `{codtotal}`, `{date}`, `{place}`, `{post}`, `{back}`, `{video}`,
   `{video2}`, `{me}`): a line with an empty brace is left out; a line starting `[post]`, `[collect]`, `[app]`, `[paid]`
   or `[unpaid]` is kept only for such a family (`fillMsg`). M8 (gift passes) is the after-exam step.
+- **Families write first** (30 Nov 2026, after WhatsApp restricted his number for 24 hours: "It looks like you may be
+  using tools that don't follow our terms to send automated or bulk messages ... You won't be able to start new chats").
+  The cause was the plan itself: a website booking gets only its code, its link reached it only by M1, so every booking
+  was a new WhatsApp chat he started with a number that had never written to him (and hadn't saved his), each the same
+  long message with two links: the pattern WhatsApp reads as spam, however slowly he taps. Now **his WhatsApp messages go
+  only to a family on WhatsApp with him** (`onWhatsApp`): it wrote first (`hiAt`: the WhatsApp button on its page, or his
+  **They wrote ✓**), booked on WhatsApp (`hand`), or a WhatsApp message already went to it (a key of `sent` other than
+  `sms`: the chat exists). Anyone else: **SMS ▸ their link** (`sms`, the first in `MSG_IDS`, its own words in Settings like
+  the others; `sms:+94…?body=`, `&body=` on an iPhone; marked like a message, counts as Messaged), and every WhatsApp
+  button for that family stays pale ("Not on WhatsApp with you yet: the SMS first"); ⋯ says why, with **They wrote to me
+  on WhatsApp ✓** (`setHi`, and undo). The SMS (Tamil, about 3 paid parts): thanks, their code, "2 minutes here, your app
+  opens, then press the green WhatsApp button", their link. **Their page** (`hiCard`, at the top of their order until they
+  press it): "கடைசியா ஒன்று: WhatsApp-ல Hi அனுப்புங்க" (the app's code, the receipt and the reminders come in that
+  chat; this link stays in it) and a WhatsApp-green button that opens WhatsApp to his number (`wa`) with "வணக்கம்
+  ARISTORA! <student> · <code> / என் page: <link>" typed in; the press calls `bookings.orderHi` (open, the secret; the
+  first press kept) and the card says "now press Send there"; their next visit has no card. His list then shows **✓
+  WhatsApp** on the family and its next WhatsApp message (`nextStep`: the SMS did M1's work, so after an SMS the next is
+  M2's "pay, send the slip", or M3 once paid; a WhatsApp booking still starts with M1). A paid family that never wrote
+  gets nothing on WhatsApp; ⋯ sends the SMS again. If he tapped M1 for a family while WhatsApp was refusing new chats,
+  ⋯ → undo M1 makes it an SMS family again.
 - **The family's link** (`orderLink`: `app.aristora.org/b/#<secret>`): the list's phone makes a secret for every
   booking without one (`randomKey(18)` → `setKeys`; kept for good, never by the server: Convex's random numbers are
   seeded). The page (src/order/main.ts + public/order/index.html → dist/b/; plain DOM, ~52 KB, 16 KB over the wire,
