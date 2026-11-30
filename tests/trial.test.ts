@@ -182,6 +182,11 @@ describe("the prediction paper: its taste and its exam clock (29 Nov 2026)", () 
     const paid = await raw.query(api.family.level, { token: FAM, unitId: pp, n: 1 });
     expect(paid.qs.map((q) => q.q)).toEqual([1, 2, 3, 4, 5]);
     expect([paid.max, paid.pay]).toEqual([5, undefined]);
+    // 30 Nov 2026, his screenshot: the row of the questions he checked kept the taste's three for six hours, so the
+    // fourth was "not in this level" right after they paid. It is read again, and what he checked before stays.
+    expect(await raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 4, a: ["40"] })).toMatchObject({ q: 4, got: 1 });
+    expect(await raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 1, a: ["99"] })).toMatchObject({ q: 1, got: 1 });
+    await expect(raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 9, a: ["90"] })).rejects.toThrow("not in this level");
   });
 
   test("the clock: each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class", async () => {

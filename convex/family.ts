@@ -1075,7 +1075,16 @@ export const checkOne = mutation({
       }
       row = (await liveRow(ctx, s._id, args.unitId, args.n))!;
     }
-    const k = (row.keys as Record<string, KeyQ>)[String(args.q)];
+    let k = (row.keys as Record<string, KeyQ>)[String(args.q)];
+    // A question his row doesn't hold: the row was read before the level's doors changed under it (30 Nov 2026, his
+    // screenshot: a family that tried the prediction paper's three free questions, then paid, was told "That question
+    // is not in this level" on question 6 for six hours). Its keys are read again, through the same doors, once.
+    if (!k && row.at !== now) {
+      const keys = await liveKeys(ctx, s, args.unitId, args.n);
+      await ctx.db.patch(row._id, { keys, at: now });
+      row = { ...row, keys, at: now };
+      k = keys[String(args.q)];
+    }
     if (!k) fail("That question is not in this level.");
     const n = boxCount(k);
     const a = Array.from({ length: Math.min(n, args.a.length) }, (_, i) => args.a[i] ?? "");

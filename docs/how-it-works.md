@@ -1681,7 +1681,9 @@ learning app of our education institute"): one profile, his class times, what he
       (3 / 5), or "ஆசிரியர் திருத்துவார்" when a part waits for the teacher. Continue → the next question still open.
     - **Once checked, a question can't be changed**: its boxes turn blue or rose as he typed them, no pad, → passes on.
       The server keeps what he typed (`familyLive`), so another phone of his shows the same, and the level's own Check
-      marks the level from it, never from what a phone sends again.
+      marks the level from it, never from what a phone sends again. The level's answers are read into that row once (6
+      hours); a question the row doesn't hold is read again before it is refused, so a family that pays after trying
+      the prediction paper's three free questions checks question 4 at once (30 Nov 2026).
     - **A sub-question at a time** (24 Nov 2026, his report on the Sakarath books: "the Sakarath book have so many sub
       questions inside each questions ... they are getting feedback after then the whole question with sub questions
       ... I want immediate feedback like other places in the app"): a question cut into steps is checked **step by

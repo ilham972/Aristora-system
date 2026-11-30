@@ -1522,7 +1522,11 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
     answer after seeing ✗. Nothing is saved as his marks by `checkOne`: XP, the flame, ⌂ and the race rows all still
     come from `check`.
   - **`checkOne` reads the level's keys once** into his row (the Convex bill): a Check after that reads the row only.
-    Never call `playable` (the book, the key, his worlds) on every question. The row is made again after 6 hours.
+    Never call `playable` (the book, the key, his worlds) on every question. The row is made again after 6 hours,
+    **and at once when it doesn't hold the question asked** (30 Nov 2026: a family that tried the prediction paper's
+    three free questions and then paid got "That question is not in this level" on question 6, because its row still
+    held the taste's three). Anything that changes which questions a level lets him check (a door, a payment, a lock)
+    must hold after a row was read the old way: test it with a `checkOne` before the change and one after it.
   - **The list of questions is closed** until he taps the bar or "5 / 11": a run-through that clicks a `.f-qchip`
     opens it first (`jump(p, chip)`, `list(p)`); `count()` still sees the chips while closed, `visible()` doesn't.
   - **A long question's steps come from the key's labels** (`slotParts` → `stepsOf`): every part must find its own
