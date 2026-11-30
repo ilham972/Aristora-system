@@ -43,7 +43,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { mutation } from "./lib/fn";
 import { feedbackTopic } from "./schema";
-import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_CLOSED, ONLINE_NOT, ONLINE_OK, onlineClosed, secretHash } from "./lib/auth";
+import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_CLOSED, ONLINE_NOT, ONLINE_OK, ONLINE_PAID, ONLINE_TRIAL, onlineClosed, onlinePaid, secretHash } from "./lib/auth";
 import { orderLink } from "./lib/bookings";
 import { levelSeconds, PAY_LOCKED, PRED_FREE, predInfo } from "./lib/predPaper";
 import { asMaster, bookFor, cleanName, currentSession, ensureProgress, fail, keyRow, log, masterState, progressFor, refresh } from "./lib/backend";
@@ -477,6 +477,9 @@ export const me = query({
     // A trial one (29 Nov 2026): the way to pay, his own family's order page only.
     const bk = s.online && s.trial && s.bk ? await ctx.db.get(s.bk) : null;
     const pay = s.online && s.trial ? { trial: true, ...(bk?.key && bk.sid === s._id ? { payLink: orderLink(bk.key) } : {}) } : {};
+    // `bell` (a teacher's or the AI's answer on his own photo) is his already and stays: a paid family's drawings are
+    // marked by a person, so his phone must say so. `inbox` is Us's lines, and Us is still the class's, so it stays
+    // empty (30 Nov 2026).
     return s.online ? { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined } : out;
   },
 });
@@ -1253,8 +1256,8 @@ export const photoUrl = mutation({
   handler: async (ctx, args): Promise<string> => {
     const f = await familyOf(ctx, args.token);
     if (!f) fail(FAMILY_SIGNED_OUT);
-    // Photos from home are the class's (an online student never sends one: 29 Nov 2026, no address for him either).
-    if (f.student.online) fail(ONLINE_NOT);
+    // A paid online family sends photos like a class student (30 Nov 2026, his answer); a trial one is asked to pay.
+    if (f.student.online && !onlinePaid(f.student)) fail(ONLINE_TRIAL);
     const day = slDayNo(Date.now());
     const asked = f.device.phDay === day ? (f.device.phN ?? 0) : 0;
     if (asked >= PHOTO_URLS_PER_DAY) fail("இன்றைக்கு போதுமான படங்கள் அனுப்பினாய். நாளை தொடர்.");
@@ -1280,7 +1283,7 @@ export const photoSend = mutation({
     text: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_PAID);
     const now = Date.now();
     if (args.kind === "working") fail("தவறிய கேள்விக்குப் படம் தேவையில்லை: வகுப்பில் விளக்கம் கிடைக்கும்.");
     const row = await ctx.db
@@ -1930,7 +1933,7 @@ const PHOTOS_AT_ONCE = 40;
 export const photos = query({
   args: { token, keys: v.array(v.string()) },
   handler: async (ctx, args): Promise<Record<string, string>> => {
-    const me = await familyViewer(ctx, args.token);
+    const me = await familyViewer(ctx, args.token, ONLINE_PAID);
     if (args.keys.length > PHOTOS_AT_ONCE) fail("Too many photos at once.");
     const out: Record<string, string> = {};
     for (const key of new Set(args.keys)) {
@@ -1969,7 +1972,7 @@ async function deviceOf(ctx: QueryCtx, tok: string | undefined) {
 export const setPhoto = mutation({
   args: { token, data: v.string(), type: v.string() },
   handler: async (ctx, args) => {
-    const s = await familyActor(ctx, args.token);
+    const s = await familyActor(ctx, args.token, ONLINE_PAID);
     const why = photoProblem(args.data, args.type);
     if (why) fail(why);
     const now = Date.now();

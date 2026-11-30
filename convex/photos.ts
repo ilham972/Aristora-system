@@ -29,7 +29,7 @@ import { bookCfg } from "./bookings";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./lib/fn";
-import { actor, viewer } from "./lib/auth";
+import { actor, notHere, viewer } from "./lib/auth";
 import { asMaster, bookFor, fail, keyRow, log, masterState, progressFor, rememberActor } from "./lib/backend";
 import { classClosed, phoneKeyFor, photosRequired, REQUIRED_KEY } from "./lib/homeWork";
 import { alertStudent } from "./lib/push";
@@ -280,7 +280,7 @@ export const queue = query({
     const out: PhotoItem[] = [];
     for (const r of rows) {
       const s = await ctx.db.get(r.studentId);
-      if (!s || s.archived) continue;
+      if (!s || notHere(s)) continue;
       const it = await itemOf(ctx, r, s, units);
       if (it) out.push(it);
     }
@@ -325,7 +325,7 @@ export const student = query({
   handler: async (ctx, args): Promise<PhotoItem[]> => {
     await viewer(ctx, args.token, "photos");
     const s = await ctx.db.get(args.studentId);
-    if (!s || s.archived) return [];
+    if (!s || notHere(s)) return [];
     const rows = (
       await ctx.db
         .query("homePhotos")
@@ -661,7 +661,7 @@ export const sweep = internalMutation({
       if (r.kind === "part" && r.state === "done" && now - r.doneAt < PHOTO_HOLD_MS) {
         const p = await progressFor(ctx, r.studentId, r.unitId, "master");
         const s = await ctx.db.get(r.studentId);
-        if (s && !s.archived && p && askable(masterState(p).q[String(r.q)])) continue;
+        if (s && !notHere(s) && p && askable(masterState(p).q[String(r.q)])) continue;
       }
       await dropFiles(ctx, filesOf(r));
       await ctx.db.patch(r._id, { files: [], gone: now, askVoice: undefined });
@@ -682,7 +682,7 @@ export const sweep = internalMutation({
       const s = await ctx.db.get(r.studentId);
       const p = await progressFor(ctx, r.studentId, r.unitId, "master");
       const lv = p ? masterState(p).lv[String(r.n)] : undefined;
-      if (s && !s.archived && lv?.home && lv.fixed) {
+      if (s && !notHere(s) && lv?.home && lv.fixed) {
         // Corrected in class before this page knew it (photos sent before 6 Nov 2026, or a race): it just closes.
         if (lv.hc) {
           await ctx.db.patch(r._id, classClosed(now));

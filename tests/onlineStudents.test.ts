@@ -6,7 +6,7 @@
 import { convexTest } from "convex-test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
-import { ONLINE_NOT, secretHash } from "../convex/lib/auth";
+import { notHere, ONLINE_NOT, ONLINE_TRIAL, secretHash } from "../convex/lib/auth";
 import { classList } from "../convex/lib/roster";
 import { FREE_UNTIL, rewardGift, shortName } from "../convex/lib/onlineStudent";
 import { M8_FROM, MONTH_MS } from "../convex/lib/bookings";
@@ -83,6 +83,41 @@ describe("online students: the O/L book's paid families in the family app", () =
     // feedback from an online family reaches the owner
     await raw.mutation(api.family.feedback, { token: FAM, mood: 5, text: "Good", named: true });
     expect((await owner.query(api.families.feedback, {})).items.length).toBe(1);
+  });
+
+  test("paid, he sends the photo of a drawing like any student: the upload address is his, and \u201cgone from ARISTORA\u201d never means him", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    await owner.mutation(api.bookings.makeApp, { id, code: "4821", linkHash: secretHash("family-link", LINK) });
+    await raw.mutation(api.family.join, { code: LINK, token: FAM, label: "Android" });
+    expect(typeof (await raw.mutation(api.family.photoUrl, { token: FAM }))).toBe("string");
+    // He is archived, so every class list, roster, race and count leaves him out \u2014 but he has not left ARISTORA.
+    // `photos.ts` and `ai.ts` ask `notHere`, not `archived`: on `archived` alone his photo would be invisible to
+    // every teacher AND deleted by the nightly sweep.
+    const s = await raw.run(async (ctx) => (await ctx.db.query("students").collect())[0]);
+    expect(s.archived).toBe(true);
+    expect(notHere(s)).toBe(false);
+    expect(notHere({ archived: true, online: undefined })).toBe(true);
+    expect(notHere({ archived: false, online: undefined })).toBe(false);
+  });
+
+  test("not paid yet, the camera asks for the Rs 500 in Tamil \u2014 never \"this is for the class's students\" in English", async () => {
+    const raw = fresh();
+    const { owner, id } = await paidBooking(raw);
+    await raw.mutation(api.bookings.orderTrial, { key: KEY, code: "4821", linkHash: secretHash("family-link", LINK) });
+    await raw.mutation(api.family.join, { code: LINK, token: FAM, label: "Android" });
+    expect((await raw.query(api.family.me, { token: FAM })).trial).toBe(true);
+    for (const call of [
+      () => raw.mutation(api.family.photoUrl, { token: FAM }),
+      () => raw.query(api.family.photos, { token: FAM, keys: [] }),
+      () => raw.mutation(api.family.setPhoto, { token: FAM, data: "x", type: "image/jpeg" }),
+    ]) {
+      await expect(call()).rejects.toThrow(ONLINE_TRIAL);
+    }
+    // Paid: the same camera works.
+    await owner.mutation(api.bookings.pay, { id, amount: 650 });
+    expect(typeof (await raw.mutation(api.family.photoUrl, { token: FAM }))).toBe("string");
   });
 });
 

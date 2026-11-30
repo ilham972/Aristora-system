@@ -3911,11 +3911,23 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   lets him in). Every family function refuses him (`ONLINE_NOT`) unless it is marked `ONLINE_OK`: `family.hello`,
   `signOut`, `me`, `learn`, `level`, `check`, `checkOne`, `book`, `questions`, `seen`, `road` (no classmates' faces),
   `feedback`, `profile`, `dropPhoto`, `forget`, `setBday`; `familyVideos.*`; `pushSubs.key`; `online.beat` (never who of
-  the class is online). Closed to him: the race, a classmate's profile, cheers, Us, the chats and threads, photos from
-  home, the Shop and coins, the class days, his profile photo and name asks. His typed reasons never reach the
-  teachers' Photos queue.
+  the class is online). Closed to him: the race, a classmate's profile, cheers, Us, the chats and threads, the Shop and
+  coins, the class days, his profile photo and name asks.
+- **Photos from home are a PAID family's too** (30 Nov 2026, his answer: "Because they are paid students. We have to
+  give all the features like a regular students ... no restriction"). The paper he bought has 13 marks that are a
+  drawing and 23 a teacher reads, of 97: without this a paying family met a camera that answered, in English, "This
+  part of ARISTORA is for the class's students", and a student who got everything right saw 61 of 97. So
+  `family.photoUrl`, `photoSend`, `photos` and `setPhoto` are marked **`ONLINE_PAID`** (`lib/auth.ts`): a paid online
+  student uses them like any student — a teacher or the AI (✦) marks the photo, explains in Tamil, and the marks reach
+  his phone; a **trial** family is told `ONLINE_TRIAL` ("Rs 500 செலுத்தினா இது திறக்கும்"), never the English line.
+  **His photo must also be visible and must not be swept**: an online student is `archived` on purpose, so
+  `convex/photos.ts` (`queue`, `student`, `sweep` × 2) and `convex/ai.ts` (the lane's students, the check, the thread)
+  ask **`notHere`** (`archived && !online`), not `archived`. On `archived` alone his photos were invisible to every
+  teacher AND deleted a day later by `photos.sweep`. Anything new that means "this student has left ARISTORA" asks
+  `notHere` too.
 - **What he sees**: `family.me` with `online: true` (no cheers, gifts, coins, quests, all-time place, Us, inbox, chats,
-  fees); the app opens on Learn with no bottom bar (`src/family/app.tsx`); his map is his grade's Sakarath book, all
+  fees; `bell` is his own and stays, so a teacher's or the AI's answer on his photo reaches him — `inbox` is Us's lines
+  and stays empty); the app opens on Learn with no bottom bar (`src/family/app.tsx`); his map is his grade's Sakarath book, all
   open, whatever the class's exam switch says (`worldsOf`: `exam` true for an online student; Grade 11 = the O/L book's
   own map).
 - **Before they pay: the trial** (29 Nov 2026, his "the product before purchase, with locks"): `students.trial` (set by

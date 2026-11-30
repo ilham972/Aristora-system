@@ -2,7 +2,12 @@
 // paid families now; their younger children and gift passes after the exam). Kept `archived: true` + `online: true`:
 // every class list, the roster, the race, the fees and the counts already leave archived students out; the family app
 // lets him in (lib/auth familyOf) only to the parts marked ONLINE_OK (the map = his grade's Sakarath book, levels, Check,
-// his profile, feedback, the videos). Never Us, the race, the chats, photos to mark, the Shop.
+// his profile, feedback, the videos). Never Us, the race, the chats, the Shop.
+// Once his family has PAID (30 Nov 2026, his answer: "Because they are paid students. We have to give all the features
+// like a regular students ... no restriction"), the photo of a drawing is his too (ONLINE_PAID): he sends it, a teacher
+// or the AI marks it and explains, and the marks reach his phone — so the parts of a paper no phone can mark are not
+// lost to him. Anything that means "this student has left ARISTORA" must ask `notHere`, never `archived` alone: he is
+// archived on purpose, and on `archived` his photos would be invisible to the Photos page and deleted by the sweep.
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";

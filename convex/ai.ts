@@ -21,7 +21,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalQuery, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { actor, viewer } from "./lib/auth";
+import { actor, notHere, viewer } from "./lib/auth";
 import { fail, keyRow, log, masterState, progressFor } from "./lib/backend";
 import { autoCfg } from "./lib/aiAuto";
 import { slDayStart } from "./lib/day";
@@ -470,7 +470,7 @@ async function waitingIn(ctx: QueryCtx, rid: Id<"usRooms">) {
   for (const a of await asksIn(ctx, rid)) {
     if (a.st !== "open") continue;
     const st = await ctx.db.get(a.sid);
-    if (st && !st.archived) out.push({ sid: st._id, n: st.name.split(" ")[0], g: st.grade ?? null });
+    if (st && !notHere(st)) out.push({ sid: st._id, n: st.name.split(" ")[0], g: st.grade ?? null });
   }
   return out;
 }
@@ -721,7 +721,7 @@ async function settle(ctx: MutationCtx, r: Doc<"aiChecks">, who: { name: string;
   if (!h) return { out: "left", why: "His photos are gone." };
   if (h.state !== "waiting") return { out: "left", why: h.cls ? "Corrected in class." : "Someone already marked it." };
   const s = await ctx.db.get(h.studentId);
-  if (!s || s.archived) return { out: "left", why: "This student isn't in the class." };
+  if (!s || notHere(s)) return { out: "left", why: "This student isn't with ARISTORA any more." };
   const it = await photoItem(ctx, h, s);
   if (!it) return { out: "left", why: "His book or its key is gone." };
   let done: Awaited<ReturnType<typeof markPhoto>>;
@@ -783,7 +783,7 @@ export const auto = internalMutation({
     const h = await ctx.db.get(args.home);
     if (!h || h.state !== "waiting" || h.kind !== "part" || h.cls || h.free || h.ask) return;
     const s = await ctx.db.get(h.studentId);
-    if (!s || s.archived || s.demo || s.test) return;
+    if (!s || notHere(s) || s.demo || s.test) return;
     const teacher = await autoTeacher(ctx, cfg.t);
     if (!teacher) return;
     const now = Date.now();
@@ -895,7 +895,7 @@ export const setAuto = mutation({
 async function autoTakes(ctx: QueryCtx, h: Doc<"homePhotos">, now: number, retry: boolean): Promise<boolean> {
   if (h.state !== "waiting" || h.kind !== "part" || h.cls || h.free || h.ask) return false;
   const s = await ctx.db.get(h.studentId);
-  if (!s || s.archived || s.demo || s.test) return false;
+  if (!s || notHere(s) || s.demo || s.test) return false;
   const p = await progressFor(ctx, h.studentId, h.unitId, "master");
   const m = p ? masterState(p) : null;
   if (!m || m.lv[String(h.n)]?.hc || m.q[String(h.q)]) return false;

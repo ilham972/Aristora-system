@@ -702,6 +702,16 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   keeps rows by a workbook's question or level number (`q`, `n`) must be renumbered or cleared in
   `skillBook.useAsWorkbook`, and a new XP source read from `m.lv` must also read `m.x0` (the XP kept from the old book).
 
+- **`archived` does not mean "gone" any more** (30 Nov 2026): an online family's student is kept `archived: true` on
+  purpose, so every class list leaves him out. Anything that means "this student has left ARISTORA" must ask
+  `notHere(s)` (`lib/auth.ts`: `archived && !online`). Found the hard way in `convex/photos.ts`: on `archived` alone a
+  paid family's photo was invisible to the Photos page (`queue`, `student`) **and deleted a day later** by
+  `photos.sweep`, whose two `!s.archived` guards are what keep a live student's photos. `convex/ai.ts` had the same
+  four. 86 other uses of `archived` across 20 files are still "not in the class", which is right: change them one at a
+  time, with a reason, never in a sweep.
+- **A family function an online student may use is marked, never assumed** (`lib/auth.ts`): `ONLINE_OK` = any online
+  student, `ONLINE_PAID` = only once his family paid (a trial one gets `ONLINE_TRIAL`, the Tamil pay line, not the
+  English "this is the class's"). `familyViewer`/`familyActor` take `online: true | "paid"`.
 - **A door closed on the answers must be closed on the printed questions too** (29 Nov 2026, the prediction paper's
   three free questions): `family.level` reads its questions from `playable`'s `keys`, but `family.questions` walks
   `level.from → level.to` itself, so trimming only the keys left a trial family able to READ every question of the

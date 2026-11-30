@@ -217,26 +217,46 @@ export const ONLINE_CLOSED = "உங்கட ARISTORA app பூட்டப்
 /** True when this online student's app is closed (`until` passed). Class students never are. */
 export const onlineClosed = (s: Pick<Doc<"students">, "online" | "until">, now = Date.now()): boolean => !!s.online && typeof s.until === "number" && s.until < now;
 
-/** What an online student is told where the app is the class's only (Us, the race, the chats, photos, the Shop). */
+/** What an online student is told where the app is the class's only (Us, the race, the chats, the Shop). */
 export const ONLINE_NOT = "This part of ARISTORA is for the class's students.";
 /** A family function an online student may use too (28 Nov 2026: the map, levels, Check, his profile, feedback, videos). */
 export const ONLINE_OK = { online: true } as const;
+/**
+ * A family function a **paid** online student may use, and a trial family may not (30 Nov 2026, his answer: "Because
+ * they are paid students. We have to give all the features like a regular students ... no restriction"): sending the
+ * photo of a drawing and reading what the teacher or the AI marked on it. A trial family is asked for the Rs 500 in
+ * Tamil instead of being told, in English, that this is the class's — the dead camera button was the one thing on the
+ * paper that would have met a paying family on day one.
+ */
+export const ONLINE_PAID = { online: "paid" } as const;
+export const ONLINE_TRIAL = "Rs 500 செலுத்தினா இது திறக்கும். (Pay Rs 500 to open this.)";
+/** His family paid: the app is a class student's. A trial online student is the one still being sold to. */
+export const onlinePaid = (s: Pick<Doc<"students">, "online" | "trial">): boolean => !!s.online && !s.trial;
+/**
+ * Gone from ARISTORA: archived, and not an online family's student. An online student is kept `archived: true` on
+ * purpose (every class list, roster, race and count leaves him out), so anything that means "this student is no longer
+ * ours" must ask this and not `archived` alone — his photos would otherwise be invisible to the Photos page AND
+ * deleted by the nightly sweep (30 Nov 2026).
+ */
+export const notHere = (s: Pick<Doc<"students">, "archived" | "online">): boolean => !!s.archived && !s.online;
 
 /** Family queries: the student this phone belongs to (an online student only where `opts.online` says so). */
-export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean; closed?: boolean } = {}): Promise<Doc<"students">> {
+export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean | "paid"; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
   if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
   if (s.student.online && !opts.online) fail(ONLINE_NOT);
+  if (s.student.online && opts.online === "paid" && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
   return s.student;
 }
 
 /** Family mutations: the student this phone belongs to; keeps the phone's "last used" time. */
-export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean; closed?: boolean } = {}): Promise<Doc<"students">> {
+export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean | "paid"; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
   if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
   if (s.student.online && !opts.online) fail(ONLINE_NOT);
+  if (s.student.online && opts.online === "paid" && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
   const now = Date.now();
   if (now - s.device.lastSeenAt > SEEN_EVERY_MS) await ctx.db.patch(s.device._id, { lastSeenAt: now });
   rememberActor(ctx, `family of ${s.student.name}`);
