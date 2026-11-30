@@ -487,7 +487,12 @@ the videos: `familyViewer` / `familyActor`, tested signed out in `tests/videos.t
 and `online.usageDay` (`whose` → `familyViewer`) (12 Nov 2026); `online.sweep` is internal.
 And `bookings.add` (26 Nov 2026, the website's O/L Prediction Paper bookings): open on purpose, the website has no
 sign-in. It can only add one checked booking (`lib/bookings.ts`), the same number and name once, nothing from a robot
-(the hidden `hp`), at most `BOOK_DAY_CAP` a day, and it answers only with that booking's code. And `bookings.order`
+(the hidden `hp`), at most `BOOK_DAY_CAP` a day, and it answers with that booking's code and, since 1 Dec 2026, the
+one button its last step draws: his WhatsApp number (public: it is on the posters) and the words the family sends him,
+their own name and code in them. And `bookings.hiSent` (1 Dec 2026): open for the same reason, and it must work before
+he has sent them anything. It needs that booking's own code AND its number together, it writes one time (`tapAt`) on
+one row and nothing else, it answers the same whatever it finds, and it never sets `hiAt`, so a press can't make his
+WhatsApp buttons open. And `bookings.order`
 and `bookings.orderSave` (28 Nov 2026, the family's own link, src/order/): open on purpose, but only with that booking's
 secret (`BOOK_KEY`: 22+ letters made on his phone, never the 4-letter OL26 code), only that booking (its name, code,
 details, paid / posted, its family app index and code, and his public settings: price, post, bank text, his WhatsApp,

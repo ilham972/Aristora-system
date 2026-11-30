@@ -3738,7 +3738,20 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   letters at most), keeps the same number and name once (the first code comes back, `again: true`; a sister on the same
   phone is her own booking), takes at most `BOOK_DAY_CAP` (1500) in 24 hours, and answers only with the code. A robot
   is told all went well and nothing is kept. A WhatsApp booking is typed in with **+ Add a booking** (`addHand`, the
-  code made on the phone, "typed in").
+  code made on the phone, "typed in"). Since 1 Dec 2026 `add` answers with two more things for the page's last step:
+  `wa` (his number, from Settings → Bookings) and `hi` (the words that family sends him, `hiWords`: his own text or
+  `HI_WORDS`, with `{name}` and `{code}` filled in).
+- **The last step is the family writing to him** (1 Dec 2026, his "instead of saying you are booked, we have to give
+  them main CTA as WhatsApp message ... they are the one send me the first message"): after the tick and the code, the
+  booking page's main button is WhatsApp-green and opens a chat to his number with those words already typed; sharing
+  with friends drops below it as the quiet second. No number set in Settings → Bookings = no button, and sharing stays
+  the main one. Pressing it calls `hiSent`, which marks `tapAt` on that booking, and his list then says "Pressed
+  WhatsApp when they booked …: look in your WhatsApp for their message". **A press is not a message**: WhatsApp can
+  still be closed without sending, so `tapAt` never makes `onWhatsApp` true — his WhatsApp buttons open only when
+  their message really arrives and he ticks "They wrote". The words are his to change: Settings → Bookings, "What a
+  family sends YOU on WhatsApp after booking" (`hiText`; `book-cfg` in the history names it). The page itself is
+  `src/pages/ol-prediction-2026.astro` + `src/i18n/prediction.ts` in **ilham972/aristora-landing-page**, not this
+  repo; `.wa-main` / `.wa-lead` / `.share-main.second` there.
 - **Who**: the owner, and the people he gives the **Bookings** extra (Settings → Roles → "Also", or Settings → People).
   Since 30 Nov 2026 that one tick gives the **whole page** (his pick, asked: "literally everything ... so they can do
   everything what I do today in the bookings page"): the list, the messages, Paid, Posted, collected, arrived, refunded,

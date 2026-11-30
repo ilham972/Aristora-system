@@ -85,7 +85,7 @@ describe("bookings on the server", () => {
   test("the website books with no sign-in; the owner sees it, the count on the gear, and confirms it", async () => {
     const raw = fresh();
     const owner = await asOwner(raw);
-    expect(await raw.mutation(api.bookings.add, one)).toEqual({ code: "OL26-AB2C", again: false });
+    expect(await raw.mutation(api.bookings.add, one)).toMatchObject({ code: "OL26-AB2C", again: false });
 
     const list = await owner.query(api.bookings.list, {});
     expect(list.items).toHaveLength(1);
@@ -111,8 +111,8 @@ describe("bookings on the server", () => {
     const raw = fresh();
     const owner = await asOwner(raw);
     await raw.mutation(api.bookings.add, one);
-    expect(await raw.mutation(api.bookings.add, { ...one, name: " test student ", code: "OL26-ZZ9Z" })).toEqual({ code: "OL26-AB2C", again: true });
-    expect(await raw.mutation(api.bookings.add, { ...one, name: "Test Sister", code: "OL26-QQ3Q" })).toEqual({ code: "OL26-QQ3Q", again: false });
+    expect(await raw.mutation(api.bookings.add, { ...one, name: " test student ", code: "OL26-ZZ9Z" })).toMatchObject({ code: "OL26-AB2C", again: true });
+    expect(await raw.mutation(api.bookings.add, { ...one, name: "Test Sister", code: "OL26-QQ3Q" })).toMatchObject({ code: "OL26-QQ3Q", again: false });
     expect((await owner.query(api.bookings.list, {})).items).toHaveLength(2);
   });
 
@@ -121,7 +121,7 @@ describe("bookings on the server", () => {
     const owner = await asOwner(raw);
     await expect(raw.mutation(api.bookings.add, { ...one, phone: "0112345678" })).rejects.toThrow(/mobile number/);
     await expect(raw.mutation(api.bookings.add, { ...one, item: "free-books" })).rejects.toThrow(/Unknown item/);
-    expect(await raw.mutation(api.bookings.add, { ...one, hp: "http://spam" })).toEqual({ code: "OL26-AB2C", again: false });
+    expect(await raw.mutation(api.bookings.add, { ...one, hp: "http://spam" })).toMatchObject({ code: "OL26-AB2C", again: false });
     expect((await owner.query(api.bookings.list, {})).items).toHaveLength(0);
   });
 
@@ -498,6 +498,41 @@ describe("after the booking: on the server", () => {
     await owner.mutation(api.bookings.setCollected, { id, on: true, cash: 500 });
     expect(await get()).toMatchObject({ paid: 500 });
     expect((await get()).collAt).toBeGreaterThan(0);
+  });
+
+  test("the website's last step (1 Dec 2026): add hands it his number and their own words; the press is kept, and it is not a message", async () => {
+    const raw = fresh();
+    const owner = await asOwner(raw);
+    // No number set: no button for the website to draw.
+    expect(await raw.mutation(api.bookings.add, one)).toMatchObject({ code: one.code, again: false, wa: "" });
+    await owner.mutation(api.bookings.setCfg, { wa: "077 000 0009" });
+    // Booking again gives the same code back, and the message with their own name and code in it.
+    const r = await raw.mutation(api.bookings.add, one);
+    expect(r).toMatchObject({ code: one.code, again: true, wa: "0770000009" });
+    expect(r.hi).toContain("Test Student");
+    expect(r.hi).toContain("OL26-AB2C");
+    expect(r.hi).not.toContain("{name}");
+    // His own words instead, filled in the same way.
+    await owner.mutation(api.bookings.setCfg, { hiText: "  Hi! {name} / {code} booked  " });
+    expect((await raw.mutation(api.bookings.add, one)).hi).toBe("Hi! Test Student / OL26-AB2C booked");
+    expect((await owner.query(api.bookings.cfg, {})).hiText).toBe("Hi! {name} / {code} booked");
+
+    // The press: their code and their number together, once; a wrong code changes nothing and says nothing.
+    const get = async () => (await owner.query(api.bookings.list, {})).items[0];
+    expect(await get()).toMatchObject({ tapAt: null });
+    await raw.mutation(api.bookings.hiSent, { item: one.item, code: "OL26-ZZZZ", phone: one.phone });
+    await raw.mutation(api.bookings.hiSent, { item: one.item, code: one.code, phone: "077 000 0002" });
+    expect(await get()).toMatchObject({ tapAt: null });
+    await raw.mutation(api.bookings.hiSent, { item: one.item, code: one.code, phone: one.phone });
+    const tap = (await get()).tapAt!;
+    expect(tap).toBeGreaterThan(0);
+    await raw.mutation(api.bookings.hiSent, { item: one.item, code: one.code, phone: one.phone });
+    expect((await get()).tapAt).toBe(tap);
+    // Opening WhatsApp is not sending: his WhatsApp buttons stay shut until he really has their message.
+    expect(await get()).toMatchObject({ hiAt: null });
+    expect(onWhatsApp(await get())).toBe(false);
+    await owner.mutation(api.bookings.setHi, { id: (await get()).id, on: true });
+    expect(onWhatsApp(await get())).toBe(true);
   });
 
   test("families write first (30 Nov 2026): their page's WhatsApp button marks it once; his \"They wrote\"; the SMS marked like a message", async () => {

@@ -255,9 +255,25 @@ export type BookCfg = {
   postOn: boolean;
   /** The 3-question taste picture on the family's page (a storage id), or null. */
   taste: string | null;
+  /**
+   * What the FAMILY sends HIM on WhatsApp, straight after booking on the website (1 Dec 2026, his "instead of saying
+   * you are booked, we have to give them main CTA as WhatsApp message ... they are the one send me the first
+   * message"). `{name}` and `{code}` are filled in; empty = `HI_WORDS`. Not one of `msgs`: those are the nine he
+   * sends, and this one is theirs, so it never reaches `nextMsg` or his list.
+   */
+  hiText: string;
   /** His own words for a message (by its id); missing = the default below. */
   msgs: Record<string, string>;
 };
+
+/**
+ * The default words of that first message. Short on purpose: WhatsApp counts a long identical text from many new
+ * numbers as bulk, and he only needs to know who booked and which booking it is.
+ */
+export const HI_WORDS = "வணக்கம் ARISTORA! நான் O/L Prediction Paper 2026 book பண்ணிட்டேன்.\n{name} · {code}";
+/** That message with the family's own name and code in it (for the website's button). */
+export const hiWords = (cfg: BookCfg, name: string, code: string): string =>
+  (cfg.hiText.trim() || HI_WORDS).replace(/\{name\}/g, name).replace(/\{code\}/g, code).slice(0, MSG_MAX);
 export const BOOK_CFG_KEY = "bookingsCfg";
 export const BOOK_CFG: BookCfg = {
   price: 500,
@@ -281,6 +297,7 @@ export const BOOK_CFG: BookCfg = {
   predMins: PRED_MINS,
   postOn: false,
   taste: null,
+  hiText: "",
   msgs: {},
 };
 export const BANK_MAX = 300;
@@ -317,6 +334,7 @@ export function readCfg(v: unknown): BookCfg {
     predMins: Math.min(num(o.predMins, BOOK_CFG.predMins), 24 * 60),
     postOn: o.postOn === true,
     taste: typeof o.taste === "string" && o.taste ? o.taste : null,
+    hiText: str(o.hiText, MSG_MAX),
     msgs,
   };
 }

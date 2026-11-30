@@ -2114,6 +2114,12 @@ export default defineSchema({
      * family on WhatsApp with him (`onWhatsApp`); the others get their link by SMS.
      */
     hiAt: v.optional(v.number()),
+    /**
+     * When they pressed "message ARISTORA" at the end of the website's booking (1 Dec 2026, `hiSent`). A press is not a
+     * message: WhatsApp may still be closed without sending, so this never makes `onWhatsApp` true. It only tells him
+     * on the list that this family is about to write, so he waits instead of starting the chat himself.
+     */
+    tapAt: v.optional(v.number()),
   })
     .index("by_at", ["at"])
     .index("by_phone", ["phone"])

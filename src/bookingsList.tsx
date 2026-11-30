@@ -19,6 +19,7 @@ import {
   DISTRICTS,
   fillMsg,
   GIFTS_MAX,
+  HI_WORDS,
   lastOf,
   msgLabel,
   MSGS,
@@ -453,7 +454,11 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
         )}
         {!warm && !x.refAt && !x.retAt && (
           <p class="bkg-det bkg-cold">
-            {x.sent.sms ? `SMS sent ${whenWords(x.sent.sms, props.now)}: waiting for them to write on WhatsApp` : "Not on WhatsApp with you yet: their link goes by SMS"}
+            {x.tapAt
+              ? `Pressed WhatsApp when they booked, ${whenWords(x.tapAt, props.now)}: look in your WhatsApp for their message`
+              : x.sent.sms
+                ? `SMS sent ${whenWords(x.sent.sms, props.now)}: waiting for them to write on WhatsApp`
+                : "Not on WhatsApp with you yet: their link goes by SMS"}
             {" · "}
             <button type="button" class="linklike" onClick={() => wrote(x)}>
               They wrote ✓
@@ -530,8 +535,9 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
         ) : (
           <div class="bkg-cold bkg-coldbox">
             <p>
-              Not on WhatsApp with you yet: a WhatsApp message would start a new chat (WhatsApp restricts a number that starts many). Send their link by SMS; their page
-              asks them to write to you, and then the WhatsApp messages open here.
+              {x.tapAt
+                ? "They pressed WhatsApp at the end of the booking page: their message should be in your WhatsApp. Opening it is not sending it, so tick this once you really have it — then the WhatsApp messages open here."
+                : "Not on WhatsApp with you yet: a WhatsApp message would start a new chat (WhatsApp restricts a number that starts many). Send their link by SMS; their page asks them to write to you, and then the WhatsApp messages open here."}
             </p>
             <button type="button" class="btn small ghost" onClick={() => wrote(x)}>
               They wrote to me on WhatsApp ✓
@@ -1135,6 +1141,7 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
     trialHours: String(c.trialHours),
     predKey: c.predKey,
     predMins: String(c.predMins),
+    hiText: c.hiText,
   });
   const [cod, setCod] = useState(c.cod);
   const [postOn, setPostOn] = useState(c.postOn);
@@ -1206,8 +1213,10 @@ function CfgSheet(props: { cfg: CfgView; onClose: () => void }) {
       <div class="bkg-video">{field("video", "▶ The 3-minute video's link: the first thing in M1 (YouTube, unlisted)", { ph: "https://youtu.be/…" })}</div>
       {field("price", "The book (rupees)", { num: true })}
       {field("bank", "Your bank account, as families should see it (bank, branch, name, number)", { area: true, ph: "Bank\nBranch\nAccount name\nAccount number" })}
-      {field("wa", "Your WhatsApp number for the slips", { ph: "077 123 4567" })}
+      {field("wa", "Your WhatsApp number: families message it first, and send their slips there", { ph: "077 123 4567" })}
+      {!c.wa && <p class="bkg-warn">Without it the booking page can't show its WhatsApp button, and every family's link goes by SMS.</p>}
       {field("me", "Your name in the messages", { ph: "your name" })}
+      {field("hiText", "What a family sends YOU on WhatsApp after booking ({name} and {code} are filled in)", { area: true, ph: HI_WORDS })}
       <section class="mn-sec" aria-label="The app">
         <h3 class="mn-h">
           The book in the app <small>the way for families outside your area</small>

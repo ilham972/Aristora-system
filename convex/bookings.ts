@@ -26,9 +26,11 @@ import { actor, viewer, type Perm } from "./lib/auth";
 import { fail, log } from "./lib/backend";
 import {
   BOOK_CFG_KEY,
+  BOOK_CODE,
   BOOK_DAY_CAP,
   bookPhone,
   bookText,
+  hiWords,
   M8_FROM,
   PASSES,
   BOOK_KEY,
@@ -89,7 +91,12 @@ async function byKey(ctx: QueryCtx, key: string): Promise<Doc<"bookings"> | null
     .first();
 }
 
-/** A booking from the website's form. Returns its code (the first one when the same person booked before). */
+/**
+ * A booking from the website's form. Returns its code (the first one when the same person booked before), and since
+ * 1 Dec 2026 what the website's last step needs for its one button: his WhatsApp number and the message the FAMILY
+ * sends him, their name and code already in it (his ask: "they are the one send me the first message", so WhatsApp
+ * never sees him starting the chat). No number set = no button there, and his list falls back to the SMS.
+ */
 export const add = mutation({
   args: {
     item: v.string(),
@@ -100,16 +107,19 @@ export const add = mutation({
     /** A field people never see: a robot fills it in (then nothing is kept, and it is told all went well). */
     hp: v.optional(v.string()),
   },
-  handler: async (ctx, args): Promise<{ code: string; again: boolean }> => {
+  handler: async (ctx, args): Promise<{ code: string; again: boolean; wa: string; hi: string }> => {
     const b = cleanBooking(args);
     if (typeof b === "string") fail(b);
-    if (args.hp) return { code: b.code, again: false };
+    const cfg = await bookCfg(ctx);
+    // (the same shape for a robot: the honeypot must not be answerable apart from a real booking)
+    const out = (code: string, again: boolean) => ({ code, again, wa: cfg.wa, hi: hiWords(cfg, b.name, code) });
+    if (args.hp) return out(b.code, false);
     const mine = await ctx.db
       .query("bookings")
       .withIndex("by_phone", (q) => q.eq("phone", b.phone))
       .collect();
     const before = mine.find((r) => r.item === b.item && sameName(r.name, b.name));
-    if (before) return { code: before.code, again: true };
+    if (before) return out(before.code, true);
     const now = Date.now();
     const today = await ctx.db
       .query("bookings")
@@ -117,7 +127,30 @@ export const add = mutation({
       .take(BOOK_DAY_CAP);
     if (today.length >= BOOK_DAY_CAP) fail("Too many bookings today. Please message ARISTORA on WhatsApp.");
     await ctx.db.insert("bookings", { ...b, at: now });
-    return { code: b.code, again: false };
+    return out(b.code, false);
+  },
+});
+
+/**
+ * They pressed that button (1 Dec 2026). OPEN on purpose, like `add`: the website has no sign-in, and the whole point
+ * is that this happens before he has sent them anything. It needs that booking's own code AND its number together, it
+ * writes one time on one row and nothing else, it answers the same whatever it finds (a wrong code tells a prober
+ * nothing), and it never makes `onWhatsApp` true — opening WhatsApp is not sending, so his buttons stay pale until
+ * their message really arrives and he ticks "They wrote".
+ */
+export const hiSent = mutation({
+  args: { item: v.string(), code: v.string(), phone: v.string() },
+  handler: async (ctx, args) => {
+    const phone = bookPhone(args.phone);
+    const code = args.code.trim().toUpperCase();
+    if (!phone || !BOOK_CODE.test(code)) return true;
+    const mine = await ctx.db
+      .query("bookings")
+      .withIndex("by_phone", (q) => q.eq("phone", phone))
+      .collect();
+    const r = mine.find((x) => x.code === code && x.item === args.item);
+    if (r && !r.tapAt) await ctx.db.patch(r._id, { tapAt: Date.now() });
+    return true;
   },
 });
 
@@ -175,6 +208,8 @@ export type BookingRow = {
   slipAt: number | null;
   /** When they wrote first on WhatsApp (their page's button, or his "They wrote" tap), or null. */
   hiAt: number | null;
+  /** When they pressed "message ARISTORA" at the end of the website's booking: they are about to write, or null. */
+  tapAt: number | null;
 };
 const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => ({
   id: r._id,
@@ -203,6 +238,7 @@ const row = (r: Doc<"bookings">, app: BookingRow["app"] = null): BookingRow => (
   app,
   slipAt: r.slip ? (r.slipAt ?? r.at) : null,
   hiAt: r.hiAt ?? null,
+  tapAt: r.tapAt ?? null,
 });
 
 /** The numbers line (the plan's last step): accounts made and used, passes given, used, and gifted children who started. */
@@ -619,6 +655,7 @@ const CFG_WORDS: Partial<Record<keyof BookCfg, string>> = {
   postOn: "posting",
   predKey: "the paper's unit",
   predMins: "the exam clock",
+  hiText: "the words families send you",
 };
 
 export const cfg = query({
@@ -651,6 +688,7 @@ export const setCfg = mutation({
     postOn: v.optional(v.boolean()),
     predKey: v.optional(v.string()),
     predMins: v.optional(v.number()),
+    hiText: v.optional(v.string()),
     codFee: v.optional(v.number()),
     courier: v.optional(v.string()),
     codLastAt: v.optional(v.number()),
@@ -709,6 +747,11 @@ export const setCfg = mutation({
       next.trialHours = h;
     }
     if (args.predKey !== undefined) next.predKey = readCfg({ predKey: args.predKey }).predKey;
+    if (args.hiText !== undefined) {
+      const t = args.hiText.replace(/\r\n?/g, "\n").trim();
+      if (t.length > MSG_MAX) fail(`That message holds ${MSG_MAX} letters at most.`);
+      next.hiText = t;
+    }
     if (args.predMins !== undefined) next.predMins = readCfg({ predMins: args.predMins }).predMins;
     const codFee = money(args.codFee, "The cash on delivery charge");
     if (codFee !== undefined) next.codFee = codFee;
