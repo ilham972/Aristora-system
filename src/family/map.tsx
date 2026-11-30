@@ -14,7 +14,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { FamilyMe } from "../../convex/family";
 import type { StageVideo, StageVideos } from "../../convex/familyVideos";
 import type { World, WorldLevel } from "../../convex/lib/family";
-import { action, keep, query, sameOr } from "./net";
+import { keep, query, sameOr } from "./net";
 import { nextPlay } from "./next";
 import { buzz, sound } from "./sound";
 import { Dashes, Flame, flameAtRisk, Gem, Icon, Owl, OwlBadge, OwlSays, PART_TA, showSheet, SK_PART_TA, Tag, TERM_TA, titleSize, toast, Waiting, type Mood } from "./ui";
@@ -125,26 +125,40 @@ function PaySheet(props: { onClose: () => void; children: ComponentChildren }) {
  * A trial family sees the same button and is asked for the Rs 500 when it presses it (his ask the same evening: "we
  * have to build download button for pdf download, this feature also unlock after students pay 500, before if they
  * press download button ... we have to tell them ... in tamil").
+ * The download and its bar (30 Nov 2026) are their own file (pdf.tsx), fetched as a paid family's paper opens, so the
+ * first tap starts at once; until it is here, this button looks the same and fetches it.
  */
+type PdfMod = typeof import("./pdf");
+let pdfMod: Promise<PdfMod> | null = null;
+const loadPdf = (): Promise<PdfMod> =>
+  (pdfMod ??= import("./pdf").catch((e: unknown) => {
+    pdfMod = null;
+    throw e;
+  }));
 function PaperButton(props: { trial?: boolean; payLink?: string }) {
+  const [m, setM] = useState<PdfMod | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!props.trial) void loadPdf().then(setM, () => {});
+  }, [props.trial]);
+  if (m && !props.trial) return <m.PdfCard />;
   const get = () => {
     if (props.trial) return payNow(props.payLink);
     if (busy) return;
-    buzz();
     setBusy(true);
-    action("paper:pdf")
-      .then((url) => {
-        // A new tab: the app stays where it was; the phone opens or saves the PDF there (blocked: this tab).
-        const tab = window.open(url as string, "_blank");
-        if (tab) tab.opener = null;
-        else location.href = url as string;
-      })
-      .catch((e: Error) => toast(e.message || "PDF: try again.", true))
-      .finally(() => setBusy(false));
+    loadPdf().then(
+      (x) => {
+        x.startPdf();
+        setM(x);
+      },
+      () => {
+        setBusy(false);
+        toast("இணையம் இல்லை. பிறகு மீண்டும் முயற்சி செய்.", true);
+      },
+    );
   };
   return (
-    <button type="button" class="f-btn white big f-pdf" disabled={busy} onClick={get}>
+    <button type="button" class="f-btn white big f-pdf" onClick={get}>
       {props.trial ? "🔒 PDF — Rs 500 செலுத்தினா திறக்கும்" : busy ? "…" : "📄 PDF பதிவிறக்க (Download)"}
     </button>
   );

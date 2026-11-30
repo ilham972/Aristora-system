@@ -192,3 +192,14 @@ html[data-theme="dark"] :is(.f-msg-card, .f-read) {
 html[data-theme="dark"] .f-msg-card {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
+/* The prediction paper's download bar (30 Nov 2026, pdfStyle.ts): its green (the app's only one, his ask) on a dark
+   card, and the light that runs over the bar softer. */
+html[data-theme="dark"] .f-pdfw {
+  --ok: #2bbd6b;
+  --ok-3d: #0f6b37;
+  --ok-soft: #133a25;
+  --ok-ink: #8fe3b3;
+}
+html[data-theme="dark"] .f-pdf.pd-busy .f-pdf-bar i::after {
+  opacity: 0.35;
+}

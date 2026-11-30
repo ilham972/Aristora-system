@@ -126,7 +126,10 @@ export function makeBackend(modules: Record<string, () => Promise<unknown>>, opt
         return blob ? { type: blob.type || "image/jpeg", bytes: await blob.arrayBuffer() } : null;
       });
       if (!file) return route.fulfill({ status: 404, body: "" });
-      await route.fulfill({ status: 200, contentType: file.type, body: Buffer.from(file.bytes) });
+      // As Convex's own storage answers (it names the asking page's origin): the family app reads a file itself (30 Nov
+      // 2026: the prediction paper's PDF, downloaded with a progress bar).
+      const origin = route.request().headers()["origin"];
+      await route.fulfill({ status: 200, contentType: file.type, body: Buffer.from(file.bytes), headers: origin ? { "access-control-allow-origin": origin } : {} });
     });
     await context.addInitScript(() => {
       const w = window as unknown as Record<string, unknown> & {

@@ -15,7 +15,8 @@ import type { MasterData } from "../convex/lib/book";
 import { BOOK_CFG_KEY, orderLink } from "../convex/lib/bookings";
 import type { KeyAnswer } from "../convex/lib/key";
 import { PAY_LOCKED, PRED_KEY_DEFAULT } from "../convex/lib/predPaper";
-import { stampWords } from "../convex/paper";
+import { stampWords } from "../convex/lib/stamp";
+import { paperFileName } from "../convex/paper";
 import schema from "../convex/schema";
 import { asOwner } from "./helpers";
 
@@ -302,5 +303,32 @@ describe("the prediction paper's PDF (a paid buyer's own copy)", () => {
       await ctx.db.insert("familyDevices", { studentId: sid, tokenHash: secretHash("family-token", cls), label: "Phone", createdAt: Date.now(), lastSeenAt: Date.now() });
     });
     await expect(raw.action(api.paper.pdf, { token: cls })).rejects.toThrow(/families who bought/);
+  });
+
+  test("the phone's download (30 Nov 2026): his copy's address, its exact bytes and the file's own name; refused like the address", async () => {
+    expect(paperFileName("Test T")).toBe("ARISTORA OL Prediction Paper 2026 - Test T.pdf");
+    // A name in Tamil letters: no name (the stamp has none either); a letter a phone refuses never reaches the name.
+    expect(paperFileName("மது K")).toBe("ARISTORA OL Prediction Paper 2026.pdf");
+    expect(paperFileName('A/B: "C"')).toBe("ARISTORA OL Prediction Paper 2026 - A B C.pdf");
+    const { raw, set } = await setup();
+    await expect(raw.action(api.paper.file, { token: FAM })).rejects.toThrow(/Not ready/);
+    await master(raw, 4);
+    await set({ trial: true, until: Date.now() + 3_600_000 });
+    await expect(raw.action(api.paper.file, { token: FAM })).rejects.toThrow(PAY_LOCKED);
+    await set({ trial: false });
+    // Made now: the size of the new copy; asked again: the kept copy's size from storage, the same address.
+    const first = await raw.action(api.paper.file, { token: FAM });
+    const kept = await copies(raw);
+    const bytes = await raw.run(async (ctx) => (await (await ctx.storage.get(kept[0].file))!.arrayBuffer()).byteLength);
+    // His short name (first name and initial), as on the stamp.
+    expect(first).toEqual({ url: expect.any(String), size: bytes, name: "ARISTORA OL Prediction Paper 2026 - Test S.pdf" });
+    expect(bytes).toBeGreaterThan(0);
+    const again = await raw.action(api.paper.file, { token: FAM });
+    expect(again).toEqual(first);
+    expect((await copies(raw)).map((c) => c.file)).toEqual([kept[0].file]);
+    // The old phones' address is the same file's.
+    expect(await raw.action(api.paper.pdf, { token: FAM })).toBe(first.url);
+    // Signed out: refused.
+    await expect(raw.action(api.paper.file, {})).rejects.toThrow();
   });
 });

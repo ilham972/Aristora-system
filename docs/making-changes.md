@@ -49,6 +49,9 @@ npx convex codegen --system-udfs --typecheck disable
    text's width (no Barlow font here: "the register", "Correction: one page", "Theory: one screen", "Evaluation: one
    screen", "Owner page", "Whole class", "Consultation"), the family "photos from home" (web-push is a stub), and the
    family app's size budgets. So: iterate here, then one `ci-<topic>` round before main.
+   **pdf-lib runs in Node** (30 Nov 2026, `convex/paperMake.ts`): it holds the whole PDF several times over (a 10 MB
+   master ≈ 70 MB more), and Convex's own runtime stops at 64 MB. Any new work on a whole PDF, a zip or a big picture
+   on the server goes in a `"use node"` file of its own (512 MB; only actions there), called with `ctx.runAction`.
    **A Level's size budget is tight** (24 Nov 2026: the later parts were 74.5 of 75 KB before the sub-question Check
    and 74.9 after; 29 Nov 2026: 74.2 after the family build wrote its Tamil as UTF-8 instead of \u escapes and the
    away count went in; the first load 66.2 of 67 with the digital O/L book's locks of the same day): measure with `… build` before and after a change to `play.tsx`,
@@ -488,7 +491,8 @@ checked by `cleanDetails`; a posted, sent, collected, returned or refunded booki
 can't be chosen once paid or when it is off, and an unpaid booking can't choose a way whose day is over. And
 `paper.pdf` (29 Nov 2026 afternoon, an action: the family sign-in through the internal `paper.who` (familyViewer),
 only a paid online student whose own family bought it, never a trial or a class student; it returns a link to his own
-stamped copy only) and `bookings.orderTrial` (29 Nov 2026 afternoon: the family's link, only with its secret, once its details are in; it
+stamped copy only) and `paper.file` (30 Nov 2026: the same door, `copyOf`; his copy's link, its size and its file
+name; refused signed out in `tests/trial.test.ts`; `paperMake.make` is internal) and `bookings.orderTrial` (29 Nov 2026 afternoon: the family's link, only with its secret, once its details are in; it
 makes only that booking's own online student, a trial unless paid; a closed or expired one stays closed until they
 pay; the code and join link made on their phone) and `bookings.orderSlipUrl` / `orderSlip` (only with the secret, not
 after Paid, 5 uploads a booking at most, a picture of 4 MB at most, deleted otherwise; only staff read it back, by

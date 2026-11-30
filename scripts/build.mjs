@@ -153,6 +153,10 @@ const FAMILY_DARK_KB = 5;
 // first load or the later parts.
 const FAMILY_VIDEO_KB = 6;
 const FAMILY_HLS_KB = 125;
+// 30 Nov 2026, the prediction paper's PDF downloaded with a progress bar (src/family/pdf.tsx, its pieces and its style):
+// its own file, fetched only by a paid family's prediction paper, outside the first load and the later parts (both were
+// full: 66.2 of 67 and 74.8 of 75).
+const FAMILY_PDF_KB = 4;
 await mkdir("dist/f/assets", { recursive: true });
 const fam = await build({
   // profile.css: the style of the parts that come after the first screen (src/family/later.ts attaches it).
@@ -221,9 +225,13 @@ const videoJs = Object.keys(famOuts).find((f) => famOuts[f].entryPoint === "src/
 if (!videoJs) throw new Error("Build did not produce the video player's own file (src/family/videoParts.ts)");
 const hlsJs = Object.keys(famOuts).find((f) => famOuts[f].entryPoint?.includes("hls.js"));
 if (!hlsJs) throw new Error("Build did not produce hls.js as a file of its own (src/videoPlay.ts imports it when a video plays)");
+// The prediction paper's download bar (30 Nov 2026): fetched only by a paid family's prediction paper, never prefetched
+// with the later parts; named for the service worker like the video player's.
+const pdfJs = Object.keys(famOuts).find((f) => famOuts[f].entryPoint === "src/family/pdf.tsx");
+if (!pdfJs) throw new Error("Build did not produce the PDF download's own file (src/family/pdf.tsx)");
 const studentsLater = new Set(
   Object.keys(famOuts)
-    .filter((f) => f.endsWith(".js") && famOuts[f].entryPoint && f !== staffJs && f !== usJs && f !== chatJs && f !== videoJs && f !== hlsJs && f !== bootJs && !first.has(f))
+    .filter((f) => f.endsWith(".js") && famOuts[f].entryPoint && f !== staffJs && f !== usJs && f !== chatJs && f !== videoJs && f !== hlsJs && f !== pdfJs && f !== bootJs && !first.has(f))
     .flatMap((f) => [...staticOf(f)]),
 );
 // Us's own (8 Nov 2026): what only usParts.ts reaches (what it shares with Me or the level screen stays theirs).
@@ -232,9 +240,11 @@ const usOnly = [...staticOf(usJs)].filter((f) => !first.has(f) && !studentsLater
 const chatOnly = [...staticOf(chatJs)].filter((f) => !first.has(f) && !studentsLater.has(f) && !usOnly.includes(f));
 // The video player's own (what only videoParts.ts reaches), and hls.js.
 const videoOnly = [...staticOf(videoJs), hlsJs].filter((f) => !first.has(f) && !studentsLater.has(f) && !usOnly.includes(f) && !chatOnly.includes(f));
-const staffOnly = [...staticOf(staffJs)].filter((f) => !first.has(f) && !studentsLater.has(f) && !usOnly.includes(f) && !chatOnly.includes(f) && !videoOnly.includes(f));
+// The PDF download's own (what only pdf.tsx reaches).
+const pdfOnly = [...staticOf(pdfJs)].filter((f) => !first.has(f) && !studentsLater.has(f) && !usOnly.includes(f) && !chatOnly.includes(f) && !videoOnly.includes(f));
+const staffOnly = [...staticOf(staffJs)].filter((f) => !first.has(f) && !studentsLater.has(f) && !usOnly.includes(f) && !chatOnly.includes(f) && !videoOnly.includes(f) && !pdfOnly.includes(f));
 const later = [
-  ...Object.keys(famOuts).filter((f) => f.endsWith(".js") && f !== bootJs && !first.has(f) && !staffOnly.includes(f) && !usOnly.includes(f) && !chatOnly.includes(f) && !videoOnly.includes(f)),
+  ...Object.keys(famOuts).filter((f) => f.endsWith(".js") && f !== bootJs && !first.has(f) && !staffOnly.includes(f) && !usOnly.includes(f) && !chatOnly.includes(f) && !videoOnly.includes(f) && !pdfOnly.includes(f)),
   laterCss,
 ];
 const asset = (f) => `/f/assets/${basename(f)}`;
@@ -246,7 +256,7 @@ const preload = [
   // Us and the chats (13 Nov 2026): the page fetches them only when they open, so they stay out of the first screen's
   // way; these lines only name them for the service worker (public/family/sw.js keepPage), which fetches them behind
   // the scenes with each new version. A browser does nothing with a meta it doesn't know. Never the teachers' file.
-  `<meta name="f-keep" content="${[...usOnly, ...chatOnly, ...videoOnly].map(asset).join(" ")}">`,
+  `<meta name="f-keep" content="${[...usOnly, ...chatOnly, ...videoOnly, ...pdfOnly].map(asset).join(" ")}">`,
 ].join("\n");
 const famHtml = (await readFile("public/family/index.html", "utf8"))
   // The server's address is known before the code arrives (13 Nov 2026): the phone opens its line to it (the name,
@@ -278,9 +288,15 @@ for (const f of chatOnly) chatKb += await gz(f);
 let videoKb = 0;
 for (const f of videoOnly) if (f !== hlsJs) videoKb += await gz(f);
 const hlsKb = await gz(hlsJs);
+let pdfKb = 0;
+for (const f of pdfOnly) pdfKb += await gz(f);
 console.log(
-  `Built the family app: ${basename(famJs)} + ${basename(famCss)}, ${(wire / 1024).toFixed(1)} KB over the wire on the first load (budget ${FAMILY_BUDGET_KB} KB), ${(after / 1024).toFixed(1)} KB right after it (budget ${FAMILY_LATER_KB} KB), Us ${(usKb / 1024).toFixed(1)} KB (budget ${FAMILY_US_KB} KB), the chats ${(chatKb / 1024).toFixed(1)} KB (budget ${FAMILY_CHAT_KB} KB), dark ${(darkKb / 1024).toFixed(1)} KB (budget ${FAMILY_DARK_KB} KB), the teachers' Us ${(staffKb / 1024).toFixed(1)} KB (budget ${FAMILY_STAFF_KB} KB), the video player ${(videoKb / 1024).toFixed(1)} KB (budget ${FAMILY_VIDEO_KB} KB) + hls.js ${(hlsKb / 1024).toFixed(1)} KB (budget ${FAMILY_HLS_KB} KB)`,
+  `Built the family app: ${basename(famJs)} + ${basename(famCss)}, ${(wire / 1024).toFixed(1)} KB over the wire on the first load (budget ${FAMILY_BUDGET_KB} KB), ${(after / 1024).toFixed(1)} KB right after it (budget ${FAMILY_LATER_KB} KB), Us ${(usKb / 1024).toFixed(1)} KB (budget ${FAMILY_US_KB} KB), the chats ${(chatKb / 1024).toFixed(1)} KB (budget ${FAMILY_CHAT_KB} KB), dark ${(darkKb / 1024).toFixed(1)} KB (budget ${FAMILY_DARK_KB} KB), the teachers' Us ${(staffKb / 1024).toFixed(1)} KB (budget ${FAMILY_STAFF_KB} KB), the video player ${(videoKb / 1024).toFixed(1)} KB (budget ${FAMILY_VIDEO_KB} KB) + hls.js ${(hlsKb / 1024).toFixed(1)} KB (budget ${FAMILY_HLS_KB} KB), the PDF download ${(pdfKb / 1024).toFixed(1)} KB (budget ${FAMILY_PDF_KB} KB)`,
 );
+if (pdfKb > FAMILY_PDF_KB * 1024) {
+  console.error(`The PDF download's own file is ${(pdfKb / 1024).toFixed(1)} KB: over its ${FAMILY_PDF_KB} KB budget.`);
+  process.exit(1);
+}
 if (videoKb > FAMILY_VIDEO_KB * 1024) {
   console.error(`The video player's own file is ${(videoKb / 1024).toFixed(1)} KB: over its ${FAMILY_VIDEO_KB} KB budget.`);
   process.exit(1);

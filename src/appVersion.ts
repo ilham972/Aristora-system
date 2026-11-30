@@ -38,9 +38,12 @@ export async function newerOnline(page: string, wait = 5000): Promise<boolean> {
   }
 }
 
-/** Something on the page a reload would lose: words typed (or files picked), or a sheet open. */
+/**
+ * Something on the page a reload would lose: words typed (or files picked), a sheet open, or a download on its way
+ * (aria-busy: the prediction paper's PDF bar, 30 Nov 2026).
+ */
 export function busyHere(doc: ParentNode = document): boolean {
-  if (doc.querySelector('[role="dialog"]')) return true;
+  if (doc.querySelector('[role="dialog"],[aria-busy="true"]')) return true;
   for (const el of doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
     if (/^(checkbox|radio|range|hidden|button|submit|reset|color)$/i.test(el.type)) continue;
     if (el.value.trim()) return true;

@@ -3973,10 +3973,33 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   which is good enough for his own practice. What his Check sends travels as `took` → `tookIn` → `MLevel.tk`, and
   Correction shows it beside the level's marks ("⏱ 31 min" on the level's line, "At home this level took 31 min, at
   the paper's own pace" under his marks: `tookWords`). Like `aw` it is a hint for the teacher, never a mark.
-- **Its PDF** (`convex/paper.ts` `pdf`, an action; paid and the buyer only): the master print PDF
-  (`bookCfg.paper`, Settings → Bookings) stamped with pdf-lib on every page's bottom margin: "Only for <name (Latin
-  letters only)> · <code> · Index <n> · Sharing is prohibited · ARISTORA"; one copy per student (`paperCopies`), made
-  again when the master changes; the 📄 button on the prediction paper's Stage (`PaperButton`) opens it in a new tab.
+- **Its PDF** (`convex/paper.ts`; paid and the buyer only): the master print PDF (`bookCfg.paper`, Settings →
+  Bookings) stamped with pdf-lib on every page's bottom margin: "Only for <name (Latin letters only)> · <code> · Index
+  <n> · Sharing is prohibited · ARISTORA" (`convex/lib/stamp.ts`); one copy per student (`paperCopies`), made again
+  when the master changes. **Made in Node** (30 Nov 2026, `convex/paperMake.ts` `make`, called by `copyOf`): pdf-lib
+  reads the whole master and writes it again, measured at ~37 MB more for a 3 MB master, ~70 MB for 10 MB, ~150 MB for
+  40 MB; Convex's own runtime stops at 64 MB, Node has 512 MB (enough for the 50 MB `setPaper` allows). Only a
+  student's first download goes there (a Node cold start of a second or so), then his kept copy answers at once.
+- **The download, with its bar** (30 Nov 2026, his voice note: "the download button not work properly ... show the
+  progress bar ... they paid for that ... after download ... green color feedback ... the smooth download process").
+  Before, the 📄 button waited with "…" and then opened the file's address in a new tab: a phone blocks a tab opened
+  after a wait, so the app itself went to the PDF, the file had a random name, and nothing said it worked. Now
+  `paper.file` gives the phone `{ url, size, name }` (`paper.pdf`, the address alone, stays for app copies from before)
+  and the phone downloads the bytes itself (`src/family/pdf.tsx`, its own file: `download.ts` its pieces, `pdfStyle.ts`
+  its style; `PaperButton` in `map.tsx` fetches it as a paid family's prediction paper opens). **The button holds the
+  bar**, same height from the first tap to the end: "PDF தயாராகிறது…" while his copy is made (the bar creeps up to 18 %,
+  `progressOf`), "பதிவிறக்கம்…" with the % as the bytes come (counted against `size`, a light running over the bar),
+  then **green** (his ask; the family app's only green, `--ok`, dark values in `dark.css`): ✓ pops in, "பதிவிறக்கம்
+  முடிந்தது!", the bar full and green, and under it where the file is: "Phone-ல Files → Downloads-ல இருக்கு:" with its
+  name, **"ARISTORA OL Prediction Paper 2026 - <his name>.pdf"** (`paperFileName`: Latin letters only, as the stamp).
+  How each phone keeps it (`saveWay`): Android's Chrome and a computer straight into Downloads (`a[download]`); an
+  iPhone or iPad (a web app there can't save a file by itself) and an app's own browser on Android: **Save** (one more
+  tap; the share sheet: Save to Files, Books), green "சேமிக்கப்பட்டது!" once saved; one that can't share a file:
+  **Open** (Safari's PDF page, its Share saves it). A line cut on the way: rose, "மீண்டும் முயற்சி (Try again)" with
+  why (never half a paper: fewer bytes than `size` = cut); the copy stays on the server, so the next try starts at
+  once. The download lives in the file, not the screen: it goes on when he leaves the Stage (a toast when it is
+  done) and the bar is where it was when he comes back; while it runs the bar says `aria-busy`, so the update check
+  never reloads the page under it (`busyHere`). Its own budget: `FAMILY_PDF_KB` (3.5 of 4 KB).
 
 ## Accounts and security (built 2026-10-28)
 

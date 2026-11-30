@@ -2,7 +2,7 @@
 // prediction paper first, its Level 1 and the first Sakarath unit open, the rest locked with a way to pay; paid = all
 // open and the PDF with his name on it; the app closed when the time is over. Made-up questions, names and numbers only.
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -59,6 +59,28 @@ const shot = async (p: Page, name: string) => {
   await p.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
 
+/** Holds one of the server's actions back in the page until `letAction(P)` (the prediction paper's copy being made). */
+const holdAction = (P: Page, name: string) =>
+  P.evaluate((call) => {
+    type Act = (n: string, a: unknown) => Promise<unknown>;
+    const w = window as unknown as { __ARISTORA_TEST_BACKEND__: { action: Act }; __goAct?: () => void; __realAct?: Act };
+    const b = w.__ARISTORA_TEST_BACKEND__;
+    w.__realAct ??= b.action.bind(b);
+    const gate = new Promise<void>((r) => (w.__goAct = r));
+    b.action = async (n, a) => {
+      if (n !== call) return w.__realAct!(n, a);
+      await gate;
+      return w.__realAct!(n, a);
+    };
+  }, name);
+/** Lets the held action through; the next ones go straight to the server again. */
+const letAction = (P: Page) =>
+  P.evaluate(() => {
+    const w = window as unknown as { __ARISTORA_TEST_BACKEND__: { action: unknown }; __goAct?: () => void; __realAct?: unknown };
+    w.__goAct?.();
+    if (w.__realAct) w.__ARISTORA_TEST_BACKEND__.action = w.__realAct;
+  });
+
 /** A made-up book of 3 one-mark questions in 2 levels (Level 1 = Q1–2, Level 2 = Q3). */
 const DATA: MasterData = {
   kind: "master",
@@ -71,7 +93,7 @@ const DATA: MasterData = {
 };
 const answers = (): KeyAnswer[] => [1, 2, 3].map((q) => ({ q, parts: [{ p: "i", a: `**${q * 10}**`, m: 1, t: { k: "box" as const, b: [{ v: [String(q * 10)] }] } }] }));
 
-test("A trial family: the prediction paper and the first unit open, the rest locked with Pay; paid = all open and the PDF; time over = the closed app", async () => {
+test("A trial family: the prediction paper and the first unit open, the rest locked with Pay; paid = all open and the PDF downloaded with its bar (Android, a cut line, Dark, an iPhone); time over = the closed app", async () => {
   const backend = makeBackend(modules);
   const t = backend.t;
   await addPerson(t, { name: "Owner", token: OWNER_TOKEN, role: "owner" });
@@ -141,11 +163,109 @@ test("A trial family: the prediction paper and the first unit open, the rest loc
   await p.locator(".f-node").nth(0).click();
   await until(async () => (await p.locator(".f-pdf").count()) === 1, "the PDF button");
   await shot(p, "online04-paper-paid");
-  // His own copy opens in a new tab (headless Chrome saves a PDF instead of showing it: its request is the proof).
-  const asked = ctx.waitForEvent("request", { predicate: (r) => r.url().includes("/api/storage/"), timeout: 8000 });
+
+  // 30 Nov 2026 (his voice note: "the download button not work properly ... show the progress bar ... green color
+  // feedback"): the button itself is the bar. The server making his copy (held here): the bar creeps, with why.
+  await holdAction(p, "paper:file");
   await p.locator(".f-pdf").click();
-  await asked;
+  await until(async () => (await p.locator(".f-pdf.pd-prep").count()) === 1, "the bar while his copy is made");
+  await says(p.locator(".f-pdf"), "தயாராகிறது");
+  await p.waitForTimeout(900);
+  const crept = Number(((await p.locator(".f-pdf-n").textContent()) ?? "").replace("%", ""));
+  expect(crept).toBeGreaterThan(0);
+  expect(crept).toBeLessThan(19);
+  await shot(p, "online04b-pdf-prep");
+  // The file on its way (its bytes held back here): the bar counts them, and a reload never cuts it (aria-busy).
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await p.route("https://some-deployment.convex.cloud/api/storage/**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await letAction(p);
+  await until(async () => (await p.locator(".f-pdf.pd-load").count()) === 1, "the bar while the bytes come");
+  expect(await p.locator('[aria-busy="true"]').count()).toBe(1);
+  await says(p.locator(".f-pdf"), "பதிவிறக்கம்");
+  await says(p.locator(".f-pdf"), "18%");
+  await shot(p, "online04c-pdf-load");
+  // Whole: saved into Downloads under its own name, his exact copy; green, and where it is.
+  const saved = p.waitForEvent("download", { timeout: 8000 });
+  release();
+  const dl = await saved;
+  await p.unroute("https://some-deployment.convex.cloud/api/storage/**");
+  expect(dl.suggestedFilename()).toBe("ARISTORA OL Prediction Paper 2026 - Online S.pdf");
+  const kept = await t.run(async (ctx) => {
+    const rows = await ctx.db.query("paperCopies").collect();
+    return rows.length === 1 ? await (await ctx.storage.get(rows[0].file))!.arrayBuffer() : null;
+  });
+  expect(kept).not.toBe(null);
+  const copy = Buffer.from(kept!);
+  expect((await readFile(await dl.path())).equals(copy)).toBe(true);
+  await until(async () => (await p.locator(".f-pdf.pd-done").count()) === 1, "the green button");
+  await says(p.locator(".f-pdf"), "முடிந்தது");
+  await says(p.locator(".f-pdf-note"), "Downloads");
+  expect(await p.locator('[aria-busy="true"]').count()).toBe(0);
+  // The green is green (his ask), its check on the button.
+  expect(await p.locator(".f-pdf-ok").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(31, 171, 92)");
+  await shot(p, "online04d-pdf-done");
+  await p.setViewportSize({ width: 320, height: 760 });
+  await shot(p, "online04d-pdf-done-320");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await p.setViewportSize({ width: 360, height: 760 });
+
+  // A line cut on the way: rose, why, and Again; Again downloads it whole.
+  await p.route("https://some-deployment.convex.cloud/api/storage/**", (route) => route.abort("connectionreset"), { times: 1 });
+  await p.locator(".f-pdf").click();
+  await until(async () => (await p.locator(".f-pdf.pd-fail").count()) === 1, "the bar that stopped");
+  await says(p.locator(".f-pdf"), "மீண்டும்");
+  await shot(p, "online04e-pdf-fail");
+  const again = p.waitForEvent("download", { timeout: 8000 });
+  await p.locator(".f-pdf").click();
+  expect((await again).suggestedFilename()).toBe("ARISTORA OL Prediction Paper 2026 - Online S.pdf");
+  await until(async () => (await p.locator(".f-pdf.pd-done").count()) === 1, "green again");
+  // One copy on the server, made once.
   expect(await t.run(async (ctx) => (await ctx.db.query("paperCopies").collect()).length)).toBe(1);
+
+  // The same in Dark (his Dark from Me): the bar and its green on a dark card.
+  await p.evaluate(() => localStorage.setItem("aristora.family.theme", "dark"));
+  await p.reload();
+  await until(async () => (await p.locator(".f-node").count()) === 3, "the map in Dark");
+  await p.locator(".f-node").nth(0).click();
+  await until(async () => (await p.locator(".f-pdf").count()) === 1, "the PDF button in Dark");
+  const darkSaved = p.waitForEvent("download", { timeout: 8000 });
+  await p.locator(".f-pdf").click();
+  await darkSaved;
+  await until(async () => (await p.locator(".f-pdf.pd-done").count()) === 1, "green in Dark");
+  await shot(p, "online04f-pdf-done-dark");
+  await p.evaluate(() => localStorage.removeItem("aristora.family.theme"));
+
+  // An iPhone: a web app there can't save a file by itself, so Save opens the phone's share sheet (Save to Files,
+  // Books) with the file under its own name; green once it is saved.
+  await ctx.addInitScript(() => {
+    const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1";
+    Object.defineProperty(Navigator.prototype, "userAgent", { get: () => ua, configurable: true });
+    const w = window as unknown as { __shared?: { name: string; size: number; type: string }[] };
+    Object.defineProperty(Navigator.prototype, "canShare", { value: (d: { files?: File[] }) => !!d.files?.length, configurable: true });
+    Object.defineProperty(Navigator.prototype, "share", {
+      value: async (d: { files: File[] }) => void (w.__shared = d.files.map((f) => ({ name: f.name, size: f.size, type: f.type }))),
+      configurable: true,
+    });
+  });
+  await p.reload();
+  await until(async () => (await p.locator(".f-node").count()) === 3, "the map on the iPhone");
+  await p.locator(".f-node").nth(0).click();
+  await until(async () => (await p.locator(".f-pdf").count()) === 1, "the PDF button on the iPhone");
+  await p.locator(".f-pdf").click();
+  await until(async () => (await p.locator(".f-pdf.pd-ready").count()) === 1, "Save, waiting for his tap");
+  await says(p.locator(".f-pdf"), "Save");
+  await shot(p, "online04g-pdf-iphone-save");
+  await p.locator(".f-pdf").click();
+  await until(async () => (await p.locator(".f-pdf.pd-done").count()) === 1, "green once saved");
+  expect(await p.evaluate(() => (window as unknown as { __shared?: unknown }).__shared)).toEqual([
+    { name: "ARISTORA OL Prediction Paper 2026 - Online S.pdf", size: copy.length, type: "application/pdf" },
+  ]);
+  await says(p.locator(".f-pdf-note"), "Books");
+  await shot(p, "online04h-pdf-iphone-saved");
 
   // Time over (not paid in time, or closed by the class): the closed app, with why.
   await set({ until: Date.now() - 1000 });

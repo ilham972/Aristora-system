@@ -93,8 +93,9 @@ describe("what the check reads on the page", () => {
     type: more.type ?? "text",
     value: more.value ?? "",
   });
-  const page = (els: ReturnType<typeof el>[], dialog = false) =>
-    ({ querySelectorAll: () => els, querySelector: () => (dialog ? {} : null) }) as unknown as ParentNode;
+  /** `open`: what the page has of a sheet ('[role="dialog"]') or a download on its way ('[aria-busy="true"]'). */
+  const page = (els: ReturnType<typeof el>[], dialog = false, open: string[] = dialog ? ['[role="dialog"]'] : []) =>
+    ({ querySelectorAll: () => els, querySelector: (sel: string) => (open.some((x) => sel.split(",").includes(x)) ? {} : null) }) as unknown as ParentNode;
 
   test("its version: its code and style by name, in one order", () => {
     expect(versionIn(page([el({ src: "/assets/app-B2.js" }), el({ href: "/assets/app-A1.css" })]))).toBe("/assets/app-A1.css /assets/app-B2.js");
@@ -106,5 +107,8 @@ describe("what the check reads on the page", () => {
     expect(busyHere(page([el({}, { value: "Nila" })]))).toBe(true);
     expect(busyHere(page([el({}, { type: "textarea", value: "7 x 7 = 49, not 50" })]))).toBe(true);
     expect(busyHere(page([], true))).toBe(true);
+    // 30 Nov 2026: the prediction paper's PDF on its way (its bar says aria-busy) is never cut by a reload.
+    expect(busyHere(page([], false, ['[aria-busy="true"]']))).toBe(true);
+    expect(busyHere(page([], false, []))).toBe(false);
   });
 });
