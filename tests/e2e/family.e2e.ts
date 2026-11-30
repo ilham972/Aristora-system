@@ -2519,7 +2519,9 @@ test("Me, his profile: a camera photo made small with its bar, the OK, the race;
   await goalIs(Q, "Level 1");
   await tabTo(Q, /Race/);
   await visible(Q.locator(".f-pod", { hasText: "Hana" }));
-  expect(await Q.locator(".f-pod", { hasText: "Hana" }).locator("img").count()).toBe(0);
+  expect(await Q.locator(".f-pod", { hasText: "Hana" }).locator(".f-rface img").count()).toBe(0);
+  // Her class's owl beside her name all the same (30 Nov 2026; a picture too, so the photo check looks at her face).
+  await visible(Q.locator(".f-pod", { hasText: "Hana" }).locator(".f-hallb"));
 
   // She asks for a new name: it waits for the OK too.
   await P.locator(".f-drow", { hasText: "Name" }).click();
@@ -2552,7 +2554,7 @@ test("Me, his profile: a camera photo made small with its bar, the OK, the race;
   // Her classmate's race now: her face.
   await tabTo(Q, /Home/);
   await tabTo(Q, /Race/);
-  await visible(Q.locator(".f-pod", { hasText: "Hana" }).locator("img"));
+  await visible(Q.locator(".f-pod", { hasText: "Hana" }).locator(".f-rface img"));
   await noSideScroll(Q);
   await shot(Q, "fam38-race-photo");
 
@@ -2690,6 +2692,8 @@ test("the race for everyone: this week, all time and the GOAT, not started yet, 
   await contains(P.locator(".f-hero .f-kicker"), "THIS WEEK · GRADE 8");
   await contains(P.locator(".f-rtabs button.on"), "This week");
   await contains(P.locator(".f-pod.p1"), "Bilal");
+  // A class student's owl badge beside his name (30 Nov 2026, his pick; never an online student's).
+  await visible(P.locator(".f-pod.p1 .f-hallb"));
   await visible(P.locator(".f-pod.p1 .f-wcrown"));
   await visible(P.locator(".f-pod.p1 .f-rface.goat .f-goatchip"));
   await contains(P.locator(".f-podnote"), "+50 coins");

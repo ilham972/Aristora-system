@@ -6,6 +6,7 @@
 // girls together in groups (like the hall: teachers in every group, every message named); only teachers make groups,
 // each grade has its own. The rules here are pure (tests read them); convex/chat.ts does the reading and writing.
 
+import { inApp } from "./member";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { DAY_MS } from "./day";
@@ -109,7 +110,7 @@ export async function studentPerson(ctx: QueryCtx, sid: Id<"students">): Promise
     .withIndex("by_sid", (q) => q.eq("sid", sid))
     .first();
   const s = await ctx.db.get(sid);
-  if (!s || s.archived) return null;
+  if (!s || !inApp(s)) return null;
   const sex = s.sex ?? r?.sx;
   return {
     k: "s",

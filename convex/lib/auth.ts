@@ -7,6 +7,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { fail, rememberActor } from "./backend";
+import { inApp, onlinePaid } from "./member";
 import { sha256Hex } from "./sha256";
 
 export type Tab = "correction" | "theory" | "evaluation" | "manager";
@@ -217,7 +218,10 @@ export const ONLINE_CLOSED = "உங்கட ARISTORA app பூட்டப்
 /** True when this online student's app is closed (`until` passed). Class students never are. */
 export const onlineClosed = (s: Pick<Doc<"students">, "online" | "until">, now = Date.now()): boolean => !!s.online && typeof s.until === "number" && s.until < now;
 
-/** What an online student is told where the app is the class's only (Us, the race, the chats, the Shop). */
+/**
+ * What an online student was told where the app was the class's only (28 Nov 2026). Since 30 Nov 2026 no family call
+ * says it: a paid family has every part of the app, a trial family is asked for the Rs 500 (`ONLINE_TRIAL`).
+ */
 export const ONLINE_NOT = "This part of ARISTORA is for the class's students.";
 /** A family function an online student may use too (28 Nov 2026: the map, levels, Check, his profile, feedback, videos). */
 export const ONLINE_OK = { online: true } as const;
@@ -230,8 +234,8 @@ export const ONLINE_OK = { online: true } as const;
  */
 export const ONLINE_PAID = { online: "paid" } as const;
 export const ONLINE_TRIAL = "Rs 500 செலுத்தினா இது திறக்கும். (Pay Rs 500 to open this.)";
-/** His family paid: the app is a class student's. A trial online student is the one still being sold to. */
-export const onlinePaid = (s: Pick<Doc<"students">, "online" | "trial">): boolean => !!s.online && !s.trial;
+/** His family paid; one of ARISTORA's students in the app (lib/member.ts, with the reasons). */
+export { inApp, onlinePaid };
 /**
  * Gone from ARISTORA: archived, and not an online family's student. An online student is kept `archived: true` on
  * purpose (every class list, roster, race and count leaves him out), so anything that means "this student is no longer
@@ -240,23 +244,25 @@ export const onlinePaid = (s: Pick<Doc<"students">, "online" | "trial">): boolea
  */
 export const notHere = (s: Pick<Doc<"students">, "archived" | "online">): boolean => !!s.archived && !s.online;
 
-/** Family queries: the student this phone belongs to (an online student only where `opts.online` says so). */
+/**
+ * Family queries: the student this phone belongs to. A paid online student passes like a class student (30 Nov 2026);
+ * a trial one only where `opts.online` is true (the map, the levels, his profile, feedback, videos), and is asked for
+ * the Rs 500 everywhere else.
+ */
 export async function familyViewer(ctx: QueryCtx, token: string | undefined, opts: { online?: boolean | "paid"; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
   if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
-  if (s.student.online && !opts.online) fail(ONLINE_NOT);
-  if (s.student.online && opts.online === "paid" && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
+  if (s.student.online && opts.online !== true && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
   return s.student;
 }
 
-/** Family mutations: the student this phone belongs to; keeps the phone's "last used" time. */
+/** Family mutations: the student this phone belongs to (online students as `familyViewer`); keeps the phone's "last used" time. */
 export async function familyActor(ctx: MutationCtx, token: string | undefined, opts: { online?: boolean | "paid"; closed?: boolean } = {}): Promise<Doc<"students">> {
   const s = await familyOf(ctx, token);
   if (!s) fail(FAMILY_SIGNED_OUT);
   if (!opts.closed && onlineClosed(s.student)) fail(ONLINE_CLOSED);
-  if (s.student.online && !opts.online) fail(ONLINE_NOT);
-  if (s.student.online && opts.online === "paid" && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
+  if (s.student.online && opts.online !== true && !onlinePaid(s.student)) fail(ONLINE_TRIAL);
   const now = Date.now();
   if (now - s.device.lastSeenAt > SEEN_EVERY_MS) await ctx.db.patch(s.device._id, { lastSeenAt: now });
   rememberActor(ctx, `family of ${s.student.name}`);

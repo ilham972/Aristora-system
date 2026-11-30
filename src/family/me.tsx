@@ -30,6 +30,7 @@ import {
   Flame,
   flameAtRisk,
   Gem,
+  HallBadge,
   Icon,
   Medal,
   OwlBadge,
@@ -209,6 +210,7 @@ export function MeTab(props: {
           <div class="f-me-w">
             <b class={`f-me-name${titleSize(me.name)}`}>
               {me.name}
+              <HallBadge on={!me.online} />
               {party && <span class="f-cake"> 🎂</span>}
             </b>
             <small>{whoWords(me)}</small>

@@ -15,7 +15,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { actor, familyActor, familyViewer, viewer } from "./lib/auth";
+import { actor, familyActor, familyViewer, inApp, viewer } from "./lib/auth";
 import { fail, log } from "./lib/backend";
 import {
   chestSet,
@@ -78,7 +78,8 @@ export const payday = internalMutation({
     const now = Date.now();
     const monday = slWeekStart(now);
     const limit = await payLimit(ctx);
-    const students = (await ctx.db.query("students").collect()).filter((s) => !s.archived && !s.demo);
+    // Every student of the app (30 Nov 2026: a paid online student too, his answer "give shopping feature also").
+    const students = (await ctx.db.query("students").collect()).filter((s) => inApp(s) && !s.demo);
     // The weekly coins (11 Nov 2026): each grade's winner of the week before, kept by race.week (00:05) with that week.
     const kept = await ctx.db
       .query("raceWeeks")

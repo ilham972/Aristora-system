@@ -1664,6 +1664,8 @@ export default defineSchema({
     g: v.optional(v.number()),
     demo: v.boolean(),
     gone: v.boolean(),
+    /** An online student's row (30 Nov 2026): the class badge beside a name is for class students only. */
+    o: v.optional(v.boolean()),
     pic: v.optional(v.string()),
     bd: v.optional(v.string()),
     ...xpFields,

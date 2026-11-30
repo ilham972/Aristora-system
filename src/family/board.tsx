@@ -88,6 +88,14 @@ export function giftWhy(x: { kind: FamilyMe["gifts"][number]["kind"]; g: number 
   return `${win} · week of ${weekWords(x.wk)}`;
 }
 
+/**
+ * How he gets a gift or a thing he bought: from his teacher in the hall, or (30 Nov 2026) sent by ARISTORA to an online
+ * student far from it (a reload card on WhatsApp). `farFromHall` is set by the app from `me.online`.
+ */
+let far = false;
+export const farFromHall = (on: boolean) => void (far = on);
+export const handWords = () => (far ? "ARISTORA இதை உனக்கு WhatsApp இல் அனுப்பும்." : "இதை உன் ஆசிரியரிடம் காட்டு: உனக்குத் தருவார்.");
+
 /** A gift from the centre he won (7 Nov 2026): on Home and Me until a teacher gives it to him. Since 10 Nov 2026 also
  * what he bought in the Shop (its coins; Cancel until it is given: two taps, the coins come back). */
 export function GiftCards(props: { gifts: FamilyMe["gifts"] | undefined }) {
@@ -107,7 +115,7 @@ export function GiftCards(props: { gifts: FamilyMe["gifts"] | undefined }) {
               <small class="f-giftc-k">{x.kind === "own" ? "உனக்கு ஒரு பரிசு!" : "நீ வென்றாய்!"}</small>
               <b>{x.what}</b>
               <small>{giftWhy(x)}</small>
-              <p>இதை உன் ஆசிரியரிடம் காட்டு: உனக்குத் தருவார்.</p>
+              <p>{handWords()}</p>
             </div>
           </section>
         ),
@@ -149,7 +157,7 @@ export function BoughtCard(props: { id: string; what: string; c: number; onDone?
         <small class="f-giftc-c">
           <Coin size={15} /> {props.c.toLocaleString("en")}
         </small>
-        <p>இதை உன் ஆசிரியரிடம் காட்டு: உனக்குத் தருவார்.</p>
+        <p>{handWords()}</p>
         <button type="button" class={`f-linkbtn f-giftc-x${sure ? " sure" : ""}`} disabled={busy} onClick={cancel}>
           {sure ? "Coins back? Tap again" : "Cancel"}
         </button>

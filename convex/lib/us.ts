@@ -39,6 +39,7 @@
 // (lib/raceRows.ts calls `noteToday`, now in lib/usToday.ts), nor the race rows (lib/usXp.ts) or alerts (lib/usTalk.ts):
 // the class app's pages import its constants.
 
+import { inApp } from "./member";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { DAY_MS, slDayNo } from "./day";
@@ -198,7 +199,7 @@ export async function whoOf(ctx: QueryCtx, sid: Id<"students">): Promise<Who | n
     .first();
   if (r) return r.gone ? null : { sid, n: r.n, ...(r.g !== undefined ? { g: r.g } : {}), ...(r.pic ? { pic: r.pic } : {}), demo: r.demo };
   const s = await ctx.db.get(sid);
-  if (!s || s.archived) return null;
+  if (!s || !inApp(s)) return null;
   return {
     sid,
     n: s.name,
@@ -223,8 +224,10 @@ async function once(
   same: (m: Doc<"usMoments">) => boolean,
   extra: Partial<New> = {},
 ): Promise<boolean> {
-  // An online student (28 Nov 2026) is never on the class's Us.
-  if ((await ctx.db.get(sid))?.online) return false;
+  // An online student is on Us once his family paid (30 Nov 2026, his answer: all the features of a class student);
+  // a trial family's never.
+  const s = await ctx.db.get(sid);
+  if (!s || !inApp(s)) return false;
   const had = await ctx.db
     .query("usMoments")
     .withIndex("by_sid", (q) => q.eq("sid", sid).eq("k", k))

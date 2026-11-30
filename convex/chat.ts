@@ -14,7 +14,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { heard } from "./ai";
-import { actor, allowed, familyActor, familyViewer, viewer } from "./lib/auth";
+import { actor, allowed, familyActor, familyViewer, inApp, viewer } from "./lib/auth";
 import { fail, log } from "./lib/backend";
 import { DAY_MS, slDayStart } from "./lib/day";
 import { internalMutation, mutation } from "./lib/fn";
@@ -1052,7 +1052,7 @@ export const tgroup = mutation({
     if (sids.length > GROUP_SIDS_MAX) fail(`At most ${GROUP_SIDS_MAX} students picked.`);
     for (const sid of sids) {
       const s = await ctx.db.get(sid);
-      if (!s || s.archived || s.demo || s.test) fail("A student picked isn't in the class.");
+      if (!s || !inApp(s) || s.demo || s.test) fail("A student picked isn't in the class.");
     }
     if (args.id) {
       const { r } = await roomRef(ctx, args.id, false);

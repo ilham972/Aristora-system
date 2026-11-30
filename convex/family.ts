@@ -43,7 +43,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { mutation } from "./lib/fn";
 import { feedbackTopic } from "./schema";
-import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, ONLINE_CLOSED, ONLINE_NOT, ONLINE_OK, ONLINE_PAID, ONLINE_TRIAL, onlineClosed, onlinePaid, secretHash } from "./lib/auth";
+import { checkToken, familyActor, familyOf, familyViewer, FAMILY_SIGNED_OUT, inApp, ONLINE_CLOSED, ONLINE_OK, ONLINE_PAID, ONLINE_TRIAL, onlineClosed, onlinePaid, secretHash } from "./lib/auth";
 import { orderLink } from "./lib/bookings";
 import { levelSeconds, PAY_LOCKED, PRED_FREE, predInfo } from "./lib/predPaper";
 import { asMaster, bookFor, cleanName, currentSession, ensureProgress, fail, keyRow, log, masterState, progressFor, refresh } from "./lib/backend";
@@ -268,7 +268,10 @@ export type FamilyMe = {
    * (Paper I A … II B) instead of by term.
    */
   ol: boolean;
-  /** An online student (28 Nov 2026): the map and levels only (no Home, Us, race, chats, Shop); free until `until`. */
+  /**
+   * An online student (28 Nov 2026), free until `until`. Paid (30 Nov 2026): every part of the app like a class student,
+   * Home without the hall's class hours and no class badge on his name. Trial (`trial`): the map and its levels only.
+   */
   online?: boolean;
   until?: number | null;
   /**
@@ -473,14 +476,15 @@ export const me = query({
       ...(await feesLine(ctx, s._id)),
       worlds,
     };
-    // An online student (28 Nov 2026): nothing of the class reaches his phone (no classmates, Us, chats, the Shop).
-    // A trial one (29 Nov 2026): the way to pay, his own family's order page only.
-    const bk = s.online && s.trial && s.bk ? await ctx.db.get(s.bk) : null;
-    const pay = s.online && s.trial ? { trial: true, ...(bk?.key && bk.sid === s._id ? { payLink: orderLink(bk.key) } : {}) } : {};
-    // `bell` (a teacher's or the AI's answer on his own photo) is his already and stays: a paid family's drawings are
-    // marked by a person, so his phone must say so. `inbox` is Us's lines, and Us is still the class's, so it stays
-    // empty (30 Nov 2026).
-    return s.online ? { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined } : out;
+    // A paid online student (30 Nov 2026, his answer: "consider that students as regular students, give all the
+    // features of regular students"): everything a class student's phone gets, and `online` (his app's time; Home
+    // leaves out the hall's class hours, and his name has no class badge). A trial one (28–29 Nov 2026): his map only,
+    // and the way to pay, his own family's order page. `bell` (a teacher's or the AI's answer on his photo) stays.
+    if (!s.online) return out;
+    if (onlinePaid(s)) return { ...out, online: true, until: s.until ?? null, fees: undefined };
+    const bk = s.trial && s.bk ? await ctx.db.get(s.bk) : null;
+    const pay = { trial: true, ...(bk?.key && bk.sid === s._id ? { payLink: orderLink(bk.key) } : {}) };
+    return { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined };
   },
 });
 
@@ -921,8 +925,9 @@ export const check = mutation({
     // What he typed (for the most common wrong answers per question) and the photos this Check asks of him.
     await ctx.db.insert("familyAnswers", { studentId: s._id, unitId: unit._id, n: l.n, at: now, qs: answers, owe: { part: teacher, working: [], pm, pg } });
     // His typed reasons go to the teachers' queue at once, as a part to mark with nothing to send (`said`).
-    // (An online student's reasons stay with him: the teachers mark only the class's.)
-    if (!s.online) for (const q of said) await sayReason(ctx, s._id, unit._id, l.n, q, now);
+    // A paid online student's reasons reach the teachers like a class student's (30 Nov 2026: 19 of the prediction
+    // paper's 97 marks are typed for a teacher); a trial family's stay with him.
+    if (!s.online || onlinePaid(s)) for (const q of said) await sayReason(ctx, s._id, unit._id, l.n, q, now);
     // A gifted child's first Level: the family that gave him the pass is thanked (one more pass, one more free month).
     if (s.gift) await rewardGift(ctx, s, now);
     await log(ctx, null, now, {
@@ -1412,6 +1417,8 @@ export type FamilyMate = {
   /** His photo's key (the teachers said OK, his family shows it), and 🎂 today. */
   pic: string | null;
   bday: boolean;
+  /** An online student (30 Nov 2026: a paid O/L book family's): no class badge beside his name. */
+  online?: true;
   xp: number;
   total: number;
   streak: { days: number; today: boolean };
@@ -1529,7 +1536,7 @@ export const road = query({
       if (g.f.length < ROAD_FACES) g.f.push({ id: p.sid, n: r.n.split(" ")[0], ...(r.pic ? { pic: r.pic } : {}) });
       by.set(p.on, g);
     }
-    return { mates: s.online ? [] : [...by.values()].sort((a, b) => a.n - b.n), chests, rc: set.r };
+    return { mates: inApp(s) ? [...by.values()].sort((a, b) => a.n - b.n) : [], chests, rc: set.r };
   },
 });
 
@@ -1543,7 +1550,7 @@ export const mate = query({
     const me = await familyViewer(ctx, args.token);
     const id = ctx.db.normalizeId("students", args.id);
     const s = id ? await ctx.db.get(id) : null;
-    if (!s || s.archived || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
+    if (!s || !inApp(s) || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
     const out = await mateOf(ctx, s, me._id, await mateMarksOn(ctx));
     const dm = (await usCfg(ctx)).open && mayMessage({ k: "s", id: me._id, ...(me.sex ? { sex: me.sex } : {}), demo: !!me.demo || !!me.test }, { k: "s", id: s._id, ...(s.sex ? { sex: s.sex } : {}), demo: !!s.demo || !!s.test });
     const seen = (await seenOn(ctx)) ? { seen: await seenOf(ctx, s._id, s._id === me._id) } : {};
@@ -1577,6 +1584,8 @@ export async function mateOf(ctx: QueryCtx, s: Doc<"students">, from: Id<"studen
     grade: s.grade ?? null,
     pic: s.photo && !s.photoHide ? s.photo.id : null,
     bday: isBirthday(s.bday, now),
+    // An online student (30 Nov 2026): no class badge beside his name.
+    ...(s.online ? { online: true as const } : {}),
     // XP from Us too (8 Nov 2026): his race row's Us part, as on his own phone.
     xp: weekXp(rows, now) + (race?.us ? numsAt(race.us, now).xp : 0),
     total,
@@ -1603,7 +1612,7 @@ export const cheer = mutation({
     const me = await familyActor(ctx, args.token);
     const id = ctx.db.normalizeId("students", args.id);
     const s = id ? await ctx.db.get(id) : null;
-    if (!s || s.archived || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
+    if (!s || !inApp(s) || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
     if (s._id === me._id) fail("Cheer a classmate: not yourself!");
     const now = Date.now();
     const day = slDayNo(now);
@@ -1957,7 +1966,7 @@ export const photos = query({
       if (p.studentId !== me._id) {
         const s = await ctx.db.get(p.studentId);
         // Anyone in his race (7 Nov 2026: the whole ARISTORA, and a classmate's profile), once the teachers said OK.
-        if (!s || s.archived || !!s.demo !== !!me.demo || s.photo?.id !== p._id || s.photoHide) continue;
+        if (!s || !inApp(s) || !!s.demo !== !!me.demo || s.photo?.id !== p._id || s.photoHide) continue;
       }
       out[key] = picUrl(p);
     }
@@ -2047,10 +2056,17 @@ export const askName = mutation({
     if ("why" in r) fail(r.why);
     const name = cleanName(r.name);
     if (name.toLowerCase() === s.name.toLowerCase()) fail("That is your name now.");
-    const all = await ctx.db
-      .query("students")
-      .withIndex("by_archived", (q) => q.eq("archived", false))
-      .collect();
+    // Every name in the race: the class's, and a paid online student's (30 Nov 2026).
+    const all = [
+      ...(await ctx.db
+        .query("students")
+        .withIndex("by_archived", (q) => q.eq("archived", false))
+        .collect()),
+      ...(await ctx.db
+        .query("students")
+        .withIndex("by_archived", (q) => q.eq("archived", true))
+        .collect()).filter(inApp),
+    ];
     if (all.some((o) => o._id !== s._id && o.name.toLowerCase() === name.toLowerCase())) {
       fail("Another student has this name. Add your initial.");
     }

@@ -23,7 +23,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { mutation } from "./lib/fn";
-import { actor, FAMILY_LINK_MS, viewer } from "./lib/auth";
+import { actor, FAMILY_LINK_MS, inApp, viewer } from "./lib/auth";
 import { codeRow, giveIndex, gradeHoursOf, HOUR_GRADES, weakCode, type GradeHours } from "./lib/family";
 import { picUrl } from "./lib/profile";
 import { OL, olNumber } from "./lib/syllabus";
@@ -454,7 +454,7 @@ export const asks = query({
     const out: AskItem[] = [];
     for (const r of rows) {
       const s = await ctx.db.get(r.studentId);
-      if (!s || s.archived) continue;
+      if (!s || !inApp(s)) continue;
       const p = r.photoId ? await ctx.db.get(r.photoId) : null;
       if (r.kind === "photo" && !p) continue;
       out.push({
@@ -518,10 +518,17 @@ export const answer = mutation({
     const want = a.name ?? "";
     if (args.yes) {
       const name = cleanName(want);
-      const all = await ctx.db
-        .query("students")
-        .withIndex("by_archived", (q) => q.eq("archived", false))
-        .collect();
+      // Every name in the race: the class's, and a paid online student's (30 Nov 2026).
+      const all = [
+        ...(await ctx.db
+          .query("students")
+          .withIndex("by_archived", (q) => q.eq("archived", false))
+          .collect()),
+        ...(await ctx.db
+          .query("students")
+          .withIndex("by_archived", (q) => q.eq("archived", true))
+          .collect()).filter(inApp),
+      ];
       if (all.some((o) => o._id !== s._id && o.name.toLowerCase() === name.toLowerCase())) {
         fail(`"${name}" is already on the list. Tap No, or rename him yourself.`);
       }

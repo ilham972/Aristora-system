@@ -140,6 +140,8 @@ export type RaceRow = {
   xp: number;
   y: number;
   p: number;
+  /** An online student (30 Nov 2026: a paid O/L book family's): no class badge beside his name. */
+  o?: true;
   pic?: string;
   bd?: true;
   w?: number;

@@ -20,7 +20,7 @@ import type { FamilyLevel, FamilyMe } from "../../convex/family";
 import type { Trophy, World } from "../../convex/lib/family";
 import type { RaceRow } from "../../convex/lib/race";
 import { hideSplash } from "../splash";
-import { keptBoard } from "./board";
+import { farFromHall, keptBoard } from "./board";
 import type { CertData } from "./cert";
 import { FeedbackSheet } from "./feedback";
 import { HomeTab } from "./home";
@@ -153,8 +153,19 @@ export function App() {
   levelSource("road", (id) => me?.worlds.find((w) => w.unitId === id)?.levels);
   const [tabNow, setTab] = useState<Tab>(() => keep<Tab>("tab") ?? "home");
   // Us and Chat show once the owner opened Us (a phone that kept the tab from before falls back to Home).
-  // An online student (28 Nov 2026: a family that bought the O/L book, far from the class) has the map only.
-  const tab: Tab = me?.online ? "learn" : (tabNow === "us" || tabNow === "chat") && !me?.us ? "home" : tabNow;
+  // An online student's trial (28–29 Nov 2026: a family trying the O/L book, far from the class) has the map only; once
+  // they paid he has every tab like a class student (30 Nov 2026, his answer: "give all the features to the paid students").
+  const lone = !!me?.online && !!me?.trial;
+  farFromHall(!!me?.online);
+  // The map is his tab while he tries the book, kept on the phone too: the moment they pay he stays on it, the bar
+  // appearing under him, rather than jumping to Home in the middle of a Level (or on the next open).
+  useEffect(() => {
+    if (lone && tabNow !== "learn") {
+      setTab("learn");
+      keep("tab", "learn");
+    }
+  }, [lone]);
+  const tab: Tab = lone ? "learn" : (tabNow === "us" || tabNow === "chat") && !me?.us ? "home" : tabNow;
   const tabRef = useRef(tab);
   tabRef.current = tab;
   // The tab he was on before his face opened Me: the phone's Back returns there.
@@ -868,7 +879,7 @@ export function App() {
           )}
         </main>
         {parts && me && <parts.AlertNudge onBell={openBell} />}
-        {!me?.online && <BottomBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={pickTab} />}
+        {!lone && <BottomBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={pickTab} />}
         <Surprises active={sheet === null} />
       </>
     );

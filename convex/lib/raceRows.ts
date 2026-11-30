@@ -7,6 +7,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { isBirthday } from "./day";
 import { levelDays, xpItems, xpRow } from "./family";
+import { inApp } from "./member";
 import { levelOn } from "./quests";
 import { addNums, daysIn, fullNums, goatOf, numsAt, numsOf, sameNums, WEEK_COINS, type RaceRow, type XpNums } from "./race";
 import { noteToday } from "./usToday";
@@ -14,11 +15,12 @@ import { noteToday } from "./usToday";
 /**
  * The XP rules the rows were built with: a change of rules (what counts as XP) adds 1, and every row is built again.
  * 2 (8 Nov 2026): the numbers also keep the days he learned (the league's 🛡️) and XP by month (the monthly most improved).
+ * 3 (30 Nov 2026): a paid online student is in the race (`gone` = not `inApp`), and every row says who is online (`o`).
  */
-export const RACE_V = 2;
+export const RACE_V = 3;
 
 /** Fields of a student row his race row copies (a patch touching any of them copies them again). */
-export const RACE_IDENTITY = ["name", "grade", "archived", "demo", "test", "photo", "photoHide", "bday", "sex"] as const;
+export const RACE_IDENTITY = ["name", "grade", "archived", "online", "trial", "demo", "test", "photo", "photoHide", "bday", "sex"] as const;
 
 /** What a mutation wrote that the race cares about. */
 export type RaceWrites = {
@@ -35,12 +37,15 @@ export type RaceWrites = {
 export const noWrites = (): RaceWrites => ({ progress: new Set(), progressGone: new Set(), students: new Set(), studentsGone: new Set() });
 
 /** His row's copy of who he is (a field he doesn't have is left out). */
-export function identityOf(s: Doc<"students">): { n: string; g?: number; demo: boolean; gone: boolean; pic?: string; bd?: string; sx?: "b" | "g" } {
+export function identityOf(s: Doc<"students">): { n: string; g?: number; demo: boolean; gone: boolean; o?: boolean; pic?: string; bd?: string; sx?: "b" | "g" } {
   return {
     n: s.name,
     ...(typeof s.grade === "number" ? { g: s.grade } : {}),
     demo: !!s.demo || !!s.test,
-    gone: !!s.archived,
+    // In the race: a class student, or an online family's once they paid (30 Nov 2026: `inApp`); the class badge is
+    // for class students only, so the row says who is online.
+    gone: !inApp(s),
+    ...(s.online ? { o: true } : {}),
     ...(s.photo && !s.photoHide ? { pic: s.photo.id as string } : {}),
     ...(s.bday ? { bd: s.bday } : {}),
     // Boy or girl (8 Nov 2026): who he may message, without reading every student row.
@@ -181,7 +186,7 @@ async function writeRow(ctx: MutationCtx, sid: Id<"students">, now: number, copy
       return true;
     }
     // A field he no longer has (no grade, his photo removed or hidden, his birthday cleared) goes from the copy too.
-    await ctx.db.patch(row._id, { g: undefined, pic: undefined, bd: undefined, sx: undefined, ...who, ...nums });
+    await ctx.db.patch(row._id, { g: undefined, o: undefined, pic: undefined, bd: undefined, sx: undefined, ...who, ...nums });
     return row.g !== who.g || row.gone !== who.gone || row.demo !== who.demo;
   }
   await today(!row.demo && !row.gone);
@@ -268,6 +273,7 @@ export function raceRowOut(r: Doc<"raceRows">, now: number): RaceRow {
     p: x.prev,
     ...(u?.xp ? { u: u.xp } : {}),
     ...(u?.prev ? { up: u.prev } : {}),
+    ...(r.o ? { o: true as const } : {}),
     ...(r.pic ? { pic: r.pic } : {}),
     ...(isBirthday(r.bd, now) ? { bd: true as const } : {}),
     ...(r.w ? { w: r.w } : {}),
@@ -292,10 +298,17 @@ export async function raceList(ctx: QueryCtx, demo: boolean, now: number): Promi
     return rows.map((r) => raceRowOut(r, now));
   }
   const out: RaceRow[] = [];
-  const students = await ctx.db
-    .query("students")
-    .withIndex("by_archived", (q) => q.eq("archived", false))
-    .collect();
+  const students = [
+    ...(await ctx.db
+      .query("students")
+      .withIndex("by_archived", (q) => q.eq("archived", false))
+      .collect()),
+    // A paid online student (30 Nov 2026) is archived and in the race.
+    ...(await ctx.db
+      .query("students")
+      .withIndex("by_archived", (q) => q.eq("archived", true))
+      .collect()).filter(inApp),
+  ];
   for (const s of students) {
     const who = identityOf(s);
     if (who.demo !== demo) continue;
@@ -312,6 +325,7 @@ export async function raceList(ctx: QueryCtx, demo: boolean, now: number): Promi
       xp: x.xp,
       y: x.xpy,
       p: x.prev,
+      ...(who.o ? { o: true as const } : {}),
       ...(who.pic ? { pic: who.pic } : {}),
       ...(isBirthday(who.bd, now) ? { bd: true as const } : {}),
       t: x.tot,

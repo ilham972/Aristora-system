@@ -27,7 +27,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./lib/fn";
-import { actor, viewer } from "./lib/auth";
+import { actor, inApp, viewer } from "./lib/auth";
 import { coinsOnce, winNow } from "./coins";
 import { fail, log } from "./lib/backend";
 import { DAY_MS, slDayNo, slMonthBefore, slMonthStart, slWeekStart } from "./lib/day";
@@ -384,6 +384,8 @@ export type GiftItem = {
   why: string | null;
   /** A thing he bought in the Shop (10 Nov 2026): its coins (Coins back gives them back). */
   c: number | null;
+  /** An online student's (30 Nov 2026): far from the hall, so ARISTORA sends it (a reload card on WhatsApp). */
+  o?: true;
 };
 const itemOf = (x: Doc<"gifts">): GiftItem => ({
   c: x.kind === "shop" ? (x.c ?? 0) : null,
@@ -419,8 +421,15 @@ export const gifts = query({
       .withIndex("by_open", (q) => q.eq("open", false))
       .order("desc")
       .take(60);
+    // An online student's (30 Nov 2026): the list says so, because he is never in the hall to be handed it.
+    const far = new Set<string>();
+    for (const sid of new Set(open.map((x) => x.sid as string))) {
+      const id = ctx.db.normalizeId("students", sid);
+      if (id && (await ctx.db.get(id))?.online) far.add(sid);
+    }
+    const out = (x: Doc<"gifts">): GiftItem => ({ ...itemOf(x), ...(far.has(x.sid) ? { o: true as const } : {}) });
     return {
-      open: open.map(itemOf),
+      open: open.map(out),
       given: given
         .filter((x) => (x.givenAt ?? 0) >= now - GIVEN_SHOWN_MS)
         .sort((a, b) => (b.givenAt ?? 0) - (a.givenAt ?? 0))
@@ -480,7 +489,7 @@ export const giveNow = mutation({
     const names: string[] = [];
     for (const sid of sids) {
       const s = await ctx.db.get(sid);
-      if (!s || s.archived) continue;
+      if (!s || !inApp(s)) continue;
       names.push(s.name);
       await ctx.db.insert("gifts", {
         sid,

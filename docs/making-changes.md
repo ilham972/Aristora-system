@@ -461,10 +461,15 @@ counts and START. On a real phone, open a Stage with a ready video: ▶ should s
 - An online student is `archived: true` + `online: true` (docs/how-it-works.md, "Online students"): every class list
   leaves him out by being archived. Anything new that lists **archived** students (a removed list, "left this month")
   must leave out `s.online`.
-- `familyViewer` / `familyActor` refuse an online student unless called with `ONLINE_OK` (default closed). A new family
-  function an online student should use gets `ONLINE_OK`, and must never hand him another student's data (a name, a
-  face, a mark): `road` drops `mates`, `me` drops the class's parts. A function that reads `familyOf` directly lets him
-  in: check it.
+- `familyViewer` / `familyActor` let a **paid** online student through everything (30 Nov 2026) and refuse a **trial**
+  one unless called with `ONLINE_OK` (default closed). A new family function a trial family should use gets
+  `ONLINE_OK`, and must never hand a trial family another student's data (a name, a face, a mark): `road` drops
+  `mates`, `me` drops the class's parts. A function that reads `familyOf` directly lets him in: check it.
+- **Family-side lists ask `inApp`, hall lists keep `archived`** (30 Nov 2026, `convex/lib/member.ts`): anything the
+  family app shows of other students (the race, Us, chats, cheers, profiles, the Shop's weekly coins, who is online)
+  takes `inApp(s)` (`!archived || onlinePaid`), so a paid online student is in it and a trial or a left one is not.
+  The teachers' hall lists (class, roster, attendance, fees, Manager, Consultation, counts) stay on `archived`: a paid
+  online student is never in a register. A race change to who is in it bumps `RACE_V` (3 since 30 Nov 2026).
 - A file of tests named after the feature: `tests/online.test.ts` is the online dots and app time (`convex/online.ts`);
   online students are `tests/onlineStudents.test.ts`.
 
@@ -714,9 +719,12 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   `photos.sweep`, whose two `!s.archived` guards are what keep a live student's photos. `convex/ai.ts` had the same
   four. 86 other uses of `archived` across 20 files are still "not in the class", which is right: change them one at a
   time, with a reason, never in a sweep.
-- **A family function an online student may use is marked, never assumed** (`lib/auth.ts`): `ONLINE_OK` = any online
-  student, `ONLINE_PAID` = only once his family paid (a trial one gets `ONLINE_TRIAL`, the Tamil pay line, not the
-  English "this is the class's"). `familyViewer`/`familyActor` take `online: true | "paid"`.
+- **A family function a trial family may use is marked, never assumed** (`lib/auth.ts`): `ONLINE_OK` = any online
+  student; anything else is a paid family's only (a trial one gets `ONLINE_TRIAL`, the Tamil pay line, never the
+  English "this is the class's"). `ONLINE_PAID` (`online: "paid"`) still marks the photo calls but means the same as no
+  mark since 30 Nov 2026, when a paid family got the whole app.
+- **The run-throughs serve the built `dist/`** (`vitest.e2e.config.ts`): after a change under `src/`, run
+  `npm run build` before them, or they test the app as it was (30 Nov 2026: a fix "failed" twice on the old build).
 - **A door closed on the answers must be closed on the printed questions too** (29 Nov 2026, the prediction paper's
   three free questions): `family.level` reads its questions from `playable`'s `keys`, but `family.questions` walks
   `level.from → level.to` itself, so trimming only the keys left a trial family able to READ every question of the
@@ -1301,7 +1309,8 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   sets `raceV`). One progress row per student and book in a fixture (`students.add` with a unit already made one: patch
   it), or the map and the race disagree (the map reads the first row, XP adds both).
 - **What counts as XP changes in one place** (`xpItems`, `levelDays` in `convex/lib/family.ts`): then add 1 to
-  `RACE_V` (`convex/lib/raceRows.ts`; 2 since 8 Nov 2026: days learned and the months): every row is built again by
+  `RACE_V` (`convex/lib/raceRows.ts`; 2 since 8 Nov 2026: days learned and the months; 3 since 30 Nov 2026: a paid
+  online student in the race, his row's `o`): every row is built again by
   `race.fill` (20 a run, again at once while rows are left); until it is done the race reads everyone's rows the old
   way. A new field of `XpNums` must be optional in `xpFields` (old rows) and `sameNums` must say "not the same" when
   it is missing, or old rows are never rebuilt.

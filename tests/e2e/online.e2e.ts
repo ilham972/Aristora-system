@@ -159,6 +159,8 @@ test("A trial family: the prediction paper and the first unit open, the rest loc
   });
   await p.reload();
   await until(async () => (await p.locator(".f-node").count()) === 3, "the map again");
+  // Paid = every tab like a class student (30 Nov 2026, his ask), and still on the map they bought (no jump to Home).
+  await until(async () => (await p.locator(".f-tabs").count()) === 1, "the bottom bar once paid");
   await until(async () => !((await p.locator(".f-nodewrap").nth(2).textContent()) ?? "").includes("Rs 500"), "no lock left");
   await p.locator(".f-node").nth(0).click();
   await until(async () => (await p.locator(".f-pdf").count()) === 1, "the PDF button");

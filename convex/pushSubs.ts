@@ -12,7 +12,7 @@
 import { v } from "convex/values";
 import { internalQuery, query } from "./_generated/server";
 import { internalMutation, mutation } from "./lib/fn";
-import { DEVICE_IDLE_MS, FAMILY_SIGNED_OUT, familyOf, familyViewer, ONLINE_OK, viewer } from "./lib/auth";
+import { DEVICE_IDLE_MS, FAMILY_SIGNED_OUT, familyOf, familyViewer, inApp, ONLINE_OK, viewer } from "./lib/auth";
 import { fail } from "./lib/backend";
 import { pushPayload, PUSH_PHONES, PUSH_TEST_EVERY_MS, PUSH_TEST_TEXT, PUSH_TEST_WAIT_MS, VAPID_KEY } from "./lib/push";
 import { internal } from "./_generated/api";
@@ -137,7 +137,7 @@ export const take = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", VAPID_KEY))
         .collect()
     ).find((r) => isKeys(r.value))?.value as Keys | undefined;
-    if (!s || s.archived || !keys) return null;
+    if (!s || !inApp(s) || !keys) return null;
     const now = Date.now();
     const subs: { endpoint: string; p256dh: string; auth: string }[] = [];
     for (const r of await ctx.db

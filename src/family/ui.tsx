@@ -196,6 +196,12 @@ export function hueOf(name: string): number {
 }
 
 /** His face when there is a photo (pics.ts), else his first letter on his own colour. */
+/**
+ * A class student's badge (30 Nov 2026, his pick): ARISTORA's own owl beside his name in the race and on a profile.
+ * Never an online student's (a paid O/L book family's child far from the hall): `on` false draws nothing.
+ */
+export const HallBadge = (props: { on: boolean }) => (props.on ? <img class="f-hallb" src="/icon.svg" alt="ARISTORA" title="ARISTORA" /> : null);
+
 export function Avatar(props: { name: string; size?: "s" | "m" | "l" | "xl"; pic?: string | null }) {
   return (
     <span class={`f-ava ${props.size ?? "m"}${props.pic ? " pic" : ""}`} style={{ "--h": String(hueOf(props.name)) }} aria-hidden="true">

@@ -3925,16 +3925,38 @@ A family that paid for the O/L book (and, after the exam, their younger children
 reach) uses the family app from home. An online student is a `students` row with **`archived: true` and `online: true`**
 (`lib/onlineStudent.ts` `makeOnline`; first name and initial only, `shortName`; grade 11 with the O/L map, or 6–10;
 `until` = free till `FREE_UNTIL` (28 February 2027; 30 April for those unlocked before 29 Nov 2026 evening); `bk` = his booking; `gift` = his pass). Being archived, he is on no
-class list, the roster, the race (his race row is `gone`), the fees, the attendance, the Manager, Consultation or any
-count; the Settings → Students removed list leaves him out (`state.archived`), and he can't be brought into the class
-(`students.setArchived`). Us never has a line about him (`lib/us.ts` `once`).
+**hall** list: the class lists, the roster, the fees, the attendance, the Manager, Consultation or any count of the
+class; the Settings → Students removed list leaves him out (`state.archived`), and he can't be brought into the class
+(`students.setArchived`).
+
+**Once his family paid he is one of ARISTORA's students in the family app** (30 Nov 2026, his answer: "consider that
+students as regular students, give all the futures of regular students ... give shopping feature also, they can buy
+products like reload card, so give all features"). Every list the *family app* draws asks **`inApp`**
+(`lib/member.ts`: `!archived || onlinePaid`), never `archived` alone: the race (`raceRows.gone = !inApp`; his row
+carries `o`; `RACE_V` 3 rebuilt every row), a classmate's profile, photo and cheers (`family.mate`, `cheer`, `photos`),
+the classmates' faces on the map (`road`), Us (its lines about him, `lib/us.ts` `once` / `whoOf`; `us.mate`, `us.pics`),
+the chats and threads (`lib/chat.ts` `studentPerson`, `chat.ts`, `help.ts`, `linkThreads.ts`), the Shop and the
+weekly coins (`coins.ts` payday), push (`pushSubs.ts`), who is online (`online.ts`), the race's gifts (`race.give`) and
+a name ask's twin check (`family.askName`, `families.ts`). A **trial** family is on none of them (his race row `gone`,
+no faces on `road`), and a student who left (`archived`, not online) on none either.
 
 - **His phone**: in by the join link or index + code (`family.join` / `signIn` accept an online student; `familyOf`
-  lets him in). Every family function refuses him (`ONLINE_NOT`) unless it is marked `ONLINE_OK`: `family.hello`,
-  `signOut`, `me`, `learn`, `level`, `check`, `checkOne`, `book`, `questions`, `seen`, `road` (no classmates' faces),
-  `feedback`, `profile`, `dropPhoto`, `forget`, `setBday`; `familyVideos.*`; `pushSubs.key`; `online.beat` (never who of
-  the class is online). Closed to him: the race, a classmate's profile, cheers, Us, the chats and threads, the Shop and
-  coins, the class days, his profile photo and name asks.
+  lets him in). **Paid**: every family function is his, like a class student's (`familyViewer` / `familyActor` let him
+  through). **Trial**: only the ones marked `ONLINE_OK` — `family.hello`, `signOut`, `me`, `learn`, `level`, `check`,
+  `checkOne`, `book`, `questions`, `seen`, `road`, `feedback`, `profile`, `dropPhoto`, `forget`, `setBday`;
+  `familyVideos.*`; `pushSubs.key`; `online.beat` — and every other one says `ONLINE_TRIAL` in Tamil. `ONLINE_NOT` (the
+  English "for the class's students", 28–30 Nov) is said by nothing now, and `ONLINE_PAID` means the same as no mark.
+- **Settings → Students** (30 Nov 2026, his answer "in their grade, under Online"): each grade's page lists its online
+  students after the class, under **Online · Grade N · n students** (`state.online`, `src/settings.tsx`): the name, 🎂,
+  an **Online** tag, **not paid** for a trial family, his index and until when the app is his. They are never in the
+  class's numbers, attendance or fees; their details change in Settings → Bookings.
+- **The owl beside a name is the hall's** (30 Nov 2026, his pick: "for the already existing ARISTORA students we can
+  give some badges in the profile except online students"): `HallBadge` (`src/family/ui.tsx`, `.f-hallb`: the ARISTORA
+  owl on navy) after a class student's name in the race (podium, rows, not yet, the GOAT), on Me and on a classmate's
+  profile; never an online student's (the race row's `o`, `me.online`, `FamilyMate.online`).
+- **What he buys in the Shop** reaches him by WhatsApp, not by hand: his gift cards and the "bought" toast say "ARISTORA
+  இதை உனக்கு WhatsApp இல் அனுப்பும்." (`handWords` in `src/family/board.tsx`, set by `farFromHall` in `app.tsx`), and
+  Settings → Race's gift list marks the gift **Online · send it** (`race.gifts`' `o`).
 - **Photos from home are a PAID family's too** (30 Nov 2026, his answer: "Because they are paid students. We have to
   give all the features like a regular students ... no restriction"). The paper he bought has 13 marks that are a
   drawing and 23 a teacher reads, of 97: without this a paying family met a camera that answered, in English, "This
@@ -3947,11 +3969,15 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   ask **`notHere`** (`archived && !online`), not `archived`. On `archived` alone his photos were invisible to every
   teacher AND deleted a day later by `photos.sweep`. Anything new that means "this student has left ARISTORA" asks
   `notHere` too.
-- **What he sees**: `family.me` with `online: true` (no cheers, gifts, coins, quests, all-time place, Us, inbox, chats,
-  fees; `bell` is his own and stays, so a teacher's or the AI's answer on his photo reaches him — `inbox` is Us's lines
-  and stays empty); the app opens on Learn with no bottom bar (`src/family/app.tsx`); his map is his grade's Sakarath book, all
-  open, whatever the class's exam switch says (`worldsOf`: `exam` true for an online student; Grade 11 = the O/L book's
-  own map).
+- **What he sees**: `family.me` with `online: true`. **Paid** = a class student's `me` (cheers, gifts, coins, quests,
+  the all-time place, Us, inbox, chats), only `fees` left out; the bottom bar and every tab; Home without the class's
+  hours (no today's class, class week or last classes: `hall` in `src/family/home.tsx`); his typed reasons (`say`)
+  reach the teachers like a class student's (`check` → `sayReason`). **Trial** = no cheers, gifts, coins, quests,
+  all-time place, Us, inbox, chats, fees (`bell` is his own and stays, so a teacher's or the AI's answer reaches him);
+  the map only, no bottom bar (`lone` in `src/family/app.tsx`), the map kept as his tab, so the moment they pay he
+  stays on it and the bar appears under him (never a jump to Home in the middle of a Level). His map is his grade's
+  Sakarath book, all open, whatever the class's exam switch says (`worldsOf`: `exam` true for an online student;
+  Grade 11 = the O/L book's own map).
 - **Before they pay: the trial** (29 Nov 2026, his "the product before purchase, with locks"): `students.trial` (set by
   `bookings.orderTrial`, cleared by Paid). `worldsOf` → `trialLocks`: open = the first Stage of his map (all its
   levels) and Level 1 of the prediction paper — and of that Level only its **first three questions** (29 Nov 2026,
@@ -3963,7 +3989,7 @@ count; the Settings → Students removed list leaves him out (`state.archived`),
   `onlineClosed` → `ONLINE_CLOSED` (Tamil: "…பூட்டப்பட்டுள்ளது. Rs 500 செலுத்தினா எல்லாம் திறக்கும்…") from
   `familyViewer` / `familyActor` (except `signOut`: `closed: true`), `signIn` (the right code: told why, no phone added),
   the join link (`linkProblem`) and `feedback`; the app shows its closed screen (the owl, the words, Try again). Paying
-  moves `until` and it opens again. Photos from home are refused to every online student (`photoUrl`).
+  moves `until` and it opens again (a closed app takes no photos either; an open one, a paid family's, does).
 - **The O/L Prediction Paper 2026** (`convex/lib/predPaper.ts`): an ordinary workbook on a unit of its own (key = the
   bookings settings' `predKey`, default `OLS-U99-SK`): when it is in the app, it is the first World of the BUYING
   student's map (`pp`), and never a Stage anywhere else (`worldsOf` skips its key in every other loop; `plainNames`

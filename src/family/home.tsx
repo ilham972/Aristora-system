@@ -350,6 +350,9 @@ export function HomeTab(props: {
   const sh = hours[sp.wd] ?? null;
   const future = sel > t.day;
   const recent = cls?.recent ?? [];
+  // An online student (30 Nov 2026: a paid O/L book family's, far from the hall): Home is his like a class student's,
+  // but the hall's class hours, the days he came and his last classes are never his, so they are left out.
+  const hall = !me?.online;
   return (
     <>
       <header class="f-head">
@@ -369,7 +372,7 @@ export function HomeTab(props: {
         </div>
       </header>
       {party && <BdayCard name={name} />}
-      <TodayCard cls={cls} me={me} now={now} today={days[t.day]} onStage={props.onStage} />
+      {hall && <TodayCard cls={cls} me={me} now={now} today={days[t.day]} onStage={props.onStage} />}
       {/* His fees are not here since 21 Nov 2026 (his ask): one quiet line in Me → Your details (me.tsx `FeesRow`). */}
       <PayCard coins={me?.coins} won={me?.won} onShop={props.onShop} />
       <GiftCards gifts={me?.gifts} />
@@ -379,6 +382,7 @@ export function HomeTab(props: {
         <GoalCard me={me} onPlay={props.onPlay} onLearn={props.onLearn} />
       )}
       <Cheered c={me?.cheers} />
+      {hall && (
       <section class="f-sched f-card rise" aria-label="Class week">
         <h2 class="f-h2">
           <Icon name="cal" size={19} /> Class week
@@ -425,7 +429,8 @@ export function HomeTab(props: {
           </span>
         </p>
       </section>
-      {recent.length > 0 && (
+      )}
+      {hall && recent.length > 0 && (
         <section class="f-recentbox rise">
           <h2 class="f-h2 out">
             <Icon name="clock" size={19} /> Last classes

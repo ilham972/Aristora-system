@@ -21,7 +21,7 @@ import { picOf, usePics } from "./pics";
 import { buzz, sound } from "./sound";
 import { useOnline } from "./beat";
 import { OnDot } from "./usage";
-import { Avatar, BRAND, Coin, firstName, Gem, OwlBadge, Waiting } from "./ui";
+import { Avatar, BRAND, Coin, firstName, Gem, HallBadge, OwlBadge, Waiting } from "./ui";
 
 /** This week in his grade (the default), all time in his grade, or the GOAT (all of ARISTORA, all time). */
 export type RaceList = "week" | "ever" | "goat";
@@ -88,6 +88,7 @@ function Podium(props: { rows: Placed[]; m: Marks }) {
             <Face r={x.r} size="l" goat={x.r.id === m.goat} />
             <b class="f-pod-n">
               {x.r.id === m.me ? "You" : firstName(x.r.n)}
+              <HallBadge on={!x.r.o} />
               {x.r.bd ? " 🎂" : ""}
               {m.crowns.has(x.r.id) && <Crown />}
             </b>
@@ -133,6 +134,7 @@ function Row(props: { x: Placed; i: number; m: Marks }) {
         <Face r={r} size="s" goat={r.id === m.goat} />
         <b class="f-bname">
           {mine ? `${r.n} · You` : r.n}
+          <HallBadge on={!r.o} />
           {r.bd ? " 🎂" : ""}
           {m.crowns.has(r.id) && <Crown />}
         </b>
@@ -161,6 +163,7 @@ function NotYet(props: { rows: Placed[]; m: Marks; week: boolean }) {
             <Face r={r} size="s" goat={false} />
             <span>
               {r.id === m.me ? "You" : firstName(r.n)}
+              <HallBadge on={!r.o} />
               {m.crowns.has(r.id) && <Crown />}
             </span>
             {m.grades && r.g !== null && <i class="f-gchip">{r.g}</i>}
@@ -260,6 +263,7 @@ function GoatCard(props: { x: Placed; m: Marks }) {
           <Avatar name={r.n} size="m" pic={picOf(r.pic)} />
           <b>
             {mine ? "You!" : r.n}
+            <HallBadge on={!r.o} />
             {r.bd ? " 🎂" : ""}
           </b>
         </span>

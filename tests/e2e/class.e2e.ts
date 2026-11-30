@@ -6121,13 +6121,20 @@ test("Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website booki
   expect(m3href).toMatch(/Index \d+ · Code \d{4}/);
   const join = /(\S+#join=[A-Za-z0-9_-]+)/.exec(m3href)?.[1];
   expect(join).toBeTruthy();
-  // The family's phone: in by the join link, the map only (no Home, Us, race or chats for an online student).
+  // The family's phone: in by the join link. Paid (30 Nov 2026, his answer: "give all the features to the paid
+  // students"): the bottom bar and every tab like a class student; the race shows him, with no class badge on his name.
   const A = await phone(backend, "focus", PHONE, null, join!.replace(/^https?:\/\/[^/]+/, site.url));
   await contains(A.locator("body"), "வணக்கம், Test!"); // first name only (his rule for students)
   await A.getByRole("button", { name: "START" }).click();
   await until(async () => (await A.locator(".f-toprow").count()) > 0, "the family app opens for the online student");
-  expect(await A.locator(".f-tabs").count()).toBe(0);
+  await until(async () => (await A.locator(".f-tabs").count()) === 1, "a paid online student has the bottom bar");
+  // Home is his, without the hall's class hours.
+  expect(await A.locator(".f-sched").count()).toBe(0);
   await shot(A, "bkg03-online-app");
+  await A.locator(".f-tabs").getByRole("button", { name: /Race/ }).click();
+  await until(async () => (await A.locator(".f-brow.me, .f-pod.me, .f-nyc.me").count()) > 0, "he is in the race");
+  expect(await A.locator(".f-brow.me .f-hallb, .f-pod.me .f-hallb, .f-nyc.me .f-hallb").count()).toBe(0);
+  await shot(A, "bkg03b-online-race");
   await A.context().close();
   const m3 = F.context().waitForEvent("page");
   await F.locator(".bkg-item").nth(1).locator("a.bkg-next").click();

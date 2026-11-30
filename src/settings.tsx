@@ -149,6 +149,9 @@ export function Settings(props: {
   );
 }
 
+/** An online student (30 Nov 2026): his grade's Online list, after its class students. */
+type OnlineKid = { _id: Id<"students">; name: string; grade: number | null; index: number | null; paid: boolean; until: number | null; bday: string | null };
+
 type Removed = {
   _id: Id<"students">;
   name: string;
@@ -174,6 +177,8 @@ function Students(props: { views: View[] }) {
   const [confirmDemo, setConfirmDemo] = useState(false);
   // This phone's class (the class, or the test class): its removed students only.
   const archived = useQuery<Removed[]>(api.state.archived, {})?.filter((a) => !!a.test === testMode());
+  // The O/L book's families' children (30 Nov 2026): each grade's Online list, never in its class numbers.
+  const online = useQuery<OnlineKid[]>(api.state.online, {});
   const hasDemo = props.views.some((v) => v.s.demo) || (archived ?? []).some((a) => a.demo);
   const testing = testMode();
   const t = now();
@@ -181,6 +186,7 @@ function Students(props: { views: View[] }) {
   const ofGrade = (g: number) => props.views.filter((v) => v.s.grade === g);
   const list = ofGrade(grade);
   const removedHere = (archived ?? []).filter((a) => a.grade === grade);
+  const onlineHere = testMode() ? [] : (online ?? []).filter((o) => o.grade === grade);
   // The O/L map on the family app (4 Nov 2026): Grade 10 and 11 only.
   const olGrade = grade === 10 || grade === 11;
   const olList = olGrade ? olMapList(props.views, grade) : [];
@@ -316,6 +322,33 @@ function Students(props: { views: View[] }) {
       {sexSheet && <SexSheet grade={grade} views={props.views} onClose={() => setSexSheet(false)} />}
       {family && props.views.some((v) => v.s._id === family) && (
         <FamilySheet v={props.views.find((v) => v.s._id === family)!} onClose={() => setFamily(null)} />
+      )}
+
+      {onlineHere.length > 0 && (
+        <>
+          <h3 class="block-title">
+            Online · Grade {grade} · {onlineHere.length === 1 ? "1 student" : `${onlineHere.length} students`}
+          </h3>
+          <ul class="plain-list online-list">
+            {onlineHere.map((o) => (
+              <li key={o._id}>
+                <span class="st-who">
+                  <span>
+                    {o.name}
+                    {isBirthday(o.bday ?? undefined, t) && <span class="bday-tag" title="Birthday today"> 🎂</span>}
+                    <span class="online-tag">Online</span>
+                    {!o.paid && <span class="unpaid-tag">not paid</span>}
+                  </span>
+                  <small>
+                    {typeof o.index === "number" ? `#${o.index} · ` : ""}
+                    {o.paid ? "the app" : "trial"}
+                    {typeof o.until === "number" ? ` until ${slDate(o.until)}` : ""} · Settings → Bookings
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {removedHere.length > 0 && (

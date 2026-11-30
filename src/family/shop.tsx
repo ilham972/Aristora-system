@@ -8,7 +8,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { CoinLine, FamilyShop, ShopItem } from "../../convex/coins";
 import type { FamilyMe } from "../../convex/family";
-import { BoughtCard } from "./board";
+import { BoughtCard, handWords } from "./board";
 import { ShieldCard } from "./quests";
 import { keep, mutation, query, sameOr } from "./net";
 import { buzz, sound } from "./sound";
@@ -88,7 +88,7 @@ function BuySheet(props: { x: ShopItem; n: number; onClose: () => void; onBought
       .then(() => {
         buzz();
         sound("perfect");
-        toast("🎉 வாங்கினாய்! இதை உன் ஆசிரியரிடம் காட்டு: உனக்குத் தருவார்.");
+        toast(`🎉 வாங்கினாய்! ${handWords()}`);
         props.onBought();
       })
       .catch((e) => {

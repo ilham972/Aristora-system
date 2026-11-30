@@ -6645,6 +6645,24 @@ body.locked.tp-padded .toasts {
   flex: none;
   color: var(--ink-3);
 }
+/* An online student's tags on Settings → Students (30 Nov 2026): the O/L book's families, never the class's. */
+.online-tag,
+.unpaid-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font: 700 11px/1.6 var(--font);
+  vertical-align: middle;
+}
+.online-tag {
+  background: #ece9ff;
+  color: #4b3dc4;
+}
+.unpaid-tag {
+  background: #fff1dc;
+  color: #8a5300;
+}
 .ol-tag {
   display: inline-block;
   margin-left: 8px;

@@ -189,6 +189,18 @@ describe("the prediction paper: its taste and its exam clock (29 Nov 2026)", () 
     await expect(raw.mutation(api.family.checkOne, { token: FAM, unitId: pp, n: 1, q: 9, a: ["90"] })).rejects.toThrow("not in this level");
   });
 
+  test("paid, his typed reason reaches the teachers like a class student's (30 Nov 2026: before, an online student's stayed on his phone)", async () => {
+    const { raw, pp, sid } = await setup();
+    // Q2 of the paper asks for his own words, read by a teacher.
+    await raw.run(async (ctx) => {
+      const k = (await ctx.db.query("keys").withIndex("by_unit", (x) => x.eq("unitId", pp)).first())!;
+      await ctx.db.patch(k._id, { answers: k.answers.map((a) => (a.q === 2 ? { q: 2, parts: [{ p: "i", a: "his words", m: 1, t: { k: "say" as const } }] } : a)) });
+    });
+    await raw.mutation(api.family.check, { token: FAM, unitId: pp, n: 1, typed: [{ q: 1, a: ["10"] }, { q: 2, a: ["because the angles add to 180"] }] } as never);
+    const rows = await raw.run(async (ctx) => (await ctx.db.query("homePhotos").collect()).filter((r) => r.studentId === sid));
+    expect(rows.map((r) => [r.q, r.said, r.state])).toEqual([[2, true, "waiting"]]);
+  });
+
   test("the clock: each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class", async () => {
     const { raw, owner, set, u1, pp } = await setup();
     await fivePaper(raw, pp);

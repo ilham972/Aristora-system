@@ -8,7 +8,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { familyActor, familyViewer, ONLINE_OK } from "./lib/auth";
+import { familyActor, familyViewer, inApp, ONLINE_OK } from "./lib/auth";
 import { fail } from "./lib/backend";
 import { DAY_MS, slDayNo } from "./lib/day";
 import { internalMutation, mutation } from "./lib/fn";
@@ -61,7 +61,7 @@ async function onlineNow(ctx: QueryCtx, me: Doc<"students">, now: number): Promi
   for (const [sid, r] of latest) {
     if (!isOnline(r, now)) continue;
     const s = await ctx.db.get(sid);
-    if (!s || s.archived || !!s.demo !== !!me.demo || !!s.test !== !!me.test) continue;
+    if (!s || !inApp(s) || !!s.demo !== !!me.demo || !!s.test !== !!me.test) continue;
     on.push(sid);
     if (isStudying(r, now)) study[sid] = r.st ?? 0;
   }
@@ -107,7 +107,7 @@ async function whose(ctx: QueryCtx, tokenIn: string | undefined, id: string): Pr
   if (id === "me") return { s: me, own: true };
   const sid = ctx.db.normalizeId("students", id);
   const s = sid ? await ctx.db.get(sid) : null;
-  if (!s || s.archived || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
+  if (!s || !inApp(s) || !!s.demo !== !!me.demo || !!s.test !== !!me.test) fail("This student isn't in the race.");
   const own = s._id === me._id;
   if (!own && !(await seenOn(ctx))) fail("Only he sees his own app time.");
   return { s, own };

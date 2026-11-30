@@ -270,6 +270,34 @@ export const archived = query({
   },
 });
 
+/**
+ * The online students (30 Nov 2026, his answer: "in their grade, under Online"): the O/L book's families' children,
+ * listed after each grade's class students on Settings → Students. They stay archived, so no class list, count,
+ * attendance or the removed list ever holds them; a trial family's child says "not paid".
+ */
+export const online = query({
+  args: { token: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    await viewer(ctx, args.token, "students");
+    const list = await ctx.db
+      .query("students")
+      .withIndex("by_archived", (q) => q.eq("archived", true))
+      .collect();
+    return list
+      .filter((s) => s.online && !s.demo && !s.test)
+      .map((s) => ({
+        _id: s._id,
+        name: s.name,
+        grade: s.grade ?? null,
+        index: s.index ?? null,
+        paid: !s.trial,
+        until: s.until ?? null,
+        bday: s.bday ?? null,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
 /** Sign-ins, PINs and people changes: the owner's business only. */
 const ACCOUNT_KINDS = new Set([
   "claude-link",

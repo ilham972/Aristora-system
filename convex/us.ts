@@ -39,7 +39,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mateOf, type FamilyBoard, type FamilyMate } from "./family";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { actor, allowed, familyActor, familyViewer, viewer } from "./lib/auth";
+import { actor, allowed, familyActor, familyViewer, inApp, viewer } from "./lib/auth";
 import { fail, log } from "./lib/backend";
 import { DAY_MS, isBirthday, slDay, slDayNo, slWeekStart } from "./lib/day";
 import { internalMutation, mutation } from "./lib/fn";
@@ -480,7 +480,7 @@ export const mate = query({
     await viewer(ctx, args.token, "any");
     const id = ctx.db.normalizeId("students", args.id);
     const s = id ? await ctx.db.get(id) : null;
-    if (!s || s.archived || s.demo || s.test) fail("This student isn't in the class.");
+    if (!s || !inApp(s) || s.demo || s.test) fail("This student isn't in the class.");
     // A teacher may message anyone (8 Nov 2026, his rule).
     return { ...(await mateOf(ctx, s, null, true)), dm: true };
   },
@@ -503,7 +503,7 @@ export const pics = query({
         continue;
       }
       const s = await ctx.db.get(p.studentId);
-      if (!s || s.archived || s.photo?.id !== p._id || s.photoHide) continue;
+      if (!s || !inApp(s) || s.photo?.id !== p._id || s.photoHide) continue;
       out[key] = picUrl(p);
     }
     return out;

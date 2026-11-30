@@ -16,6 +16,7 @@
 //   it: anyone wrote since, the reply is refused (read it again), so nobody is answered twice or out of date.
 // Never a mark, a key, a book or a student's row: only messages and the two ✓ of the thread.
 
+import { inApp } from "./lib/member";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { AI_NAME } from "./ai";
@@ -229,7 +230,7 @@ export async function linkReply(ctx: MutationCtx, uid: Id<"users"> | undefined, 
   for (const a of await asksIn(ctx, r._id)) {
     if (a.st !== "open" || a.demo) continue;
     const s = await ctx.db.get(a.sid);
-    if (s && !s.archived && !s.demo && !s.test) open.push(a);
+    if (s && inApp(s) && !s.demo && !s.test) open.push(a);
   }
   if (!open.length) return { ok: false as const, error: `Q${r.hq}: nobody waits in this thread any more.` };
   // Under its sub-question (21 Nov 2026): `pt` = all of it under that one; else its "[ii] …" labels cut it, each piece

@@ -16,7 +16,7 @@ import { ClassCard, HeatMap, QChips, StageCard, sumQ } from "./profile";
 import { buzz, sound } from "./sound";
 import { useOnline } from "./beat";
 import { OnDot, SeenLine, UsageCard } from "./usage";
-import { Avatar, BRAND, Flame, Gem, Icon, Medal, problemWords, titleSize, toast, TROPHY_ORDER, Waiting } from "./ui";
+import { Avatar, BRAND, Flame, Gem, HallBadge, Icon, Medal, problemWords, titleSize, toast, TROPHY_ORDER, Waiting } from "./ui";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -104,6 +104,7 @@ export function MateScreen(props: {
           <div class="f-me-w">
             <b class={`f-me-name${titleSize(name)}`}>
               {name}
+              <HallBadge on={!!m && !m.online} />
               {m?.bday && <span class="f-cake"> 🎂</span>}
             </b>
             <small>{grade ? `Grade ${grade}` : BRAND}</small>

@@ -193,6 +193,7 @@ function GiftList() {
                 <b>
                   {x.n}
                   {x.g !== null ? <i class="rc-g">{x.g}</i> : null}
+                  {x.o && <span class="online-tag">Online · send it</span>}
                 </b>
                 <small>
                   {x.what} · {winOf(x)}

@@ -18,7 +18,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { actor, familyActor, familyViewer, viewer } from "./lib/auth";
+import { actor, familyActor, familyViewer, inApp, viewer } from "./lib/auth";
 import { asMaster, bookFor, currentSession, fail, keyRow, log, masterState, progressFor, refresh, touch } from "./lib/backend";
 import { isStudentKey, lastWords, sKey, studentPerson, uKey } from "./lib/chat";
 import { DAY_MS, slDayStart } from "./lib/day";
@@ -621,7 +621,7 @@ export const tcall = mutation({
   handler: async (ctx, args): Promise<{ id: string; again: boolean; have?: true }> => {
     const u = await actor(ctx, args.token, ["any"]);
     const s = await ctx.db.get(args.studentId);
-    if (!s || s.archived) fail("This student isn't in the class.");
+    if (!s || !inApp(s)) fail("This student isn't in the class.");
     if (s.demo || s.test) fail("Demo and practice students have no phone.");
     if (!(await usCfg(ctx)).open) fail("Us isn't open on the students' phones yet (Settings → Community).");
     return await openThread(ctx, u, s, args.unitId, args.q);
@@ -681,7 +681,7 @@ async function addable(ctx: QueryCtx, r: Doc<"usRooms">, me?: Id<"students">): P
   for (const p of rows) {
     if (p.studentId === me || waiting.has(p.studentId) || !askable(masterState(p).q[String(r.hq)])) continue;
     const s = await ctx.db.get(p.studentId);
-    if (!s || s.archived || s.demo || s.test) continue;
+    if (!s || !inApp(s) || s.demo || s.test) continue;
     const who = await studentPerson(ctx, s._id);
     out.push({ sid: s._id, n: who?.n ?? s.name, ...(who?.g !== undefined ? { g: who.g } : {}), ...(who?.pic ? { pic: who.pic } : {}) });
   }
@@ -722,7 +722,7 @@ async function addHim(ctx: MutationCtx, r: Doc<"usRooms">, sid: string, by: { si
   if (!(await usCfg(ctx)).open) fail("Us isn't open on the students' phones yet (Settings → Community).");
   const id = ctx.db.normalizeId("students", sid);
   const s = id ? await ctx.db.get(id) : null;
-  if (!s || s.archived || s.demo || s.test) fail("This student isn't in the class.");
+  if (!s || !inApp(s) || s.demo || s.test) fail("This student isn't in the class.");
   const had = await askOf(ctx, s._id, r.hu!, r.hq!);
   const who = (await studentPerson(ctx, s._id))?.n ?? s.name;
   if (had?.st === "open" && had.rid === r._id) return { n: who };
