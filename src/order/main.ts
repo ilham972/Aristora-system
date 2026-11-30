@@ -469,7 +469,9 @@ function products(v: OrderView): Product[] {
     { ic: "paper", tone: "t-v", t: "O/L Prediction Paper 2026", d: "இந்த வருஷ O/L கணக்குக்கு நாங்க எதிர்பார்க்கும் கேள்விகள், காரணங்களுடன்." },
     { ic: "book", tone: "t-b", t: "O/L ஸகராத் புத்தகம்", d: "O/L கேட்கும் எல்லா skill-உம்: ஒவ்வொன்றுக்கும் ஒரு கேள்வி." },
     { ic: "marked", tone: "t-ok", t: "நாங்களே திருத்துவோம்", d: "பதில் போட்டதும், சரியா பிழையா என்று உடனே சொல்லுவோம், marks-உடன்." },
-    { ic: "video", tone: "t-r", t: "விளக்க videos", d: "Prediction paper கேள்விகளுக்கு விளக்கம், எங்கட official YouTube channel-ல.", tag: "டிசம்பர் 10 முதல்" },
+    { ic: "video", tone: "t-r", t: "விளக்க videos", d: "Prediction paper கேள்விகளுக்கு விளக்கம், எங்கட official YouTube channel-ல.", tag: "விரைவில்" },
+    // No date on the videos (30 Nov 2026, his ask: "instead please put 'as soon as possible'"): a date printed on
+    // the first page a family reads is a promise, and a missed one costs more than a late video.
     // (his promise, 29 Nov 2026 evening: "I will give these 2 definitely"; Explain online for these families is his next build)
     { ic: "ask", tone: "t-o", t: "App-க்குள்ளே ஆசிரியர் உதவி", d: "Videos-க்குக் காத்திருக்க வேண்டாம்: புரியாத கேள்விக்கு எங்கட ஆசிரியர் குழு app-க்குள்ளேயே விளக்கும்." },
     { ic: "learn", tone: "t-d", t: "ARISTORA self-learning app", d: "வீட்டிலேயே, உங்க phone-ல, எப்ப வேணும்னாலும் படிக்கலாம்.", tag: `${until} வரை` },
