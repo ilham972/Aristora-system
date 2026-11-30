@@ -118,10 +118,24 @@ export function slotParts(box: HTMLElement, parts: string[]): number[] {
       // next labelled one in the same block, else the block's end.
       let next = blocks[j].nextElementSibling;
       while (next && !labelled(next)) next = next.nextElementSibling;
-      blocks[j].parentElement?.insertBefore(slot, next);
+      // A figure printed beside the words, in the sub-question's own side column (`.bkrow` = `.bkl` + `.bkf`, which
+      // the phone stacks): it is part of the sub-question, so the answers go after the whole row (29 Nov 2026, his
+      // report on G10 U01 Q128: "it feel like the book is a screenshot" — the box stood between the question and
+      // its picture, and with the keyboard up the picture was off the screen).
+      const col = blocks[j].parentElement;
+      const row = col?.parentElement;
+      const aside =
+        !next && col?.classList.contains("bkl") && row?.classList.contains("bkrow")
+          ? [...row.children].find((c) => c !== col && c.querySelector("svg, table, .dg, .qfig"))
+          : null;
+      if (aside) row!.after(slot);
+      else blocks[j].parentElement?.insertBefore(slot, next);
       // Its region: the sub-question, what belongs to it (a figure, the rest of its words) and its answers.
       step++;
       for (let el: Element | null = blocks[j]; el; el = el === slot ? null : el.nextElementSibling) (el as HTMLElement).dataset.rg = String(step);
+      // The answers moved past the row are the sub-question's too (the figure beside it is not: the story button
+      // shows it again on the steps after this one).
+      if (aside) slot.dataset.rg = String(step);
       steps.push(step);
       from = j + 1;
       last = { key: p, slot };
