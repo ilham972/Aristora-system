@@ -10,7 +10,10 @@
 // Open ON PURPOSE (docs/making-changes.md, Security audit): `add` (the website has no sign-in: one booking, every field
 // checked, the same number and name kept once, a hidden field for robots, at most BOOK_DAY_CAP a day, nothing read back
 // but its own code), `order` and `orderSave` (the family's link: only with its secret, only that booking, its details
-// checked the same way). Everything else needs the owner or the Bookings extra; his settings (bank, words) the owner.
+// checked the same way). Everything else needs the owner or the Bookings extra, the settings and Remove included (30 Nov
+// 2026, his pick: "literally everything" on this page, so a helper runs it without him); both are written to the history
+// with her name (`book-cfg`, `book-remove`: the owner's lines, Settings → History), so a changed bank account or a
+// deleted family is never silent.
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -20,7 +23,7 @@ import { mutation } from "./lib/fn";
 import { FREE_UNTIL, makeOnline } from "./lib/onlineStudent";
 import { MONTH_MS } from "./lib/bookings";
 import { actor, viewer, type Perm } from "./lib/auth";
-import { fail } from "./lib/backend";
+import { fail, log } from "./lib/backend";
 import {
   BOOK_CFG_KEY,
   BOOK_DAY_CAP,
@@ -316,8 +319,13 @@ export const confirm = mutation({
 export const remove = mutation({
   args: { token, id: v.id("bookings") },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["owner"]);
-    if (await ctx.db.get(args.id)) await ctx.db.delete(args.id);
+    await actor(ctx, args.token, STAFF);
+    const row = await ctx.db.get(args.id);
+    if (row) {
+      await ctx.db.delete(args.id);
+      // It can't be undone, so the history keeps who removed whom (the owner's lines).
+      await log(ctx, null, Date.now(), { kind: "book-remove", value: `${row.name} (${row.code})` });
+    }
     return true;
   },
 });
@@ -584,16 +592,43 @@ export const slipUrl = query({
 // ---- His settings (the owner): the price, the post, his bank, his number and name, the place, the videos, the dates,
 // the taste picture and his own words for the messages. ----
 
-export type CfgView = BookCfg & { tasteUrl: string | null; owner: boolean; paperKb: number };
+export type CfgView = BookCfg & { tasteUrl: string | null; paperKb: number };
+
+/**
+ * What each setting is called in the history (30 Nov 2026): the owner gave the whole page away, so a change to the
+ * money, the bank account or the words he sends families is kept with the name of whoever made it. `msgs` is handled on
+ * its own (one message at a time); `taste` and `paper` are files, logged where they are set.
+ */
+const CFG_WORDS: Partial<Record<keyof BookCfg, string>> = {
+  price: "the price",
+  post: "the post",
+  bank: "the bank details",
+  wa: "the WhatsApp number",
+  me: "his name",
+  place: "the place to collect it",
+  video: "the first video link",
+  video2: "the second video link",
+  lastAt: "the last day",
+  backAt: "the day he comes back",
+  cod: "cash on delivery",
+  codFee: "the cash-on-delivery charge",
+  courier: "the courier",
+  codLastAt: "cash on delivery's last day",
+  appLastAt: "the app's last day",
+  trialHours: "the free hours",
+  postOn: "posting",
+  predKey: "the paper's unit",
+  predMins: "the exam clock",
+};
 
 export const cfg = query({
   args: { token },
   handler: async (ctx, args): Promise<CfgView> => {
-    const me = await viewer(ctx, args.token, ...STAFF);
+    await viewer(ctx, args.token, ...STAFF);
     const c = await bookCfg(ctx);
     const tasteUrl = c.taste ? await ctx.storage.getUrl(c.taste as Id<"_storage">) : null;
     const paper = c.paper ? await ctx.db.system.get(c.paper as Id<"_storage">) : null;
-    return { ...c, tasteUrl, owner: me.role === "owner", paperKb: paper ? Math.round(paper.size / 1024) : 0 };
+    return { ...c, tasteUrl, paperKb: paper ? Math.round(paper.size / 1024) : 0 };
   },
 });
 
@@ -623,7 +658,7 @@ export const setCfg = mutation({
     msg: v.optional(v.object({ id: msgId, text: v.string() })),
   },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["owner"]);
+    await actor(ctx, args.token, STAFF);
     const row = await ctx.db
       .query("meta")
       .withIndex("by_key", (q) => q.eq("key", BOOK_CFG_KEY))
@@ -690,15 +725,18 @@ export const setCfg = mutation({
     }
     if (row) await ctx.db.patch(row._id, { value: next });
     else await ctx.db.insert("meta", { key: BOOK_CFG_KEY, value: next });
+    const changed = (Object.keys(CFG_WORDS) as (keyof BookCfg)[]).filter((k) => next[k] !== c[k]).map((k) => CFG_WORDS[k]!);
+    if (args.msg) changed.push(`the ${args.msg.id.toUpperCase()} message's words`);
+    if (changed.length) await log(ctx, null, Date.now(), { kind: "book-cfg", value: changed.join(", ") });
     return true;
   },
 });
 
-/** An address for the taste picture (the owner's phone sends it there, then `setTaste`). */
+/** An address for the taste picture (the phone that sets it sends it there, then `setTaste`). */
 export const tasteUrl = mutation({
   args: { token },
   handler: async (ctx, args): Promise<string> => {
-    await actor(ctx, args.token, ["owner"]);
+    await actor(ctx, args.token, STAFF);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -710,7 +748,7 @@ export const tasteUrl = mutation({
 export const setPaper = mutation({
   args: { token, file: v.union(v.id("_storage"), v.null()) },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["owner"]);
+    await actor(ctx, args.token, STAFF);
     const row = await ctx.db
       .query("meta")
       .withIndex("by_key", (q) => q.eq("key", BOOK_CFG_KEY))
@@ -728,6 +766,7 @@ export const setPaper = mutation({
     const next = { ...c, paper: args.file ?? null };
     if (row) await ctx.db.patch(row._id, { value: next });
     else await ctx.db.insert("meta", { key: BOOK_CFG_KEY, value: next });
+    await log(ctx, null, Date.now(), { kind: "book-cfg", value: args.file ? "the paper's PDF" : "the paper's PDF (removed)" });
     return true;
   },
 });
@@ -736,7 +775,7 @@ export const setPaper = mutation({
 export const setTaste = mutation({
   args: { token, file: v.union(v.id("_storage"), v.null()) },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["owner"]);
+    await actor(ctx, args.token, STAFF);
     const row = await ctx.db
       .query("meta")
       .withIndex("by_key", (q) => q.eq("key", BOOK_CFG_KEY))
@@ -751,6 +790,7 @@ export const setTaste = mutation({
     const next = { ...c, taste: args.file ?? null };
     if (row) await ctx.db.patch(row._id, { value: next });
     else await ctx.db.insert("meta", { key: BOOK_CFG_KEY, value: next });
+    await log(ctx, null, Date.now(), { kind: "book-cfg", value: args.file ? "the taste picture" : "the taste picture (removed)" });
     return true;
   },
 });

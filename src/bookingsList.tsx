@@ -4,7 +4,8 @@
 // the next message for each family filled in for one tap on WhatsApp (M1 to M9, his own words in the settings), the
 // family's link and the details they give there (or he types them), Paid, Posted with the registered number or
 // collected at the class, arrived, refunded; the address labels to print; who brought them (Paid ones count). The owner,
-// and the people he gives the Bookings extra; his settings (bank, price, words) are the owner's. Since 29 Nov 2026 (his
+// and the people he gives the Bookings extra (30 Nov 2026, his pick: that one tick gives the whole page, Settings and
+// Remove included, so a helper runs it without him; both are kept in the history with her name). Since 29 Nov 2026 (his
 // "two systems"): cash on delivery beside bank + post (Sent with the courier's number, Delivered with the cash, or
 // Returned), the cousins' and friends' children they give the app to, and the 3-minute video first in M1.
 
@@ -236,9 +237,9 @@ export function BookingsList() {
           {data.stats.passes > 0 ? ` · ${data.stats.passes} gift passes, ${data.stats.used} used, ${data.stats.done} started` : ""}
           {data.stats.kids > 0 ? ` · ${data.stats.kids} children's apps from their lists` : ""}
         </small>
-        {!cfg.video && <small class="bkg-warn">{cfg.owner ? "M1 has no video link yet: Settings below, the first box." : "M1 has no video link yet (the owner's Settings)."}</small>}
+        {!cfg.video && <small class="bkg-warn">M1 has no video link yet: Settings below, the first box.</small>}
         {!cfg.paper && <small class="bkg-warn">No prediction paper PDF yet: paid families can't download it (Settings below).</small>}
-        {!cfg.bank && <small class="bkg-warn">{cfg.owner ? "Your bank details aren't set: Settings below." : "The owner hasn't set the bank details yet."}</small>}
+        {!cfg.bank && <small class="bkg-warn">The bank details aren't set: Settings below.</small>}
         {cfg.postOn && cfg.post === 0 && <small class="bkg-warn">The post isn't set: families see "Rs {cfg.price} + post".</small>}
         {cfg.cod && cfg.codFee === 0 && <small class="bkg-warn">The cash on delivery charge isn't set: families see "Rs {cfg.price} + delivery".</small>}
       </section>
@@ -252,11 +253,9 @@ export function BookingsList() {
             Labels{toLabel.length ? ` (${toLabel.length})` : ""}
           </button>
         )}
-        {cfg.owner && (
-          <button type="button" class="btn small ghost" onClick={() => setSetting(true)}>
-            Settings
-          </button>
-        )}
+        <button type="button" class="btn small ghost" onClick={() => setSetting(true)}>
+          Settings
+        </button>
       </div>
 
       <input class="bkg-find" type="search" value={find} placeholder="Find a name, number or code" aria-label="Find a booking" onInput={(e) => setFind((e.target as HTMLInputElement).value)} />
@@ -322,7 +321,7 @@ export function BookingsList() {
       {sel && open?.kind === "slip" && <SlipSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} onPay={() => setOpen({ kind: "pay", id: sel.id })} />}
       {sel && open?.kind === "collect" && <CollectSheet x={sel} cfg={cfg} onClose={() => setOpen(null)} />}
       {adding && <AddSheet onClose={() => setAdding(false)} />}
-      {setting && cfg.owner && <CfgSheet cfg={cfg} onClose={() => setSetting(false)} />}
+      {setting && <CfgSheet cfg={cfg} onClose={() => setSetting(false)} />}
       {labels && <LabelsSheet rows={toLabel} cfg={cfg} onClose={() => setLabels(false)} />}
     </div>
   );
@@ -511,7 +510,6 @@ function BookItem(props: { x: BookingRow; step: BookStep; next: MsgId | null; cf
 function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: () => void; onOpen: (k: Sheetkind) => void }) {
   const { x, cfg } = props;
   const [editing, setEditing] = useState(false);
-  const owner = (cfg as CfgView).owner;
   const link = x.key ? orderLink(x.key) : null;
   const way = x.det?.way ?? null;
   const ways = waysFor(cfg, way);
@@ -767,18 +765,16 @@ function MoreSheet(props: { x: BookingRow; cfg: BookCfg; now: number; onClose: (
           <button type="button" class={`btn small${x.ok ? " primary" : " ghost"}`} aria-pressed={!!x.ok} onClick={() => void act(() => mutate(api.bookings.confirm, { id: x.id, ok: !x.ok }))}>
             {x.ok ? "✓ Called" : "Called"}
           </button>
-          {owner && (
-            <button
-              type="button"
-              class="btn small ghost bkg-x"
-              onClick={async () => {
-                if (!confirm(`Remove ${x.name}'s booking (${x.code})? This can't be undone.`)) return;
-                if (await act(() => mutate(api.bookings.remove, { id: x.id }))) props.onClose();
-              }}
-            >
-              Remove
-            </button>
-          )}
+          <button
+            type="button"
+            class="btn small ghost bkg-x"
+            onClick={async () => {
+              if (!confirm(`Remove ${x.name}'s booking (${x.code})? This can't be undone.`)) return;
+              if (await act(() => mutate(api.bookings.remove, { id: x.id }))) props.onClose();
+            }}
+          >
+            Remove
+          </button>
         </div>
       </section>
     </Sheet>

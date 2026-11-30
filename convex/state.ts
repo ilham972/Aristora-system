@@ -312,6 +312,9 @@ const ACCOUNT_KINDS = new Set([
   "person-remove",
   "link-made",
   "device-out",
+  // The bookings page's settings and a removed booking (30 Nov 2026): his money and his families.
+  "book-cfg",
+  "book-remove",
 ]);
 
 export const history = query({

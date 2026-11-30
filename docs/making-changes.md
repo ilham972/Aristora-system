@@ -507,9 +507,10 @@ delivery parcel is sent, at most 12 children, only the children in its own lists
 their phone) and `bookings.orderPasses` (the family's link, only with its secret, only a paid family, only from 18
 Dec; the secrets made on their phone) and `bookings.pass` and `claimPass` (a gift
 pass's page, only with its secret, once, a new number). Everything else of `bookings.*` needs the owner or the
-Bookings extra (`STAFF`); `setCfg`,
-`tasteUrl`, `setTaste` and `remove` the owner only (`tests/bookings.test.ts` tries them as a helper, a teacher and
-signed out).
+Bookings extra (`STAFF`) — since 30 Nov 2026 that includes `setCfg`, `tasteUrl`, `setPaper`, `setTaste` and
+`remove`, which were the owner's (his pick: one tick gives the whole page); the two that touch his money or delete a
+family write `book-cfg` / `book-remove` to the history with her name, owner-only lines. `tests/bookings.test.ts`
+tries them all as a helper, as a teacher without the tick, and signed out.
 
 ```bash
 python3 - <<'EOF'
@@ -595,6 +596,19 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **A new permission must be reachable on Settings → Roles, or it is worse than missing** (30 Nov 2026, Bookings): the
+  extra existed in `convex/lib/auth.ts` and in Settings → People's old tick list, but the Roles page (the one he uses)
+  never offered it — so he could not give it, and worse, `RoleSheet` rebuilds `can` from the ticks it shows, so saving
+  anyone's app there took a Bookings tick away again without a word. A new `Extra` now needs a line in `TICK_EXTRAS`
+  (`convex/lib/dept.ts`) unless `extrasFor` gives it with a page; its words go in `EXTRA_WORDS` (`src/roles.tsx`, the
+  typecheck asks for them) and in `EXTRA_NAMES` / `EXTRA_HELP` (`src/settings.tsx`). `tests/desk.test.ts` fails if an
+  extra is in neither list. Same thought for anything a page's save rebuilds from a list: what the list forgets, the
+  save deletes.
+- **Giving a page away wholesale: check what each function it holds can do, not what the page looks like** (30 Nov
+  2026): the Bookings extra already opened the list and the day-to-day marking, but five functions still asked for the
+  owner (`remove`, `setCfg`, `tasteUrl`, `setPaper`, `setTaste`), and the page hid their buttons behind a `cfg.owner`
+  flag. Opening it meant both sides, plus a `CfgView` field to delete; `grep -n "\\[\"owner\"\\]" convex/<file>.ts`
+  lists what is still his, and the UI flag that mirrors it is usually in the same file's query view.
 - **The families' order page (`src/order/`, `public/order/index.html`) has one flat set of class names** (29 Nov 2026,
   twice in one evening): a step going back took the class `back` (the ← button's own: a 56 px strip), and the "fix"
   gave it `rev` (the Check step's row: a 3-column grid, every field squeezed into a column, on every step he came back

@@ -578,7 +578,8 @@ and the phones: `convex/lib/dept.ts`.
   with their people (the lead first), and those in none (the app of before). Tap someone
   (`RoleSheet`): Department (Fighter / Master / Management / None), Lead teacher or Consultation teacher, her pages
   (ticks in fixed order; the other teaching department's page is pale), Correction's two modes (Homework, Class), Runs
-  the hall (the Manager job), Also (Students, Books, Reports, Feedback, Community); **Save** (`people.setRole`; history
+  the hall (the Manager job), Also (`TICK_EXTRAS` in `convex/lib/dept.ts`, their words `EXTRA_WORDS` in `src/roles.tsx`:
+  Students, Books, Reports, Feedback, Community, Bookings); **Save** (`people.setRole`; history
   "set the department and app of …", owner-only lines), **Preview**, "the app of before" (`reset`: department and pages
   cleared, jobs kept). Settings → People: "Add a teacher" starts as a department's place (Fighter lead, Fighter
   consultation, Master lead, Master consultation, Management) or jobs by hand; a person with her own app shows it in
@@ -3738,9 +3739,17 @@ who told them (his students earn a commission). "Instead of Google Form ... in o
   phone is her own booking), takes at most `BOOK_DAY_CAP` (1500) in 24 hours, and answers only with the code. A robot
   is told all went well and nothing is kept. A WhatsApp booking is typed in with **+ Add a booking** (`addHand`, the
   code made on the phone, "typed in").
-- **Who**: the owner, and the people he gives the **Bookings** extra (Settings → People): the list, the messages, Paid,
-  Posted, collected, arrived, refunded, the details. His settings (price, post, bank, his number and name, the place,
-  the dates, the videos, the taste picture, the messages' words) and Remove are the owner's.
+- **Who**: the owner, and the people he gives the **Bookings** extra (Settings → Roles → "Also", or Settings → People).
+  Since 30 Nov 2026 that one tick gives the **whole page** (his pick, asked: "literally everything ... so they can do
+  everything what I do today in the bookings page"): the list, the messages, Paid, Posted, collected, arrived, refunded,
+  the details, the labels, Add a booking, the app opened or closed — and the two that were his alone, **Settings**
+  (price, post, bank, his number and name, the place, the dates, the videos, the prediction paper's PDF, the taste
+  picture, the messages' words, the exam clock) and **Remove**. Nothing there is silent: `setCfg`, `setPaper` and
+  `setTaste` write `book-cfg` to the history naming what changed ("the bank details", "the price", "the M2 message's
+  words"), `remove` writes `book-remove` with the family and its code, both with the person's name; both kinds are
+  owner-only lines (`ACCOUNT_KINDS` in `convex/state.ts`), so a teacher with Reports never reads them. That is the
+  escape hatch for giving the money settings away: he can see who changed the bank account, and take the tick back in
+  Settings → Roles.
 - **The book in the app** (29 Nov 2026 afternoon, his decision after "cash on delivery costs Rs 500 ... fake orders
   reject ... the post takes one to two weeks ... a strike": the village gets the printed book at the class, everyone
   else the digital book). `det.way` `app` is the main way (`waysOn`: the app always; the village when he set the place;

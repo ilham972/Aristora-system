@@ -4285,7 +4285,16 @@ test("Departments: Settings → Roles gives each teacher her own app; Preview lo
   await contains(C.locator(".toast"), "Meera's app is saved");
   await setRole("Sana", "Master", false);
   await until(async () => JSON.stringify(await ticked()) === JSON.stringify(["Consult", "Us"]), "a consultation teacher's two");
+  // The O/L book's families are hers too (30 Nov 2026): the tick this page never had, and it survives the save (before
+  // it, Bookings given in Settings → People was taken off again the moment he saved anyone's app here).
+  await sheet.getByRole("checkbox", { name: /^Bookings/ }).check();
+  await until(async () => (await C.locator(".toast").count()) === 0, "the toast gone (it sits over the last tick)");
+  await shot(C, "d02b-role-also");
   await sheet.getByRole("button", { name: "Save" }).click();
+  await until(
+    async () => (await backend.t.run(async (ctx) => (await ctx.db.query("users").collect()).find((u) => u.name === "Sana")!.can)).includes("bookings"),
+    "Sana keeps her Bookings tick",
+  );
   await contains(R.locator(".rd-master"), "Meera");
   await contains(R.locator(".rd-master .role-tag.lead"), "Lead");
   const meera = await backend.t.run(async (ctx) => (await ctx.db.query("users").collect()).find((u) => u.name === "Meera")!);
@@ -6557,6 +6566,23 @@ test("The book in the app (29 Nov 2026 afternoon): the app way first, the app op
   await count(cfgSheet.locator('[aria-label="Messages"] .bkg-msgs li'), 11); // + ME and M4
   await shot(F, "bkg16-settings-digital-first", true);
   await cfgSheet.getByRole("button", { name: "Close", exact: true }).click(); // not saved: the post stays off
+
+  // A helper with the Bookings tick (30 Nov 2026, his pick: "literally everything" on this page): her own phone opens
+  // Settings → Bookings with the list, the Settings sheet and Remove — all three were the owner's alone.
+  const HELPER = "helper-bkg-token-0123456789abcdefghijklmnopqrstuvwxyz";
+  await addPerson(t, { name: "Nila", token: HELPER, tabs: ["correction"], can: ["bookings"] });
+  const H = await phone(backend, "focus", PHONE, HELPER);
+  await H.getByRole("button", { name: /Settings/ }).click();
+  await visible(H.locator(".bkg-item").first());
+  await H.locator(".bkg-tools").getByRole("button", { name: "Settings" }).click();
+  await visible(H.locator(".sheet").getByText("The printed book"));
+  await shot(H, "bkg17-helper-settings", true);
+  await H.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
+  await H.locator(".bkg-item").first().getByRole("button", { name: /More for/ }).click();
+  await visible(H.locator(".sheet").getByRole("button", { name: "Remove" }));
+  await H.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
+  await H.context().close();
+
   // His "deny the permission": Close the app (then Open again).
   await row.getByRole("button", { name: /More for/ }).click();
   F.once("dialog", (d) => void d.accept());

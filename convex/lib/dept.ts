@@ -158,6 +158,15 @@ export function jobsFor(pages: readonly PageId[], manager: boolean): Tab[] {
   return (["correction", "theory", "evaluation", "manager"] as Tab[]).filter((x) => t.has(x));
 }
 
+/**
+ * The extras the owner ticks himself in Settings → Roles ("Also"): every extra no page brings with it. Photos,
+ * Consultation and Money are not here because `extrasFor` gives them with Correction, Consult, and Fees or Books.
+ * Together the two must cover every extra there is (tests/desk.test.ts): one left out of both is a permission he can
+ * never give on that page, and worse, saving anyone's app there takes it away again (30 Nov 2026, Bookings was).
+ */
+export const TICK_EXTRAS = ["students", "books", "reports", "feedback", "community", "bookings"] as const satisfies readonly Extra[];
+export type TickExtra = (typeof TICK_EXTRAS)[number];
+
 /** The extras her pages need: Correction's Homework mode = Photos; the Consultation page = Consultation; Fees and Books = Money. */
 export function extrasFor(pages: readonly PageId[]): Extra[] {
   const x: Extra[] = [];

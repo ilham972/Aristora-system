@@ -10,7 +10,8 @@ import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { KNOWN_WORKBOOKS, levelOutOf } from "../convex/lib/book";
 import { slDayNo } from "../convex/lib/day";
-import { barPages, cleanPages, jobsFor, OWNER_DEFAULT, ownerPreset, presetPages, withNeeds } from "../convex/lib/dept";
+import { EXTRAS } from "../convex/lib/auth";
+import { barPages, cleanPages, extrasFor, jobsFor, OWNER_DEFAULT, ownerPreset, PAGE_IDS, presetPages, TICK_EXTRAS, withNeeds } from "../convex/lib/dept";
 import type { MState } from "../convex/lib/master";
 import { beforeOf } from "../src/focusData";
 import schema from "../convex/schema";
@@ -101,6 +102,31 @@ describe("the departments' rules (convex/lib/dept.ts)", () => {
 });
 
 describe("Settings → Roles (people.setRole, people.add)", () => {
+  // 30 Nov 2026: Bookings existed as a permission but no page offered it, so he couldn't give it — and saving anyone's
+  // app there quietly took it off her. Every extra must be reachable: a tick of his own, or one her pages bring.
+  test("every permission he can give is on that page: a tick of his own, or one her pages bring", () => {
+    const reachable = new Set<string>([...TICK_EXTRAS, ...extrasFor(PAGE_IDS)]);
+    expect(EXTRAS.filter((x) => !reachable.has(x))).toEqual([]);
+    // And the two lists never claim the same one (a tick that a page would add anyway).
+    expect(TICK_EXTRAS.filter((x) => extrasFor(PAGE_IDS).includes(x))).toEqual([]);
+  });
+
+  test("a helper's Bookings tick survives the owner saving her app (the page sends every extra it shows)", async () => {
+    const t = await setup();
+    const nila = await addPerson(t, { name: "Nila", token: NILA, tabs: ["correction"], can: ["bookings"] });
+    // What Settings → Roles sends when he changes nothing but her pages: her own ticks, plus what her pages need.
+    const ticks = (await userOf(t, nila)).can.filter((x) => (TICK_EXTRAS as readonly string[]).includes(x));
+    await t.mutation(api.people.setRole, {
+      id: nila,
+      dept: "management",
+      pages: presetPages("management", false),
+      tabs: ["correction"],
+      can: [...ticks, ...extrasFor(presetPages("management", false))],
+    });
+    expect((await userOf(t, nila)).can).toContain("bookings");
+    expect(await asPhone(t, NILA).query(api.bookings.newCount, {})).toBeDefined();
+  });
+
   test("her department, lead, pages and jobs, at once on her phone; the owner's own app; back to the app of before", async () => {
     const t = await setup();
     const nila = await addPerson(t, { name: "Nila", token: NILA, tabs: ["theory"] });

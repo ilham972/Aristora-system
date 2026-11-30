@@ -1445,6 +1445,10 @@ function describe(e: Doc<"events">): string {
       return `signed out ${v}`;
     case "pin-clear":
       return `cleared ${v}'s PIN`;
+    case "book-cfg":
+      return `changed the bookings settings: ${v}`;
+    case "book-remove":
+      return `removed the booking of ${v}`;
     default:
       return e.kind;
   }
@@ -1510,7 +1514,7 @@ const EXTRA_HELP: Record<Extra, string> = {
   consult: "the top bar's Consultation: calls any student here to her, one to one, and explains or teaches his questions",
   community: "writes posts in the students' Us tab, pins and removes lines (every teacher cheers and gives shout-outs)",
   money: "the Fees and Books pages: takes the students' fees and book money, gives books, records printing (never the business numbers or staff pay: the owner's)",
-  bookings: "Settings → Bookings: messages each family on WhatsApp, marks paid, posted and arrived (never the bank details or the message words: the owner's)",
+  bookings: "Settings → Bookings: messages each family on WhatsApp, marks paid, posted and arrived, and that page's own Settings (price, bank details, the words he sends) and Remove",
 };
 
 function canWords(p: { role: string; tabs: Job[]; can: Extra[]; dept?: Dept | null; lead?: boolean; pages?: PageId[] | null }): string {

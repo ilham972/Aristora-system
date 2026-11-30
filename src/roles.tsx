@@ -29,8 +29,10 @@ import {
   PAGE_IDS,
   PAGE_LABEL,
   presetPages,
+  TICK_EXTRAS,
   type Dept,
   type PageId,
+  type TickExtra,
 } from "../convex/lib/dept";
 import { mutate } from "./backend";
 import { useQuery } from "./live";
@@ -57,14 +59,23 @@ export const DEPT_HELP: Record<Dept, string> = {
   management: "correction, the students' fees and the printed books",
 };
 
-/** The extras the owner ticks himself (Photos, Consultation and Money follow from her pages). */
-const OWN_EXTRAS: { id: Extra; name: string; help: string }[] = [
-  { id: "students", name: "Students", help: "add, rename, remove students" },
-  { id: "books", name: "Books", help: "workbooks and unit names" },
-  { id: "reports", name: "Reports and History", help: "end-of-class reports, the history, Progress" },
-  { id: "feedback", name: "Feedback", help: "reads what students send from the family app" },
-  { id: "community", name: "Community", help: "writes posts in the students' Us tab" },
-];
+/**
+ * The extras the owner ticks himself, in TICK_EXTRAS' order (Photos, Consultation and Money follow from her pages).
+ * Its words live here, the list in convex/lib/dept.ts: a new extra he can give is a line there and its words here, and
+ * the typecheck asks for both — a tick missing from the list is dropped the moment he saves anyone's app.
+ */
+const EXTRA_WORDS: Record<TickExtra, { name: string; help: string }> = {
+  students: { name: "Students", help: "add, rename, remove students" },
+  books: { name: "Books", help: "workbooks and unit names" },
+  reports: { name: "Reports and History", help: "end-of-class reports, the history, Progress" },
+  feedback: { name: "Feedback", help: "reads what students send from the family app" },
+  community: { name: "Community", help: "writes posts in the students' Us tab" },
+  bookings: {
+    name: "Bookings",
+    help: "the O/L book's families: the WhatsApp messages, paid, posted, labels — the whole page, its Settings and Remove too",
+  },
+};
+const OWN_EXTRAS: { id: Extra; name: string; help: string }[] = TICK_EXTRAS.map((id) => ({ id, ...EXTRA_WORDS[id] }));
 
 /** "Fighter lead · Dashboard, Fighter, Correction, Teach, Consult, Us", or the app of before (the owner: his default). */
 export function roleWords(p: Pick<RolePerson, "dept" | "lead" | "pages"> & { role?: RolePerson["role"] }): string {

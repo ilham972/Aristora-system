@@ -533,22 +533,44 @@ describe("after the booking: on the server", () => {
     await expect(asPhone(raw, other).mutation(api.bookings.setHi, { id, on: false })).rejects.toThrow(/Bookings/);
   });
 
-  test("a helper with the Bookings extra works the bookings, but not the settings or Remove; a teacher without it can't", async () => {
+  test("a helper with the Bookings extra works the whole page, settings and Remove too; her changes carry her name; a teacher without it can't", async () => {
     const raw = fresh();
-    await asOwner(raw);
+    const owner = await asOwner(raw);
     const id = await book(raw);
     await addPerson(raw, { name: "Nila", token: NILA, tabs: ["correction"], can: ["bookings"] });
     const nila = asPhone(raw, NILA);
     expect((await nila.query(api.bookings.list, {})).items).toHaveLength(1);
-    expect((await nila.query(api.bookings.cfg, {})).owner).toBe(false);
     await nila.mutation(api.bookings.pay, { id, amount: 500 });
     await nila.mutation(api.bookings.saveDetails, { id, ...det, way: "collect" });
     expect((await nila.query(api.bookings.list, {})).items[0].det).toMatchObject({ way: "collect", by: "staff" });
-    await expect(nila.mutation(api.bookings.setCfg, { price: 1 })).rejects.toThrow(/owner/);
-    await expect(nila.mutation(api.bookings.remove, { id })).rejects.toThrow(/owner/);
+
+    // The settings are hers too (30 Nov 2026, his pick: "literally everything" on this page).
+    await nila.mutation(api.bookings.setCfg, { price: 600, bank: "Helper Bank\nAcc 111", msg: { id: "m2", text: "Her words" } });
+    const cfg = await nila.query(api.bookings.cfg, {});
+    expect([cfg.price, cfg.bank, cfg.msgs.m2]).toEqual([600, "Helper Bank\nAcc 111", "Her words"]);
+    await nila.mutation(api.bookings.tasteUrl, {});
+    // Nothing there is silent: the history names her, and only the owner reads those lines.
+    const money = (await owner.query(api.state.history, {})).filter((e) => e.kind === "book-cfg");
+    expect(money[0]).toMatchObject({ who: "Nila" });
+    expect(money.map((e) => e.value).join(" | ")).toMatch(/the price/);
+    expect(money.map((e) => e.value).join(" | ")).toMatch(/the bank details/);
+    expect(money.map((e) => e.value).join(" | ")).toMatch(/M2 message/);
+
+    // Remove, and its line.
+    await nila.mutation(api.bookings.remove, { id });
+    expect((await nila.query(api.bookings.list, {})).items).toHaveLength(0);
+    expect((await owner.query(api.state.history, {})).find((e) => e.kind === "book-remove")).toMatchObject({ who: "Nila" });
+
+    // A teacher without the tick still reaches none of it.
     const other = "teacher-phone-raj-0123456789abcdefghijklmnopqrstu";
-    await addPerson(raw, { name: "Raj", token: other, tabs: ["correction"], can: ["money"] });
-    await expect(asPhone(raw, other).query(api.bookings.list, {})).rejects.toThrow(/Bookings/);
+    await addPerson(raw, { name: "Raj", token: other, tabs: ["correction"], can: ["money", "reports"] });
+    const raj = asPhone(raw, other);
+    await expect(raj.query(api.bookings.list, {})).rejects.toThrow(/Bookings/);
+    await expect(raj.mutation(api.bookings.setCfg, { price: 1 })).rejects.toThrow(/Bookings/);
+    await expect(raj.mutation(api.bookings.setPaper, { file: null })).rejects.toThrow(/Bookings/);
+    // Those two lines are the owner's: a teacher with Reports never reads what the money or the families did.
+    const his = await raj.query(api.state.history, {});
+    expect(his.some((e) => e.kind === "book-cfg" || e.kind === "book-remove")).toBe(false);
   });
 
   test("settings (the owner): bad values refused, his words kept and reset, the taste picture is an image", async () => {
