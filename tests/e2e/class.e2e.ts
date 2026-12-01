@@ -5567,6 +5567,20 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   await contains(Sh.locator(".prs-state"), `✓ PDF ready · ${made.pages} pages`);
   await shot(C, "sb07d-share-academy");
   await Sh.getByRole("button", { name: "Close" }).click();
+  // The Preview too (his reminder the same night: "I want preview for both master book and fighter book"): asked like a
+  // download, the other academy's book on the screen, and its PDF button downloads that academy's book.
+  await P.getByRole("button", { name: "Preview the whole book" }).click();
+  await contains(Ac, "Preview of the Master book");
+  await Ac.getByRole("button", { name: "TEST ACADEMY" }).click();
+  await contains(C.locator(".bpv"), `Page 1 of`);
+  await contains(C.locator(".bpv-t b"), "TESTACAD");
+  expect(await C.evaluate(() => document.querySelector(".bpv-z > #sb-print")?.shadowRoot?.querySelector(".sbx-cover .cv-brand")?.firstChild?.textContent ?? "")).toBe("TEST ACADEMY");
+  await shot(C, "sb07f-preview-other-academy");
+  const fromPreview2 = C.waitForEvent("download");
+  await C.locator(".bpv").getByRole("button", { name: "Download this book as a PDF" }).click();
+  // (the same academy's PDF Share made a moment ago: kept on the page, not made again)
+  expect((await fromPreview2).suggestedFilename()).toBe("G7_U08_Skills_Book.pdf");
+  await count(C.locator(".bpv"), 0);
 
   // The skill book becomes the unit's workbook (23 Nov 2026, his answers: "skill book is the workbook ... we can delete
   // old data"; the whole unit at once). Asha has Level 1 of the old workbook corrected: it goes, her XP stays.

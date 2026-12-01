@@ -26,6 +26,7 @@ import { useQuery } from "./live";
 import { drawQuestion } from "./questionView";
 import { saveFile, ShareSheet, type MadePdf } from "./printShare";
 import { AcademySheet, brandOf, useAcademies } from "./academy";
+import type { PrintBrand } from "./skillPrint";
 import { FighterSheet, useFighterFiles } from "./fighterFiles";
 import { bookFileName, clearPrint, printSkillBook, skillBookPlan } from "./skillPrint";
 import { act, currentRole, may, toast, type Unit } from "./store";
@@ -63,10 +64,12 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   /** The Share sheet: for the whole book (0) or one level (n). */
   const [sharing, setSharing] = useState<number | null>(null);
   /** The whole book on the screen (24 Nov 2026), laid out as the PDF will be. */
-  const [previewing, setPreviewing] = useState(false);
+  // 2 Dec 2026 (his reminder: "I want preview for both master book and fighter book"): the Preview is for an academy
+  // too, asked like a download, so he sees the other academy's book before it goes to the shop.
+  const [previewing, setPreviewing] = useState<{ academy: string; brand: PrintBrand | null } | null>(null);
   // Which academy a download is for (2 Dec 2026, src/academy.tsx): asked first when there are two (the owner only).
   const academies = useAcademies();
-  const [asking, setAsking] = useState<{ only: number | null } | null>(null);
+  const [asking, setAsking] = useState<{ only: number | null; preview?: boolean } | null>(null);
   // The Fighter book's print files (2 Dec 2026, src/fighterFiles.tsx): the F button and its sheet.
   const fighter = useFighterFiles(unitId);
   const [fighterOpen, setFighterOpen] = useState(false);
@@ -158,6 +161,14 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
     if (!r.fonts) toast("The book's fonts didn't all come (weak signal?): the PDF may use this phone's fonts. Try again on a better signal.", "error");
   };
 
+  /** The Preview for an academy: its seal and words fetched first (ARISTORA's are the print code's). */
+  const previewFor = async (academy: string) => {
+    try {
+      setPreviewing({ academy, brand: await brandOf(academy) });
+    } catch (e) {
+      toast(`Couldn't open the preview: ${e instanceof Error ? e.message : String(e)}`, "error");
+    }
+  };
   /** A download: the owner with two academies is asked which first (`asking`); anyone else gets ARISTORA's. */
   const download = (only: number | null) => {
     if (academies.length > 1) setAsking({ only });
@@ -186,7 +197,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const ready = !!u && !!printed && printed !== "failed" && printed.qs.size > 0;
   // The Preview's book: planned once as it opens (a snapshot: a question tagged meanwhile shows on the next open).
   const previewPlan = useMemo(
-    () => (previewing && u && book && printed && printed !== "failed" ? skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover).plan : null),
+    () => (previewing && u && book && printed && printed !== "failed" ? skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover, previewing.brand).plan : null),
     [previewing],
   );
   const marks = open?.max;
@@ -205,7 +216,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
           <span>{props.unit.ta}</span>
         </div>
         {/* Preview (24 Nov 2026, the founder: "put preview button near download button"): the book on this screen. */}
-        <button type="button" class="sb-pv" disabled={!ready || busy !== null} onClick={() => setPreviewing(true)} aria-label="Preview the whole book">
+        <button type="button" class="sb-pv" disabled={!ready || busy !== null} onClick={() => (academies.length > 1 ? setAsking({ only: null, preview: true }) : void previewFor("aristora"))} aria-label="Preview the whole book">
           <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
             <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.1" />
@@ -381,12 +392,13 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             <BookPreview
               plan={previewPlan}
               css={printed.css}
-              title={`${u.grade} ${u.code} · ${u.ta}`}
+              title={`${u.grade} ${u.code} · ${u.ta}${previewing && previewing.academy !== "aristora" ? ` · ${academies.find((a) => a.key === previewing.academy)?.short ?? ""}` : ""}`}
               onPdf={() => {
-                setPreviewing(false);
-                download(null);
+                const a = previewing?.academy ?? "aristora";
+                setPreviewing(null);
+                void downloadFor(null, a);
               }}
-              onClose={() => setPreviewing(false)}
+              onClose={() => setPreviewing(null)}
             />
           )}
           {moving !== null && (
@@ -408,8 +420,8 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       {asking && (
         <AcademySheet
           list={academies}
-          what={asking.only === null ? `G${props.unit.grade} ${props.unit.code} · the Master book` : `G${props.unit.grade} ${props.unit.code} · Level ${asking.only}`}
-          onPick={(a) => void downloadFor(asking.only, a)}
+          what={`G${props.unit.grade} ${props.unit.code} · ${asking.preview ? "Preview of the Master book" : asking.only === null ? "the Master book" : `Level ${asking.only}`}`}
+          onPick={(a) => void (asking.preview ? previewFor(a) : downloadFor(asking.only, a))}
           onClose={() => setAsking(null)}
         />
       )}

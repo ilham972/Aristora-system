@@ -3753,8 +3753,10 @@ I am teaching in two place ... the share button also needs to have this feature"
   watermark, words and the author's line come through the Claude link (`tell` "brand", `convex/brands.ts`) into
   `brands`, so this public repository names no other academy (his pick for the first, 2 Dec 2026: that academy's
   seal on the cover, the footer and the watermark, no ARISTORA anywhere, his own name and role at the cover's foot). **Only the owner is asked** (he alone teaches there;
-  a teacher's books are ARISTORA's and she never sees the choice): M and a level's PDF open "For which academy?" (his
-  last pick first, remembered on the phone), Share and the F sheet have the academies side by side at the top.
+  a teacher's books are ARISTORA's and she never sees the choice): M, a level's PDF and the 👁 Preview open "For which
+  academy?" (his last pick first, remembered on the phone; his reminder the same night: "I want preview for both master
+  book and fighter book": the Master book's Preview lays out that academy's book, its PDF button downloads it); Share
+  and the F sheet have the academies side by side at the top, and every Fighter file has its own 👁.
 - **The Master book printed for another academy.** The PDF server (api/pdf.mjs) takes the academy's key, reads its
   seal and words with the caller's own sign-in (`brands.get`) and the print page lays the book out with them
   (`PrintPlan.brand` in src/skillPrint.ts): the letterhead's seal, name and tagline, the author at the cover's foot over
