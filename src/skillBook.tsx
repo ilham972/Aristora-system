@@ -25,6 +25,8 @@ import { HRow } from "./hrow";
 import { useQuery } from "./live";
 import { drawQuestion } from "./questionView";
 import { saveFile, ShareSheet, type MadePdf } from "./printShare";
+import { AcademySheet, brandOf, useAcademies } from "./academy";
+import { FighterSheet, useFighterFiles } from "./fighterFiles";
 import { bookFileName, clearPrint, printSkillBook, skillBookPlan } from "./skillPrint";
 import { act, currentRole, may, toast, type Unit } from "./store";
 import { Sheet } from "./ui";
@@ -62,9 +64,16 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const [sharing, setSharing] = useState<number | null>(null);
   /** The whole book on the screen (24 Nov 2026), laid out as the PDF will be. */
   const [previewing, setPreviewing] = useState(false);
+  // Which academy a download is for (2 Dec 2026, src/academy.tsx): asked first when there are two (the owner only).
+  const academies = useAcademies();
+  const [asking, setAsking] = useState<{ only: number | null } | null>(null);
+  // The Fighter book's print files (2 Dec 2026, src/fighterFiles.tsx): the F button and its sheet.
+  const fighter = useFighterFiles(unitId);
+  const [fighterOpen, setFighterOpen] = useState(false);
+  const hasFighter = !!fighter?.files.length;
   const top = useRef<HTMLDivElement>(null);
   /** The PDFs the server made for this page, kept while the unit's tags stay the same (Download then Share: one PDF). */
-  const pdfs = useRef<{ u: SkillBookUnit | null | undefined; made: Map<number, Promise<MadePdf>> }>({ u: undefined, made: new Map() });
+  const pdfs = useRef<{ u: SkillBookUnit | null | undefined; made: Map<string, Promise<MadePdf>> }>({ u: undefined, made: new Map() });
 
   useEffect(() => {
     let live = true;
@@ -101,9 +110,9 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
    * The PDF from the server (api/pdf.mjs): a real file, laid out by the same code as this phone's print, A4. Made once
    * per book and level while the tags stay the same.
    */
-  const serverPdf = (only: number | null): Promise<MadePdf> => {
+  const serverPdf = (only: number | null, academy = "aristora"): Promise<MadePdf> => {
     if (pdfs.current.u !== u) pdfs.current = { u, made: new Map() };
-    const key = only ?? 0;
+    const key = `${only ?? 0}|${academy}`;
     const had = pdfs.current.made.get(key);
     if (had) return had;
     const made = (async (): Promise<MadePdf> => {
@@ -111,7 +120,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       const res = await fetch("/api/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: phoneToken(), unitId, only }),
+        body: JSON.stringify({ token: phoneToken(), unitId, only, brand: academy }),
         signal: AbortSignal.timeout?.(75000),
       });
       if (!res.ok || !(res.headers.get("Content-Type") ?? "").includes("pdf")) {
@@ -137,9 +146,10 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   };
 
   /** This phone's own print window (Save as PDF): when the server can't make the file (`why`). One toast says it all. */
-  const printHere = async (only: number | null, why: string) => {
+  const printHere = async (only: number | null, why: string, academy = "aristora") => {
     if (!u || !book || !printed || printed === "failed") return;
-    const { plan, missing } = skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover);
+    const brand = await brandOf(academy);
+    const { plan, missing } = skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover, brand);
     toast(
       `The server couldn't make the PDF (${why}): printing on this phone instead. In the print window: Save as PDF, paper A4.${missing ? ` ${missing} questions aren't in the app as printed (a dash in their place).` : ""}`,
       "error",
@@ -148,17 +158,22 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
     if (!r.fonts) toast("The book's fonts didn't all come (weak signal?): the PDF may use this phone's fonts. Try again on a better signal.", "error");
   };
 
-  const download = async (only: number | null) => {
+  /** A download: the owner with two academies is asked which first (`asking`); anyone else gets ARISTORA's. */
+  const download = (only: number | null) => {
+    if (academies.length > 1) setAsking({ only });
+    else void downloadFor(only, "aristora");
+  };
+  const downloadFor = async (only: number | null, academy: string) => {
     if (!u || !book || !printed || printed === "failed" || busy !== null) return;
     setBusy(only ?? 0);
     try {
-      const made = await serverPdf(only);
+      const made = await serverPdf(only, academy);
       saveFile(made.blob, `${made.file}.pdf`);
       toast(`${made.file}.pdf · ${made.pages} pages: in your downloads.${made.missing ? ` ${made.missing} questions aren't in the app as printed (a dash in their place).` : ""}`, made.missing ? "error" : "info");
     } catch (e) {
       // The server couldn't: this phone's own print window instead.
       try {
-        await printHere(only, e instanceof Error ? e.message : String(e));
+        await printHere(only, e instanceof Error ? e.message : String(e), academy);
       } catch (e2) {
         clearPrint();
         toast(`The PDF couldn't be made: ${e2 instanceof Error ? e2.message : String(e2)}`, "error");
@@ -196,11 +211,19 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.1" />
           </svg>
         </button>
-        <button type="button" class="sb-dl" disabled={!ready || busy !== null} onClick={() => void download(null)} aria-label="Download the whole book as a PDF">
+        {/* M = the Master book (this skill book) as a PDF; F = the Fighter book's files (2 Dec 2026, the founder: "there
+            are going to be two buttons ... master book ... fighter book"). */}
+        <button type="button" class="sb-dl" disabled={!ready || busy !== null} onClick={() => download(null)} aria-label="Download the whole book as a PDF">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          {busy === 0 ? "Making…" : "PDF"}
+          {busy === 0 ? "…" : "M"}
+        </button>
+        <button type="button" class={`sb-f${hasFighter ? " has" : ""}`} onClick={() => setFighterOpen(true)} aria-label={hasFighter ? "The Fighter book: download, share, preview" : "No Fighter book yet"}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          F
         </button>
         {/* Share (23 Nov 2026): the whole book to the printing shop's WhatsApp, the copies as its message. */}
         <button type="button" class="sb-share" disabled={!ready} onClick={() => setSharing(0)} aria-label="Send the whole book to the printing shop">
@@ -266,7 +289,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                     {marks !== null && open.qs.length ? ` · ${marks} marks` : ""}
                     {open.qs.length ? ` · PDF ${open.from === open.to ? `Q${open.from}` : `Q${open.from}–${open.to}`}` : ""}
                   </p>
-                  <button type="button" class="sb-lvdl" disabled={!ready || busy !== null || !open.qs.length} onClick={() => void download(open.n)} aria-label={`Download Level ${open.n} alone as a PDF`}>
+                  <button type="button" class="sb-lvdl" disabled={!ready || busy !== null || !open.qs.length} onClick={() => download(open.n)} aria-label={`Download Level ${open.n} alone as a PDF`}>
                     {busy === open.n ? "Making…" : `Level ${open.n} PDF`}
                   </button>
                 </div>
@@ -352,7 +375,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             />
           )}
           {sharing !== null && (
-            <ShareSheet grade={u.grade} code={u.code} level={sharing === 0 ? null : sharing} make={() => serverPdf(sharing === 0 ? null : sharing)} onClose={() => setSharing(null)} />
+            <ShareSheet grade={u.grade} code={u.code} level={sharing === 0 ? null : sharing} academies={academies} make={(a) => serverPdf(sharing === 0 ? null : sharing, a)} onClose={() => setSharing(null)} />
           )}
           {previewPlan && printed && printed !== "failed" && (
             <BookPreview
@@ -361,7 +384,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
               title={`${u.grade} ${u.code} · ${u.ta}`}
               onPdf={() => {
                 setPreviewing(false);
-                void download(null);
+                download(null);
               }}
               onClose={() => setPreviewing(false)}
             />
@@ -380,6 +403,15 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             />
           )}
         </>
+      )}
+      {fighterOpen && <FighterSheet unit={props.unit} listed={fighter} onClose={() => setFighterOpen(false)} />}
+      {asking && (
+        <AcademySheet
+          list={academies}
+          what={asking.only === null ? `G${props.unit.grade} ${props.unit.code} · the Master book` : `G${props.unit.grade} ${props.unit.code} · Level ${asking.only}`}
+          onPick={(a) => void downloadFor(asking.only, a)}
+          onClose={() => setAsking(null)}
+        />
       )}
     </div>
   );

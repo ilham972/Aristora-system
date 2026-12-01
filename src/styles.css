@@ -15728,3 +15728,185 @@ span.vs-play {
 .bkg-way > b {
   font-weight: 800;
 }
+
+/* ---- A PDF on the screen (2 Dec 2026, src/pdfView.tsx): the government book's Preview and the Fighter book's files,
+   in the skill book Preview's viewer (.bpv). The pages are pdf.js's pictures, drawn only near the screen. ---- */
+.pdv-h {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 793.7px;
+  transform-origin: 0 0;
+}
+.pdv-p {
+  position: relative;
+  margin: 0 0 22.7px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.pdv-p:last-child {
+  margin-bottom: 0;
+}
+.pdv-c {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* above a sheet: the government book opens from a unit's sheet, a Fighter file from the F sheet */
+.bpv.pdv {
+  z-index: 55;
+}
+
+/* ---- Which academy (2 Dec 2026, src/academy.tsx): the choice before a download, and the row inside Share and the F
+   sheet. Two big names; the picked one dark. ---- */
+.acad-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+.acad-pick {
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+.acad-row {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft, #eef0f6);
+}
+.acad-b {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acad-b.on {
+  background: #16213e;
+  color: #fff;
+}
+
+/* ---- The Fighter book on the T page (2 Dec 2026, src/fighterFiles.tsx): F in the top bar, and its sheet of files.
+   ---- */
+.sb-f {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  opacity: 0.4;
+}
+.sb-f.has {
+  opacity: 1;
+}
+.fbf-none {
+  margin: 4px 0 8px;
+  line-height: 1.45;
+}
+.fbf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fbf-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(22, 33, 62, 0.12);
+}
+.fbf-row:last-child {
+  border-bottom: 0;
+}
+.fbf-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fbf-t b {
+  font-size: 15px;
+}
+.fbf-row.main .fbf-t b {
+  font-size: 16px;
+}
+.fbf-t small {
+  opacity: 0.7;
+  font-size: 12px;
+}
+.fbf-b,
+.fbf-x {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(22, 33, 62, 0.25);
+  border-radius: 12px;
+  background: #fff;
+  color: #16213e;
+  font: inherit;
+  font-weight: 800;
+}
+.fbf-x {
+  width: 32px;
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.6;
+}
+.fbf-b:disabled {
+  opacity: 0.4;
+}
+/* the T page's top bar on a small phone, now with M and F (2 Dec 2026): the unit on one line, the buttons closer */
+.sb-title b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .sb-top {
+    gap: 4px;
+    padding-left: 4px;
+    padding-right: 6px;
+  }
+  .sb-back {
+    width: 32px;
+  }
+  .sb-pv,
+  .sb-share {
+    width: 36px;
+    height: 36px;
+  }
+  .sb-share {
+    margin-left: 2px;
+  }
+  .sb-dl,
+  .sb-f {
+    height: 36px;
+    gap: 2px;
+    padding: 0 9px 0 6px;
+  }
+}

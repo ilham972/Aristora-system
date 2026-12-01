@@ -7,6 +7,7 @@
 // can choose a WhatsApp chat and attach a file at once, so the shop is his tap in WhatsApp.
 
 import { useEffect, useState } from "preact/hooks";
+import { AcademyRow, lastAcademy, type Academy } from "./academy";
 import { COPIES_MAX, shareCaption } from "./printCost";
 import { toast } from "./store";
 import { Sheet } from "./ui";
@@ -57,7 +58,14 @@ function copyNow(text: string): boolean {
   return ok;
 }
 
-export function ShareSheet(props: { grade: number; code: string; level: number | null; make: () => Promise<MadePdf>; onClose: () => void }) {
+/**
+ * `academies` (2 Dec 2026): more than one = he picks the academy at the top (its seal and words on the PDF); `make` is
+ * asked again for the one he picks. `what` names the file ("the whole book", "Fighter book") when it isn't a level.
+ */
+export function ShareSheet(props: { grade: number; code: string; level: number | null; what?: string; academies?: Academy[]; make: (academy: string) => Promise<MadePdf>; onClose: () => void }) {
+  const list = props.academies ?? [];
+  const [picked, setAcademy] = useState<string | null>(null);
+  const academy = picked ?? lastAcademy(list);
   const [made, setMade] = useState<MadePdf | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -81,17 +89,18 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
   useEffect(() => {
     let live = true;
     setErr(null);
+    setMade(null);
     props
-      .make()
+      .make(academy)
       .then((m) => live && setMade(m))
       .catch((e: unknown) => live && setErr(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, academy]);
 
   const caption = made ? shareCaption(copies, made.pages) : "";
-  const what = props.level === null ? "the whole book" : `Level ${props.level}`;
+  const what = props.what ?? (props.level === null ? "the whole book" : `Level ${props.level}`);
   const step = (d: number) => {
     setTyped(null);
     setCopies((c) => Math.min(COPIES_MAX, Math.max(1, c + d)));
@@ -140,6 +149,7 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
         </div>
       }
     >
+      <AcademyRow list={list} value={academy} onPick={setAcademy} />
       <p class={`prs-state${err ? " bad" : made ? " ok" : ""}`} role="status">
         {err ? (
           <>

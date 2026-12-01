@@ -20,6 +20,10 @@ const splashSaying = (slow) => splash.replace("%SLOW%", () => slow);
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist/assets", { recursive: true });
 
+// pdf.js (2 Dec 2026, src/pdfView.tsx: a PDF previewed on the phone): its own two files, copied as its project built
+// them, named by its version; a page imports them only when a PDF is opened, so the app's load never carries them.
+const PDFJS = JSON.parse(await readFile("node_modules/pdfjs-dist/package.json", "utf8")).version;
+
 const result = await build({
   entryPoints: { app: "src/main.tsx" },
   bundle: true,
@@ -36,7 +40,7 @@ const result = await build({
   loader: { ".woff2": "file", ".woff": "file" },
   jsx: "automatic",
   jsxImportSource: "preact",
-  define: { __CONVEX_URL__: JSON.stringify(url.replace(/\/$/, "")) },
+  define: { __CONVEX_URL__: JSON.stringify(url.replace(/\/$/, "")), __PDFJS__: JSON.stringify(PDFJS) },
   legalComments: "none",
   metafile: true,
   logLevel: "info",
@@ -53,6 +57,8 @@ const html = (await readFile("public/index.html", "utf8"))
   .replace("%JS%", `/assets/${basename(js)}`);
 await writeFile("dist/index.html", html);
 await cp("public/static", "dist", { recursive: true });
+await cp("node_modules/pdfjs-dist/legacy/build/pdf.min.mjs", `dist/assets/pdfjs-${PDFJS}.js`);
+await cp("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs", `dist/assets/pdfjs-worker-${PDFJS}.js`);
 
 const kb = (f) => Math.round(result.metafile.outputs[f].bytes / 1024);
 console.log(`Built dist/ for ${url}: ${basename(js)} ${kb(js)} KB, ${basename(css)} ${kb(css)} KB`);

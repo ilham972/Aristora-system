@@ -47,6 +47,8 @@ const modules = import.meta.glob("../../convex/**/*.ts");
 const SHOTS = process.env.SHOTS ?? resolve("test-results/shots");
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const SAVE_WAIT = 1400; // taps save ~0.9 s after the last tap
+/** A made-up academy's seal and watermark: one white pixel. */
+const PNG_1PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 let browser: Browser;
 let site: { url: string; close: () => Promise<void> };
@@ -5506,6 +5508,66 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   expect((await C.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).at(-1)).toContain("Please print 12 copies");
   await Sh.getByRole("button", { name: "Close" }).click();
 
+  // Another academy (2 Dec 2026, his ask: "when I press download button, that's need to ask me, [the other academy] or
+  // Aristora ... that book have the watermark of it"): once one is in the app, the owner is asked first, and the book
+  // prints with its seal, its words and his name as the author, with nothing of ARISTORA. A made-up academy (the repo
+  // is public, and names no other academy).
+  await backend.t.run(async (ctx) => {
+    await ctx.db.insert("brands", { key: "testacad", name: "TEST ACADEMY", short: "TESTACAD", tagline: "LEARN · PRACTISE · CHECK", copyright: "© {y} Test Academy. All rights reserved.", author: "A. Teacher|Former Mathematics Teacher", logo: PNG_1PX, logoAr: 1, wm: PNG_1PX, wmOpacity: 0.06, by: "test", updatedAt: Date.now() });
+  });
+  await backend.push();
+  served = { status: 503 };
+  await P.getByRole("button", { name: "Download the whole book as a PDF" }).click();
+  const Ac = C.locator(".acad-sheet");
+  await contains(Ac, "For which academy?");
+  await textsAre(Ac.locator(".acad-pick"), ["ARISTORA", "TEST ACADEMY"]);
+  await shot(C, "sb07c-which-academy");
+  await Ac.getByRole("button", { name: "TEST ACADEMY" }).click();
+  await until(async () => (await C.evaluate(() => (window as unknown as { __printed: number }).__printed)) === 3, "the print window, for the other academy");
+  expect(posted.at(-1)).toMatchObject({ brand: "testacad", only: null });
+  await took503();
+  const branded = await C.evaluate(() => {
+    const r = document.getElementById("sb-print")!.shadowRoot!;
+    const wm = r.querySelector<HTMLElement>(".sbx-page[data-n] .sbx-wm");
+    return {
+      brand: r.querySelector(".sbx-cover .cv-brand")?.firstChild?.textContent ?? "",
+      tag: r.querySelector(".sbx-cover .cv-brand small")?.textContent ?? "",
+      author: [r.querySelector(".sbx-cover .cv-au b")?.textContent, r.querySelector(".sbx-cover .cv-au span")?.textContent],
+      logo: r.querySelector(".sbx-cover .cv-logo img")?.getAttribute("src")?.slice(0, 22) ?? "",
+      foot: r.querySelector(".sbx-page[data-n] .fbx b")?.textContent ?? "",
+      cp: r.querySelector(".sbx-page[data-n] .fcp")?.textContent?.split(" · ")[0] ?? "",
+      copy: r.querySelector(".sbx-inside .icr")?.textContent ?? "",
+      seal: wm?.querySelector("img")?.getAttribute("src")?.slice(0, 22) ?? "",
+      opacity: wm?.style.opacity ?? "",
+      aristora: (r.querySelector(".sbx")?.textContent ?? "").includes("ARISTORA"),
+    };
+  });
+  const year = new Date().getFullYear();
+  expect(branded).toEqual({ brand: "TEST ACADEMY", tag: "LEARN · PRACTISE · CHECK", author: ["A. Teacher", "Former Mathematics Teacher"], logo: "data:image/png;base64,", foot: "TESTACAD", cp: `© ${year} TESTACAD`, copy: `© ${year} Test Academy. All rights reserved.`, seal: "data:image/png;base64,", opacity: "0.06", aristora: false });
+  // How its cover looks: the laid-out book brought on screen for one photograph (the author under the title).
+  await C.setViewportSize({ width: 800, height: 1140 });
+  await C.evaluate(() => {
+    const h = document.getElementById("sb-print")!;
+    Object.assign(h.style, { left: "0", zIndex: "99999", background: "#fff", position: "fixed", top: "0" });
+  });
+  await shot(C, "sb07e-other-academy-cover");
+  await C.evaluate(() => Object.assign(document.getElementById("sb-print")!.style, { left: "", zIndex: "", background: "", position: "", top: "" }));
+  await C.setViewportSize({ width: 390, height: 844 });
+  // His last pick comes first next time; Share asks inside its sheet (the PDF made again for the academy he taps).
+  await P.getByRole("button", { name: "Download the whole book as a PDF" }).click();
+  await textsAre(Ac.locator(".acad-pick"), ["TEST ACADEMY", "ARISTORA"]);
+  await Ac.getByRole("button", { name: "Close" }).click();
+  served = { status: 200, body: made.pdf, pages: made.pages };
+  await P.getByRole("button", { name: "Send the whole book to the printing shop" }).click();
+  await visible(Sh.locator(".acad-b.on", { hasText: "TEST ACADEMY" }));
+  await contains(Sh.locator(".prs-state"), `✓ PDF ready · ${made.pages} pages`);
+  expect(posted.at(-1)).toMatchObject({ brand: "testacad" });
+  await Sh.locator(".acad-b", { hasText: "ARISTORA" }).click();
+  await until(async () => posted.at(-1)?.brand === "aristora", "the PDF made again for ARISTORA");
+  await contains(Sh.locator(".prs-state"), `✓ PDF ready · ${made.pages} pages`);
+  await shot(C, "sb07d-share-academy");
+  await Sh.getByRole("button", { name: "Close" }).click();
+
   // The skill book becomes the unit's workbook (23 Nov 2026, his answers: "skill book is the workbook ... we can delete
   // old data"; the whole unit at once). Asha has Level 1 of the old workbook corrected: it goes, her XP stays.
   const asha = await backend.t.mutation(api.students.add, { token: OWNER_TOKEN, name: "Asha", grade: 7, term: 1, stage: "master", unitId: u08 });
@@ -5572,6 +5634,131 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   await visible(C.getByText("Level 3 handed in, waiting for correction").first());
   await visible(C.getByText(/the skill book is the workbook now: 8 levels by skill, 57 questions; 1 student's old marks cleared/).first());
   await shot(C, "sb11-history-names");
+  expect(problems).toEqual([]);
+});
+
+test("Fighter book: F lights on Books, T opens, F on the T page: each academy's files to preview, download and share; the government book's Preview", async () => {
+  // 2 Dec 2026, his ask: "in the skills page, you have to put the download button for fighter book also ... instead of
+  // save button, change that into preview button ... [the other academy] or Aristora". Made-up PDFs and a made-up
+  // academy (the repo is public).
+  const backend = await newClass();
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  const pdf = async (pages: number, words: string) => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    for (let i = 1; i <= pages; i++) d.addPage([595.28, 841.89]).drawText(`${words} ${i}`, { x: 60, y: 760, size: 28, font });
+    return new Uint8Array(await d.save());
+  };
+  const book = await pdf(2, "A made-up Fighter book, page");
+  const key = await pdf(1, "A made-up answer key, page");
+  const other = await pdf(2, "Another academy's book, page");
+  const govPdf = await pdf(3, "A made-up government chapter, page");
+  const u01 = await backend.t.run(async (ctx) => {
+    const u = (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G6-U01")).first())!;
+    await ctx.db.insert("brands", { key: "testacad", name: "TEST ACADEMY", short: "TESTACAD", tagline: "LEARN", copyright: "© {y} Test Academy.", logo: PNG_1PX, logoAr: 1, wm: PNG_1PX, wmOpacity: 0.06, by: "test", updatedAt: Date.now() });
+    for (const [brand, kind, bytes, pages] of [["aristora", "book", book, 2], ["aristora", "key", key, 1], ["testacad", "book", other, 2]] as const) {
+      const file = await ctx.storage.store(new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" }));
+      await ctx.db.insert("fighterFiles", { unitId: u._id, brand, kind, pages, bytes: bytes.length, sha: "0".repeat(64), file, by: "test", updatedAt: Date.now() });
+    }
+    // Its government book (23 Nov 2026), in the parts the link saved it in.
+    const b64 = Buffer.from(govPdf).toString("base64");
+    await ctx.db.insert("govBooks", { unitId: u._id, pages: 3, bytes: govPdf.length, parts: 1, sha: "abcdef12", from: "Grade 6 maths, Part I, unit 1, pages 1-3", by: "test", updatedAt: Date.now() });
+    await ctx.db.insert("govParts", { unitId: u._id, i: 0, n: govPdf.length, b64 });
+    return u._id;
+  });
+
+  const C = await phone(backend, "focus");
+  await C.getByRole("button", { name: "Settings" }).click();
+  await C.getByRole("button", { name: "Books", exact: true }).click();
+  await C.locator(".grade-row").getByRole("button", { name: /^Grade 6\b/ }).click();
+  const row = C.locator(".unit-list li", { hasText: "U01" });
+  // F lights for its print files (no theory book in the class, no skills yet), and T opens for them.
+  await visible(row.locator("i.has", { hasText: "F" }));
+  expect(await C.locator(".unit-list li", { hasText: "U02" }).locator("i.has", { hasText: "F" }).count()).toBe(0);
+  await row.getByRole("button", { name: "U01: its Fighter book" }).click();
+  const P = C.locator(".sb");
+  await visible(P);
+  await visible(P.locator(".sb-f.has"));
+  await contains(P, "This unit's questions have no skills yet");
+  // The top bar on every phone: back, the unit, Preview, M, F and Share all on the screen.
+  for (const w of [390, 360, 320]) {
+    await C.setViewportSize({ width: w, height: 720 });
+    expect(await P.locator(".sb-top button").evaluateAll((bs) => bs.every((b) => b.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
+    await shot(C, `fb01-t-page-${w}`);
+  }
+  await C.setViewportSize({ width: 390, height: 844 });
+
+  // F: the owner picks the academy; ARISTORA's book and key, the other academy's book.
+  await P.getByRole("button", { name: "The Fighter book: download, share, preview" }).click();
+  const F = C.locator(".fbf-sheet");
+  await contains(F, "Fighter book");
+  await textsAre(F.locator(".acad-b"), ["ARISTORA", "TEST ACADEMY"]);
+  await visible(F.locator(".acad-b.on", { hasText: "ARISTORA" }));
+  await textsAre(F.locator(".fbf-t b"), ["Fighter book", "Answer key"]);
+  await contains(F.locator(".fbf-row.main small"), "2 pages");
+  await shot(C, "fb02-f-sheet");
+  const dl = C.waitForEvent("download");
+  await F.getByRole("button", { name: "Download the Fighter book" }).click();
+  expect((await dl).suggestedFilename()).toBe("G6_U01_Fighter_Book.pdf");
+  await visible(C.locator(".toast", { hasText: "G6_U01_Fighter_Book.pdf · 2 pages: in your downloads." }));
+
+  // Preview: pdf.js, fetched only now, draws the pages near the screen.
+  await F.getByRole("button", { name: "Preview the Fighter book" }).click();
+  const V = C.locator(".bpv.pdv");
+  await contains(V, "Page 1 of 2");
+  await until(async () => (await V.locator("canvas.pdv-c").count()) >= 1, "a page drawn");
+  expect(await V.locator("canvas.pdv-c").first().evaluate((c: HTMLCanvasElement) => c.width > 300)).toBe(true);
+  await shot(C, "fb03-preview");
+  await V.getByRole("button", { name: "Close the preview" }).click();
+  await count(C.locator(".bpv"), 0);
+  await visible(F);
+
+  // The other academy: only its own files, with its own file name.
+  await F.locator(".acad-b", { hasText: "TEST ACADEMY" }).click();
+  await textsAre(F.locator(".fbf-t b"), ["Fighter book"]);
+  const dl2 = C.waitForEvent("download");
+  await F.getByRole("button", { name: "Download the Fighter book" }).click();
+  expect((await dl2).suggestedFilename()).toBe("G6_U01_Student_Book.pdf");
+  // Share: the printing shop's sheet, the academy it is for at the top.
+  await F.getByRole("button", { name: "Send the Fighter book to the printing shop" }).click();
+  const Sh = C.locator(".prs-sheet");
+  await visible(Sh.locator(".acad-b.on", { hasText: "TEST ACADEMY" }));
+  await contains(Sh.locator(".prs-state"), "✓ PDF ready · 2 pages");
+  await contains(Sh, "Fighter book");
+  await shot(C, "fb04-share");
+  await C.setViewportSize({ width: 320, height: 640 });
+  expect(await C.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(C, "fb04b-share-320");
+  await C.setViewportSize({ width: 390, height: 844 });
+  await Sh.getByRole("button", { name: "Close" }).click();
+  await F.getByRole("button", { name: "Close" }).click();
+
+  // The government book: Preview (his ask), its pages on the phone; Save is inside it.
+  await P.locator(".gov-line").getByRole("button", { name: "Preview" }).click();
+  await contains(V, "Page 1 of 3");
+  await until(async () => (await V.locator("canvas.pdv-c").count()) >= 1, "a government page drawn");
+  await shot(C, "fb05-gov-preview");
+  const dl3 = C.waitForEvent("download");
+  await V.getByRole("button", { name: "Save this PDF on the phone" }).click();
+  expect((await dl3).suggestedFilename()).toBe("G6-U01 government book.pdf");
+  // Back closes only the preview.
+  await C.goBack();
+  await count(C.locator(".bpv"), 0);
+  await visible(P);
+
+  // A teacher with Books sees ARISTORA's files only, never the choice.
+  await addPerson(backend.t, { name: "Mala", token: "books-teacher-token-fb-0123456789abcdefghijk", tabs: ["correction"], can: ["books"] });
+  const M = await phone(backend, "focus", PHONE, "books-teacher-token-fb-0123456789abcdefghijk");
+  await M.getByRole("button", { name: "Settings" }).click();
+  await M.getByRole("button", { name: "Books", exact: true }).click();
+  await M.locator(".grade-row").getByRole("button", { name: /^Grade 6\b/ }).click();
+  await M.locator(".unit-list li", { hasText: "U01" }).getByRole("button", { name: "U01: its Fighter book" }).click();
+  await M.locator(".sb").getByRole("button", { name: "The Fighter book: download, share, preview" }).click();
+  await textsAre(M.locator(".fbf-sheet .fbf-t b"), ["Fighter book", "Answer key"]);
+  await count(M.locator(".fbf-sheet .acad-b"), 0);
+  await count(M.locator(".fbf-sheet .fbf-x"), 0);
+  expect(u01).toBeTruthy();
   expect(problems).toEqual([]);
 });
 

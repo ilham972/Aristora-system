@@ -2,9 +2,13 @@
 // syllabus here ... so the AI can read this and build the videos"). One line, in two places: the unit's sheet on
 // Settings → Books, and the unit's skills page (Settings → Books → T), which is where the AI reads it from.
 //
-// The pages are never loaded with the page: Save them asks the app for them once (`fetchOnce`, never a live query),
-// and nothing about this book is on any phone's board. The list itself knows only that the unit has one.
+// The pages are never loaded with the page: Preview asks the app for them once (`fetchOnce`, never a live query) and
+// shows them on the phone (2 Dec 2026, the founder: "instead of save button, change that into preview button, so I can
+// see the government syllabus there of each unit"; src/pdfView.tsx), with Save inside it. Nothing about this book is on
+// any phone's board. The list itself knows only that the unit has one.
 import { useState } from "preact/hooks";
+import { openPdf } from "./pdfView";
+import { saveFile } from "./printShare";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { govWords } from "../convex/lib/gov";
@@ -27,23 +31,28 @@ export function GovBook(props: { unit: Unit; gov: GovRow | null }) {
       </p>
     );
   }
-  const save = async () => {
-    setBusy(true);
+  /** The book's bytes, fetched once per opening (never a live query). */
+  const load = async (): Promise<Uint8Array> => {
     const book = await fetchOnce(api.gov.book, { unitId: props.unit._id as Id<"units"> });
-    setBusy(false);
-    if (!book) return toast("That book is not in the app.", "error");
+    if (!book) throw new Error("That book is not in the app.");
     const bytes = new Uint8Array(book.bytes);
     let at = 0;
     for (const part of book.parts) {
       const s = atob(part);
       for (let i = 0; i < s.length; i++) bytes[at++] = s.charCodeAt(i);
     }
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${props.unit.key} government book.pdf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return bytes;
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const bytes = await load();
+      saveFile(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${props.unit.key} government book.pdf`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setBusy(false);
+    }
   };
   const drop = async () => {
     if (!confirm(`Take the government book off ${props.unit.code}?`)) return;
@@ -58,8 +67,13 @@ export function GovBook(props: { unit: Unit; gov: GovRow | null }) {
           {govWords(g.pages, g.bytes)} · {g.from}
         </small>
       </span>
-      <button type="button" class="gov-get" disabled={busy} onClick={() => void save()}>
-        {busy ? "…" : "Save"}
+      <button
+        type="button"
+        class="gov-get"
+        disabled={busy}
+        onClick={() => openPdf({ title: `${props.unit.code} · Government book`, load, saveWords: "Save", onSave: () => void save() })}
+      >
+        Preview
       </button>
       {may("owner") && (
         <button type="button" class="gov-off" onClick={() => void drop()} aria-label="Take the government book off this unit">

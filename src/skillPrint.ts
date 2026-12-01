@@ -49,6 +49,27 @@ export function logo(h: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f2((h * 100) / 115)}mm" height="${f2(h)}mm" viewBox="0 0 100 115"><path fill-rule="evenodd" d="${LOGO_PATH}"/></svg>`;
 }
 
+/** The academy of the book being laid out (`layoutSkillBook` sets it from the plan): null = ARISTORA. */
+let BR: PrintBrand | null = null;
+const brandName = () => (BR ? BR.name : BRAND);
+const brandTag = () => (BR ? BR.tagline : TAGLINE);
+const brandShort = () => (BR ? BR.short : BRAND);
+/** The academy's mark, h mm tall: ARISTORA's owl, or another academy's seal (a picture of its own). */
+function brandLogo(h: number): string {
+  if (!BR) return logo(h);
+  return `<img src="${BR.logo}" alt="" style="width:${f2(h * BR.logoAr)}mm;height:${f2(h)}mm;display:block">`;
+}
+const copyLine = (y: number) => (BR ? BR.copyright.replace(/\{y\}/g, String(y)) : COPY(y));
+/** At the cover's foot, over the name lines: the author ("name|role"), on another academy's books (his pick: "your name as
+ * the author"; the module skill's own covers for that academy put it in the same place). */
+function authorHtml(): string {
+  if (!BR?.author) return "";
+  const [name, role] = BR.author.split("|");
+  return `<div class="cv-au"><b>${esc(name.trim())}</b>${role?.trim() ? `<span>${esc(role.trim())}</span>` : ""}</div>`;
+}
+/** A page's watermark: the academy's seal, as dark as that academy prints it. */
+const wmHtml = () => `<div class="sbx-wm"${BR ? ` style="opacity:${BR.wmOpacity}"` : ""}>${SEAL}</div>`;
+
 type SealShapes = {
   circles: { r: number; sw: number }[];
   letters: { ch: string; x: number; y: number; rot: number; size: number }[];
@@ -192,8 +213,17 @@ export type PrintUnit = {
   term?: { n: number; units: { no: number; ta: string }[] };
 };
 
+/**
+ * Another academy's seal and words, for a book printed for it (2 Dec 2026, the founder: "when I press download button,
+ * that's need to ask me ... that book have the watermark of it"; convex/lib/fighterFiles.ts `Brand`, saved through the
+ * Claude link, never in this public repository). Absent = ARISTORA's own (BRAND, TAGLINE, the owl, the seal).
+ */
+export type PrintBrand = { name: string; short: string; tagline: string; copyright: string; author?: string; logo: string; logoAr: number; wm: string; wmOpacity: number };
+
 export type PrintPlan = {
   unit: PrintUnit;
+  /** The academy it is printed for (his pick on the T page); none = ARISTORA. */
+  brand?: PrintBrand | null;
   /** Every level (convex/lib/skillBook.ts `skillLevels`); the empty ones are left out of the book. */
   levels: SkillLevel[];
   /** The app's question number → its printed card (`bookCard`: the book's number). */
@@ -283,6 +313,11 @@ const PAGE_CSS = `
 .sbx-cover .cover { position: absolute; left: 0; top: 0; z-index: auto; }
 .sbx-cover .cv-title .a { white-space: nowrap; letter-spacing: -.2pt; line-height: 1.12; }
 .sbx-cover .cv-fig { display: block; top: 90mm; bottom: 40mm; }
+/* another academy's book (2 Dec 2026): the author under the title, its seal (a picture) in the footer */
+.cv-au { position: absolute; left: 12.5mm; right: 12.5mm; bottom: 31mm; text-align: center; line-height: 1.3; }
+.cv-au b { display: block; font-family: "Baloo Thambi 2", "TMuktaLat", "Mukta Malar", sans-serif; font-weight: 800; font-size: 12pt; letter-spacing: .3pt; }
+.cv-au span { display: block; font-size: 8.8pt; font-weight: 600; }
+.fbx img { margin-right: 1.4mm; }
 .sbx-cover .cv-fig.sbx-art { display: flex; top: 92mm; bottom: 42mm; }
 .sbx-ix { height: 100%; display: flex; flex-direction: column; }
 .sbx-ixh { display: flex; align-items: flex-end; border-bottom: 2pt solid #111; padding-bottom: 1.2mm; margin-bottom: 1mm; }
@@ -531,18 +566,18 @@ function coverHtml(u: PrintUnit, levels: SkillLevel[], years: string | null = nu
   // The unit's own drawing (25 Nov 2026, his pick): the engine's unit cover, the drawing beside the term's units with
   // this one pulled out; the levels and their skills are on the back of the cover (the contents).
   if (u.cover && u.term?.units.length) {
-    return `<div class="cover"><div class="cv-top"><span class="cv-logo">${logo(17)}</span><div class="cv-brand">${BRAND}<small>${TAGLINE}</small></div><div class="cv-pill">பயிற்சி நூல்</div></div>
+    return `<div class="cover"><div class="cv-top"><span class="cv-logo">${brandLogo(17)}</span><div class="cv-brand">${esc(brandName())}<small>${esc(brandTag())}</small></div><div class="cv-pill">பயிற்சி நூல்</div></div>
 <div class="cv-title"><div class="a">${esc(u.ta)}</div><div class="b">${sub}</div><div class="cc">${meta}</div></div>
 <div class="cv-fig sbx-art"><div class="cvu"><div class="cva">${u.cover}</div><div class="cvx">${termIndex(u)}</div></div></div>
-<div class="cv-me"><div>பெயர்</div><div>தொடங்கிய திகதி</div><div>முடித்த திகதி</div></div></div>`;
+${authorHtml()}<div class="cv-me"><div>பெயர்</div><div>தொடங்கிய திகதி</div><div>முடித்த திகதி</div></div></div>`;
   }
   const rows = levels
     .map((l) => `<div class="sbx-ixr"><span class="sbx-ixn">${l.n}</span><span class="sbx-ixt"><b>${esc(names(u, [l.skill], "ta"))}</b><small>${esc(names(u, [l.skill], "en"))}</small></span><span class="sbx-ixc">${l.qs.length}</span></div>`)
     .join("");
-  return `<div class="cover"><div class="cv-top"><span class="cv-logo">${logo(17)}</span><div class="cv-brand">${BRAND}<small>${TAGLINE}</small></div><div class="cv-pill">பயிற்சி நூல்</div></div>
+  return `<div class="cover"><div class="cv-top"><span class="cv-logo">${brandLogo(17)}</span><div class="cv-brand">${esc(brandName())}<small>${esc(brandTag())}</small></div><div class="cv-pill">பயிற்சி நூல்</div></div>
 <div class="cv-title"><div class="a">${esc(u.ta)}</div><div class="b">${sub}</div><div class="cc">${meta}</div></div>
 <div class="cv-fig"><div class="sbx-ix"><div class="sbx-ixh"><b>ஒவ்வொரு Level உம் ஒரு திறன்</b><span>வினாக்கள்</span></div><div class="sbx-ixl">${rows}</div></div></div>
-<div class="cv-me"><div>பெயர்</div><div>தொடங்கிய திகதி</div><div>முடித்த திகதி</div></div></div>`;
+${authorHtml()}<div class="cv-me"><div>பெயர்</div><div>தொடங்கிய திகதி</div><div>முடித்த திகதி</div></div></div>`;
 }
 
 // ------------------------------------------------------------------ the term index beside a cover's drawing
@@ -906,7 +941,7 @@ function levelsOn(col: HTMLElement, lv: Map<Element, number>): number[] {
 function bodyPage(right: boolean): HTMLElement {
   const box = document.createElement("div");
   box.className = `sbx-page ${right ? "sbx-r" : "sbx-l"}`;
-  box.innerHTML = `<div class="sbx-col"></div><div class="sbx-wm">${SEAL}</div>`;
+  box.innerHTML = `<div class="sbx-col"></div>${wmHtml()}`;
   return box;
 }
 
@@ -931,8 +966,8 @@ function pills(levels: SkillLevel[], last: number): string {
 }
 
 function footHtml(u: PrintUnit, levels: SkillLevel[], n: number, right: boolean, last: number, year: number): string {
-  const cp = `<span class="fcp">© ${year} ${BRAND} · ${esc(u.ta)} · தரம் ${u.grade}</span>`;
-  const brand = `<span class="fbx">${logo(4.4)}<b>${BRAND}</b></span>`;
+  const cp = `<span class="fcp">© ${year} ${esc(brandShort())} · ${esc(u.ta)} · தரம் ${u.grade}</span>`;
+  const brand = `<span class="fbx">${brandLogo(BR ? 5.2 : 4.4)}<b>${esc(brandShort())}</b></span>`;
   const pill = `<span class="fpill">${pills(levels, last)}</span>`;
   const outer = right ? `${pill}<span class="fsp"></span><span class="fn">${n}</span>` : `<span class="fn">${n}</span><span class="fsp"></span>${pill}`;
   return right ? `<span>${cp}</span><span>${brand}</span><span>${outer}</span>` : `<span>${outer}</span><span>${brand}</span><span>${cp}</span>`;
@@ -1029,6 +1064,7 @@ function fitIndex(root: ShadowRoot, n: number) {
  */
 export async function layoutSkillBook(plan: PrintPlan, css: string | null, only: number | null = null): Promise<BookResult> {
   clearPrint();
+  BR = plan.brand ?? null;
   const u = plan.unit;
   const levels = printedLevels(plan.levels);
   const shown = only === null ? levels : levels.filter((l) => l.n === only);
@@ -1085,7 +1121,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
   const fonts = await printFontsReady();
   alignLabels(flow);
   fitBands(root);
-  SEAL = sealImage();
+  SEAL = BR ? `<img src="${BR.wm}" alt="" style="width:185mm;height:185mm;display:block">` : sealImage();
   let front = 0;
   if (only === null) {
     fitTitle(root);
@@ -1096,7 +1132,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
     const insideMake = () => {
       const box = document.createElement("div");
       box.className = "sbx-page sbx-l sbx-inside";
-      box.innerHTML = `<div class="sbx-col"></div><div class="sbx-wm">${SEAL}</div>`;
+      box.innerHTML = `<div class="sbx-col"></div>${wmHtml()}`;
       (box.querySelector(".sbx-col") as HTMLElement).style.height = `${COL_H - 14}mm`;
       return box;
     };
@@ -1107,7 +1143,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
     toc.add({ t: "el", el: el(tocSheetRow()) });
     for (const p of toc.pages) {
       p.col.style.height = `${COL_H}mm`;
-      p.col.insertAdjacentHTML("beforeend", `<div class="icr">${esc(COPY(plan.year))}</div>`);
+      p.col.insertAdjacentHTML("beforeend", `<div class="icr">${esc(copyLine(plan.year))}</div>`);
     }
     front = 1 + toc.pages.length;
     if (front % 2) {
@@ -1220,6 +1256,7 @@ export function skillBookPlan(
   printed: ReadonlyMap<number, string>,
   year: number,
   cover: string | null = null,
+  brand: PrintBrand | null = null,
 ): { plan: PrintPlan; missing: number } {
   const cards = new Map<number, string>();
   let missing = 0;
@@ -1235,7 +1272,7 @@ export function skillBookPlan(
     box.appendChild(safeFragment(cover));
     art = box.innerHTML;
   }
-  return { plan: { unit: { key: u.key, grade: u.grade, code: u.code, ta: u.ta, en: u.en, data: u.data, names: u.names, cover: art, term: u.term }, levels, cards, year }, missing };
+  return { plan: { unit: { key: u.key, grade: u.grade, code: u.code, ta: u.ta, en: u.en, data: u.data, names: u.names, cover: art, term: u.term }, levels, cards, year, brand }, missing };
 }
 
 /** The file's name: "G8_U04_Skills_Book", or "G8_U04_Skills_Level3" for one level. */

@@ -592,6 +592,69 @@ export default defineSchema({
   }).index("by_unit", ["unitId", "i"]),
 
   /**
+   * Another academy the founder teaches at (2 Dec 2026, convex/lib/fighterFiles.ts): its name, seal and words for the
+   * books printed for it. Data, never code: this public repository names no other academy. ARISTORA is the app's own
+   * and never has a row. Read whole only when a book is printed for it.
+   */
+  brands: defineTable({
+    key: v.string(),
+    name: v.string(),
+    short: v.string(),
+    tagline: v.string(),
+    copyright: v.string(),
+    author: v.optional(v.string()),
+    /** PNG data URLs: its seal (letterhead, footer) and the page watermark. */
+    logo: v.string(),
+    logoAr: v.number(),
+    wm: v.string(),
+    wmOpacity: v.number(),
+    by: v.string(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  /**
+   * A unit's Fighter book as print files (2 Dec 2026, convex/lib/fighterFiles.ts): one row a file (the book, its key,
+   * the board script, the unit test, its key) for one academy; the PDF itself in file storage. Only the T page reads it.
+   */
+  fighterFiles: defineTable({
+    unitId: v.id("units"),
+    brand: v.string(),
+    kind: v.string(),
+    pages: v.number(),
+    bytes: v.number(),
+    sha: v.string(),
+    file: v.id("_storage"),
+    by: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_unit", ["unitId", "brand", "kind"])
+    .index("by_kind", ["kind"]),
+
+  /** A file on its way in (2 Dec 2026): what its first part said of it, until it is stored (or `err` refused it). */
+  fighterJobs: defineTable({
+    unitId: v.id("units"),
+    brand: v.string(),
+    kind: v.string(),
+    parts: v.number(),
+    pages: v.number(),
+    bytes: v.number(),
+    sha: v.string(),
+    by: v.string(),
+    state: v.union(v.literal("parts"), v.literal("storing"), v.literal("failed")),
+    err: v.optional(v.string()),
+    at: v.number(),
+  }).index("by_file", ["unitId", "brand", "kind"]),
+
+  /** One part of a file on its way in: gone once the file is stored. Never read by a phone. */
+  fighterParts: defineTable({
+    jobId: v.id("fighterJobs"),
+    i: v.number(),
+    /** The raw bytes this part carries. */
+    n: v.number(),
+    b: v.bytes(),
+  }).index("by_job", ["jobId", "i"]),
+
+  /**
    * The Claude link (10 Nov 2026, his ask: "create the direct pipeline ... directly digitalize from here"): while it is
    * on, a Claude chat holding its code reads the books and saves each question's answer kinds (convex/link.ts). id =
    * its public name (in every request); key = its secret (base64url, 32 bytes), made on the owner's phone, shown to him

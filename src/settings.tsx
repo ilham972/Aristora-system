@@ -582,6 +582,9 @@ function Books() {
   // The government's own book for a unit (23 Nov 2026): numbers only, no pages, so the list stays as fast as it was.
   const govs = useQuery<GovRow[]>(api.gov.has, {}) ?? [];
   const govOf = (u: Unit) => govs.find((g) => g.unitId === u._id) ?? null;
+  // The Fighter book's print files (2 Dec 2026, convex/fighterFiles.ts): F lights for them too, and T opens for them.
+  const prints = useQuery<{ unitId: string; brands: string[] }[]>(api.fighterFiles.has, {}) ?? [];
+  const printsOf = (u: Unit) => prints.find((p) => p.unitId === u._id)?.brands ?? [];
   const bookOf = (u: Unit, st: "fighter" | "master") => books.find((b) => b.unitId === u._id && b.stage === st);
   // Its Sakarath book (17 Nov 2026): on a unit of its own (src/store.ts skUnitOf).
   const skBookOf = (u: Unit) => {
@@ -616,7 +619,7 @@ function Books() {
       />
       <p class="muted">
         {grade === OL ? `${list.length} O/L topics by paper part, as on the O/L exam (any student can be given them).` : `${list.length} units.`} In
-        the app: theory books (F) {done("fighter")} · workbooks (M) {done("master")} · answer keys (K) {keys} · questions
+        the app: theory books (F) {list.filter((u) => bookOf(u, "fighter") || printsOf(u).length).length} · workbooks (M) {done("master")} · answer keys (K) {keys} · questions
         as printed (Q) {texts} · tagged with skills (T) {list.filter((u) => bookOf(u, "master")?.tagged).length} · Sakarath books (S){" "}
         {grade === OL ? `${olSkIn} of its own ${olSk.length} units (at the end)` : list.filter((u) => skBookOf(u)).length}.
       </p>
@@ -641,6 +644,7 @@ function Books() {
                       .join(" · ")
                   : "No question text yet";
                 const tagged = !!m?.tagged;
+                const fp = printsOf(u);
                 const skb = skBookOf(u);
                 // Its number in another colour = the government's own book is in the app for it (his ask: no room
                 // for one more icon). The row reads nothing of that book but this.
@@ -655,7 +659,10 @@ function Books() {
                         {u.en}
                         <small>{u.ta}</small>
                       </span>
-                      <i class={f ? "has" : ""} title={f ? "Theory book in the app" : "No theory book yet"}>
+                      <i
+                        class={f || fp.length ? "has" : ""}
+                        title={[f ? "Theory book in the class" : "", fp.length ? `Fighter book to print (${fp.length === 1 ? "1 academy" : `${fp.length} academies`}): T` : ""].filter(Boolean).join(" · ") || "No theory book yet"}
+                      >
                         F
                       </i>
                       <i class={m ? "has" : ""} title={m ? `Workbook: ${m.master?.levels.length} levels` : "No workbook yet"}>
@@ -672,8 +679,8 @@ function Books() {
                     <button
                       type="button"
                       class={`ul-t${tagged ? " has" : ""}`}
-                      aria-label={tagged ? `${u.code}: skills of its questions` : `${u.code}: not tagged yet`}
-                      onClick={() => (tagged ? setSkillsOf(u) : toast(`${u.code} isn't tagged yet: tag it with Claude first ("tag unit ${u.key}").`))}
+                      aria-label={tagged ? `${u.code}: skills of its questions` : fp.length ? `${u.code}: its Fighter book` : `${u.code}: not tagged yet`}
+                      onClick={() => (tagged || fp.length ? setSkillsOf(u) : toast(`${u.code} isn't tagged yet: tag it with Claude first ("tag unit ${u.key}").`))}
                     >
                       T
                     </button>

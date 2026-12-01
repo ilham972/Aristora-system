@@ -3714,8 +3714,10 @@ unit ... so the AI can read this and read that easily"; `convex/lib/gov.ts`, `co
 - **Where he sees it.** On Settings → Books the unit's **number** turns violet when its book is there (his ask: the
   row has no space for one more icon beside F M K Q T S, "just highlight the unit number in a different color").
   Tapping the row, and the unit's T page, show one line: "Government book · 14 pages · 626 KB · Grade 8 maths, Part I,
-  unit 6, pages 79-92", with **Save** (the PDF to his phone, fetched once, never a live query) and, for the owner,
-  **✕** to take it off (`gov.drop`).
+  unit 6, pages 79-92", with **Preview** (2 Dec 2026, his ask: "instead of save button, change that into preview button,
+  so I can see the government syllabus there of each unit": its pages on the phone in the app's PDF viewer, below;
+  **Save** inside it puts the PDF on the phone; fetched once, never a live query) and, for the owner, **✕** to take it
+  off (`gov.drop`).
 - **How it gets in.** Only through the Claude link (`tell` "gov"), in parts of 300 KB: part 0 throws away whatever was
   there, so while a book is going up that unit shows none; the last part checks that every part arrived and that they
   carry the bytes the book promised, and only then writes the `govBooks` row. All or nothing, so a chat that dies
@@ -3724,6 +3726,48 @@ unit ... so the AI can read this and read that easily"; `convex/lib/gov.ts`, `co
 - **Grade 8, 23 Nov 2026**: 29 of its 31 units. **U07 காரணிகள்** has none (printed pages 93–104 are missing from the
   volume he uploaded) and **U29 சமனிலிகள்** has none (the Grade 8 textbook has no Inequalities chapter: its unit 29 is
   Probability and its 30 Tessellation, which are the app's U30 and U31).
+
+**A unit's Fighter book to print, for each academy** (2 Dec 2026, his voice note: "build the fighter book and directly
+upload inside the app ... so I can download from the skills page ... there are going to be two buttons ... when I press
+download button, that's need to ask me, [the other academy] or Aristora ... that book have the watermark of it, because
+I am teaching in two place ... the share button also needs to have this feature"; `convex/lib/fighterFiles.ts`,
+`convex/fighterFiles.ts`, `convex/fighterStore.ts`, `convex/brands.ts`, `src/fighterFiles.tsx`, `src/academy.tsx`,
+`src/pdfView.tsx`).
+- **What it is.** The module skill (its own repository, ilham972/module) builds a unit's teaching book from the
+  government's own pages (it reads them from the app: `scripts/fighter.ts gov`) with its teacher files: the **Fighter
+  book**, its **answer key**, the **board script**, the **unit test** and its **key**, one set for each academy he teaches
+  at. It saves the PDFs straight into the app (`scripts/fighter.ts ship` → the Claude link's `tell` "fighter", in parts of
+  600 KB). No PDF goes to him in the chat.
+- **Where they live.** In the app's file storage, never in a table a phone reads. Parts wait in `fighterParts` (and
+  `fighterJobs`, what part 0 said of the whole file) until the last one comes; then a Node action (`fighterStore.store`,
+  for its memory) joins them, checks the whole file (every byte, a PDF, the sha256 part 0 promised) and stores it, all
+  or nothing: until then the unit keeps the file it had. A refused file leaves its reason for the chat (`ask`
+  "fighter": every file in with its sha, and every file on its way or refused).
+- **Where he sees it.** Settings → Books: **F** lights for these files too (before, F meant only a theory book in the
+  class); **T** opens for a unit that has them even with no skills yet. The T page's top bar: **M** (was "PDF": the
+  Master book, this skill book) and **F** (dark when the unit has a Fighter book file): F opens the Fighter book's sheet:
+  the academy at the top, each file with 👁 Preview, ⬇ Download ("G6_U01_Fighter_Book.pdf"; another academy's book is
+  "…_Student_Book.pdf") and Share (the printing shop's sheet, as for the Master book), and for the owner ✕ (`fighterFiles.drop`).
+  Share takes the sheet's place while it is open and gives it back.
+- **Which academy** (`src/academy.tsx`). ARISTORA is the app's own. Another academy is data, never code: its name, seal,
+  watermark, words and the author's line come through the Claude link (`tell` "brand", `convex/brands.ts`) into
+  `brands`, so this public repository names no other academy (his pick for the first, 2 Dec 2026: that academy's
+  seal on the cover, the footer and the watermark, no ARISTORA anywhere, his own name and role at the cover's foot). **Only the owner is asked** (he alone teaches there;
+  a teacher's books are ARISTORA's and she never sees the choice): M and a level's PDF open "For which academy?" (his
+  last pick first, remembered on the phone), Share and the F sheet have the academies side by side at the top.
+- **The Master book printed for another academy.** The PDF server (api/pdf.mjs) takes the academy's key, reads its
+  seal and words with the caller's own sign-in (`brands.get`) and the print page lays the book out with them
+  (`PrintPlan.brand` in src/skillPrint.ts): the letterhead's seal, name and tagline, the author at the cover's foot over
+  the name lines (`.cv-au`, "name|role", where the module skill's own covers for it put him), the footer's seal and
+  short name, the copyright line, the page watermark as that academy's picture at
+  its own darkness. ARISTORA's book is unchanged. The phone's own print (when the server can't) does the same.
+- **The app's PDF viewer** (`src/pdfView.tsx`, one for the whole app: `PdfHost` beside the toasts, opened with
+  `openPdf`): the skill book Preview's viewer (pinch, double tap, ✕ or Back), the pages drawn by **pdf.js**. pdf.js is
+  two files of its own copied into dist/assets by the build (`pdfjs-<version>.js` and its worker), fetched only the
+  first time a PDF is previewed: nothing of it is in any first load. Only the pages near the screen are drawn (a drawn
+  A4 page is a few MB of picture on a phone); after a pinch the pages in view are drawn again, sharp. It is drawn
+  outside every sheet: a Preact sheet whose children mount and unmount beside it drew itself twice (2 Dec 2026, found
+  by the run-through), and a rising sheet moves anything fixed inside it.
 
 ## Bookings from the website (Settings → Bookings; 26 Nov 2026; the steps after it since 28 Nov 2026; cash on delivery, the gifts and the 4-step page since 29 Nov 2026)
 

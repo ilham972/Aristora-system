@@ -8,7 +8,9 @@
 // owner or Books), so it can print nothing the caller couldn't read; nothing is kept. The page may load nothing but
 // this site's print page, its script and its fonts.
 //
-//   POST /api/pdf  {"token","unitId","only"}  → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came), X-Missing
+//   POST /api/pdf  {"token","unitId","only","brand"} → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came),
+//                                               X-Missing. `brand` (2 Dec 2026): another academy's key; its seal and
+//                                               words come from `brands.get` with the same sign-in (none = ARISTORA)
 //   GET  /api/pdf?health=1                    → {"ok":true,"chrome":"HeadlessChrome/…","ms":…}: Chrome starts and
 //                                               prints a test page (no data); kept 10 minutes per warm server.
 
@@ -33,7 +35,7 @@ export async function launchChrome() {
  * print page is ("https://system.aristora.org").
  */
 export async function makePdf({ site, load, only = null, year = new Date().getFullYear(), launch = launchChrome }) {
-  const { u, printed } = await load();
+  const { u, printed, brand = null } = await load();
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -45,7 +47,7 @@ export async function makePdf({ site, load, only = null, year = new Date().getFu
     });
     await page.goto(`${site}/print.html`, { waitUntil: "load", timeout: 25000 });
     await page.waitForFunction(() => typeof window.aristoraBook === "function", { timeout: 15000 });
-    const done = await page.evaluate((a) => window.aristoraBook(a), { u, css: printed.css, qs: printed.qs.map((x) => [x.q, x.html]), only, year, cover: printed.cover ?? null });
+    const done = await page.evaluate((a) => window.aristoraBook(a), { u, css: printed.css, qs: printed.qs.map((x) => [x.q, x.html]), only, year, cover: printed.cover ?? null, brand });
     await page.emulateMediaType("print");
     const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true, timeout: 45000 }));
     return { pdf, ...done };
@@ -105,6 +107,8 @@ export default async function handler(req, res) {
   }
   const { token, unitId } = args ?? {};
   const only = args?.only ?? null;
+  const brandKey = args?.brand ?? "aristora";
+  if (typeof brandKey !== "string" || !/^[a-z][a-z0-9]{1,15}$/.test(brandKey)) return json(res, 400, { error: "Bad academy." });
   if (typeof token !== "string" || token.length < 8 || token.length > 300 || typeof unitId !== "string" || !/^[a-z0-9]{8,64}$/.test(unitId)) {
     return json(res, 400, { error: "Bad request." });
   }
@@ -114,17 +118,23 @@ export default async function handler(req, res) {
   const convex = new ConvexHttpClient(CONVEX_URL);
   let u;
   let printed;
+  let brand = null;
   try {
-    [u, printed] = await Promise.all([convex.query(anyApi.skillBook.unit, { token, unitId }), convex.query(anyApi.skillBook.questions, { token, unitId })]);
+    [u, printed, brand] = await Promise.all([
+      convex.query(anyApi.skillBook.unit, { token, unitId }),
+      convex.query(anyApi.skillBook.questions, { token, unitId }),
+      brandKey === "aristora" ? null : convex.query(anyApi.brands.get, { token, key: brandKey }),
+    ]);
   } catch (e) {
     const msg = String(e && e.data ? e.data : (e && e.message) || e);
     return json(res, /sign|allow|permission|owner/i.test(msg) ? 403 : 502, { error: msg.slice(0, 200) });
   }
   if (!u) return json(res, 404, { error: "This unit's questions have no skills yet." });
+  if (brandKey !== "aristora" && !brand) return json(res, 404, { error: "That academy isn't in the app." });
   if (!printed || !printed.qs || !printed.qs.length) return json(res, 404, { error: "This unit's questions aren't in the app as printed." });
 
   try {
-    const done = await makePdf({ site, load: async () => ({ u, printed }), only });
+    const done = await makePdf({ site, load: async () => ({ u, printed, brand }), only });
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);

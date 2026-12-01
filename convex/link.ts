@@ -32,6 +32,11 @@
 //   government book syllabus here ... so the AI can read this"): `tell` "gov" saves one unit's chapter of the free
 //   textbook as a PDF, in parts (part 0 clears what was there, the last part makes it count); `ask` "gov" says what a
 //   unit has and hands back one part. The pages are in a table of their own that no phone ever reads.
+// - A unit's Fighter book print files (2 Dec 2026, convex/lib/fighterFiles.ts; his ask: "build the fighter book and
+//   directly upload inside the app ... so I can download from the skills page"): `tell` "fighter" saves one PDF (the
+//   book, its key, the board script, the unit test or its key) for one academy, in parts; a Node action checks the
+//   whole file and stores it. `ask` "fighter" reads a unit's files back (their sha) and any refusal. `tell` "brand"
+//   saves another academy's name, seal and words (never in this public repository); `ask` "brands" lists them.
 // - The threads link (20 Nov 2026, convex/linkThreads.ts; his ask: "so many pendings and so many follow-ups ... create
 //   the link feature ... same like that"): a link of its own (`scope` "threads", Settings → Community), whose code reads
 //   the open threads and answers them (`ask` "threads" / "thread", `tell` "reply") and nothing else; the books link's
@@ -62,6 +67,9 @@ import { linkReply, linkThread, linkThreads } from "./linkThreads";
 import { hasWork } from "./catalog";
 import { levelLines, makeWholeUnit, type WholeUnit } from "./lib/wholeUnit";
 import { coverProblem, coverSize } from "./lib/cover";
+import { filePartProblem, type Brand, type FilePart } from "./lib/fighterFiles";
+import { academies, filesOf, takePart } from "./fighterFiles";
+import { saveBrand } from "./brands";
 
 /** A link works this long, unless the owner turns it off first. */
 export const LINK_DAYS = 7;
@@ -267,6 +275,9 @@ export const ask = query({
       const govs = new Map((await ctx.db.query("govBooks").collect()).map((r) => [r.unitId as string, r]));
       // Which units' skill books have their cover drawing (25 Nov 2026): yes or no, never the drawing.
       const covers = new Set((await ctx.db.query("bookCovers").collect()).map((r) => r.unitId as string));
+      // Its Fighter book's print files (2 Dec 2026): "academy/file" for each, never the PDF.
+      const prints = new Map<string, string[]>();
+      for (const r of await ctx.db.query("fighterFiles").collect()) prints.set(r.unitId as string, [...(prints.get(r.unitId as string) ?? []), `${r.brand}/${r.kind}`]);
       return sealed(o, {
         ok: true,
         units: units
@@ -290,6 +301,7 @@ export const ask = query({
               gov: ((g) => (g ? { pages: g.pages, bytes: g.bytes, parts: g.parts, sha: g.sha, from: g.from, updatedAt: g.updatedAt } : null))(govs.get(u._id as string)),
               // Its theory book's ladder (`stage: "fighter"` in a request): its questions, from and to.
               fighter: lad.length ? { questions: lad.flatMap(secQs).length, from: Math.min(...lad.flatMap(secQs)), to: Math.max(...lad.flatMap(secQs)), keyCount: f!.keyCount ?? 0, qCount: f!.qCount ?? 0, tute: !!f!.tute, updatedAt: f!.updatedAt } : null,
+              prints: prints.get(u._id as string) ?? [],
             };
           }),
       });
@@ -409,6 +421,14 @@ export const ask = query({
       if (!p) return sealed(o, { ok: false, error: `${unit.key}: its book has no part ${req.part} (it has ${g.parts}).` });
       return sealed(o, { ok: true, unit: unit.key, book, part: p.i, n: p.n, b64: p.b64 });
     }
+    if (req.op === "fighter") {
+      // A unit's Fighter book print files (2 Dec 2026): every file in (its sha, to compare with what was sent), and every
+      // file on its way (being stored, or refused with the reason). Never the bytes.
+      const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
+      if (!unit) return sealed(o, { ok: false, error: "Which unit?" });
+      return sealed(o, { ok: true, unit: unit.key, ...(await filesOf(ctx, unit._id)) });
+    }
+    if (req.op === "brands") return sealed(o, { ok: true, academies: await academies(ctx) });
     return sealed(o, { ok: false, error: "The app doesn't know that request." });
   },
 });
@@ -820,6 +840,20 @@ async function saveGov(ctx: MutationCtx, row: Row, req: Asked, now: number): Pro
   return { ok: true, saved: { unit: unit.key, pages: p.pages, bytes: p.bytes, parts: p.parts, words: govWords(p.pages, p.bytes) } };
 }
 
+/**
+ * One part of one Fighter book print file (2 Dec 2026, convex/lib/fighterFiles.ts): checked here, kept by
+ * `takePart`; the last part has the whole file checked and stored by a Node action, so the answer to it says
+ * `storing` and the chat reads the file back with `ask` "fighter".
+ */
+async function saveFighterPart(ctx: MutationCtx, row: Row, req: Asked): Promise<Record<string, unknown>> {
+  const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
+  if (!unit) return { ok: false, error: "Which unit?" };
+  const p = req as unknown as FilePart;
+  const bad = filePartProblem(p);
+  if (bad) return { ok: false, error: `${unit.key}: ${bad}` };
+  return await takePart(ctx, unit, row.by, p, Date.now());
+}
+
 type SkSave = { grade?: unknown; code?: unknown; en?: unknown; ta?: unknown; term?: unknown; data?: MasterData; answers?: KeyAnswer[]; items?: { q: number; html: string }[]; css?: string };
 /** The longest name an O/L Sakarath unit may bring (its book's own). */
 const SK_NAME_MAX = 120;
@@ -967,7 +1001,11 @@ export const tell = mutation({
               ? await saveSakarath(ctx, row, o.req, now)
               : o.req.op === "gov"
                 ? await saveGov(ctx, row, o.req, now)
-                : { ok: false, error: "The app doesn't know that request." };
+                : o.req.op === "fighter"
+                  ? await saveFighterPart(ctx, row, o.req)
+                  : o.req.op === "brand"
+                    ? await saveBrand(ctx, row.by, o.req as unknown as Partial<Brand>, now)
+                    : { ok: false, error: "The app doesn't know that request." };
     await ctx.db.patch(row._id, { last: o.t, usedAt: now, uses: (row.uses ?? 0) + 1 });
     return sealed(o, answer);
   },

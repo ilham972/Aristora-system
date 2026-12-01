@@ -35,6 +35,7 @@ import { clearHash, PinSheet, pinAsked, readHash, SignIn, stopAskingPin, type Ha
 import { hideSplash } from "./splash";
 import { currentMe, endPreview, may, previewing, setRole, signOutHere, testMode, useStore, useTick, type Board, type Me, type Role } from "./store";
 import { Sheet, Toasts } from "./ui";
+import { PdfHost } from "./pdfView";
 
 /**
  * The bottom bar (30 Oct 2026, his call): the Class tab for everyone (3 Nov 2026: the hall and every teacher's room,
@@ -881,6 +882,7 @@ export function App() {
       </nav>
       {attOpen && canCorrect && <AttendanceSheet board={board} views={views} now={now} onClose={() => setAttOpen(false)} />}
       <Toasts />
+      <PdfHost />
       <Alerts role={role} board={board} views={views} now={now} live={link.connected} me={user} />
       {(hash.join || hash.setup) && (
         <Sheet

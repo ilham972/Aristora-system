@@ -200,6 +200,33 @@ node /opt/npm-tools/node_modules/tsx/dist/cli.mjs scripts/gov/upload.ts $SCR/gov
 - Then tell him: Settings → Books → Grade N — the unit numbers of the units that have the book are violet; tapping a
   unit (or its T page) shows the line, with Save to read the PDF himself.
 
+## A unit's Fighter book into the app (through the Claude link; the module skill)
+
+The module skill (its own repository, ilham972/module) builds a unit's Fighter book from the government's pages, with its
+teacher files, once for each academy, and saves the PDFs into the app (2 Dec 2026; docs/how-it-works.md, "A unit's
+Fighter book to print, for each academy"). Everything of his books and the government's pages stays outside this repo.
+
+```bash
+cd /home/claude/aristora-system && export ARISTORA_LINK_FILE=~/work/app/link-code   # his code, in a file outside the repo
+T="node /opt/npm-tools/node_modules/tsx/dist/cli.mjs scripts/fighter.ts"
+$T gov ~/work/app G7-U02                      # → ~/work/app/G7-U02/gov.pdf + gov.json: the pages the book is built from
+$T brand ~/module/out/brand-<key>.json        # an academy's name, seal, watermark and words: once, and when they change
+$T ship G7-U02 aristora book=…/Fighter_Book.pdf key=…/Answer_Key.pdf script=…/Board_Script.pdf test=…/Unit_Test.pdf testKey=…/Unit_Test_Key.pdf
+$T ship G7-U02 <key> book=… key=… …           # the other academy's set
+```
+
+- `ship` ends with `IN THE APP, read back the same` (every file's sha256 read back from the app). A refused file says why
+  (not a PDF, a part changed on the way: send it again). "The app took nothing" = the link is off: a new code, then
+  `ship` again with the same files (nothing is rebuilt).
+- An academy is data (`brands`), never code: this public repo names no other academy. Its seal and watermark are PNG
+  data URLs (the module skill makes them from its own assets); `brandProblem` says what the app takes.
+- Then tell him: Settings → Books → the grade → F is lit on the unit → T → **F** → pick the academy → 👁 / ⬇ / Share.
+
+**pdf.js** (the app's PDF viewer, src/pdfView.tsx) is copied as built by its project into dist/assets
+(`pdfjs-<version>.js`, `pdfjs-worker-<version>.js`, scripts/build.mjs) and imported only when a PDF is opened. Version
+6: the loading task's `destroy()` ends a document (the document has none), and `verbosity: 0` keeps its warnings out of
+the console (a run-through fails on any warning).
+
 ## Digitize a unit in the app (through the Claude link)
 
 His rule (10 Nov 2026): every answer is given on the phone (a box, a tap, the pad with =, a word, his own words typed);
