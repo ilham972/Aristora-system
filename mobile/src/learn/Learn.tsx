@@ -6,8 +6,8 @@
 // or "soon" Stage says why here, as there.
 
 import { Canvas, DashPathEffect, Path, Skia } from "@shopify/react-native-skia";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useMemo } from "react";
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   FadeInDown,
@@ -58,11 +58,8 @@ type Props = {
 
 export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const roadW = width - SIDE * 2;
-  const scroll = useRef<ScrollViewInstance>(null);
-  const placed = useRef<Record<string, number>>({});
-  const scrolled = useRef(false);
   const now = Date.now();
 
   const view = useMemo(() => {
@@ -73,22 +70,6 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
     const groups = worldGroups(m);
     return { m, next, focus, groups, g: focus ? groups.find((x) => x.stages.includes(focus)) : undefined };
   }, [me]);
-
-  // Once his World is laid out, the map glides to his Stage if it is below the first screen (once a visit): the top card
-  // with its Level button stays in view whenever his Stage fits under it.
-  const onPlaced = (key: string, y: number) => {
-    placed.current[key] = y;
-    const f = view?.focus;
-    const g = view?.g;
-    if (scrolled.current || !f || !g || placed.current[g.key] === undefined) return;
-    const i = g.stages.indexOf(f);
-    const stop = roadOf(g, f).stops[i];
-    if (!stop) return;
-    scrolled.current = true;
-    const at = placed.current[g.key] + stop.y;
-    if (at + NOW < height - (bar ? BAR_SPACE : 0) - insets.bottom) return;
-    setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, at - height * 0.5), animated: true }), 450);
-  };
 
   const tap = (w: World, st: NodeState) => {
     if (!view) return;
@@ -120,7 +101,6 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
   return (
     <View style={s.page} testID="learn">
       <ScrollView
-        ref={scroll}
         contentContainerStyle={{ paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
         refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void load()} colors={[C.brand]} progressViewOffset={insets.top} />}
       >
@@ -197,7 +177,7 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
         </Animated.View>
 
         {groups.map((x) => (
-          <WorldMap key={x.key} g={x} me={m} focus={focus} width={roadW} onTap={tap} onPlaced={(y) => onPlaced(x.key, y)} />
+          <WorldMap key={x.key} g={x} me={m} focus={focus} width={roadW} onTap={tap} />
         ))}
         {me.worlds.length === 0 && (
           <Txt w="semi" size={15} color={C.ink2} style={s.none}>
@@ -210,10 +190,9 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
 }
 
 /** A World: its banner, then its road with its Stages and the trophy at the end. */
-function WorldMap(props: { g: WorldGroup; me: FamilyMe; focus: World | null; width: number; onTap: (w: World, st: NodeState) => void; onPlaced: (y: number) => void }) {
+function WorldMap(props: { g: WorldGroup; me: FamilyMe; focus: World | null; width: number; onTap: (w: World, st: NodeState) => void }) {
   const { g, focus, width } = props;
   const r = useMemo(() => roadOf(g, focus), [g, focus]);
-  const top = useRef(0);
   const paths = useMemo(() => {
     const bed = Skia.Path.MakeFromSVGString(roadPath(r.stops, width));
     const done = r.reached > 0 ? Skia.Path.MakeFromSVGString(roadPath(r.stops.slice(0, r.reached + 1), width)) : null;
@@ -239,7 +218,7 @@ function WorldMap(props: { g: WorldGroup; me: FamilyMe; focus: World | null; wid
   }, [run]);
 
   return (
-    <View style={s.world} onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
+    <View style={s.world}>
       <View style={s.banner}>
         <View style={[s.wno, r.won && { backgroundColor: C.gold }]}>
           <Txt w="heavy" size={9.5} color={r.won ? C.goldInk : C.brandMid} style={{ letterSpacing: 1 }}>
@@ -263,7 +242,7 @@ function WorldMap(props: { g: WorldGroup; me: FamilyMe; focus: World | null; wid
           </Txt>
         </View>
       </View>
-      <View style={{ height: r.height, marginHorizontal: SIDE }} onLayout={(e) => props.onPlaced(top.current + e.nativeEvent.layout.y)}>
+      <View style={{ height: r.height, marginHorizontal: SIDE }}>
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           {paths.bed && <Path path={paths.bed} style="stroke" strokeWidth={24} color={C.lav} strokeCap="round" strokeJoin="round" />}
           {paths.done && <Path path={paths.done} style="stroke" strokeWidth={24} color={C.brandMid} strokeCap="round" strokeJoin="round" end={run} />}

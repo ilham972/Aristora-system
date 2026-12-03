@@ -70,15 +70,6 @@ appId: org.aristora.app
     timeout: 4000
 - takeScreenshot: shots/07a-learn-map
 - tapOn:
-    id: "stage-fake_unit_5"
-    waitToSettleTimeoutMs: 1500
-# A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
-- assertVisible:
-    id: "stage-fake_unit_4"
-- assertVisible:
-    id: "tab-home"
-- takeScreenshot: shots/07b-learn-locked
-- tapOn:
     id: "stage-fake_unit_3"
     waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
@@ -95,20 +86,7 @@ appId: org.aristora.app
     timeout: 15000
 - assertVisible:
     id: "tab-home"
-# The second World ("soon" Stage 6). Long timeouts: on this emulator each look at the screen takes seconds.
-- scrollUntilVisible:
-    element:
-      id: "stage-fake_unit_6"
-    direction: DOWN
-    timeout: 60000
-- takeScreenshot: shots/07d-learn-world-2
 # A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
-- scrollUntilVisible:
-    element:
-      id: "learn-continue"
-    direction: UP
-    timeout: 60000
-- takeScreenshot: shots/07e-learn-top
 - tapOn:
     id: "learn-continue"
     waitToSettleTimeoutMs: 1500
@@ -147,6 +125,29 @@ appId: org.aristora.app
     timeout: 15000
 - assertVisible:
     id: "tab-home"
+# A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
+# Long timeouts for scrolling: on this emulator each look at the screen takes seconds.
+- scrollUntilVisible:
+    element:
+      id: "stage-fake_unit_5"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: "stage-fake_unit_5"
+    waitToSettleTimeoutMs: 1500
+- assertVisible:
+    id: "stage-fake_unit_5"
+- assertVisible:
+    id: "tab-home"
+- takeScreenshot: shots/07b-learn-locked
+# The second World ("soon" Stage 6).
+- scrollUntilVisible:
+    element:
+      id: "stage-fake_unit_6"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: shots/07d-learn-world-2
 - tapOn:
     id: "tab-thread"
 - extendedWaitUntil:
