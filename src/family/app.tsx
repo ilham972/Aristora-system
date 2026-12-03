@@ -1026,6 +1026,7 @@ const TABS: { id: Tab; icon: IconName; name: string }[] = [
 
 function BottomBar(props: { tab: Tab; us: boolean; n?: number; onTab: (t: Tab) => void }) {
   return (
+    // The Android app hides this bar and presses its buttons by their names (mobile/src/web/scripts.ts pressTab).
     <nav class={`f-tabs${props.us ? " n5" : ""}`} aria-label="ARISTORA">
       {TABS.filter((t) => (t.id !== "us" && t.id !== "chat") || props.us).map((t) => (
         <button

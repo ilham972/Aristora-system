@@ -224,6 +224,7 @@ function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number 
         </span>
       )}
       {st === "now" && props.owl}
+      {/* The Android app opens a Stage by pressing this button by its label (mobile/src/web/scripts.ts openStage). */}
       <button type="button" class={`f-node s-${st}`} style={{ "--p": String(pct) }} aria-label={`Stage ${w.no}: ${w.ta}`} onClick={tap}>
         {st === "now" && <span class="f-node-ring" aria-hidden="true" />}
         <span class="f-node-c">
@@ -348,6 +349,7 @@ export function LearnTab(props: { top: ComponentChildren; me: FamilyMe | null; o
                   {levelsDone(focus)} / {focus.levels.length} Levels
                 </small>
               </span>
+              {/* The Android app's Level button presses the Continue here (.f-hero .f-cont: mobile/src/web/scripts.ts playNow). */}
               {next ? (
                 <button type="button" class={`f-btn gold f-cont${me.streak.today ? "" : " shine"}`} onClick={props.onPlay}>
                   Level {next.d} <Icon name="play" size={15} class="fill" />
