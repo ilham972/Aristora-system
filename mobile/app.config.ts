@@ -67,6 +67,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-secure-store",
+    // Android 14+ samples every app's memory with GWP-ASan; its stack walk crashes inside Hermes (docs/android.md).
+    "./plugins/no-gwp-asan.js",
     // Short sounds only: no background audio, no foreground service, no microphone.
     [
       "react-native-audio-api",
