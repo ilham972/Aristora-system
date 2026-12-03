@@ -61,6 +61,7 @@ appId: org.aristora.app
 # Part B: Learn is the app's own map; a Stage opens the family app's own Stage screen; Back comes back to the map.
 - tapOn:
     id: "tab-learn"
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       id: "stage-fake_unit_4"
@@ -70,6 +71,7 @@ appId: org.aristora.app
 - takeScreenshot: shots/07a-learn-map
 - tapOn:
     id: "stage-fake_unit_5"
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       id: "toast"
@@ -77,6 +79,7 @@ appId: org.aristora.app
 - takeScreenshot: shots/07b-learn-locked
 - tapOn:
     id: "stage-fake_unit_3"
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       text: "Stage screen: Stage 3"
@@ -101,8 +104,10 @@ appId: org.aristora.app
     element:
       id: "learn-continue"
     direction: UP
+- takeScreenshot: shots/07e-learn-top
 - tapOn:
     id: "learn-continue"
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
       text: "Level screen"

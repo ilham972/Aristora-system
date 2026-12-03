@@ -313,7 +313,7 @@ function StageNode(props: { w: World; st: NodeState; at: { x: number; y: number 
       {st === "now" && <Pulse size={size} />}
       {st === "now" && <StartTag />}
       {st === "now" && (
-        <View style={[s.mapOwl, right ? { right: size + 6 } : { left: size + 6 }]} pointerEvents="none">
+        <View style={[s.mapOwl, right ? { right: size + 6 } : { left: size + 6 }]} pointerEvents="none" {...DECOR}>
           <Owl size={54} mood="cheer" />
         </View>
       )}
@@ -378,7 +378,7 @@ function StartTag() {
   }, [y]);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
   return (
-    <Animated.View style={[s.start, st]} pointerEvents="none">
+    <Animated.View style={[s.start, st]} pointerEvents="none" {...DECOR}>
       <Txt w="heavy" size={13} color={C.goldInk} style={{ letterSpacing: 1.2 }}>
         START
       </Txt>
@@ -394,7 +394,7 @@ function Pulse({ size }: { size: number }) {
     k.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.out(Easing.quad) }), -1));
   }, [k]);
   const st = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - k.get()), transform: [{ scale: 1 + k.get() * 0.55 }] }));
-  return <Animated.View style={[s.pulse, { width: size, height: size, borderRadius: size / 2 }, st]} pointerEvents="none" />;
+  return <Animated.View style={[s.pulse, { width: size, height: size, borderRadius: size / 2 }, st]} pointerEvents="none" {...DECOR} />;
 }
 
 /** The trophy at a World's end: gold once every Stage of it is finished (it bounces in). */
@@ -422,15 +422,23 @@ function Dashes({ done, of }: { done: number; of: number }) {
   );
 }
 
-/** A soft gold glow around Continue while today's flame isn't lit yet. */
+/** A soft gold glow behind the Level button while today's flame isn't lit yet (the button itself stays still). */
 function Shine({ on, children }: { on: boolean; children: React.ReactNode }) {
   const k = useSharedValue(0);
   useEffect(() => {
     k.set(on ? withRepeat(withSequence(withTiming(1, { duration: 900 }), withTiming(0, { duration: 900 })), -1) : withTiming(0));
   }, [on, k]);
-  const st = useAnimatedStyle(() => ({ shadowOpacity: 0.25 + 0.45 * k.get(), transform: [{ scale: 1 + 0.03 * k.get() }] }));
-  return <Animated.View style={[s.shine, st]}>{children}</Animated.View>;
+  const st = useAnimatedStyle(() => ({ opacity: 0.15 + 0.5 * k.get() }));
+  return (
+    <View>
+      <Animated.View style={[s.shine, st]} pointerEvents="none" {...DECOR} />
+      {children}
+    </View>
+  );
 }
+
+/** A decoration that moves: never in the accessibility tree (TalkBack skips it, and the screen counts as still). */
+const DECOR = { importantForAccessibility: "no-hide-descendants", accessibilityElementsHidden: true } as const;
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
@@ -444,7 +452,7 @@ const s = StyleSheet.create({
   btnIcon: { width: 18, height: 18 },
   dashes: { flexDirection: "row", gap: 4 },
   dash: { flex: 1, height: 7, borderRadius: 4, maxWidth: 28 },
-  shine: { shadowColor: C.gold, shadowRadius: 14, shadowOffset: { width: 0, height: 0 }, borderRadius: 18 },
+  shine: { position: "absolute", left: -6, right: -6, top: -6, bottom: -2, borderRadius: 22, backgroundColor: C.goldHi },
   coach: {
     flexDirection: "row",
     alignItems: "center",
