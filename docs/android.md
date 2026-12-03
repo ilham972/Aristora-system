@@ -46,9 +46,13 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Configuration (package, name, icon, splash, font, permissions, plugins) | `mobile/app.config.ts` |
 | The frame (no headers, the native splash held until the first layout) | `mobile/src/app/_layout.tsx` |
 | Sign in (index + code, `family:signIn`) | `mobile/src/home/SignIn.tsx` |
-| Home (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/Home.tsx` |
+| The main screen: the bar, Home, the family app's page, Back, the reward over it | `mobile/src/home/Main.tsx` (route `src/app/index.tsx`) |
+| Home's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
+| Home (the header, gift cards, today's goal + CONTINUE, cheers, the week, last classes; the speed tools on a long press of the owl) | `mobile/src/home/Home.tsx` |
+| The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
+| The family app's own screens inside (one WebView) | `mobile/src/web/Family.tsx` |
 | Today's class words, the next Level, Sri Lanka's day and time (pure, tested) | `mobile/src/lib/today.ts` |
-| The reward moment (the script) and its pieces | `mobile/src/reward/Reveal.tsx`, `mobile/src/reward/parts.tsx` |
+| The reward moment: the component, its script from the server's answer (pure, tested), its pieces, the demo | `mobile/src/reward/RewardMoment.tsx`, `mobile/src/reward/plan.ts`, `mobile/src/reward/parts.tsx`, `mobile/src/reward/Reveal.tsx` (route `/reveal`) |
 | The owl (Skia, two moods) and its drawing | `mobile/src/ui/Owl.tsx`, `mobile/src/owl/drawing.ts` (made by `scripts/owl.ts`), `mobile/src/owl/extract.ts` |
 | Confetti and flying gems (one Skia canvas over a screen) | `mobile/src/ui/Burst.tsx` |
 | The rolling number (an odometer on the UI thread) | `mobile/src/ui/Roll.tsx` |
@@ -95,6 +99,23 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   (`useFrameCallback`) and the JS thread (`requestAnimationFrame`) during the reward; the screen's rate is the gaps'
   10th percentile snapped to 60/90/120/144 Hz; a gap of n frames = n − 1 dropped.
 
+- **The family app's screens inside** (Part A, 3 Dec 2026; aristora-android-app §2 rule 4): Learn, Us, Race and Thread
+  are app.aristora.org/f/ in ONE WebView (`Family.tsx`), made quietly 2 s after Home draws and kept for the visit. The
+  family app is not changed: a script put in before the page loads (`injectedJavaScriptBeforeContentLoaded`, every
+  load) writes the children and their keys into the page's own storage (`aristora.family.accounts`, `.current`, a
+  child's `.tab`; other children's leftovers removed), hands it the phone's edges (`--safe-t`, `--safe-b`) and hides its
+  bar (`.f-tabs`). A tab from the native bar = a click on the page's hidden tab button (`aria-label` = its name),
+  pressing Back first while a screen is open over the tabs. Every second the page's children are compared: added,
+  switched or signed out in its Me → the app adopts, switches or removes them (`adoptAccount`, `setCurrent`). Other
+  sites open in the phone's own apps. Back: the reward, the page's history, Home, out. A trial student (online, not
+  paid) gets Learn only, no bar, as on the web.
+- **The reward on real Levels**: the same script wraps the page's `fetch`; when a POST whose body starts
+  `{"path":"family:check",` succeeds, its JSON goes to the app (`t: "checked"`), the page's sound switch
+  (`aristora.family.sound`) goes off and its result screen is skipped with a click on `.f-result:not(.done)`. `Main`
+  builds the plan (`planOf`: the server's marks, XP before → after, the flame only if this Level lit it, trophies) and
+  shows `RewardMoment` over everything; Continue (or Back) puts the page's sound back as it was (`aristoraLoud`; by
+  itself after 30 s) and reloads Home's data.
+
 ## Working on it
 
 1. `cd mobile && npm ci` (the root's `npm ci --ignore-scripts` too: the app's typecheck reads the server's types).
@@ -110,7 +131,10 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 
 ## The run-through on the emulator
 
-`e2e` job: the app built with `ARISTORA_E2E=1` (x86_64, plain http allowed) and `EXPO_PUBLIC_CONVEX_URL=http://10.0.2.2:3210`
+`e2e` job: the app built with `ARISTORA_E2E=1` (x86_64, plain http allowed), `EXPO_PUBLIC_CONVEX_URL=http://10.0.2.2:3210`
+and `EXPO_PUBLIC_FAMILY_URL=http://10.0.2.2:3210/f/` (the fake server's stand-in for the family app's page: the same
+five tab buttons, who is signed in, whether its own bar is hidden, a "Check a Level" button sending the family app's own
+request, its result screen and sound switch)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
 5678 only), `family:me`, `family:classes`, `family:hello` about a made-up student (never a real one: the repo is
 public). An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
@@ -121,6 +145,10 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Gotchas
 
+- **react-native-webview's types under TypeScript 6**: its class is `WebView<P = undefined>` with props
+  `WebViewProps & P`, which TypeScript 6 makes `never`: use `const Web = WebView<object>` (Family.tsx).
+- **The family app sends `args` as an object; the Convex client sends `[args]`**: Convex takes both, and so must the
+  fake server.
 - **GWP-ASan crashes Hermes** (3 Dec 2026, the first run on the emulator): from Android 14 every app gets the system's
   sampling memory checker by default ("recoverable" GWP-ASan); its stack walk runs off the end of the stack Hermes runs
   JavaScript on (`hoost_make_fcontext`) and the app dies with a segfault in its first second (`SEGV_ACCERR` in
@@ -154,4 +182,6 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   in software (10–30 frames a second), so its frame numbers and the pictures of the moment's middle mean nothing: his
   Redmi is the judge. Found on the way: the GWP-ASan crash (Gotchas). Waiting for his verdict: go on in React Native,
   or Kotlin.
+- **Part A + the reward on real Levels** (3 Dec 2026, evening): the bar, the family app's own screens inside, Home's
+  cards, the native reward on every Level checked in the app. The family app itself unchanged.
 

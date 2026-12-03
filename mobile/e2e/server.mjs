@@ -168,6 +168,11 @@ createServer((req, res) => {
     res.end(PAGE);
     return;
   }
+  if (req.method === "GET") {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
