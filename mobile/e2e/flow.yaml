@@ -63,7 +63,7 @@ appId: org.aristora.app
     id: "tab-learn"
 - extendedWaitUntil:
     visible:
-      id: "learn-continue"
+      id: "stage-fake_unit_4"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 4000
@@ -169,10 +169,12 @@ appId: org.aristora.app
     direction: UP
 - longPressOn:
     id: "home-owl"
+# Centred: at the bottom of the page the floating bar would take the tap.
 - scrollUntilVisible:
     element:
       id: "home-reveal"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "home-reveal"
 - extendedWaitUntil:

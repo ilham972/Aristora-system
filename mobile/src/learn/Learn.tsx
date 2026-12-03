@@ -73,7 +73,8 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
     return { next, focus, groups, g: focus ? groups.find((x) => x.stages.includes(focus)) : undefined };
   }, [me]);
 
-  // Once his World is laid out, the map glides to his Stage (once a visit).
+  // Once his World is laid out, the map glides to his Stage if it is below the first screen (once a visit): the top card
+  // with its Level button stays in view whenever his Stage fits under it.
   const onPlaced = (key: string, y: number) => {
     placed.current[key] = y;
     const f = view?.focus;
@@ -83,8 +84,9 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
     const stop = roadOf(g, f).stops[i];
     if (!stop) return;
     scrolled.current = true;
-    const target = Math.max(0, placed.current[g.key] + stop.y - height * 0.42);
-    setTimeout(() => scroll.current?.scrollTo({ y: target, animated: true }), 450);
+    const at = placed.current[g.key] + stop.y;
+    if (at + NOW < height - (bar ? BAR_SPACE : 0) - insets.bottom) return;
+    setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, at - height * 0.5), animated: true }), 450);
   };
 
   const tap = (w: World, st: NodeState) => {
