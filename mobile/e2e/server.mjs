@@ -66,6 +66,8 @@ function me() {
         levels: [lv(1, "done", 17), lv(2, "done", 19), lv(3, "play"), lv(4, "later"), lv(5, "later"), lv(6, "later")],
       }),
       world(5, "அட்சரகணிதக் கோவைகள்", "Algebraic expressions", { open: false, levels: [lv(1, "later"), lv(2, "later")] }),
+      world(6, "சுட்டிகள்", "Indices", { term: 2, book: false, open: false, phone: false, q: false }),
+      world(7, "வட்டம்", "Circles", { term: 2, open: false, levels: [lv(1, "later")] }),
     ],
     bday: null,
     photo: null,
@@ -129,6 +131,9 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}.f-tabs button{flex:1;padding:12px}</style></head>
 <body><header><b id="who">…</b></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
 <button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button>
+<div class="f-hero"><button class="f-btn gold f-cont" onclick="deep(2, 'Level screen')">Level 3</button></div>
+<p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="deep(1, 'Stage screen: Stage 3')">3</button>
+<button class="f-node" aria-label="Stage 4: திசைகொண்ட எண்கள்" onclick="deep(1, 'Stage screen: Stage 4')">4</button></p>
 <p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div></main>
 <nav class="f-tabs"><button aria-label="Home">Home</button><button aria-label="Learn">Learn</button><button aria-label="Us">Us</button>
 <button aria-label="Race">Race</button><button aria-label="Thread">Thread</button></nav>
@@ -143,6 +148,10 @@ window.onpopstate = function () { show(last); };
 var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
 show(first.charAt(0).toUpperCase() + first.slice(1).replace("Chat", "Thread"));
 document.querySelectorAll(".f-tabs button").forEach(function (b) { b.onclick = function () { show(b.getAttribute("aria-label")); }; });
+function deep(n, t) {
+  for (var i = 0; i < n; i++) history.pushState({ f: i + 1 }, "");
+  document.getElementById("page").textContent = t;
+}
 function checkLevel() {
   fetch("/api/mutation", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path: "family:check", args: { token: me && me.token, unitId: "fake_unit_4", n: 3, typed: [] }, format: "json" }) })

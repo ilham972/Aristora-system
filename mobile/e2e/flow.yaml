@@ -48,17 +48,65 @@ appId: org.aristora.app
 - takeScreenshot: shots/05-home-bottom
 # Part A: the family app's own screens inside, from the native bar.
 - tapOn:
-    id: "tab-learn"
+    id: "tab-race"
 - extendedWaitUntil:
     visible:
-      text: "Learn page"
+      text: "Race page"
     timeout: 45000
 - assertVisible:
     text: "Signed in: Kumar S. \\(key in\\)"
 - assertVisible:
     text: "Own bar: none"
-- takeScreenshot: shots/06-learn
-# A real Level's answer from the server: the app's own reward over the page; the page's reveal skipped, quietly.
+- takeScreenshot: shots/06-race
+# Part B: Learn is the app's own map; a Stage opens the family app's own Stage screen; Back comes back to the map.
+- tapOn:
+    id: "tab-learn"
+- extendedWaitUntil:
+    visible:
+      id: "learn-continue"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: shots/07a-learn-map
+- tapOn:
+    id: "stage-fake_unit_5"
+- extendedWaitUntil:
+    visible:
+      id: "toast"
+    timeout: 5000
+- takeScreenshot: shots/07b-learn-locked
+- tapOn:
+    id: "stage-fake_unit_3"
+- extendedWaitUntil:
+    visible:
+      text: "Stage screen: Stage 3"
+    timeout: 15000
+- assertNotVisible:
+    id: "tab-home"
+- takeScreenshot: shots/07c-stage-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "stage-fake_unit_4"
+    timeout: 15000
+- assertVisible:
+    id: "tab-home"
+- scrollUntilVisible:
+    element:
+      id: "stage-fake_unit_7"
+    direction: DOWN
+- takeScreenshot: shots/07d-learn-world-2
+# A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
+- scrollUntilVisible:
+    element:
+      id: "learn-continue"
+    direction: UP
+- tapOn:
+    id: "learn-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Level screen"
+    timeout: 15000
 - tapOn:
     text: "Check a Level"
 - extendedWaitUntil:
@@ -67,10 +115,10 @@ appId: org.aristora.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: shots/07a-reward-answers
+- takeScreenshot: shots/08a-reward-answers
 - waitForAnimationToEnd:
     timeout: 7000
-- takeScreenshot: shots/07b-reward-end
+- takeScreenshot: shots/08b-reward-end
 - tapOn:
     id: "reveal-continue"
 - extendedWaitUntil:
@@ -81,14 +129,15 @@ appId: org.aristora.app
     visible:
       text: "Page sound: on"
     timeout: 15000
-- takeScreenshot: shots/07c-after-reward
-- tapOn:
-    id: "tab-race"
+- takeScreenshot: shots/08c-after-reward
+- pressKey: back
+- pressKey: back
 - extendedWaitUntil:
     visible:
-      text: "Race page"
-    timeout: 20000
-- takeScreenshot: shots/07d-race
+      id: "learn-continue"
+    timeout: 15000
+- assertVisible:
+    id: "tab-home"
 - tapOn:
     id: "tab-thread"
 - extendedWaitUntil:
@@ -101,7 +150,7 @@ appId: org.aristora.app
     visible:
       text: "A Stage screen"
     timeout: 10000
-- takeScreenshot: shots/08-thread-screen
+- takeScreenshot: shots/09a-thread-screen
 - pressKey: back
 - extendedWaitUntil:
     visible:
@@ -112,7 +161,7 @@ appId: org.aristora.app
     visible:
       id: "home-signout"
     timeout: 10000
-- takeScreenshot: shots/09-back-home
+- takeScreenshot: shots/09b-back-home
 # The speed test's tools: a long press on the owl.
 - scrollUntilVisible:
     element:

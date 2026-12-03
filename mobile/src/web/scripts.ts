@@ -121,18 +121,90 @@ export function hooks(edges: { top: number; bottom: number }): string {
       last = x;
     } catch (e) {}
   }, 1000);
+  // A press the app makes for the student (a tab, a Stage, Continue) has the app's own sound and touch, not the page's too.
+  function quietly(f) {
+    var ls = window.localStorage, k = "aristora.family.sound", v = null, n = window.navigator;
+    try { v = ls.getItem(k); ls.setItem(k, "off"); } catch (e) {}
+    try { n.vibrate = function () { return true; }; } catch (e) {}
+    try { f(); } catch (e) {}
+    try { if (v === null) ls.removeItem(k); else ls.setItem(k, v); } catch (e) {}
+    try { delete n.vibrate; } catch (e) {}
+  }
+  window.aristoraQuietly = quietly;
+  // How deep the page is (its own history: a screen over the tabs, a sheet): the app shows the page over its own screens
+  // while the page is deeper than its tabs, and hides its bar there (the page's own buttons are at the bottom).
+  var deep = "";
+  function depth() {
+    var st = history.state || {};
+    var d = { t: "depth", f: Number(st.f) || 0, sheet: !!st.sheet };
+    var x = d.f + "|" + d.sheet;
+    if (x !== deep && window.ReactNativeWebView) {
+      deep = x;
+      window.ReactNativeWebView.postMessage(JSON.stringify(d));
+    }
+  }
+  ["pushState", "replaceState"].forEach(function (m) {
+    var o = history[m];
+    history[m] = function () {
+      var r = o.apply(this, arguments);
+      setTimeout(depth, 0);
+      return r;
+    };
+  });
+  window.addEventListener("popstate", function () { setTimeout(depth, 0); });
+  depth();
+  // Learn in the page (its tabs first: any screen or sheet over them closed), then a press on what the app asked for there.
+  window.aristoraLearn = function (pick) {
+    var tries = 0;
+    (function go() {
+      var st = history.state || {};
+      if (tries < 8 && (st.f || st.sheet)) { tries++; history.back(); return setTimeout(go, 160); }
+      var tab = document.querySelector('.f-tabs [aria-label="Learn"]');
+      if (tab) quietly(function () { tab.click(); });
+      var el = pick();
+      if (el) return quietly(function () { el.click(); });
+      if (tries++ < 40) return setTimeout(go, 100);
+      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('{"t":"miss"}');
+    })();
+  };
 })();
 true;`;
 }
 
-/** Presses the page's own tab button; a screen open over the tabs is closed first, one step back at a time. */
+/** Opens a Stage in the page: a press on its own button on the page's Learn map (src/family/map.tsx StageNode's label). */
+export function openStage(label: string): string {
+  return `(function () {
+  var L = ${JSON.stringify(label)};
+  if (!window.aristoraLearn) return;
+  window.aristoraLearn(function () {
+    var all = document.querySelectorAll(".f-node");
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute("aria-label") === L) return all[i];
+    return null;
+  });
+})();
+true;`;
+}
+
+/** His next Level in the page: a press on Learn's own Continue (src/family/map.tsx LearnTab: the gold Level button). */
+export function playNow(): string {
+  return `(function () {
+  if (!window.aristoraLearn) return;
+  window.aristoraLearn(function () { return document.querySelector(".f-hero .f-cont"); });
+})();
+true;`;
+}
+
+/** Presses the page's own tab button, quietly; a screen or sheet open over the tabs is closed first, one step at a time. */
 export function pressTab(t: WebTab): string {
   return `(function () {
   var tries = 0;
+  var q = window.aristoraQuietly || function (f) { f(); };
   function go() {
+    var st = history.state || {};
+    if (tries < 8 && (st.f || st.sheet)) { tries++; history.back(); return setTimeout(go, 160); }
     var b = document.querySelector('.f-tabs [aria-label="${NAME[t]}"]');
-    if (b) { b.click(); return; }
-    if (tries++ < 8 && history.state && (history.state.f || history.state.sheet)) { history.back(); setTimeout(go, 160); }
+    if (b) return q(function () { b.click(); });
+    if (tries++ < 20) setTimeout(go, 100);
   }
   go();
 })();

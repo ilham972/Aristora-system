@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, ORIGIN, pressTab, prime, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, openStage, ORIGIN, playNow, pressTab, prime, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -27,7 +27,14 @@ export type FamilyHandle = {
   loud(): void;
   /** One step back inside the page; false when it has nowhere to go back to. */
   back(): boolean;
+  /** Opens a Stage on the page (its own Stage screen), by its label on the page's Learn map. */
+  open(label: string): void;
+  /** His next Level on the page (Learn's Continue). */
+  play(): void;
 };
+
+/** How deep the page is: a screen over its tabs (f > 0), a sheet over them. */
+export type WebDepth = { f: number; sheet: boolean };
 
 type Props = {
   kids: WebChildren;
@@ -41,9 +48,12 @@ type Props = {
   /** The server answered the page's Check (a Level): the app plays the reward. */
   onChecked: (c: { unitId: string; n: number; value: Checked }) => void;
   onLoaded?: () => void;
+  onDepth?: (d: WebDepth) => void;
+  /** The page didn't find what the app asked it to open (its map changed): the app shows the page itself. */
+  onMiss?: () => void;
 };
 
-export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded }, ref) {
+export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss }, ref) {
   const web = useRef<WebRef>(null);
   const canBack = useRef(false);
   // Fixed for this WebView: its children and its first tab (the page owns them after; the app follows the page). A later
@@ -67,12 +77,20 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
       web.current?.goBack();
       return true;
     },
+    open(label) {
+      web.current?.injectJavaScript(openStage(label));
+    },
+    play() {
+      web.current?.injectJavaScript(playNow());
+    },
   }));
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked };
+      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked; f?: number; sheet?: boolean };
       if (m.t === "ready") onLoaded?.();
+      if (m.t === "depth") onDepth?.({ f: Number(m.f) || 0, sheet: !!m.sheet });
+      if (m.t === "miss") onMiss?.();
       if (m.t === "children" && Array.isArray(m.list)) onChildren({ list: m.list.filter((k) => k && k.id && k.token), cur: m.cur ?? "" });
       if (m.t === "checked" && m.value && Array.isArray(m.value.results) && typeof m.unitId === "string") {
         onChecked({ unitId: m.unitId, n: Number(m.n), value: m.value });
