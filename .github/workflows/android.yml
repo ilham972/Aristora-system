@@ -116,6 +116,7 @@ jobs:
     env:
       ARISTORA_E2E: "1"
       EXPO_PUBLIC_CONVEX_URL: "http://10.0.2.2:3210"
+      EXPO_PUBLIC_FAMILY_URL: "http://10.0.2.2:3210/f/"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -162,6 +163,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: Nexus 5
+          # The app now runs a WebView beside itself (its own process): at the profile's RAM the emulator killed Google's
+          # services, and the app with them (it uses their font provider).
+          ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2400
           script: bash mobile/e2e/run.sh

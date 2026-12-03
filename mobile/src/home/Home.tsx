@@ -1,87 +1,36 @@
-// Home (session 1): his real data, drawn at once from what the phone kept, then fresh from the server (the same calls
-// as the family app's Home: family:me, family:classes). The violet header holds him (name, flame, XP), today's class
-// and the living owl (tap it); below it today's goal, his week, and the speed test's card. The strip at the bottom says
-// how fast it all appeared.
+// Home (native): his real data, drawn at once from what the phone kept, then fresh (useHome). The violet header holds
+// him (name, flame, XP), today's class and the living owl (tap: it laughs; long-press: the speed test's tools); below,
+// what the family app's Home shows (src/family/home.tsx, board.tsx): a gift card he won or bought, today's goal with
+// Continue, the cheers of the week, his week, his last classes. Its words are the family app's own.
 
 import { useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { current, noteAccount, removeAccount, tokenOf, type Account } from "../lib/accounts";
+import { removeAccount, type Account } from "../lib/accounts";
 import { feel } from "../lib/feel";
-import { isSignedOut, mutation, NetError, problemWords, query } from "../lib/net";
 import { sound } from "../lib/sound";
-import { history, markHome, onSpeed, reveal, secs, speed } from "../lib/speed";
-import { keep } from "../lib/store";
-import { DAY_EN, firstName, flameAtRisk, levelsDone, nextPlay, stageNow, todayLine, type FamilyClasses, type FamilyMe } from "../lib/today";
+import { history, onSpeed, reveal, secs, speed } from "../lib/speed";
+import { prefs } from "../lib/store";
+import { DAY_EN, firstName, flameAtRisk, levelsDone, nextPlay, stageNow, todayLine } from "../lib/today";
 import { DebugStrip } from "../ui/DebugStrip";
 import { Flame, Gem, Pill, Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
+import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
+import type { HomeData } from "./useHome";
 
-/** The family app says hello once a day (keeps this phone signed in: a phone unused for 120 days signs out). */
-const HELLO_MS = 20 * 60 * 60_000;
+const TOOLS = "speed.tools";
 
-function useHome(kid: Account | null) {
-  const router = useRouter();
-  const [me, setMe] = useState<FamilyMe | null>(() => (kid ? keep<FamilyMe>(kid.id, "me") : null));
-  const [cls, setCls] = useState<FamilyClasses | null>(() => (kid ? keep<FamilyClasses>(kid.id, "classes") : null));
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const loading = useRef(false);
+type Props = HomeData & { kid: Account; onLearn: () => void; bar: boolean };
 
-  const load = useCallback(async () => {
-    if (!kid || loading.current) return;
-    loading.current = true;
-    setBusy(true);
-    try {
-      const token = await tokenOf(kid.id);
-      if (!token) throw new NetError("You are signed out of ARISTORA on this phone.");
-      const [m, c] = await Promise.all([query<FamilyMe>("family:me", { token }), query<FamilyClasses>("family:classes", { token })]);
-      keep(kid.id, "me", m);
-      keep(kid.id, "classes", c);
-      setMe(m);
-      setCls(c);
-      setProblem(null);
-      noteAccount(kid.id, { name: m.name, grade: m.grade, index: m.index });
-      // Two frames: the one that draws it, then we know it was drawn.
-      requestAnimationFrame(() => requestAnimationFrame(() => markHome("fresh")));
-      const last = keep<number>(kid.id, "hello") ?? 0;
-      if (Date.now() - last > HELLO_MS) void mutation("family:hello", { token }).then(() => keep(kid.id, "hello", Date.now())).catch(() => {});
-    } catch (e) {
-      if (isSignedOut(e) || (e instanceof NetError && /signed out/.test(e.message))) {
-        await removeAccount(kid.id);
-        router.replace({ pathname: "/signin", params: { why: "This phone was signed out. Sign in again." } });
-        return;
-      }
-      setProblem(problemWords(e));
-    } finally {
-      loading.current = false;
-      setBusy(false);
-    }
-  }, [kid, router]);
-
-  useEffect(() => {
-    if (me) requestAnimationFrame(() => requestAnimationFrame(() => markHome("kept")));
-    void load();
-    const sub = AppState.addEventListener("change", (st) => {
-      if (st === "active") void load();
-    });
-    return () => sub.remove();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return { me, cls, busy, problem, load };
-}
-
-export function Home() {
+export function Home({ kid, me, cls, busy, problem, load, onLearn, bar }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const kid = current();
-  const { me, cls, busy, problem, load } = useHome(kid);
   const [now, setNow] = useState(() => Date.now());
   const [owl, setOwl] = useState<"idle" | "cheer">("idle");
+  const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
   const owlTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, redraw] = useState(0);
   useEffect(() => onSpeed(() => redraw((n) => n + 1)), []);
@@ -90,7 +39,6 @@ export function Home() {
     return () => clearInterval(t);
   }, []);
 
-  if (!kid) return null;
   const name = me?.name ?? kid.name;
   const today = todayLine(cls, now);
   const stage = stageNow(me);
@@ -108,12 +56,19 @@ export function Home() {
     if (owlTimer.current) clearTimeout(owlTimer.current);
     owlTimer.current = setTimeout(() => setOwl("idle"), 1800);
   };
+  // The speed test's tools stay one long press away (session 1's card and strip).
+  const toggleTools = () => {
+    const on = !tools;
+    prefs.set(TOOLS, on ? "on" : "off");
+    setTools(on);
+    sound(on ? "unlock" : "pop");
+    feel.win();
+  };
 
   return (
     <View style={s.page} testID="home">
-      <StatusBar style="light" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 16 }}
         refreshControl={<RefreshControl refreshing={busy && !!me} onRefresh={() => void load()} colors={[C.brand]} progressViewOffset={insets.top} />}
       >
         <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
@@ -162,7 +117,7 @@ export function Home() {
                 </>
               ) : (
                 <Txt w="heavy" size={18} color="#ffffff">
-                  ARISTORA class
+                  ARISTORA
                 </Txt>
               )}
               {stage && (
@@ -171,7 +126,7 @@ export function Home() {
                 </Txt>
               )}
             </View>
-            <Owl size={118} tone="white" mood={owl} onPress={tapOwl} testID="home-owl" />
+            <Owl size={118} tone="white" mood={owl} onPress={tapOwl} onLongPress={toggleTools} testID="home-owl" />
           </View>
         </View>
 
@@ -188,6 +143,20 @@ export function Home() {
               Loading your ARISTORA…
             </Txt>
           )}
+
+          {(me?.gifts ?? []).map((g, i) => (
+            <Animated.View key={g.id} entering={FadeInDown.delay(40 * i).duration(380)} style={[s.card, s.gift]}>
+              <Txt w="heavy" size={13} color={C.goldInk}>
+                {g.kind === "shop" ? "நீ வாங்கியது" : g.kind === "own" ? "உனக்கு ஒரு பரிசு!" : "நீ வென்றாய்!"}
+              </Txt>
+              <Txt w="heavy" size={20} color={C.ink}>
+                🎁 {g.what}
+              </Txt>
+              <Txt w="semi" size={14} color={C.ink2}>
+                {me?.online ? "ARISTORA இதை உனக்கு WhatsApp இல் அனுப்பும்." : "இதை உன் ஆசிரியரிடம் காட்டு: உனக்குத் தருவார்."}
+              </Txt>
+            </Animated.View>
+          ))}
 
           {me && (
             <Animated.View entering={FadeInDown.duration(380)} style={s.card}>
@@ -221,45 +190,91 @@ export function Home() {
                       : "Do one Level today to light your flame"}
                 </Txt>
               </View>
+              <Press label={next ? "CONTINUE" : "Open the map"} tone={next ? "gold" : "white"} big onPress={onLearn} testID="home-continue" style={{ marginTop: 8 }} />
+            </Animated.View>
+          )}
+
+          {me && me.cheers.n > 0 && (
+            <Animated.View entering={FadeInDown.delay(60).duration(380)} style={[s.card, s.row]}>
+              <Txt size={28}>👏</Txt>
+              <Txt w="semi" size={14} color={C.ink2} style={{ flex: 1 }}>
+                <Txt w="heavy" size={14} color={C.ink}>
+                  {cheerWords(me.cheers.from, me.cheers.n)}
+                </Txt>{" "}
+                cheered you this week
+              </Txt>
             </Animated.View>
           )}
 
           {me && (
-            <Animated.View entering={FadeInDown.delay(80).duration(380)} style={s.card}>
+            <Animated.View entering={FadeInDown.delay(100).duration(380)} style={s.card}>
               <Txt w="heavy" size={12} color={C.ink3} style={s.kicker}>
                 THIS WEEK
               </Txt>
-              <Week days={me.week} xp={me.dayXp} today={(new Date(now + 330 * 60_000).getUTCDay() + 6) % 7} />
+              <Week days={me.week} xp={me.dayXp} today={(new Date(now + 330 * 60_000).getUTCDay() + 6) % 7} usual={cls?.usual ?? []} />
               <Txt w="semi" size={13} color={C.ink2}>
                 {me.levelsWeek} Level{me.levelsWeek === 1 ? "" : "s"} this week · {me.xp} XP · best run {me.best} days
               </Txt>
             </Animated.View>
           )}
 
-          <Animated.View entering={FadeInDown.delay(160).duration(380)} style={[s.card, s.testCard]}>
-            <Txt w="heavy" size={12} color={C.brand} style={s.kicker}>
-              SPEED TEST
-            </Txt>
-            <Txt w="heavy" size={18} color={C.ink}>
-              Feel the reward moment
-            </Txt>
-            <Txt w="semi" size={14} color={C.ink2}>
-              A demo Level: the answers one by one, the bell, the combo, confetti, XP flying in. Nothing is saved.
-            </Txt>
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-              <Press label="START" tone="gold" big style={{ flex: 1 }} onPress={() => router.push("/reveal")} testID="home-reveal" />
-              <Press label="Perfect" tone="violet" big style={{ flex: 1 }} onPress={() => router.push({ pathname: "/reveal", params: { perfect: "1" } })} testID="home-perfect" />
-            </View>
-          </Animated.View>
+          {!!cls?.recent.length && (
+            <Animated.View entering={FadeInDown.delay(140).duration(380)} style={s.card}>
+              <Txt w="heavy" size={12} color={C.ink3} style={s.kicker}>
+                LAST CLASSES
+              </Txt>
+              {cls.recent.slice(0, 5).map((c) => (
+                <View key={c.day} style={s.recent}>
+                  <View style={s.recentDay}>
+                    <Txt w="heavy" size={14} color={C.brand}>
+                      {dayWords(c.day)}
+                    </Txt>
+                  </View>
+                  <Txt w="semi" size={14} color={C.ink2} style={{ flex: 1 }} numberOfLines={2}>
+                    {c.levels ? `${c.levels} Level${c.levels > 1 ? "s" : ""}` : "No Levels"}
+                    {c.teachers.length ? ` · ${c.teachers.join(", ")}` : ""}
+                  </Txt>
+                </View>
+              ))}
+            </Animated.View>
+          )}
 
-          <DebugStrip
-            testID="home-strip"
-            lines={[
-              `Open → Home: ${secs(sp.kept)} kept · ${secs(sp.fresh)} fresh${sp.bundle !== null ? ` · app start ${secs(sp.bundle)}` : ""}`,
-              sp.signIn !== null ? `Sign in → Home: ${secs(sp.signIn)}` : `Last opens (fresh): ${opens.length ? opens.map((x) => secs(x)).join(" · ") : "close the app and open it again"}`,
-              rv ? `Reward moment: ${rv.ui.dropped} frames dropped · ${rv.ui.fps} fps of ${rv.ui.hz} Hz` : "Reward moment: not played yet",
-            ]}
-          />
+          {tools && (
+            <>
+              <Animated.View entering={FadeInDown.duration(380)} style={[s.card, s.testCard]}>
+                <Txt w="heavy" size={12} color={C.brand} style={s.kicker}>
+                  SPEED TEST
+                </Txt>
+                <Txt w="heavy" size={18} color={C.ink}>
+                  Feel the reward moment
+                </Txt>
+                <Txt w="semi" size={14} color={C.ink2}>
+                  A demo Level: the answers one by one, the bell, the combo, confetti, XP flying in. Nothing is saved.
+                </Txt>
+                <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+                  <Press label="START" tone="gold" big style={{ flex: 1 }} onPress={() => router.push("/reveal")} testID="home-reveal" />
+                  <Press
+                    label="Perfect"
+                    tone="violet"
+                    big
+                    style={{ flex: 1 }}
+                    onPress={() => router.push({ pathname: "/reveal", params: { perfect: "1" } })}
+                    testID="home-perfect"
+                  />
+                </View>
+              </Animated.View>
+              <DebugStrip
+                testID="home-strip"
+                lines={[
+                  `Open → Home: ${secs(sp.kept)} kept · ${secs(sp.fresh)} fresh${sp.bundle !== null ? ` · app start ${secs(sp.bundle)}` : ""}`,
+                  sp.signIn !== null
+                    ? `Sign in → Home: ${secs(sp.signIn)}`
+                    : `Last opens (fresh): ${opens.length ? opens.map((x) => secs(x)).join(" · ") : "close the app and open it again"}`,
+                  rv ? `Reward moment: ${rv.ui.dropped} frames dropped · ${rv.ui.fps} fps of ${rv.ui.hz} Hz` : "Reward moment: not played yet",
+                ]}
+              />
+            </>
+          )}
 
           <Pressable
             onPress={() => {
@@ -284,6 +299,20 @@ function greeting(now: number): string {
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
+/** "Nila, Raj and 2 others" (the family app's cheerWords). */
+function cheerWords(from: string[], n: number): string {
+  const more = n - from.length;
+  if (more <= 0) return from.length > 1 ? `${from.slice(0, -1).join(", ")} and ${from[from.length - 1]}` : (from[0] ?? "");
+  return `${from.join(", ")} and ${more} ${more === 1 ? "other" : "others"}`;
+}
+
+/** "2026-12-01" → "Tue 1 Dec". */
+function dayWords(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+  return `${DAY_EN[(d.getUTCDay() + 6) % 7]} ${d.getUTCDate()} ${mon}`;
+}
+
 /** The road's dashes: one per Level, violet when done. */
 function Dashes({ done, of }: { done: number; of: number }) {
   return (
@@ -295,8 +324,8 @@ function Dashes({ done, of }: { done: number; of: number }) {
   );
 }
 
-/** The week: a flame on every day he learned, today's ring, a small XP bar. */
-function Week({ days, xp, today }: { days: boolean[]; xp: number[]; today: number }) {
+/** The week: a flame on every day he learned, today's ring, a small XP bar, his usual days in bold. */
+function Week({ days, xp, today, usual }: { days: boolean[]; xp: number[]; today: number; usual: number[] }) {
   const most = Math.max(1, ...xp);
   return (
     <View style={s.week}>
@@ -304,9 +333,15 @@ function Week({ days, xp, today }: { days: boolean[]; xp: number[]; today: numbe
         <View key={d} style={s.day}>
           <View style={[s.dayBar, { height: 4 + 30 * Math.min(1, (xp[i] ?? 0) / most), backgroundColor: days[i] ? C.gem : C.line }]} />
           <View style={[s.dayDot, days[i] && { backgroundColor: C.flameSoft, borderColor: C.flame }, i === today && s.dayToday]}>
-            {days[i] ? <Flame size={16} /> : <Txt w="bold" size={11} color={C.ink3}>{d.slice(0, 1)}</Txt>}
+            {days[i] ? (
+              <Flame size={16} />
+            ) : (
+              <Txt w="bold" size={11} color={C.ink3}>
+                {d.slice(0, 1)}
+              </Txt>
+            )}
           </View>
-          <Txt w="semi" size={10.5} color={i === today ? C.brand : C.ink3}>
+          <Txt w={usual.includes(i) ? "heavy" : "semi"} size={10.5} color={i === today ? C.brand : usual.includes(i) ? C.ink2 : C.ink3}>
             {d}
           </Txt>
         </View>
@@ -342,6 +377,8 @@ const s = StyleSheet.create({
   todayRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   body: { paddingHorizontal: 14, paddingTop: 14, gap: 12 },
   card: { backgroundColor: C.card, borderRadius: 22, padding: 16, gap: 6, borderWidth: 1, borderColor: C.line },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  gift: { backgroundColor: C.goldSoft, borderColor: C.gold, borderWidth: 2 },
   testCard: { borderColor: C.brandMid, borderWidth: 2 },
   kicker: { letterSpacing: 1.4 },
   problem: { backgroundColor: C.wrongSoft, borderRadius: 14, padding: 12 },
@@ -353,6 +390,8 @@ const s = StyleSheet.create({
   dayBar: { width: 8, borderRadius: 4 },
   dayDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: C.line, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff" },
   dayToday: { borderColor: C.brand },
+  recent: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.line },
+  recentDay: { minWidth: 92 },
   liveRing: { position: "absolute", width: 14, height: 14, borderRadius: 7, backgroundColor: "rgba(255,255,255,0.5)" },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#ffffff" },
   signOut: { alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 },

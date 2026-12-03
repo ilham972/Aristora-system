@@ -66,6 +66,8 @@ function me() {
         levels: [lv(1, "done", 17), lv(2, "done", 19), lv(3, "play"), lv(4, "later"), lv(5, "later"), lv(6, "later")],
       }),
       world(5, "அட்சரகணிதக் கோவைகள்", "Algebraic expressions", { open: false, levels: [lv(1, "later"), lv(2, "later")] }),
+      world(6, "சுட்டிகள்", "Indices", { term: 2, book: false, open: false, phone: false, q: false }),
+      world(7, "வட்டம்", "Circles", { term: 2, open: false, levels: [lv(1, "later")] }),
     ],
     bday: null,
     photo: null,
@@ -73,9 +75,10 @@ function me() {
     photoHide: false,
     nameAsk: null,
     cheers: { n: 2, from: ["Nila", "Raj"] },
-    gifts: [],
+    gifts: [{ id: "fake_gift_1", what: "Ice cream", kind: "champ", wk: 0, g: 8 }],
     bell: [],
-    us: false,
+    us: true,
+    chat: { g: 1, d: 2 },
   };
 }
 
@@ -88,13 +91,18 @@ function classes() {
     const came = i === 1 && monday + i * DAY + 15 * 3_600_000 < now;
     return { day: d, inAt: came ? monday + i * DAY + 15 * 3_600_000 + 5 * 60_000 : null, outAt: came ? monday + i * DAY + 17 * 3_600_000 + 50 * 60_000 : null };
   });
-  return { hours, usual: [1, 3], week, recent: [], inClass: null };
+  const recent = [
+    { day: new Date(monday - 3 * DAY + SL).toISOString().slice(0, 10), inAt: monday - 3 * DAY, outAt: null, levels: 2, teachers: ["Nila"] },
+    { day: new Date(monday - 5 * DAY + SL).toISOString().slice(0, 10), inAt: monday - 5 * DAY, outAt: null, levels: 1, teachers: ["Raj", "Nila"] },
+  ];
+  return { hours, usual: [1, 3], week, recent, inClass: null };
 }
 
 const fail = (msg) => ({ status: "error", errorMessage: `Uncaught Error: ${msg}`, errorData: undefined });
 
 function answer(kind, path, args) {
-  const a = args?.[0] ?? {};
+  // The Convex client sends [args]; the family app's own fetch sends args itself (Convex takes both).
+  const a = (Array.isArray(args) ? args[0] : args) ?? {};
   if (kind === "mutation" && path === "family:signIn") {
     if (a.index === 1234 && String(a.code).trim() === "5678") {
       tokens.add(a.token);
@@ -106,10 +114,74 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  if (kind === "mutation" && path === "family:check") {
+    const q = (n, got, max = 2) => ({ q: n, max, ok: [got === null ? null : Array.from({ length: max }, (_, i) => i < got)], got, phoneGot: got ?? 0 });
+    const results = [q(1, 2), q(2, 2), q(3, 2), q(4, 0), q(5, 2), q(6, 1), q(7, 2), q(8, null)];
+    const got = results.reduce((a, r) => a + (r.got ?? 0), 0);
+    return {
+      status: "success",
+      value: { results, got, phoneMax: 14, max: 16, teacher: [8], xp: me().xp + got, streak: { days: 7, today: true }, trophies: [{ id: "first5" }], book: null, retry: [], bonus: 0 },
+    };
+  }
   return fail(`The fake server doesn't know ${path}.`);
 }
 
+const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:18px sans-serif;margin:0;background:#f6f5fd}header{background:#6c5ce7;color:#fff;padding:calc(var(--safe-t,0px) + 12px) 16px 16px}
+main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}.f-tabs button{flex:1;padding:12px}</style></head>
+<body><header><b id="who">…</b></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
+<button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button>
+<div class="f-hero"><button class="f-btn gold f-cont" onclick="deep(2, 'Level screen')">Level 3</button></div>
+<p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="deep(1, 'Stage screen: Stage 3')">3</button>
+<button class="f-node" aria-label="Stage 4: திசைகொண்ட எண்கள்" onclick="deep(1, 'Stage screen: Stage 4')">4</button></p>
+<p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div></main>
+<nav class="f-tabs"><button aria-label="Home">Home</button><button aria-label="Learn">Learn</button><button aria-label="Us">Us</button>
+<button aria-label="Race">Race</button><button aria-label="Thread">Thread</button></nav>
+<script>
+var list = JSON.parse(localStorage.getItem("aristora.family.accounts") || "[]");
+var cur = localStorage.getItem("aristora.family.current");
+var me = list.filter(function (a) { return a.id === cur; })[0];
+document.getElementById("who").textContent = me ? "Signed in: " + me.name + (me.token ? " (key in)" : "") : "Nobody signed in";
+var last = "";
+function show(t) { last = t; document.getElementById("page").textContent = t + " page"; }
+window.onpopstate = function () { show(last); };
+var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
+show(first.charAt(0).toUpperCase() + first.slice(1).replace("Chat", "Thread"));
+document.querySelectorAll(".f-tabs button").forEach(function (b) { b.onclick = function () { show(b.getAttribute("aria-label")); }; });
+function deep(n, t) {
+  for (var i = 0; i < n; i++) history.pushState({ f: i + 1 }, "");
+  document.getElementById("page").textContent = t;
+}
+function checkLevel() {
+  fetch("/api/mutation", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: "family:check", args: { token: me && me.token, unitId: "fake_unit_4", n: 3, typed: [] }, format: "json" }) })
+    .then(function (r) { return r.json(); })
+    .then(function () {
+      var d = document.createElement("div");
+      d.className = "f-result";
+      d.textContent = "Page result: its own reveal";
+      d.onclick = function () { d.className = "f-result done"; d.textContent = "Page result skipped"; };
+      document.getElementById("res").appendChild(d);
+    });
+}
+setInterval(function () { document.getElementById("sound").textContent = "Page sound: " + (localStorage.getItem("aristora.family.sound") || "on"); }, 300);
+setTimeout(function () {
+  document.getElementById("bar").textContent = "Own bar: " + getComputedStyle(document.querySelector(".f-tabs")).display;
+  document.getElementById("tab").textContent = "Top edge: " + getComputedStyle(document.documentElement).getPropertyValue("--safe-t");
+}, 300);
+</script></body></html>`;
+
 createServer((req, res) => {
+  if (req.method === "GET" && (req.url === "/f/" || req.url?.startsWith("/f/?"))) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(PAGE);
+    return;
+  }
+  if (req.method === "GET") {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {

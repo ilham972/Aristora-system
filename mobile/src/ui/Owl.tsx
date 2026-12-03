@@ -135,11 +135,12 @@ type Props = {
   /** Only its mood moves (several owls at once cost a phone its smoothness). */
   still?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
-export function Owl({ size, mood = "idle", tone = "light", still = false, onPress, style, testID }: Props) {
+export function Owl({ size, mood = "idle", tone = "light", still = false, onPress, onLongPress, style, testID }: Props) {
   const P = paths();
   const { x: vx, y: vy, w: vw, h: vh } = OWL.view;
   const k = size / vh;
@@ -276,7 +277,16 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, onPres
   );
   if (!onPress) return canvas;
   return (
-    <Pressable onPress={onPress} style={style} testID={testID} accessibilityRole="button" accessibilityLabel="The owl" hitSlop={8}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={600}
+      style={style}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel="The owl"
+      hitSlop={8}
+    >
       {canvas}
     </Pressable>
   );

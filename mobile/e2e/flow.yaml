@@ -1,6 +1,6 @@
-# The session 1 run-through on the emulator (the e2e copy of the app + e2e/server.mjs). Each picture lands in the
-# GitHub run's "android-shots" (never in the repo). The owl never stops moving, so "waitForAnimationToEnd" with a
-# timeout is a plain wait.
+# The run-through on the emulator (the e2e copy of the app + e2e/server.mjs, which also serves a stand-in for the
+# family app's page at /f/). Each picture lands in the GitHub run's "android-shots" (never in the repo). The owl never
+# stops moving, so "waitForAnimationToEnd" with a timeout is a plain wait.
 appId: org.aristora.app
 ---
 - launchApp:
@@ -9,8 +9,6 @@ appId: org.aristora.app
     visible:
       id: "signin"
     timeout: 60000
-- waitForAnimationToEnd:
-    timeout: 1500
 - takeScreenshot: shots/01-signin
 - tapOn:
     id: "signin-index"
@@ -38,53 +36,172 @@ appId: org.aristora.app
       id: "home-name"
     timeout: 30000
 - waitForAnimationToEnd:
-    timeout: 2000
+    timeout: 1500
 - takeScreenshot: shots/03-home
 - tapOn:
     id: "home-owl"
-- waitForAnimationToEnd:
-    timeout: 400
 - takeScreenshot: shots/04-owl-cheer
 - scrollUntilVisible:
     element:
-      id: "home-strip"
+      id: "home-signout"
     direction: DOWN
 - takeScreenshot: shots/05-home-bottom
+# Part A: the family app's own screens inside, from the native bar.
+- tapOn:
+    id: "tab-race"
+- extendedWaitUntil:
+    visible:
+      text: "Race page"
+    timeout: 45000
+- assertVisible:
+    text: "Signed in: Kumar S. \\(key in\\)"
+- assertVisible:
+    text: "Own bar: none"
+- takeScreenshot: shots/06-race
+# Part B: Learn is the app's own map; a Stage opens the family app's own Stage screen; Back comes back to the map.
+- tapOn:
+    id: "tab-learn"
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible:
+      id: "stage-fake_unit_4"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: shots/07a-learn-map
+- tapOn:
+    id: "stage-fake_unit_3"
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible:
+      text: "Stage screen: Stage 3"
+    timeout: 15000
+- assertNotVisible:
+    id: "tab-home"
+- takeScreenshot: shots/07c-stage-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "stage-fake_unit_4"
+    timeout: 15000
+- assertVisible:
+    id: "tab-home"
+# A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
+- tapOn:
+    id: "learn-continue"
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible:
+      text: "Level screen"
+    timeout: 15000
+- tapOn:
+    text: "Check a Level"
+- extendedWaitUntil:
+    visible:
+      id: "reveal-continue"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/08a-reward-answers
+- waitForAnimationToEnd:
+    timeout: 7000
+- takeScreenshot: shots/08b-reward-end
+- tapOn:
+    id: "reveal-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Page result skipped"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      text: "Page sound: on"
+    timeout: 15000
+- takeScreenshot: shots/08c-after-reward
+- pressKey: back
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn-continue"
+    timeout: 15000
+- assertVisible:
+    id: "tab-home"
+# A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
+# Long timeouts for scrolling: on this emulator each look at the screen takes seconds.
+- scrollUntilVisible:
+    element:
+      id: "stage-fake_unit_5"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: "stage-fake_unit_5"
+    waitToSettleTimeoutMs: 1500
+- assertVisible:
+    id: "stage-fake_unit_5"
+- assertVisible:
+    id: "tab-home"
+- takeScreenshot: shots/07b-learn-locked
+# The second World ("soon" Stage 6).
+- scrollUntilVisible:
+    element:
+      id: "stage-fake_unit_6"
+    direction: DOWN
+    timeout: 60000
+- takeScreenshot: shots/07d-learn-world-2
+- tapOn:
+    id: "tab-thread"
+- extendedWaitUntil:
+    visible:
+      text: "Thread page"
+    timeout: 20000
+- tapOn:
+    text: "Open a Stage"
+- extendedWaitUntil:
+    visible:
+      text: "A Stage screen"
+    timeout: 10000
+- takeScreenshot: shots/09a-thread-screen
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: "Thread page"
+    timeout: 10000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "home-signout"
+    timeout: 10000
+- takeScreenshot: shots/09b-back-home
+# The speed test's tools: a long press on the owl.
+- scrollUntilVisible:
+    element:
+      id: "home-owl"
+    direction: UP
+- longPressOn:
+    id: "home-owl"
+# Centred: at the bottom of the page the floating bar would take the tap.
+- scrollUntilVisible:
+    element:
+      id: "home-reveal"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "home-reveal"
 - extendedWaitUntil:
     visible:
       id: "reveal"
     timeout: 20000
-- waitForAnimationToEnd:
-    timeout: 2600
-- takeScreenshot: shots/06-reveal-answers
-- waitForAnimationToEnd:
-    timeout: 2600
-- takeScreenshot: shots/07-reveal-confetti
-- waitForAnimationToEnd:
-    timeout: 1400
-- takeScreenshot: shots/08-reveal-gems
 - extendedWaitUntil:
     visible:
       text: "Smoothness.*"
-    timeout: 30000
-- takeScreenshot: shots/09-reveal-end
-- tapOn:
-    id: "reveal-perfect"
-- waitForAnimationToEnd:
-    timeout: 5600
-- takeScreenshot: shots/10-perfect-run
-- extendedWaitUntil:
-    visible:
-      text: "Smoothness.*"
-    timeout: 30000
+    timeout: 40000
+- takeScreenshot: shots/10-reveal-end
 - tapOn:
     id: "reveal-close"
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "home-strip"
-    timeout: 20000
+    direction: DOWN
 - takeScreenshot: shots/11-home-after-reward
 - stopApp
 - launchApp:
@@ -94,10 +211,3 @@ appId: org.aristora.app
       id: "home-name"
     timeout: 30000
 - takeScreenshot: shots/12-home-cold-open
-- waitForAnimationToEnd:
-    timeout: 2500
-- scrollUntilVisible:
-    element:
-      id: "home-strip"
-    direction: DOWN
-- takeScreenshot: shots/13-home-cold-strip

@@ -1770,6 +1770,7 @@ export function Result(props: {
   // The ring round the owl fills as his marks come in.
   const ringK = res.phoneMax ? (done ? res.got : score) / res.phoneMax : 0;
   return (
+    // Inside the Android app its own reward plays instead: it skips this reveal with a click (mobile/src/web/scripts.ts).
     <div class={`f-result${done ? " done" : ""}`} onClick={() => !done && setShown(rows.length)}>
       <p class="f-kicker f-center-t">
         Stage {form.no} · {lvName(form)}

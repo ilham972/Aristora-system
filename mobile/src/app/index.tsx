@@ -1,9 +1,10 @@
 import { Redirect } from "expo-router";
-import { Home } from "../home/Home";
+import { Main } from "../home/Main";
 import { current } from "../lib/accounts";
 
-/** Home for the child on this phone; nobody signed in yet: Sign in. */
+/** The child on this phone (his Home, the tabs); nobody signed in yet: Sign in. */
 export default function Index() {
-  if (!current()) return <Redirect href="/signin" />;
-  return <Home />;
+  const kid = current();
+  if (!kid) return <Redirect href="/signin" />;
+  return <Main key={kid.id} kid={kid} />;
 }

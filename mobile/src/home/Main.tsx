@@ -1,0 +1,228 @@
+// The app's main screen (Part A, 3 Dec 2026): the bottom bar over Home (native) and the family app's own screens for
+// Learn, Us, Race and Thread (one WebView, src/web/Family.tsx), until each is made native. The WebView is made quietly
+// two seconds after Home has drawn (so Learn opens at once), and stays for the rest of the visit.
+// Back: inside the page first, then Home, then out of the app. A trial student (an online family that hasn't paid) has
+// the map only, as in the family app.
+
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
+import { planOf, type Checked, type RewardPlan } from "../reward/plan";
+import { RewardMoment } from "../reward/RewardMoment";
+import { Learn } from "../learn/Learn";
+import { stageLabel } from "../learn/map";
+import { Family, type FamilyHandle, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
+import { Owl } from "../ui/Owl";
+import { BAR_SPACE, TabBar, type TabId } from "../ui/TabBar";
+import { ToastHost } from "../ui/Toast";
+import { Txt } from "../ui/kit";
+import { C } from "../ui/theme";
+import { Home } from "./Home";
+import { useHome } from "./useHome";
+
+/** How long after Home appears the family app's page is made in the background. */
+const WARM_MS = 2000;
+
+export function Main({ kid }: { kid: Account }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const data = useHome(kid);
+  const me = data.me;
+  const lone = !!me?.online && !!me?.trial;
+  const [tab, setTab] = useState<TabId>(lone ? "learn" : "home");
+  const [kids, setKids] = useState<WebChildren | null>(null);
+  const [start, setStart] = useState<WebTab>("learn");
+  const [ready, setReady] = useState(false);
+  const [reward, setReward] = useState<RewardPlan | null>(null);
+  // How deep the page is (a Stage, a Level, a sheet over its tabs): over Learn's map, the page shows while it is deeper.
+  const [depth, setDepth] = useState<WebDepth>({ f: 0, sheet: false });
+  // The page couldn't find what the map asked it to open: it shows its own Learn instead, until another tab.
+  const [pageLearn, setPageLearn] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [learnSeen, setLearnSeen] = useState(lone);
+  const fam = useRef<FamilyHandle>(null);
+  const making = useRef(false);
+  const pending = useRef<((h: FamilyHandle) => void) | null>(null);
+  const loadedAt = useRef(Date.now());
+
+  /** The children and their keys, for the family app's page (read from the secure store once). */
+  const makeWeb = useCallback(
+    async (first: WebTab) => {
+      if (making.current) return;
+      making.current = true;
+      const list: WebChildren["list"] = [];
+      for (const a of accounts()) {
+        const token = await tokenOf(a.id);
+        if (token) list.push({ id: a.id, token, name: a.name });
+      }
+      setStart(first);
+      setKids({ list, cur: kid.id });
+    },
+    [kid.id],
+  );
+
+  useEffect(() => {
+    const t = setTimeout(() => void makeWeb("learn"), WARM_MS);
+    return () => clearTimeout(t);
+  }, [makeWeb]);
+  useEffect(() => {
+    if (lone) {
+      setTab("learn");
+      void makeWeb("learn");
+    }
+  }, [lone, makeWeb]);
+
+  const deep = depth.f > 0 || depth.sheet;
+  const go = (t: TabId) => {
+    // Learn again while a Stage is open over its map: back to the map.
+    if (t === tab && t === "learn" && (deep || pageLearn)) {
+      setPageLearn(false);
+      fam.current?.tab("learn");
+      return;
+    }
+    setTab(t);
+    setPageLearn(false);
+    if (t === "learn") setLearnSeen(true);
+    if (t === "home") return;
+    if (!kids) void makeWeb(t);
+    else fam.current?.tab(t);
+  };
+
+  /** Something to do in the page (open a Stage, his next Level): now, or as soon as the page is ready. */
+  const inPage = (f: (h: FamilyHandle) => void) => {
+    if (kids && ready && fam.current) return f(fam.current);
+    pending.current = f;
+    setOpening(true);
+    if (!kids) void makeWeb("learn");
+  };
+  useEffect(() => {
+    if (!ready || !fam.current || !pending.current) return;
+    const f = pending.current;
+    pending.current = null;
+    setOpening(false);
+    f(fam.current);
+  }, [ready, kids]);
+  useEffect(() => {
+    if (lone) setLearnSeen(true);
+  }, [lone]);
+
+  const onDepth = (d: WebDepth) => {
+    const was = depth.f > 0 || depth.sheet;
+    setDepth(d);
+    // Back on the map from a Stage: what the page may have changed (a Level played, a photo sent), at most twice a minute.
+    if (was && d.f === 0 && !d.sheet && Date.now() - loadedAt.current > 30_000) {
+      loadedAt.current = Date.now();
+      void data.load();
+    }
+  };
+
+  /** A Level checked in the page: the app's own reward, from the server's answer and what Home knew just before. */
+  const onChecked = (c: { unitId: string; n: number; value: Checked }) => {
+    const w = me?.worlds.find((x) => x.unitId === c.unitId);
+    const l = w?.levels.find((x) => x.n === c.n);
+    const title = w ? `Stage ${w.no} · Level ${l?.nm ?? l?.d ?? c.n}` : `Level ${c.n}`;
+    setReward(planOf(c.value, { xp: me?.xp ?? 0, flame: me?.streak.days ?? 0, today: me?.streak.today ?? false }, title));
+  };
+  const endReward = () => {
+    setReward(null);
+    fam.current?.loud();
+    loadedAt.current = Date.now();
+    void data.load();
+  };
+
+  // Android's Back: the reward first, then the page, then Home, then out.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (reward) {
+          endReward();
+          return true;
+        }
+        if (web && fam.current?.back()) return true;
+        if (tab !== "home" && !lone) {
+          setTab("home");
+          return true;
+        }
+        return false;
+      });
+      return () => sub.remove();
+    }, [tab, lone, reward, depth, pageLearn]), // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
+  const onChildren = async (c: WebChildren) => {
+    for (const k of c.list) await adoptAccount(k);
+    for (const a of accounts()) if (!c.list.some((k) => k.id === a.id)) await removeAccount(a.id);
+    if (c.cur) setCurrent(c.cur);
+    const now = current();
+    if (!now) router.replace("/signin");
+    else if (now.id !== kid.id) router.replace("/");
+  };
+
+  const nativeLearn = tab === "learn" && !deep && !pageLearn;
+  const web = tab !== "home" && !nativeLearn;
+  const bar = !lone && !(web && deep);
+  return (
+    <View style={s.page}>
+      <StatusBar style="light" />
+      <View style={[StyleSheet.absoluteFill, tab !== "home" && s.hidden]}>
+        <Home {...data} kid={kid} bar={!lone} onLearn={() => go("learn")} />
+      </View>
+      {learnSeen && (
+        <View style={[StyleSheet.absoluteFill, !nativeLearn && s.hidden]}>
+          <Learn
+            me={me}
+            busy={data.busy}
+            load={() => {
+              loadedAt.current = Date.now();
+              return data.load();
+            }}
+            bar={!lone}
+            onStage={(w) => inPage((h) => h.open(stageLabel(w)))}
+            onPlay={() => inPage((h) => h.play())}
+          />
+        </View>
+      )}
+      {kids && (
+        <View style={[StyleSheet.absoluteFill, !web && s.hidden]}>
+          <Family
+            ref={fam}
+            kids={kids}
+            edges={{ top: insets.top, bottom: insets.bottom }}
+            start={start}
+            visible={web}
+            onChildren={(c) => void onChildren(c)}
+            onChecked={onChecked}
+            onLoaded={() => setReady(true)}
+            onDepth={onDepth}
+            onMiss={() => setPageLearn(true)}
+          />
+        </View>
+      )}
+      {(web || opening) && !ready && (
+        <View style={[StyleSheet.absoluteFill, s.wait]} testID="web-wait">
+          <Owl size={120} />
+          <Txt w="semi" size={15} color={C.ink2}>
+            Opening…
+          </Txt>
+        </View>
+      )}
+      {bar && <TabBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
+      <ToastHost bottom={insets.bottom + (bar ? BAR_SPACE : 16)} />
+      {reward && (
+        <View style={StyleSheet.absoluteFill}>
+          <RewardMoment plan={reward} onClose={endReward} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: C.bg },
+  hidden: { display: "none" },
+  wait: { alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: C.bg },
+});

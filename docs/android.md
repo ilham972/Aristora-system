@@ -46,9 +46,15 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Configuration (package, name, icon, splash, font, permissions, plugins) | `mobile/app.config.ts` |
 | The frame (no headers, the native splash held until the first layout) | `mobile/src/app/_layout.tsx` |
 | Sign in (index + code, `family:signIn`) | `mobile/src/home/SignIn.tsx` |
-| Home (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/Home.tsx` |
+| The main screen: the bar, Home, the family app's page, Back, the reward over it | `mobile/src/home/Main.tsx` (route `src/app/index.tsx`) |
+| Home's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
+| Home (the header, gift cards, today's goal + CONTINUE, cheers, the week, last classes; the speed tools on a long press of the owl) | `mobile/src/home/Home.tsx` |
+| The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
+| The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
+| Learn (native map) and its drawing rules | `mobile/src/learn/Learn.tsx`, `mobile/src/learn/map.ts`, icons `mobile/assets/map/` (`mobile/scripts/mapIcons.py`) |
+| A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
 | Today's class words, the next Level, Sri Lanka's day and time (pure, tested) | `mobile/src/lib/today.ts` |
-| The reward moment (the script) and its pieces | `mobile/src/reward/Reveal.tsx`, `mobile/src/reward/parts.tsx` |
+| The reward moment: the component, its script from the server's answer (pure, tested), its pieces, the demo | `mobile/src/reward/RewardMoment.tsx`, `mobile/src/reward/plan.ts`, `mobile/src/reward/parts.tsx`, `mobile/src/reward/Reveal.tsx` (route `/reveal`) |
 | The owl (Skia, two moods) and its drawing | `mobile/src/ui/Owl.tsx`, `mobile/src/owl/drawing.ts` (made by `scripts/owl.ts`), `mobile/src/owl/extract.ts` |
 | Confetti and flying gems (one Skia canvas over a screen) | `mobile/src/ui/Burst.tsx` |
 | The rolling number (an odometer on the UI thread) | `mobile/src/ui/Roll.tsx` |
@@ -95,6 +101,42 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   (`useFrameCallback`) and the JS thread (`requestAnimationFrame`) during the reward; the screen's rate is the gaps'
   10th percentile snapped to 60/90/120/144 Hz; a gap of n frames = n − 1 dropped.
 
+- **The family app's screens inside** (Part A, 3 Dec 2026; aristora-android-app §2 rule 4): Us, Race and Thread (and
+  a Stage, a Level, every sheet) are app.aristora.org/f/ in ONE WebView (`web/Family.tsx`, its scripts in
+  `web/scripts.ts`, tested), made quietly 2 s after Home draws and kept for the visit. The family app is not changed.
+  The WebView opens on a small page of the family app's own address (`prime`: `loadDataWithBaseURL`, so the same
+  storage), which writes the children and their keys (`aristora.family.accounts`, `.current`, a child's `.tab`; other
+  children's leftovers removed), then `location.replace`s to the family app: its scripts always find them (the library's
+  "before content loaded" script runs too late on Android: Gotchas). Then `hooks` go into each page twice (as it starts,
+  and once loaded; once per page): the phone's edges (`--safe-t`, `--safe-b`), its bar hidden (`.f-tabs`), the reward's
+  fetch hook, the children watched (every second: added, switched or signed out in its Me → the app follows), its depth
+  (below), `aristoraQuietly` (the app's presses make no second sound or buzz: the page's sound switch off and
+  `navigator.vibrate` stubbed for the click). The page says "ready" once loaded (the app's owl waits till then). A tab
+  from the native bar = a quiet click on the page's hidden tab button (`aria-label` = its name), after Back while a
+  screen or sheet is open over the tabs. Other sites open in the phone's own apps. A trial student (online, not paid)
+  gets Learn only, no bar, as on the web.
+- **The page's depth**: `history.pushState` / `replaceState` are wrapped and `popstate` heard; the page tells the app its
+  `history.state.f` (a screen over its tabs: Stage 1, Level 2) and whether a sheet is open. Over Learn's map the page
+  shows while it is deeper than its tabs; while the page shows deeper, the app's bar hides (the page's own bottom
+  buttons: the Level's Check and pad, a sheet's). Back: the reward, the page's own Back (only while it shows and is deeper
+  than its tabs, or on its Me: `history.back()` in the page), Home, out.
+  Learn's tab again while a Stage is open = back to the map.
+- **Learn, native** (Part B, 3 Dec 2026): `learn/Learn.tsx` draws `family:me` as the family app's map does
+  (`learn/map.ts`, tested: `worldGroups`, the states done / now / open / lock / soon, the gate, the owl's words, the
+  road's curve), with the family app's words. Per World one Skia canvas (the road, its purple drawn up to where he is,
+  the dashed middle, the rings); the Stages are views (pop in, sink under the thumb), START bobs, a gold pulse, the owl
+  beside his Stage, the trophy at the end; icons are PNGs (`scripts/mapIcons.py`). A tap: soon or locked → the app's
+  toast (`ui/Toast.tsx`); otherwise the page opens it (`openStage`: Learn in the page, then a quiet click on the button
+  whose `aria-label` is `Stage <no>: <ta>`, the family app's own: its Stage screen, pay sheet and gate). The Level
+  button = a quiet click on the page's Learn Continue (`.f-hero .f-cont`). Not found after 6 s → the page's own Learn
+  shows (`miss`). Back on the map from a Stage reloads `family:me` (at most twice a minute).
+- **The reward on real Levels**: the same script wraps the page's `fetch`; when a POST whose body starts
+  `{"path":"family:check",` succeeds, its JSON goes to the app (`t: "checked"`), the page's sound switch
+  (`aristora.family.sound`) goes off and its result screen is skipped with a click on `.f-result:not(.done)`. `Main`
+  builds the plan (`planOf`: the server's marks, XP before → after, the flame only if this Level lit it, trophies) and
+  shows `RewardMoment` over everything; Continue (or Back) puts the page's sound back as it was (`aristoraLoud`; by
+  itself after 30 s) and reloads Home's data.
+
 ## Working on it
 
 1. `cd mobile && npm ci` (the root's `npm ci --ignore-scripts` too: the app's typecheck reads the server's types).
@@ -110,7 +152,10 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 
 ## The run-through on the emulator
 
-`e2e` job: the app built with `ARISTORA_E2E=1` (x86_64, plain http allowed) and `EXPO_PUBLIC_CONVEX_URL=http://10.0.2.2:3210`
+`e2e` job: the app built with `ARISTORA_E2E=1` (x86_64, plain http allowed), `EXPO_PUBLIC_CONVEX_URL=http://10.0.2.2:3210`
+and `EXPO_PUBLIC_FAMILY_URL=http://10.0.2.2:3210/f/` (the fake server's stand-in for the family app's page: the same
+five tab buttons, who is signed in, whether its own bar is hidden, a "Check a Level" button sending the family app's own
+request, its result screen and sound switch)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
 5678 only), `family:me`, `family:classes`, `family:hello` about a made-up student (never a real one: the repo is
 public). An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
@@ -121,6 +166,22 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Gotchas
 
+- **react-native-webview's types under TypeScript 6**: its class is `WebView<P = undefined>` with props
+  `WebViewProps & P`, which TypeScript 6 makes `never`: use `const Web = WebView<object>` (Family.tsx).
+- **`injectedJavaScriptBeforeContentLoaded` is not "before" on Android** (react-native-webview 14.0.1): it is run with
+  `evaluateJavascript` from `onPageStarted`, which can come after the page's own scripts (the run-through saw "Nobody
+  signed in") or in the page before. Anything the page must find at start goes in by the first page (`prime`).
+- **Android's WebView skips history entries made without a touch**: a page entry pushed after the app's own press (an
+  injected click) is skipped by `goBack()`, and `canGoBack` says no. The app's Back = `history.back()` in the page, by
+  the depth the page reports.
+- **Moving decorations out of the accessibility tree**: a view that moves all the time (START, a pulse, a glow) changes
+  the screen's tree every frame; TalkBack reads it and Maestro waits ~2 min after each tap for the screen to settle.
+  `importantForAccessibility="no-hide-descendants"` (Learn's `DECOR`); Maestro taps on Learn use `waitToSettleTimeoutMs`.
+- **At a page's bottom the floating bar takes Maestro's taps**: `scrollUntilVisible` with `centerElement: true` first.
+- **Skia 2.14 paths are immutable**: `Skia.Path.Circle(...)`, or `Skia.PathBuilder.Make().addArc(...).detach()`.
+- **RN 0.88's ScrollView ref** is `ScrollViewInstance` (`useRef<ScrollViewInstance>(null)`).
+- **The family app sends `args` as an object; the Convex client sends `[args]`**: Convex takes both, and so must the
+  fake server.
 - **GWP-ASan crashes Hermes** (3 Dec 2026, the first run on the emulator): from Android 14 every app gets the system's
   sampling memory checker by default ("recoverable" GWP-ASan); its stack walk runs off the end of the stack Hermes runs
   JavaScript on (`hoost_make_fcontext`) and the app dies with a segfault in its first second (`SEGV_ACCERR` in
@@ -154,4 +215,8 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   in software (10–30 frames a second), so its frame numbers and the pictures of the moment's middle mean nothing: his
   Redmi is the judge. Found on the way: the GWP-ASan crash (Gotchas). Waiting for his verdict: go on in React Native,
   or Kotlin.
+- **Part A + the reward on real Levels** (3 Dec 2026, evening): the bar, the family app's own screens inside, Home's
+  cards, the native reward on every Level checked in the app. The family app itself unchanged.
+- **Part B: Learn, native** (3 Dec 2026, night): the map drawn by the phone; a Stage, a Level and every sheet still the
+  family app's own screens over it.
 
