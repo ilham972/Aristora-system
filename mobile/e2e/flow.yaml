@@ -95,16 +95,19 @@ appId: org.aristora.app
     timeout: 15000
 - assertVisible:
     id: "tab-home"
+# The second World ("soon" Stage 6). Long timeouts: on this emulator each look at the screen takes seconds.
 - scrollUntilVisible:
     element:
-      id: "stage-fake_unit_7"
+      id: "stage-fake_unit_6"
     direction: DOWN
+    timeout: 60000
 - takeScreenshot: shots/07d-learn-world-2
 # A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
 - scrollUntilVisible:
     element:
       id: "learn-continue"
     direction: UP
+    timeout: 60000
 - takeScreenshot: shots/07e-learn-top
 - tapOn:
     id: "learn-continue"
