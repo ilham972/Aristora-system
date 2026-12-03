@@ -118,7 +118,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 - **The page's depth**: `history.pushState` / `replaceState` are wrapped and `popstate` heard; the page tells the app its
   `history.state.f` (a screen over its tabs: Stage 1, Level 2) and whether a sheet is open. Over Learn's map the page
   shows while it is deeper than its tabs; while the page shows deeper, the app's bar hides (the page's own bottom
-  buttons: the Level's Check and pad, a sheet's). Back: the reward, the page's history (only while it shows), Home, out.
+  buttons: the Level's Check and pad, a sheet's). Back: the reward, the page's own Back (only while it shows and is deeper
+  than its tabs, or on its Me: `history.back()` in the page), Home, out.
   Learn's tab again while a Stage is open = back to the map.
 - **Learn, native** (Part B, 3 Dec 2026): `learn/Learn.tsx` draws `family:me` as the family app's map does
   (`learn/map.ts`, tested: `worldGroups`, the states done / now / open / lock / soon, the gate, the owl's words, the
@@ -170,6 +171,13 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **`injectedJavaScriptBeforeContentLoaded` is not "before" on Android** (react-native-webview 14.0.1): it is run with
   `evaluateJavascript` from `onPageStarted`, which can come after the page's own scripts (the run-through saw "Nobody
   signed in") or in the page before. Anything the page must find at start goes in by the first page (`prime`).
+- **Android's WebView skips history entries made without a touch**: a page entry pushed after the app's own press (an
+  injected click) is skipped by `goBack()`, and `canGoBack` says no. The app's Back = `history.back()` in the page, by
+  the depth the page reports.
+- **Moving decorations out of the accessibility tree**: a view that moves all the time (START, a pulse, a glow) changes
+  the screen's tree every frame; TalkBack reads it and Maestro waits ~2 min after each tap for the screen to settle.
+  `importantForAccessibility="no-hide-descendants"` (Learn's `DECOR`); Maestro taps on Learn use `waitToSettleTimeoutMs`.
+- **At a page's bottom the floating bar takes Maestro's taps**: `scrollUntilVisible` with `centerElement: true` first.
 - **Skia 2.14 paths are immutable**: `Skia.Path.Circle(...)`, or `Skia.PathBuilder.Make().addArc(...).detach()`.
 - **RN 0.88's ScrollView ref** is `ScrollViewInstance` (`useRef<ScrollViewInstance>(null)`).
 - **The family app sends `args` as an object; the Convex client sends `[args]`**: Convex takes both, and so must the

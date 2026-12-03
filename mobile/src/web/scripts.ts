@@ -136,8 +136,8 @@ export function hooks(edges: { top: number; bottom: number }): string {
   var deep = "";
   function depth() {
     var st = history.state || {};
-    var d = { t: "depth", f: Number(st.f) || 0, sheet: !!st.sheet };
-    var x = d.f + "|" + d.sheet;
+    var d = { t: "depth", f: Number(st.f) || 0, sheet: !!st.sheet, me: !!st.me };
+    var x = d.f + "|" + d.sheet + "|" + d.me;
     if (x !== deep && window.ReactNativeWebView) {
       deep = x;
       window.ReactNativeWebView.postMessage(JSON.stringify(d));

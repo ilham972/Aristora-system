@@ -34,7 +34,7 @@ export type FamilyHandle = {
 };
 
 /** How deep the page is: a screen over its tabs (f > 0), a sheet over them. */
-export type WebDepth = { f: number; sheet: boolean };
+export type WebDepth = { f: number; sheet: boolean; me?: boolean };
 
 type Props = {
   kids: WebChildren;
@@ -55,7 +55,9 @@ type Props = {
 
 export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss }, ref) {
   const web = useRef<WebRef>(null);
-  const canBack = useRef(false);
+  // The page's own Back: by its depth, never the WebView's history (an entry the page added after the app's press has no
+  // user's touch behind it, and Android's WebView skips such entries: canGoBack said no, and Back left Learn for Home).
+  const depthNow = useRef<WebDepth>({ f: 0, sheet: false, me: false });
   // Fixed for this WebView: its children and its first tab (the page owns them after; the app follows the page). A later
   // tab goes in by a press; another child on screen is a new WebView (Main's key).
   const [source] = useState(() => ({ html: prime(kids, start), baseUrl: FAMILY_URL }));
@@ -73,8 +75,9 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
       web.current?.injectJavaScript("window.aristoraLoud && window.aristoraLoud(); true;");
     },
     back() {
-      if (!canBack.current) return false;
-      web.current?.goBack();
+      const d = depthNow.current;
+      if (!(d.f > 0 || d.sheet || d.me)) return false;
+      web.current?.injectJavaScript("history.back(); true;");
       return true;
     },
     open(label) {
@@ -87,9 +90,12 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked; f?: number; sheet?: boolean };
+      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked; f?: number; sheet?: boolean; me?: boolean };
       if (m.t === "ready") onLoaded?.();
-      if (m.t === "depth") onDepth?.({ f: Number(m.f) || 0, sheet: !!m.sheet });
+      if (m.t === "depth") {
+        depthNow.current = { f: Number(m.f) || 0, sheet: !!m.sheet, me: !!m.me };
+        onDepth?.(depthNow.current);
+      }
       if (m.t === "miss") onMiss?.();
       if (m.t === "children" && Array.isArray(m.list)) onChildren({ list: m.list.filter((k) => k && k.id && k.token), cur: m.cur ?? "" });
       if (m.t === "checked" && m.value && Array.isArray(m.value.results) && typeof m.unitId === "string") {
@@ -118,9 +124,6 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
       injectedJavaScriptForMainFrameOnly
       onMessage={onMessage}
       onShouldStartLoadWithRequest={onLink}
-      onNavigationStateChange={(n) => {
-        canBack.current = n.canGoBack;
-      }}
       originWhitelist={["https://*", "http://*", "about:*", "blob:*", "data:*"]}
       domStorageEnabled
       javaScriptEnabled
