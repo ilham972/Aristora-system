@@ -73,9 +73,10 @@ function me() {
     photoHide: false,
     nameAsk: null,
     cheers: { n: 2, from: ["Nila", "Raj"] },
-    gifts: [],
+    gifts: [{ id: "fake_gift_1", what: "Ice cream", kind: "champ", wk: 0, g: 8 }],
     bell: [],
-    us: false,
+    us: true,
+    chat: { g: 1, d: 2 },
   };
 }
 
@@ -88,7 +89,11 @@ function classes() {
     const came = i === 1 && monday + i * DAY + 15 * 3_600_000 < now;
     return { day: d, inAt: came ? monday + i * DAY + 15 * 3_600_000 + 5 * 60_000 : null, outAt: came ? monday + i * DAY + 17 * 3_600_000 + 50 * 60_000 : null };
   });
-  return { hours, usual: [1, 3], week, recent: [], inClass: null };
+  const recent = [
+    { day: new Date(monday - 3 * DAY + SL).toISOString().slice(0, 10), inAt: monday - 3 * DAY, outAt: null, levels: 2, teachers: ["Nila"] },
+    { day: new Date(monday - 5 * DAY + SL).toISOString().slice(0, 10), inAt: monday - 5 * DAY, outAt: null, levels: 1, teachers: ["Raj", "Nila"] },
+  ];
+  return { hours, usual: [1, 3], week, recent, inClass: null };
 }
 
 const fail = (msg) => ({ status: "error", errorMessage: `Uncaught Error: ${msg}`, errorData: undefined });
@@ -109,7 +114,36 @@ function answer(kind, path, args) {
   return fail(`The fake server doesn't know ${path}.`);
 }
 
+const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:18px sans-serif;margin:0;background:#f6f5fd}header{background:#6c5ce7;color:#fff;padding:calc(var(--safe-t,0px) + 12px) 16px 16px}
+main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}.f-tabs button{flex:1;padding:12px}</style></head>
+<body><header><b id="who">…</b></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
+<button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button></main>
+<nav class="f-tabs"><button aria-label="Home">Home</button><button aria-label="Learn">Learn</button><button aria-label="Us">Us</button>
+<button aria-label="Race">Race</button><button aria-label="Thread">Thread</button></nav>
+<script>
+var list = JSON.parse(localStorage.getItem("aristora.family.accounts") || "[]");
+var cur = localStorage.getItem("aristora.family.current");
+var me = list.filter(function (a) { return a.id === cur; })[0];
+document.getElementById("who").textContent = me ? "Signed in: " + me.name + (me.token ? " (key in)" : "") : "Nobody signed in";
+var last = "";
+function show(t) { last = t; document.getElementById("page").textContent = t + " page"; }
+window.onpopstate = function () { show(last); };
+var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
+show(first.charAt(0).toUpperCase() + first.slice(1).replace("Chat", "Thread"));
+document.querySelectorAll(".f-tabs button").forEach(function (b) { b.onclick = function () { show(b.getAttribute("aria-label")); }; });
+setTimeout(function () {
+  document.getElementById("bar").textContent = "Own bar: " + getComputedStyle(document.querySelector(".f-tabs")).display;
+  document.getElementById("tab").textContent = "Top edge: " + getComputedStyle(document.documentElement).getPropertyValue("--safe-t");
+}, 300);
+</script></body></html>`;
+
 createServer((req, res) => {
+  if (req.method === "GET" && (req.url === "/f/" || req.url?.startsWith("/f/?"))) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(PAGE);
+    return;
+  }
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {

@@ -116,6 +116,7 @@ jobs:
     env:
       ARISTORA_E2E: "1"
       EXPO_PUBLIC_CONVEX_URL: "http://10.0.2.2:3210"
+      EXPO_PUBLIC_FAMILY_URL: "http://10.0.2.2:3210/f/"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

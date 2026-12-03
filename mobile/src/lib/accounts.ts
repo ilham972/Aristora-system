@@ -72,6 +72,20 @@ export async function addAccount(token: string, name: string): Promise<Account> 
   return a;
 }
 
+/** A child the family app's own screens added on this phone (Me → add): the app keeps him under the same id. */
+export async function adoptAccount(a: { id: string; token: string; name: string }): Promise<void> {
+  const list = readList();
+  if (list.some((x) => x.id === a.id)) return;
+  await SecureStore.setItemAsync(keyName(a.id), a.token);
+  list.push({ id: a.id, name: a.name });
+  prefs.set(LIST, JSON.stringify(list));
+}
+
+/** The child on screen. */
+export function setCurrent(id: string): void {
+  if (readList().some((a) => a.id === id)) prefs.set(CURRENT, id);
+}
+
 /** What the server says about him now (his name, grade, index): kept for the list of children. */
 export function noteAccount(id: string, p: Partial<Pick<Account, "name" | "grade" | "index">>): void {
   const list = readList();
