@@ -163,6 +163,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: Nexus 5
+          # The app now runs a WebView beside itself (its own process): at the profile's RAM the emulator killed Google's
+          # services, and the app with them (it uses their font provider).
+          ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2400
           script: bash mobile/e2e/run.sh
