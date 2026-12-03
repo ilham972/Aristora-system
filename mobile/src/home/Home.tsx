@@ -215,7 +215,9 @@ export function Home() {
                   {streak.today
                     ? `Your flame is lit today · ${streak.days} day${streak.days === 1 ? "" : "s"} in a row`
                     : streak.days > 0
-                      ? `${atRisk ? "Your flame goes out tonight!" : "Keep your flame:"} do one Level today`
+                      ? atRisk
+                        ? "Your flame goes out tonight! Do one Level today"
+                        : "Keep your flame: do one Level today"
                       : "Do one Level today to light your flame"}
                 </Txt>
               </View>

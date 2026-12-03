@@ -3,7 +3,7 @@
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +11,7 @@ import { addAccount, randomKey } from "../lib/accounts";
 import { feel } from "../lib/feel";
 import { problemWords, signIn } from "../lib/net";
 import { sound } from "../lib/sound";
-import { markSignInTap } from "../lib/speed";
+import { markSignInShown, markSignInTap } from "../lib/speed";
 import { Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C, FONT, W } from "../ui/theme";
@@ -30,6 +30,7 @@ export function SignIn() {
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
   const ready = index.length >= 4 && code.length === 4 && !busy;
+  useEffect(markSignInShown, []);
 
   const go = async () => {
     if (!ready) return;

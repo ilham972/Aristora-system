@@ -36,6 +36,12 @@ export function onSpeed(f: () => void): () => void {
   return () => listeners.delete(f);
 }
 
+/** Sign in was the first screen: this open's time to Home would include his typing, so it isn't timed. */
+let throughSignIn = false;
+export function markSignInShown(): void {
+  throughSignIn = true;
+}
+
 /** The Sign in button was tapped. */
 export function markSignInTap(): void {
   signInTap = performance.now();
@@ -47,7 +53,7 @@ export function markHome(kind: "kept" | "fresh"): void {
     now.signIn = Math.round(performance.now() - signInTap);
     signInTap = null;
   }
-  if (coldStart && now[kind] === null) {
+  if (coldStart && !throughSignIn && now[kind] === null) {
     const t = sinceProcessStart();
     if (t !== null) now[kind] = Math.round(t);
     if (kind === "fresh" && now.fresh !== null) remember(now.fresh);

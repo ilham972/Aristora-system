@@ -83,12 +83,8 @@ appId: org.aristora.app
     id: "reveal-close"
 - extendedWaitUntil:
     visible:
-      id: "home-name"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
       id: "home-strip"
-    direction: DOWN
+    timeout: 20000
 - takeScreenshot: shots/11-home-after-reward
 - stopApp
 - launchApp:

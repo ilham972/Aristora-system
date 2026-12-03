@@ -17,7 +17,7 @@ for i in 1 2 3; do
 done
 adb shell am force-stop org.aristora.app
 export MAESTRO_CLI_NO_ANALYTICS=1
-"$HOME/maestro/bin/maestro" test flow.yaml --format junit --output out/maestro.xml --debug-output out/maestro-debug > out/maestro.txt 2>&1
+"$HOME/maestro/bin/maestro" test flow.yaml --format junit --output out/maestro.xml --test-output-dir out/maestro > out/maestro.txt 2>&1
 echo "maestro=$?" > out/result.txt
 adb exec-out screencap -p > shots/99-last-screen.png || true
 adb logcat -d > out/logcat.txt || true
