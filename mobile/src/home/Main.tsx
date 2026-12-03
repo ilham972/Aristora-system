@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
+import { planOf, type Checked, type RewardPlan } from "../reward/plan";
+import { RewardMoment } from "../reward/RewardMoment";
 import { Family, type FamilyHandle, type WebChildren, type WebTab } from "../web/Family";
 import { Owl } from "../ui/Owl";
 import { TabBar, type TabId } from "../ui/TabBar";
@@ -31,6 +33,7 @@ export function Main({ kid }: { kid: Account }) {
   const [kids, setKids] = useState<WebChildren | null>(null);
   const [start, setStart] = useState<WebTab>("learn");
   const [ready, setReady] = useState(false);
+  const [reward, setReward] = useState<RewardPlan | null>(null);
   const fam = useRef<FamilyHandle>(null);
   const making = useRef(false);
 
@@ -68,10 +71,27 @@ export function Main({ kid }: { kid: Account }) {
     else fam.current?.tab(t);
   };
 
-  // Android's Back: the page first, then Home, then out.
+  /** A Level checked in the page: the app's own reward, from the server's answer and what Home knew just before. */
+  const onChecked = (c: { unitId: string; n: number; value: Checked }) => {
+    const w = me?.worlds.find((x) => x.unitId === c.unitId);
+    const l = w?.levels.find((x) => x.n === c.n);
+    const title = w ? `Stage ${w.no} · Level ${l?.nm ?? l?.d ?? c.n}` : `Level ${c.n}`;
+    setReward(planOf(c.value, { xp: me?.xp ?? 0, flame: me?.streak.days ?? 0, today: me?.streak.today ?? false }, title));
+  };
+  const endReward = () => {
+    setReward(null);
+    fam.current?.loud();
+    void data.load();
+  };
+
+  // Android's Back: the reward first, then the page, then Home, then out.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (reward) {
+          endReward();
+          return true;
+        }
         if (tab !== "home" && fam.current?.back()) return true;
         if (tab !== "home" && !lone) {
           setTab("home");
@@ -80,7 +100,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone]),
+    }, [tab, lone, reward]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -109,6 +129,7 @@ export function Main({ kid }: { kid: Account }) {
             start={start}
             visible={web}
             onChildren={(c) => void onChildren(c)}
+            onChecked={onChecked}
             onLoaded={() => setReady(true)}
           />
         </View>
@@ -122,6 +143,11 @@ export function Main({ kid }: { kid: Account }) {
         </View>
       )}
       {!lone && <TabBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
+      {reward && (
+        <View style={StyleSheet.absoluteFill}>
+          <RewardMoment plan={reward} onClose={endReward} />
+        </View>
+      )}
     </View>
   );
 }

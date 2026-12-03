@@ -52,15 +52,20 @@ export function ScoreRing({ size, fill, score, max }: { size: number; fill: Shar
   );
 }
 
-// ---- One answer's chip: grey, then a flip to ✓ (blue) or ✗ (rose) ----
+// ---- One answer's chip: grey, then a flip to its colour ----
+// 1 right (blue ✓) · 2 wrong (rose ✗) · 3 part of its marks (gold ½) · 4 the teacher marks it (grey ✎) · 5 free (gold 🎁)
 
-export function Chip({ n, state }: { n: number; state: 0 | 1 | 2 }) {
+export type ChipState = 0 | 1 | 2 | 3 | 4 | 5;
+const TINT: Record<Exclude<ChipState, 0>, string> = { 1: C.right, 2: C.wrong, 3: C.gold, 4: C.ink3, 5: C.gold };
+const MARK: Record<Exclude<ChipState, 0>, string> = { 1: "✓", 2: "✗", 3: "½", 4: "✎", 5: "🎁" };
+
+export function Chip({ n, state, size = 28 }: { n: number; state: ChipState; size?: number }) {
   const p = useSharedValue(0);
   useEffect(() => {
     if (state === 0) p.set(0);
     else p.set(withSpring(1, { damping: 9, stiffness: 260, mass: 0.7 }));
   }, [state, p]);
-  const tint = state === 2 ? C.wrong : C.right;
+  const tint = state === 0 ? C.line2 : TINT[state];
   const box = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(Math.min(1, p.get()), [0, 1], ["#ffffff", tint]),
     borderColor: interpolateColor(Math.min(1, p.get()), [0, 1], [C.line2, tint]),
@@ -69,15 +74,15 @@ export function Chip({ n, state }: { n: number; state: 0 | 1 | 2 }) {
   const mark = useAnimatedStyle(() => ({ opacity: p.get() > 0.4 ? 1 : 0 }));
   const num = useAnimatedStyle(() => ({ opacity: p.get() > 0.4 ? 0 : 1 }));
   return (
-    <Animated.View style={[s.chip, box]}>
+    <Animated.View style={[s.chip, { width: size, height: size, borderRadius: size / 2 }, box]}>
       <Animated.View style={[StyleSheet.absoluteFill, s.center, num]}>
-        <Txt w="bold" size={13} color={C.ink3}>
+        <Txt w="bold" size={size * 0.46} color={C.ink3}>
           {n}
         </Txt>
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, s.center, mark]}>
-        <Txt w="heavy" size={17} color="#ffffff">
-          {state === 2 ? "✗" : "✓"}
+        <Txt w="heavy" size={size * 0.6} color={state === 3 || state === 5 ? C.goldInk : "#ffffff"}>
+          {state === 0 ? "" : MARK[state]}
         </Txt>
       </Animated.View>
     </Animated.View>
@@ -114,7 +119,7 @@ export function Combo({ run }: { run: number }) {
 
 // ---- The banner: LEVEL COMPLETE (or PERFECT), sliding up ----
 
-export function Banner({ shown, perfect, xp }: { shown: SharedValue<number>; perfect: boolean; xp: number }) {
+export function Banner({ shown, perfect, xp, note }: { shown: SharedValue<number>; perfect: boolean; xp: number; note?: string | null }) {
   const style = useAnimatedStyle(() => ({
     opacity: shown.get(),
     transform: [{ translateY: interpolate(shown.get(), [0, 1], [40, 0]) }, { scale: interpolate(shown.get(), [0, 1], [0.9, 1]) }],
@@ -127,13 +132,18 @@ export function Banner({ shown, perfect, xp }: { shown: SharedValue<number>; per
       <Txt w="heavy" size={26} color="#ffffff">
         +{xp} XP
       </Txt>
+      {note ? (
+        <Txt w="semi" size={13} color={C.brandMid}>
+          {note}
+        </Txt>
+      ) : null}
     </Animated.View>
   );
 }
 
 // ---- PERSONAL BEST: a gold tag that slams in, a shine sweeping across it ----
 
-export function Best({ shown }: { shown: SharedValue<number> }) {
+export function Best({ shown, words = "PERSONAL BEST" }: { shown: SharedValue<number>; words?: string }) {
   const sweep = useSharedValue(0);
   useAnimatedReaction(
     () => shown.get() > 0.98,
@@ -151,7 +161,7 @@ export function Best({ shown }: { shown: SharedValue<number> }) {
     <Animated.View style={[s.best, style]} pointerEvents="none">
       <Animated.View style={[s.shine, shine]} />
       <Txt w="heavy" size={15} color={C.goldInk} style={{ letterSpacing: 1.5 }}>
-        PERSONAL BEST
+        {words}
       </Txt>
     </Animated.View>
   );
@@ -161,7 +171,7 @@ const s = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   scoreRow: { flexDirection: "row", alignItems: "flex-start" },
   ringGlow: { borderWidth: 6, borderColor: C.gold, opacity: 0 },
-  chip: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, overflow: "hidden" },
+  chip: { borderWidth: 2, overflow: "hidden" },
   combo: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16 },
   banner: { alignItems: "center", backgroundColor: C.brand, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 26, borderBottomWidth: 5, borderBottomColor: C.brand3 },
   best: { overflow: "hidden", backgroundColor: C.gold, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 7, borderBottomWidth: 4, borderBottomColor: C.gold3d },

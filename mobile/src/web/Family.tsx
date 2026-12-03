@@ -9,6 +9,7 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
+import type { Checked } from "../reward/plan";
 import { C } from "../ui/theme";
 
 /** The family app (the e2e copy points it at the fake server's page). */
@@ -29,6 +30,8 @@ export type WebChildren = { list: WebKid[]; cur: string };
 export type FamilyHandle = {
   /** Shows a tab (closing any screen open over the tabs first). */
   tab(t: WebTab): void;
+  /** The app's reward moment ended: the page's sounds come back as they were. */
+  loud(): void;
   /** One step back inside the page; false when it has nowhere to go back to. */
   back(): boolean;
 };
@@ -42,6 +45,8 @@ type Props = {
   visible: boolean;
   /** The page changed the children on the phone. */
   onChildren: (c: WebChildren) => void;
+  /** The server answered the page's Check (a Level): the app plays the reward. */
+  onChecked: (c: { unitId: string; n: number; value: Checked }) => void;
   onLoaded?: () => void;
 };
 
@@ -76,6 +81,48 @@ function before(kids: WebChildren, start: WebTab, edges: { top: number; bottom: 
     (document.head || document.documentElement).appendChild(s);
   }
   if (document.documentElement) style(); else document.addEventListener("DOMContentLoaded", style);
+  // The reward moment is the app's own (native, aristora-android-app): the page's answer to Check goes to the app, and
+  // the page's own reveal is skipped under it, quietly (its sounds off for a while, then back as they were).
+  var SOUND = "aristora.family.sound", was = null, back = null;
+  function loud() {
+    try {
+      clearTimeout(back);
+      if (was === null) return;
+      if (was === "") window.localStorage.removeItem(SOUND); else window.localStorage.setItem(SOUND, was);
+      was = null;
+    } catch (e) {}
+  }
+  function quiet() {
+    try {
+      if (was === null) was = window.localStorage.getItem(SOUND) || "";
+      window.localStorage.setItem(SOUND, "off");
+      clearTimeout(back);
+      back = setTimeout(loud, 30000);
+    } catch (e) {}
+    var tries = 0;
+    (function skip() {
+      var r = document.querySelector(".f-result:not(.done)");
+      if (r) { r.click(); return; }
+      if (tries++ < 60) setTimeout(skip, 100);
+    })();
+  }
+  window.aristoraLoud = loud;
+  var F = window.fetch;
+  if (F) window.fetch = function (input, init) {
+    var p = F.apply(this, arguments);
+    try {
+      var body = init && typeof init.body === "string" ? init.body : "";
+      if (body.indexOf('{"path":"family:check",') === 0 && window.ReactNativeWebView) {
+        p.then(function (r) { return r.clone().json(); }).then(function (j) {
+          if (!j || j.status !== "success" || !j.value || !j.value.results) return;
+          var a = JSON.parse(body).args || {};
+          quiet();
+          window.ReactNativeWebView.postMessage(JSON.stringify({ t: "checked", unitId: a.unitId, n: a.n, value: j.value }));
+        }).catch(function () {});
+      }
+    } catch (e) {}
+    return p;
+  };
   // Tell the app when the page changes the children on the phone.
   var last = "";
   setInterval(function () {
@@ -107,7 +154,7 @@ function pressTab(t: WebTab): string {
 true;`;
 }
 
-export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onLoaded }, ref) {
+export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded }, ref) {
   const web = useRef<WebRef>(null);
   const canBack = useRef(false);
   // The script is fixed for this WebView (its children and its first tab); a later tab goes in by a press.
@@ -116,6 +163,9 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
   useImperativeHandle(ref, () => ({
     tab(t) {
       web.current?.injectJavaScript(pressTab(t));
+    },
+    loud() {
+      web.current?.injectJavaScript("window.aristoraLoud && window.aristoraLoud(); true;");
     },
     back() {
       if (!canBack.current) return false;
@@ -126,8 +176,11 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string };
+      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked };
       if (m.t === "children" && Array.isArray(m.list)) onChildren({ list: m.list.filter((k) => k && k.id && k.token), cur: m.cur ?? "" });
+      if (m.t === "checked" && m.value && Array.isArray(m.value.results) && typeof m.unitId === "string") {
+        onChecked({ unitId: m.unitId, n: Number(m.n), value: m.value });
+      }
     } catch {
       /* not ours */
     }

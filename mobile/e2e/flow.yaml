@@ -58,13 +58,37 @@ appId: org.aristora.app
 - assertVisible:
     text: "Own bar: none"
 - takeScreenshot: shots/06-learn
+# A real Level's answer from the server: the app's own reward over the page; the page's reveal skipped, quietly.
+- tapOn:
+    text: "Check a Level"
+- extendedWaitUntil:
+    visible:
+      id: "reveal-continue"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/07a-reward-answers
+- waitForAnimationToEnd:
+    timeout: 7000
+- takeScreenshot: shots/07b-reward-end
+- tapOn:
+    id: "reveal-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Page result skipped"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      text: "Page sound: on"
+    timeout: 15000
+- takeScreenshot: shots/07c-after-reward
 - tapOn:
     id: "tab-race"
 - extendedWaitUntil:
     visible:
       text: "Race page"
     timeout: 20000
-- takeScreenshot: shots/07-race
+- takeScreenshot: shots/07d-race
 - tapOn:
     id: "tab-thread"
 - extendedWaitUntil:

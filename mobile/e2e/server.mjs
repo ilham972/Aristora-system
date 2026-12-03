@@ -99,7 +99,8 @@ function classes() {
 const fail = (msg) => ({ status: "error", errorMessage: `Uncaught Error: ${msg}`, errorData: undefined });
 
 function answer(kind, path, args) {
-  const a = args?.[0] ?? {};
+  // The Convex client sends [args]; the family app's own fetch sends args itself (Convex takes both).
+  const a = (Array.isArray(args) ? args[0] : args) ?? {};
   if (kind === "mutation" && path === "family:signIn") {
     if (a.index === 1234 && String(a.code).trim() === "5678") {
       tokens.add(a.token);
@@ -111,6 +112,15 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  if (kind === "mutation" && path === "family:check") {
+    const q = (n, got, max = 2) => ({ q: n, max, ok: [got === null ? null : Array.from({ length: max }, (_, i) => i < got)], got, phoneGot: got ?? 0 });
+    const results = [q(1, 2), q(2, 2), q(3, 2), q(4, 0), q(5, 2), q(6, 1), q(7, 2), q(8, null)];
+    const got = results.reduce((a, r) => a + (r.got ?? 0), 0);
+    return {
+      status: "success",
+      value: { results, got, phoneMax: 14, max: 16, teacher: [8], xp: me().xp + got, streak: { days: 7, today: true }, trophies: [{ id: "first5" }], book: null, retry: [], bonus: 0 },
+    };
+  }
   return fail(`The fake server doesn't know ${path}.`);
 }
 
@@ -118,7 +128,8 @@ const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=de
 <style>body{font:18px sans-serif;margin:0;background:#f6f5fd}header{background:#6c5ce7;color:#fff;padding:calc(var(--safe-t,0px) + 12px) 16px 16px}
 main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}.f-tabs button{flex:1;padding:12px}</style></head>
 <body><header><b id="who">…</b></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
-<button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button></main>
+<button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button>
+<p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div></main>
 <nav class="f-tabs"><button aria-label="Home">Home</button><button aria-label="Learn">Learn</button><button aria-label="Us">Us</button>
 <button aria-label="Race">Race</button><button aria-label="Thread">Thread</button></nav>
 <script>
@@ -132,6 +143,19 @@ window.onpopstate = function () { show(last); };
 var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
 show(first.charAt(0).toUpperCase() + first.slice(1).replace("Chat", "Thread"));
 document.querySelectorAll(".f-tabs button").forEach(function (b) { b.onclick = function () { show(b.getAttribute("aria-label")); }; });
+function checkLevel() {
+  fetch("/api/mutation", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: "family:check", args: { token: me && me.token, unitId: "fake_unit_4", n: 3, typed: [] }, format: "json" }) })
+    .then(function (r) { return r.json(); })
+    .then(function () {
+      var d = document.createElement("div");
+      d.className = "f-result";
+      d.textContent = "Page result: its own reveal";
+      d.onclick = function () { d.className = "f-result done"; d.textContent = "Page result skipped"; };
+      document.getElementById("res").appendChild(d);
+    });
+}
+setInterval(function () { document.getElementById("sound").textContent = "Page sound: " + (localStorage.getItem("aristora.family.sound") || "on"); }, 300);
 setTimeout(function () {
   document.getElementById("bar").textContent = "Own bar: " + getComputedStyle(document.querySelector(".f-tabs")).display;
   document.getElementById("tab").textContent = "Top edge: " + getComputedStyle(document.documentElement).getPropertyValue("--safe-t");
