@@ -1,0 +1,134 @@
+// A fake Convex server for the run-through on the emulator (the e2e copy of the app talks to it at
+// http://10.0.2.2:3210, the emulator's name for the build machine). It answers the four calls session 1 makes, in
+// Convex's own shapes, about a made-up student: never a real one (the repo is public).
+//   index 1234 + code 5678 = signed in; any other code = "wrong".
+// Run: node mobile/e2e/server.mjs   (PORT to change the port). Every call is logged to e2e/out/calls.log.
+import { appendFileSync, mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "out");
+mkdirSync(out, { recursive: true });
+const PORT = Number(process.env.PORT ?? 3210);
+const DAY = 86_400_000;
+const SL = 330 * 60_000;
+const tokens = new Set();
+
+const lv = (n, s, got) => ({ n, max: 20, s, ...(got !== undefined ? { got } : {}) });
+const world = (no, ta, en, over = {}) => ({
+  unitId: `fake_unit_${no}`,
+  no,
+  ta,
+  en,
+  term: 1,
+  book: true,
+  open: true,
+  phone: true,
+  now: false,
+  q: true,
+  allDone: false,
+  levels: [],
+  ...over,
+});
+
+/** Monday 00:00 in Sri Lanka, as a moment. */
+function weekStart(now) {
+  const d = new Date(now + SL);
+  const wd = (d.getUTCDay() + 6) % 7;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - wd * DAY - SL;
+}
+
+function me() {
+  const now = Date.now();
+  const wd = (new Date(now + SL).getUTCDay() + 6) % 7;
+  const week = Array.from({ length: 7 }, (_, i) => i < wd && i !== 1);
+  const dayXp = week.map((on, i) => (on ? 12 + ((i * 7) % 9) : 0));
+  return {
+    name: "Kumar S.",
+    grade: 8,
+    index: 1234,
+    xp: dayXp.reduce((a, b) => a + b, 0),
+    total: 1460,
+    streak: { days: 6, today: false },
+    best: 11,
+    week,
+    dayXp,
+    levelsDone: 38,
+    levelsWeek: week.filter(Boolean).length,
+    trophies: [],
+    ol: false,
+    worlds: [
+      world(3, "எண்கள்", "Numbers", { levels: [lv(1, "done", 18), lv(2, "done", 20), lv(3, "done", 15)], allDone: true }),
+      world(4, "திசைகொண்ட எண்கள்", "Directed numbers", {
+        now: true,
+        levels: [lv(1, "done", 17), lv(2, "done", 19), lv(3, "play"), lv(4, "later"), lv(5, "later"), lv(6, "later")],
+      }),
+      world(5, "அட்சரகணிதக் கோவைகள்", "Algebraic expressions", { open: false, levels: [lv(1, "later"), lv(2, "later")] }),
+    ],
+    bday: null,
+    photo: null,
+    photoNo: false,
+    photoHide: false,
+    nameAsk: null,
+    cheers: { n: 2, from: ["Nila", "Raj"] },
+    gifts: [],
+    bell: [],
+    us: false,
+  };
+}
+
+function classes() {
+  const now = Date.now();
+  const monday = weekStart(now);
+  const hours = [null, { from: 900, to: 1080 }, null, { from: 900, to: 1080 }, null, { from: 540, to: 720 }, null];
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday + i * DAY + SL).toISOString().slice(0, 10);
+    const came = i === 1 && monday + i * DAY + 15 * 3_600_000 < now;
+    return { day: d, inAt: came ? monday + i * DAY + 15 * 3_600_000 + 5 * 60_000 : null, outAt: came ? monday + i * DAY + 17 * 3_600_000 + 50 * 60_000 : null };
+  });
+  return { hours, usual: [1, 3], week, recent: [], inClass: null };
+}
+
+const fail = (msg) => ({ status: "error", errorMessage: `Uncaught Error: ${msg}`, errorData: undefined });
+
+function answer(kind, path, args) {
+  const a = args?.[0] ?? {};
+  if (kind === "mutation" && path === "family:signIn") {
+    if (a.index === 1234 && String(a.code).trim() === "5678") {
+      tokens.add(a.token);
+      return { status: "success", value: { ok: true, name: "Kumar S." } };
+    }
+    return { status: "success", value: { ok: false, why: "wrong", minutes: 0 } };
+  }
+  if (!tokens.has(a.token) && a.token !== "e2e-kept") return fail("You are signed out of ARISTORA on this phone.");
+  if (kind === "query" && path === "family:me") return { status: "success", value: me() };
+  if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
+  if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  return fail(`The fake server doesn't know ${path}.`);
+}
+
+createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    const kind = req.url === "/api/query" ? "query" : req.url === "/api/mutation" ? "mutation" : null;
+    let reply;
+    let code = 200;
+    try {
+      const j = JSON.parse(body || "{}");
+      reply = kind ? answer(kind, j.path, j.args) : { status: "error", errorMessage: `No ${req.url}` };
+      if (reply.status === "error") code = 560;
+      appendFileSync(join(out, "calls.log"), `${new Date().toISOString()} ${kind} ${j.path} → ${reply.status}\n`);
+    } catch (e) {
+      code = 400;
+      reply = { status: "error", errorMessage: String(e) };
+    }
+    // A little delay, like a real server over mobile data.
+    setTimeout(() => {
+      res.writeHead(code, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(reply));
+    }, 120);
+  });
+}).listen(PORT, "0.0.0.0", () => console.log(`fake Convex on :${PORT}`));

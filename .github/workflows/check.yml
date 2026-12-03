@@ -6,7 +6,8 @@ name: check
 
 on:
   push:
-    branches: ["ci-check", "ci-*"]
+    # Not "ci-android…": those are the Android app's own check (android.yml).
+    branches: ["ci-check", "ci-*", "!ci-android*"]
   workflow_dispatch: {}
 
 permissions:
