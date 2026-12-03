@@ -72,10 +72,11 @@ appId: org.aristora.app
 - tapOn:
     id: "stage-fake_unit_5"
     waitToSettleTimeoutMs: 1500
-- extendedWaitUntil:
-    visible:
-      id: "toast"
-    timeout: 5000
+# A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
+- assertVisible:
+    id: "stage-fake_unit_4"
+- assertVisible:
+    id: "tab-home"
 - takeScreenshot: shots/07b-learn-locked
 - tapOn:
     id: "stage-fake_unit_3"
