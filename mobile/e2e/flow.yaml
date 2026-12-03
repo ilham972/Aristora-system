@@ -1,0 +1,103 @@
+# The session 1 run-through on the emulator (the e2e copy of the app + e2e/server.mjs). Each picture lands in the
+# GitHub run's "android-shots" (never in the repo). The owl never stops moving, so "waitForAnimationToEnd" with a
+# timeout is a plain wait.
+appId: org.aristora.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "signin"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/01-signin
+- tapOn:
+    id: "signin-index"
+- inputText: "1234"
+- tapOn:
+    id: "signin-code"
+- inputText: "0000"
+- hideKeyboard
+- tapOn:
+    id: "signin-go"
+- extendedWaitUntil:
+    visible:
+      id: "signin-error"
+    timeout: 20000
+- takeScreenshot: shots/02-wrong-code
+- tapOn:
+    id: "signin-code"
+- eraseText: 6
+- inputText: "5678"
+- hideKeyboard
+- tapOn:
+    id: "signin-go"
+- extendedWaitUntil:
+    visible:
+      id: "home-name"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: shots/03-home
+- tapOn:
+    id: "home-owl"
+- waitForAnimationToEnd:
+    timeout: 400
+- takeScreenshot: shots/04-owl-cheer
+- scrollUntilVisible:
+    element:
+      id: "home-strip"
+    direction: DOWN
+- takeScreenshot: shots/05-home-bottom
+- tapOn:
+    id: "home-reveal"
+- extendedWaitUntil:
+    visible:
+      id: "reveal"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2600
+- takeScreenshot: shots/06-reveal-answers
+- waitForAnimationToEnd:
+    timeout: 2600
+- takeScreenshot: shots/07-reveal-confetti
+- waitForAnimationToEnd:
+    timeout: 1400
+- takeScreenshot: shots/08-reveal-gems
+- extendedWaitUntil:
+    visible:
+      text: "Smoothness.*"
+    timeout: 30000
+- takeScreenshot: shots/09-reveal-end
+- tapOn:
+    id: "reveal-perfect"
+- waitForAnimationToEnd:
+    timeout: 5600
+- takeScreenshot: shots/10-perfect-run
+- extendedWaitUntil:
+    visible:
+      text: "Smoothness.*"
+    timeout: 30000
+- tapOn:
+    id: "reveal-close"
+- extendedWaitUntil:
+    visible:
+      id: "home-strip"
+    timeout: 20000
+- takeScreenshot: shots/11-home-after-reward
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: "home-name"
+    timeout: 30000
+- takeScreenshot: shots/12-home-cold-open
+- waitForAnimationToEnd:
+    timeout: 2500
+- scrollUntilVisible:
+    element:
+      id: "home-strip"
+    direction: DOWN
+- takeScreenshot: shots/13-home-cold-strip

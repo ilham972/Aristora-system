@@ -1,0 +1,25 @@
+node_modules/
+.expo/
+dist/
+dist-check/
+web-build/
+expo-env.d.ts
+# The native project is made from app.config.ts by `expo prebuild` on the build machine: never kept here.
+/android
+/ios
+.kotlin/
+# Signing keys never enter the repo (it is public).
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+*.tsbuildinfo
+.env*.local
+# The run-throughs' pictures and logs (they go to the GitHub run, not the repo).
+e2e/shots/
+e2e/out/
