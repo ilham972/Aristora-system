@@ -127,7 +127,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   beside his Stage, the trophy at the end; icons are PNGs (`scripts/mapIcons.py`). A tap: soon or locked → the app's
   toast (`ui/Toast.tsx`); otherwise the page opens it (`openStage`: Learn in the page, then a quiet click on the button
   whose `aria-label` is `Stage <no>: <ta>`, the family app's own: its Stage screen, pay sheet and gate). The Level
-  button = a quiet click on the page's Learn Continue (`.f-hero .f-cont`). Not found after 4 s → the page's own Learn
+  button = a quiet click on the page's Learn Continue (`.f-hero .f-cont`). Not found after 6 s → the page's own Learn
   shows (`miss`). Back on the map from a Stage reloads `family:me` (at most twice a minute).
 - **The reward on real Levels**: the same script wraps the page's `fetch`; when a POST whose body starts
   `{"path":"family:check",` succeeds, its JSON goes to the app (`t: "checked"`), the page's sound switch

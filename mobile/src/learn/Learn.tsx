@@ -29,7 +29,7 @@ import { Owl } from "../ui/Owl";
 import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
-import { coachWords, focusOf, roadOf, roadPath, stateOf, tapOf, worldGroups, worldWords, type NodeState, type WorldGroup } from "./map";
+import { coachWords, focusOf, roadOf, roadPath, tapOf, withBooks, worldGroups, worldWords, type NodeState, type WorldGroup } from "./map";
 
 const ICON = {
   check: require("../../assets/map/check-white.png") as number,
@@ -67,10 +67,11 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
 
   const view = useMemo(() => {
     if (!me) return null;
-    const next = nextPlay(me);
-    const focus = focusOf(me, next);
-    const groups = worldGroups(me);
-    return { next, focus, groups, g: focus ? groups.find((x) => x.stages.includes(focus)) : undefined };
+    const m = withBooks(me);
+    const next = nextPlay(m);
+    const focus = focusOf(m, next);
+    const groups = worldGroups(m);
+    return { m, next, focus, groups, g: focus ? groups.find((x) => x.stages.includes(focus)) : undefined };
   }, [me]);
 
   // Once his World is laid out, the map glides to his Stage if it is below the first screen (once a visit): the top card
@@ -90,8 +91,8 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
   };
 
   const tap = (w: World, st: NodeState) => {
-    if (!me) return;
-    const t = tapOf(me, w, st);
+    if (!view) return;
+    const t = tapOf(view.m, w, st);
     if (t.k === "soon") {
       sound("tap");
       return toast(`Stage ${w.no}: விரைவில் app இல் வரும்.`);
@@ -112,7 +113,7 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
       </View>
     );
   }
-  const { next, focus, groups, g } = view;
+  const { m, next, focus, groups, g } = view;
   const coach = coachWords(me, focus, next?.n ?? null, now);
   const done = focus ? levelsDone(focus) : 0;
 
@@ -196,7 +197,7 @@ export function Learn({ me, busy, load, onStage, onPlay, bar }: Props) {
         </Animated.View>
 
         {groups.map((x) => (
-          <WorldMap key={x.key} g={x} me={me} focus={focus} width={roadW} onTap={tap} onPlaced={(y) => onPlaced(x.key, y)} />
+          <WorldMap key={x.key} g={x} me={m} focus={focus} width={roadW} onTap={tap} onPlaced={(y) => onPlaced(x.key, y)} />
         ))}
         {me.worlds.length === 0 && (
           <Txt w="semi" size={15} color={C.ink2} style={s.none}>

@@ -6,6 +6,11 @@
 import type { FamilyMe, World } from "../lib/today";
 import { flameAtRisk, levelsDone } from "../lib/today";
 
+/** A Stage from an older server has no `book`: it has its workbook (the family app's fixWorlds, app.tsx). */
+export function withBooks(me: FamilyMe): FamilyMe {
+  return me.worlds.some((w) => w.book === undefined) ? { ...me, worlds: me.worlds.map((w) => (w.book === undefined ? { ...w, book: true } : w)) } : me;
+}
+
 /** A World: its key, its number, its Tamil name (the banner) and its English kicker. */
 export type WorldGroup = { key: string; no: number; name: string; en: string; stages: World[] };
 

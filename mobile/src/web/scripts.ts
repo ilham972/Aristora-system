@@ -163,7 +163,7 @@ export function hooks(edges: { top: number; bottom: number }): string {
       if (tab) quietly(function () { tab.click(); });
       var el = pick();
       if (el) return quietly(function () { el.click(); });
-      if (tries++ < 40) return setTimeout(go, 100);
+      if (tries++ < 60) return setTimeout(go, 100);
       if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('{"t":"miss"}');
     })();
   };
