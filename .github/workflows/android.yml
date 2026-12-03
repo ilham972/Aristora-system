@@ -88,7 +88,9 @@ jobs:
         working-directory: mobile/android
         run: |
           export EXPO_PUBLIC_BUILD="${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
-          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          # Once more on a failure: the plugin and library sites sometimes drop a download (3 Dec 2026).
+          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" ||
+            ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk ../out/ARISTORA.apk
           ls -la ../out
@@ -136,7 +138,8 @@ jobs:
         working-directory: mobile/android
         run: |
           export EXPO_PUBLIC_BUILD="e2e ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
-          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" ||
+            ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
       - name: Maestro
         run: |
           curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.10.0/maestro.zip
