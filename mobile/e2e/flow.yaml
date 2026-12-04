@@ -180,30 +180,174 @@ appId: org.aristora.app
     timeout: 60000
     waitToSettleTimeoutMs: 500
 - takeScreenshot: shots/07d-learn-world-2
+# Part D (4 Dec 2026): the Us hub. Us opens it full screen (no bar); the guide the first time; the rail's places; his
+# private chat with a classmate (native): a message sent; his grade's rooms and a card's one tap; a thread and a line
+# opened in the page, and Back to the hub each time; ‹ out to the tab he came from.
 - tapOn:
-    id: "tab-thread"
+    id: "tab-us"
+    waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
-      text: "Thread page"
+      id: "guide-next"
     timeout: 30000
+- assertNotVisible:
+    id: "tab-home"
+- takeScreenshot: shots/15a-hub-guide
 - tapOn:
-    text: "Open a Stage"
+    id: "guide-next"
+    waitToSettleTimeoutMs: 800
+- tapOn:
+    id: "guide-next"
+    waitToSettleTimeoutMs: 800
+- tapOn:
+    id: "guide-next"
+    waitToSettleTimeoutMs: 800
 - extendedWaitUntil:
     visible:
-      text: "A Stage screen"
+      id: "place-you"
     timeout: 30000
-- takeScreenshot: shots/09a-thread-screen
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15b-hub-for-you
+- tapOn:
+    id: "rail-thread"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "thread-fake_thread_1"
+    timeout: 30000
+- takeScreenshot: shots/15c-hub-thread
+# A thread is still the family app's own screen: it opens over the hub, and Back comes back to the hub.
+- tapOn:
+    id: "thread-fake_thread_1"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      text: "Thread screen: fake_thread_1"
+    timeout: 30000
+- takeScreenshot: shots/15d-thread-in-page
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      text: "Thread page"
+      id: "place-thread"
+    timeout: 30000
+- tapOn:
+    id: "rail-chats"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "chat-fake_room_dm_st"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15e-hub-chats
+- tapOn:
+    id: "chat-fake_room_dm_st"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "room-list"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15f-room
+- tapOn:
+    id: "write-box"
+- inputText: "Hello Arun"
+- tapOn:
+    id: "send"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      text: "Hello Arun"
+    timeout: 30000
+- hideKeyboard
+- takeScreenshot: shots/15g-room-sent
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "place-chats"
+    timeout: 30000
+- tapOn:
+    id: "rail-grade-8"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "room-grade-win"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15h-hub-grade
+- tapOn:
+    id: "chat-fake_room_g8"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "room-list"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15i-grade-group
+- pressKey: back
+- tapOn:
+    id: "room-grade-win"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_stage"
+    timeout: 30000
+- tapOn:
+    id: "clap-fake_line_stage"
+    waitToSettleTimeoutMs: 800
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15j-wins-clapped
+- pressKey: back
+- tapOn:
+    id: "rail-aristora"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "room-all-notice"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15k-hub-aristora
+- tapOn:
+    id: "room-all-notice"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_post_all"
+    timeout: 30000
+- takeScreenshot: shots/15l-notices
+# A line with its talk is still the family app's own screen (Part 2 makes it native).
+- tapOn:
+    id: "card-fake_line_post_all"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      text: "Post screen: fake_line_post_all"
+    timeout: 30000
+- takeScreenshot: shots/15m-line-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_post_all"
     timeout: 30000
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "home-signout"
+      id: "place-all"
     timeout: 30000
-- takeScreenshot: shots/09b-back-home
+- tapOn:
+    id: "hub-back"
+    waitToSettleTimeoutMs: 800
+- extendedWaitUntil:
+    visible:
+      id: "tab-home"
+    timeout: 30000
+- takeScreenshot: shots/15n-out-of-hub
 # Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
 # "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
 - tapOn:

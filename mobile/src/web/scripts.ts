@@ -235,3 +235,24 @@ true;`;
 
 /** The page reads its lesson stops again (a lesson finished: its ✓). */
 export const lessonsChanged = (): string => `window.dispatchEvent(new Event("aristora-lessons")); true;`;
+
+/**
+ * The Us hub (4 Dec 2026) opens a screen that is still the family app's own: a line of Us with its talk ("us"), a
+ * thread ("chat"), a classmate's profile ("mate"), a Level's book ("book", with its Level). The page's tabs first (any
+ * screen or sheet over them closed, one step at a time), then the page's own listener opens it (src/family/app.tsx
+ * "aristora-open": the Android app is the only one that sends it).
+ */
+export function openPage(k: "us" | "chat" | "mate" | "book", id: string, n?: number): string {
+  const d = JSON.stringify({ k, id, ...(n !== undefined ? { n } : {}) }).replace(/</g, "\\u003c");
+  return `(function () {
+  var D = ${d};
+  var tries = 0;
+  (function go() {
+    var st = history.state || {};
+    if (tries < 8 && (st.f || st.sheet || st.me)) { tries++; history.back(); return setTimeout(go, 160); }
+    var q = window.aristoraQuietly || function (f) { f(); };
+    q(function () { window.dispatchEvent(new CustomEvent("aristora-open", { detail: D })); });
+  })();
+})();
+true;`;
+}

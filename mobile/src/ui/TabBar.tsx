@@ -1,7 +1,8 @@
 // The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Home ·
-// Learn · Us · Race · Thread (Us and Thread once the owner opened Us); Me is his face in each page's top row (12 Nov
-// 2026). The open tab grows into a violet pill with its name; its icon pops on a spring; Thread shows its count.
-// Every change runs on the UI thread.
+// Learn · Us · Race (Us once the owner opened Us); Me is his face in each page's top row (12 Nov 2026). Since the Us
+// hub (4 Dec 2026, his answer: "the door = the bottom bar's Us"), Thread and the bell live inside Us: Us carries the
+// honest red number (what is for him) or a dot (only chatter). The open tab grows into a violet pill with its name; its
+// icon pops on a spring. Every change runs on the UI thread.
 
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -12,24 +13,23 @@ import { sound } from "../lib/sound";
 import { Txt } from "./kit";
 import { C } from "./theme";
 
-export type TabId = "home" | "learn" | "us" | "race" | "chat";
+export type TabId = "home" | "learn" | "us" | "race";
 
 const TABS: { id: TabId; name: string; on: number; off: number }[] = [
   { id: "home", name: "Home", on: require("../../assets/tabs/home-on.png"), off: require("../../assets/tabs/home-off.png") },
   { id: "learn", name: "Learn", on: require("../../assets/tabs/learn-on.png"), off: require("../../assets/tabs/learn-off.png") },
   { id: "us", name: "Us", on: require("../../assets/tabs/us-on.png"), off: require("../../assets/tabs/us-off.png") },
   { id: "race", name: "Race", on: require("../../assets/tabs/race-on.png"), off: require("../../assets/tabs/race-off.png") },
-  { id: "chat", name: "Thread", on: require("../../assets/tabs/chat-on.png"), off: require("../../assets/tabs/chat-off.png") },
 ];
 
 /** The bar's height above the phone's own bottom edge (the pages leave this much room). */
 export const BAR_SPACE = 62 + 10 + 12;
 
-type Props = { tab: TabId; us: boolean; n: number; onTab: (t: TabId) => void };
+type Props = { tab: TabId; us: boolean; n: number; dot: boolean; onTab: (t: TabId) => void };
 
-export function TabBar({ tab, us, n, onTab }: Props) {
+export function TabBar({ tab, us, n, dot, onTab }: Props) {
   const insets = useSafeAreaInsets();
-  const shown = TABS.filter((t) => (t.id !== "us" && t.id !== "chat") || us);
+  const shown = TABS.filter((t) => t.id !== "us" || us);
   return (
     <View style={[s.bar, { bottom: insets.bottom + 10 }]} accessibilityRole="tablist" testID="tabbar">
       {shown.map((t) => (
@@ -39,8 +39,9 @@ export function TabBar({ tab, us, n, onTab }: Props) {
           on={t.on}
           off={t.off}
           active={tab === t.id}
-          wide={shown.length === 5 ? 1.9 : 2.1}
-          count={t.id === "chat" ? n : 0}
+          wide={2.1}
+          count={t.id === "us" ? n : 0}
+          dot={t.id === "us" && dot}
           onPress={() => {
             if (tab === t.id) return;
             feel.tap();
@@ -53,7 +54,7 @@ export function TabBar({ tab, us, n, onTab }: Props) {
   );
 }
 
-function Tab(props: { name: string; on: number; off: number; active: boolean; wide: number; count: number; onPress: () => void }) {
+function Tab(props: { name: string; on: number; off: number; active: boolean; wide: number; count: number; dot?: boolean; onPress: () => void }) {
   const a = useSharedValue(props.active ? 1 : 0);
   const pop = useSharedValue(1);
   useEffect(() => {
@@ -86,12 +87,13 @@ function Tab(props: { name: string; on: number; off: number; active: boolean; wi
           </Txt>
         </Animated.View>
         {props.count > 0 && !props.active && (
-          <View style={s.count}>
+          <View style={s.count} testID={`tab-${props.name.toLowerCase()}-count`}>
             <Txt w="heavy" size={11} color="#ffffff">
               {props.count > 9 ? "9+" : props.count}
             </Txt>
           </View>
         )}
+        {!props.count && props.dot && !props.active && <View style={s.dot} />}
       </Pressable>
     </Animated.View>
   );
@@ -127,10 +129,11 @@ const s = StyleSheet.create({
     height: 18,
     paddingHorizontal: 5,
     borderRadius: 9,
-    backgroundColor: C.gem,
+    backgroundColor: C.wrong,
     borderWidth: 2,
     borderColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
   },
+  dot: { position: "absolute", top: 8, left: "58%", width: 10, height: 10, borderRadius: 5, backgroundColor: C.brand, borderWidth: 2, borderColor: "#ffffff" },
 });
