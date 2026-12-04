@@ -1,0 +1,25 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+ [2m[90m↓[39m[22m tests/e2e/class.e2e.ts [2m([22m[2m38 tests[22m[2m | [22m[33m38 skipped[39m[2m)[22m
+ [32m✓[39m tests/e2e/family.e2e.ts [2m([22m[2m38 tests[22m[2m | [22m[33m26 skipped[39m[2m)[22m[33m 203951[2mms[22m[39m
+   [33m[2m✓[22m[39m the family app: join, a level on the pad, Check once, the reveal, XP and the board; Correction's ⌂ and Checked[33m 27445[2mms[22m[39m
+   [33m[2m✓[22m[39m the new look: class hours and Home, the map, the questions as printed, feedback the owner reads, two children on one phone, the race and Me[33m 18955[2mms[22m[39m
+   [33m[2m✓[22m[39m Us: closed until the owner opens it; the owl's guide; his welcome; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏[33m 13116[2mms[22m[39m
+   [33m[2m✓[22m[39m Us posts and doubts: a teacher's question with a photo for Grade 8; her answer hidden until marked; ✓ shows it; her doubt to seniors; a teacher's reply[33m 11329[2mms[22m[39m
+   [33m[2m✓[22m[39m Us talk: a birthday opened; one-tap words and her own (+1 XP); a reply and a 👏 in her bell; her 💡 post shown by a teacher[33m 29006[2mms[22m[39m
+   [33m[2m✓[22m[39m Us people: her photo on her lines; the owl writes the automatic lines; a face opens the profile; a wrong answer saved, shared and asked again without the name[33m 7917[2mms[22m[39m
+   [33m[2m✓[22m[39m Us groups and chats: his grade's group with a reply, a tag and a reaction; two boys message, a girl can't; Members; a teacher's chat and her number; a group she makes; the owner reads every chat[33m 19002[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: the pill on a wrong question after Check; her photo and a teacher; the thread with what she typed; the teacher's voice note and Understood on both sides; the next student joins; a name hidden; Consultation's icon[33m 39960[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: a typed "show that" shows his words under each sub-question (never "photo deleted"); no photo asked by itself; her 📷 and ✓ Understood on his row[33m 7368[2mms[22m[39m
+   [33m[2m✓[22m[39m The Thread page at scale: Pending · Follow-up · Understood · Closed, Mine | All, the students' rail, one row per thread with its faces; the cards tap and step ‹ ›; a student sees his classmates' answers, never their marks[33m 13682[2mms[22m[39m
+   [33m[2m✓[22m[39m A chat shows his words at once: pale until the server has them, several in a row, a refusal gives them back to the box[33m 11317[2mms[22m[39m
+   [33m[2m✓[22m[39m Lessons on the road (4 Dec 2026): only inside the Android app, where the skill's video stop was; a tap asks the app[33m 1266[2mms[22m[39m
+ [2m[90m↓[39m[22m tests/e2e/online.e2e.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/e2e/familyOpen.e2e.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (4)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[2m | [22m[33m67 skipped[39m[90m (79)[39m
+[2m   Start at [22m 00:07:45
+[2m   Duration [22m 206.26s[2m (tests 99%, import 1%)[22m
+
