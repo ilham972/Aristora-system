@@ -63,7 +63,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
 | Today's class words, the next Level, Sri Lanka's day and time (pure, tested) | `mobile/src/lib/today.ts` |
 | The reward moment: the component, its script from the server's answer (pure, tested), its pieces, the demo | `mobile/src/reward/RewardMoment.tsx`, `mobile/src/reward/plan.ts`, `mobile/src/reward/parts.tsx`, `mobile/src/reward/Reveal.tsx` (route `/reveal`) |
-| The owl (Skia, two moods) and its drawing | `mobile/src/ui/Owl.tsx`, `mobile/src/owl/drawing.ts` (made by `scripts/owl.ts`), `mobile/src/owl/extract.ts` |
+| The owl (Skia; moods idle, cheer, and the lessons' talk, think, oops) and its drawing | `mobile/src/ui/Owl.tsx`, `mobile/src/owl/drawing.ts` (made by `scripts/owl.ts`), `mobile/src/owl/extract.ts` |
 | Confetti and flying gems (one Skia canvas over a screen) | `mobile/src/ui/Burst.tsx` |
 | The rolling number (an odometer on the UI thread) | `mobile/src/ui/Roll.tsx` |
 | Text, the 3D button, the flame and gem icons, pills | `mobile/src/ui/kit.tsx`, colours `mobile/src/ui/theme.ts` |
@@ -75,7 +75,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The font (four weights from the family app's own) | `mobile/assets/fonts/`, made by `mobile/scripts/fonts.py` |
 | The icon, the splash owl | `mobile/assets/*.png`, made by `mobile/scripts/icons.ts`; flame and gem `mobile/assets/icons/` |
 | Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting) |
-| The emulator run-through | `mobile/e2e/flow.yaml` (Maestro), `mobile/e2e/server.mjs` (fake Convex), `mobile/e2e/run.sh` |
+| A skill's lesson: the screen, its steps, the pattern machine and its figures, the owl's words and the pad, the voice, the server's calls, the copy of the server's core; the Preview route | `mobile/src/lesson/Lesson.tsx`, `flow.ts`, `Pattern.tsx`, `figures.ts`, `Talk.tsx`, `voice.ts`, `data.ts`, `core.ts` (= `convex/lib/lessonCore.ts`); `mobile/src/app/lesson.tsx` |
+| The emulator run-through | `mobile/e2e/flow.yaml` (Maestro), `mobile/e2e/server.mjs` (fake Convex), `mobile/e2e/run.sh`; a made-up lesson `mobile/e2e/lesson.json` (Part C) |
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
@@ -197,7 +198,13 @@ old APKs (aristora-android-app §2 rules 1–3).
 (`ui/TabBar.tsx`: Home, Learn, Us, Race, Thread; Us and Thread once Us is open), Home (`home/`), Learn's map
 (`learn/`: Worlds, the winding road, START, soon, locks, the O/L map, the other syllabus, the prediction paper), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
-(`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`).
+(`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
+(`lesson/`, 4 Dec 2026: a new feature, so native from the start and never in the web app, his rule "we are building
+this for the Aristora android app, not for the web app"; docs/how-it-works.md "A skill's lesson"). Its stop sits on
+the Stage's road, which is still the page: the page draws it only inside the app (`ReactNativeWebView`) and posts
+`{t: "lesson"}`; the app opens its own screen over everything (`Main.tsx`), then START presses the Level's own button
+on the page (`scripts.ts` `startLevel`). The owner's Preview: the T page's link `intent://lesson?p=…` opens the route
+`app/lesson.tsx` (the app's scheme `aristora`, in the APK since session 2: no new APK).
 
 **Home is native but smaller than the web Home** (`src/family/home.tsx`, `quests.tsx`, `board.tsx`). Missing: today's
 quests and the chest (`HomePlus`, in place of the goal card), the PAYDAY card (→ the Shop), the flame shield, the
@@ -353,6 +360,10 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **Skill lessons, part 1** (4 Dec 2026): the native lesson screen and the pattern machine, the lesson stop on the
+  road inside the app, the owner's Preview link; all in JavaScript (the fingerprint unchanged: a live update). The
+  run-through's Part C plays a made-up lesson from its stop to START (`13a`–`13l`) and opens a Preview (`14a`).
 
 - **Session 1, the speed test** (3 Dec 2026): built and checked on the build machine: the APK (41.5 MB, both ARM chip
   types) and the run-through on the API 34 emulator, green (sign-in with a wrong then a right code, Home, the owl's

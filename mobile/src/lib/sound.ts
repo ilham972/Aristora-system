@@ -86,6 +86,26 @@ function keepAwake(c: AudioContext) {
   }, AWAKE_MS);
 }
 
+/**
+ * The engine for a lesson's voice (4 Dec 2026, src/lesson/voice.ts): awake for the clip's length and a little more, so
+ * it never falls asleep mid-line. The voice goes straight out (the effects' echo is not for his voice), and it plays
+ * whatever the effects' switch says: it is the lesson itself, like a video's sound.
+ */
+export function voiceEngine(sec: number): AudioContext | null {
+  const c = engine();
+  if (!c) return null;
+  if (c.state === "suspended") void c.resume().catch(() => {});
+  if (sleepTimer) clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(
+    () => {
+      sleepTimer = null;
+      if (c.state === "running") void c.suspend().catch(() => {});
+    },
+    AWAKE_MS + Math.max(0, sec) * 1000,
+  );
+  return c;
+}
+
 /** Wakes the engine ahead of a moment full of sounds (the reveal), so its first bell is on time. */
 export function armSound(): void {
   if (!soundOn()) return;

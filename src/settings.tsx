@@ -1456,6 +1456,17 @@ function describe(e: Doc<"events">): string {
       return `changed the bookings settings: ${v}`;
     case "book-remove":
       return `removed the booking of ${v}`;
+    // A skill's videos (23 Nov 2026) and lessons (4 Dec 2026), Settings → Books → T.
+    case "video-live":
+      return `video ${v}`;
+    case "video-remove":
+      return `video removed: ${v}`;
+    case "lesson-save":
+      return `lesson saved: ${v}`;
+    case "lesson-live":
+      return `lesson ${v}`;
+    case "lesson-remove":
+      return `lesson removed: ${v}`;
     default:
       return e.kind;
   }

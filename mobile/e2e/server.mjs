@@ -3,7 +3,7 @@
 // Convex's own shapes, about a made-up student: never a real one (the repo is public).
 //   index 1234 + code 5678 = signed in; any other code = "wrong".
 // Run: node mobile/e2e/server.mjs   (PORT to change the port). Every call is logged to e2e/out/calls.log.
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +100,26 @@ function classes() {
 
 const fail = (msg) => ({ status: "error", errorMessage: `Uncaught Error: ${msg}`, errorData: undefined });
 
+// A skill's lesson (4 Dec 2026): a made-up one (lesson.json, checked by tests/lessonCore.test.ts), its first line with
+// a real mp3 (a quiet tone, 2.5 s: the phone decodes and plays it; the other lines play silent).
+const LESSON = JSON.parse(readFileSync(join(here, "lesson.json"), "utf8"));
+const CLIP = Buffer.from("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IamApAa46FcGC3w5hieAiIYCWCYmAGARhgZpglBhyIODjwBj8m+n//1///6P//MoxOcO2FnwAN/yRP/6//T31d1JW4CE8wyGPFnDT00yAKMApAUTA7gZgxWFU0ND4CnDBawLEwIgBMOGpNIWMqPMCBRQcex9//MoxOYPiFnsAN/0RB//////R/7FxrUMGKJkugCfARFMiqMFECow1AOTRrKFPegEUxKQBA4NkpiFqAgNOduEl0qljT+sOBgF//MoxOIMMFn0AN/wRDE68OqOQ1QlzUaSMDnBHDBlgu8x1+LfNbkEczB/wUIwMoCVPHKNYbDAylKAJXMW+hat97ehGu79HVf7//MoxOwQCFnoAOf0RGj/9uqrvu/q+yrG/RSdjhMXj/gbgBmrlRgJIFIYBMEMmACtGZgzpYXOYYGckDQRguCAERwVe2aj///+//MoxOYPIFnsAN/0ROrWcofdKgwtnO+eTTDQITzADAFgwLUGRMRKUmzNoQoswRwCqMBnASzwkNlMzCizCP7iW////u////////MoxOQK2Fn4ANeyRK6tMyRo5IDDOKYhzksIY8pmBHAHoKC6zHgBAU13sBXAwgQHAy4TMAXMzAgCBEj3gu/T/+j3fp6///////MoxPMS0FngAOf0RP/11cqWVPqmkYM4nUxJp6oacmmBAASpgfIMUYl8laGdshLBgoAFCYDyAhHs2Aqk8WxMNd6z//+n//////MoxOIMYFnwAN/6QP//V//Wysz0JWcYcBZx8LmhQ0ZqH5gMgGOYDGEzGCtO1xiGId8YCgCEmAJgPAM/KjgVHRzTYalRf//o//MoxOsOsFnwAN/yRP/o//TVzwjbsI9mKNB+b0bOZkTyIQH8wK4H4MRbZZjN2AyowSEDbMBoAYjz1Npw0UQEOgMafOf//T/+//MoxOsPCFnoAN/0RIXG5QvQh+II4zOoAK6YCYGAugBhgiADAYtiOlGjvAZhgwYBGYEkACAMmApBjwZatWyA8P/////////6//MoxOkPOFnwAN/yRP/+pataUvslqYG9HIShoS2aSmGBAgRBggwK2Youg2mf0BBpgrIEUYEEAcn6kDsUS2FsCf21//////////MoxOcOiFnsAOfyRP///9TG1OxZgpio8fkWG3EZrp0YDCBWGA8BCJg/7MuYyAGbmA/gcRgEwDKYuAomggXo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", "base64");
+const LOOK = "e2e-look-key-0123456789abcdefghijklmnop";
+function lessonPlay(look) {
+  return {
+    id: "fake_lesson_1",
+    v: 1,
+    unit: "G8-U01",
+    sk: LESSON.sk,
+    title: LESSON.title,
+    script: LESSON,
+    clips: { l01: { u: `http://10.0.2.2:${PORT}/clip/l01.mp3`, s: 2.48, w: [0, 0.3, 0.35, 0.65, 0.7, 1.0, 1.05, 1.35, 1.4, 1.7, 1.75, 2.05, 2.1, 2.4] } },
+    n: 3,
+    done: false,
+    ...(look ? { look: true } : {}),
+  };
+}
+
 function answer(kind, path, args) {
   // The Convex client sends [args]; the family app's own fetch sends args itself (Convex takes both).
   const a = (Array.isArray(args) ? args[0] : args) ?? {};
@@ -110,7 +130,11 @@ function answer(kind, path, args) {
     }
     return { status: "success", value: { ok: false, why: "wrong", minutes: 0 } };
   }
+  // The owner's Preview: its key is the sign-in.
+  if (kind === "query" && path === "familyLessons:look") return { status: "success", value: a.p === LOOK ? lessonPlay(true) : null };
   if (!tokens.has(a.token) && a.token !== "e2e-kept") return fail("You are signed out of ARISTORA on this phone.");
+  if (kind === "query" && path === "familyLessons:lesson") return { status: "success", value: a.lessonId === "fake_lesson_1" ? lessonPlay(false) : null };
+  if (kind === "mutation" && path === "familyLessons:seen") return { status: "success", value: { done: !!a.end } };
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
@@ -134,7 +158,9 @@ main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;ba
 <div class="f-hero"><button class="f-btn gold f-cont" onclick="deep(2, 'Level screen')">Level 3</button></div>
 <p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="deep(1, 'Stage screen: Stage 3')">3</button>
 <button class="f-node" aria-label="Stage 4: திசைகொண்ட எண்கள்" onclick="deep(1, 'Stage screen: Stage 4')">4</button></p>
-<p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div></main>
+<p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div>
+<p><button id="lessonbtn" onclick="lesson()">Open a lesson</button>
+<button class="f-lv" aria-label="Level 3: START" onclick="deep(1, 'Level 3 from the lesson')">Level 3</button></p></main>
 <nav class="f-tabs"><button aria-label="Home">Home</button><button aria-label="Learn">Learn</button><button aria-label="Us">Us</button>
 <button aria-label="Race">Race</button><button aria-label="Thread">Thread</button></nav>
 <script>
@@ -164,6 +190,11 @@ function checkLevel() {
       document.getElementById("res").appendChild(d);
     });
 }
+// A lesson's stop on the road (the real page draws it only inside the app): a tap asks the app to open it.
+function lesson() {
+  window.ReactNativeWebView.postMessage(JSON.stringify({ t: "lesson", id: "fake_lesson_1", unitId: "fake_unit_4", n: 3, label: "3", live: true }));
+}
+window.addEventListener("aristora-lessons", function () { document.getElementById("lessonbtn").textContent = "Lesson stops read again"; });
 setInterval(function () { document.getElementById("sound").textContent = "Page sound: " + (localStorage.getItem("aristora.family.sound") || "on"); }, 300);
 setTimeout(function () {
   document.getElementById("bar").textContent = "Own bar: " + getComputedStyle(document.querySelector(".f-tabs")).display;
@@ -175,6 +206,12 @@ createServer((req, res) => {
   if (req.method === "GET" && (req.url === "/f/" || req.url?.startsWith("/f/?"))) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(PAGE);
+    return;
+  }
+  if (req.method === "GET" && req.url === "/clip/l01.mp3") {
+    appendFileSync(join(out, "calls.log"), `${new Date().toISOString()} GET /clip/l01.mp3\n`);
+    res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": CLIP.length });
+    res.end(CLIP);
     return;
   }
   if (req.method === "GET") {

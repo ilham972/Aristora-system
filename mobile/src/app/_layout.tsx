@@ -18,6 +18,7 @@ export default function Root() {
           <Stack.Screen name="index" />
           <Stack.Screen name="signin" />
           <Stack.Screen name="reveal" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen name="lesson" options={{ animation: "slide_from_bottom" }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -211,3 +211,27 @@ export function pressTab(t: WebTab): string {
 true;`;
 }
 
+
+/**
+ * A skill's lesson ended (4 Dec 2026): START · Level n opens that Level on the page's Stage (a press on its own button,
+ * `Level <name>: START`), quietly; and the page reads its lesson stops again (their ✓).
+ */
+export function startLevel(label: string): string {
+  return `(function () {
+  var L = ${JSON.stringify(`Level ${label}:`)};
+  var q = window.aristoraQuietly || function (f) { f(); };
+  var tries = 0;
+  (function go() {
+    var all = document.querySelectorAll(".f-lv");
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i].getAttribute("aria-label") || "";
+      if (a.indexOf(L) === 0 && a.indexOf("START") > 0) { var b = all[i]; return q(function () { b.click(); }); }
+    }
+    if (tries++ < 20) setTimeout(go, 100);
+  })();
+})();
+true;`;
+}
+
+/** The page reads its lesson stops again (a lesson finished: its ✓). */
+export const lessonsChanged = (): string => `window.dispatchEvent(new Event("aristora-lessons")); true;`;

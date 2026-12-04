@@ -19,12 +19,15 @@ export function Txt({ w = "body", size = 16, color = C.ink, style, ...rest }: Tx
 
 // ---- The 3D button ----
 
-type Tone = "violet" | "gold" | "white" | "ghost";
+type Tone = "violet" | "gold" | "white" | "ghost" | "blue" | "rose";
 const TONES: Record<Tone, { face: string; edge: string; ink: string }> = {
   violet: { face: C.brand, edge: C.brand3, ink: "#ffffff" },
   gold: { face: C.gold, edge: C.gold3d, ink: C.goldInk },
   white: { face: "#ffffff", edge: C.line2, ink: C.brand },
   ghost: { face: C.brandSoft, edge: C.lav, ink: C.brand },
+  // A lesson's answer (4 Dec 2026): blue = right, rose = wrong (the family app's one meaning a colour).
+  blue: { face: C.right, edge: C.rightInk, ink: "#ffffff" },
+  rose: { face: C.wrong, edge: C.wrongInk, ink: "#ffffff" },
 };
 const EDGE = 5;
 
