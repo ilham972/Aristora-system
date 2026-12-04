@@ -1,5 +1,6 @@
-// The Us hub's rules (src/us/logic.ts) and the copies it keeps of the server's and the family app's (the reactions, the
-// line icons, the page's listener). Made-up students only: the repo is public.
+// Us's rules (src/us/logic.ts: the parked hub's and the native Us page's) and the copies they keep of the server's and the
+// family app's (the reactions, the line icons, the chips' wins, the page's listener and top row). Made-up students only:
+// the repo is public.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,12 +28,17 @@ import {
   tagsIn,
   threadWords,
   timeOf,
+  topNum,
   typingTag,
+  US_CHIPS,
+  US_NONE,
+  US_WINS,
   usBadge,
+  usShows,
   youRows,
 } from "../src/us/logic";
 import { PATHS } from "../src/ui/iconPaths";
-import { openPage } from "../src/web/scripts";
+import { openPage, pressTop, TOP_SEL, usKeeps } from "../src/web/scripts";
 
 // 4 Dec 2026 is a Friday. Sri Lanka is UTC+5:30.
 const at = (hhmm: string, day = "2026-12-04") => Date.parse(`${day}T${hhmm}:00+05:30`);
@@ -219,4 +225,74 @@ test("the page opens the hub's screens through its own listener, closing what is
     expect(told).toEqual([{ k, id: "id<1>", ...(k === "book" ? { n: 4 } : {}) }]);
     expect(js).not.toContain("id<1>");
   }
+});
+
+test("the Us page's chips show what the family app's chips show", () => {
+  const web = readFileSync(join(__dirname, "../../src/family/us.tsx"), "utf8");
+  const wins = /const WINS = new Set<UsItem\["k"\]>\(\[([^\]]+)\]\)/.exec(web)?.[1];
+  expect(wins).toBeTruthy();
+  expect([...US_WINS].sort()).toEqual(wins!.split(",").map((x) => x.trim().replace(/"/g, "")).sort());
+  for (const [k, label] of US_CHIPS) expect(web).toContain(`["${k}", "${label}"]`);
+  for (const k of ["q", "ask", "learn"] as const) expect(web).toContain(US_NONE[k]);
+  const lines = [
+    item({ id: "a", k: "stage" }),
+    item({ id: "b", k: "post", qn: true }),
+    item({ id: "c", k: "ask" }),
+    item({ id: "d", k: "learn" }),
+    item({ id: "e", k: "shout" }),
+    item({ id: "f", k: "post" }),
+    item({ id: "g", k: "rank" }),
+  ];
+  const ids = (k: keyof typeof usShows) => lines.filter(usShows[k]).map((m) => m.id).join("");
+  expect(ids("all")).toBe("abcdefg");
+  expect(ids("q")).toBe("b");
+  expect(ids("ask")).toBe("c");
+  expect(ids("learn")).toBe("d");
+  expect(ids("win")).toBe("ae");
+  expect(ids("tch")).toBe("bef");
+  expect([topNum(0), topNum(982), topNum(9999), topNum(12_345)]).toEqual(["0", "982", "9999", "12k"]);
+});
+
+test("the Us page's top row presses the family app's own buttons, closing what is open first", () => {
+  const app = readFileSync(join(__dirname, "../../src/family/app.tsx"), "utf8");
+  const row = app.slice(app.indexOf('<div class="f-toprow">'), app.indexOf("/** The tabs: English"));
+  expect(row).toContain('class={`f-who');
+  expect(row).toContain('class={`f-pill coin');
+  expect(row).toContain('class={`f-fbb f-bellb');
+  expect(row).toContain('class="f-fbb" aria-label="Feedback: tell ARISTORA"');
+  for (const k of Object.keys(TOP_SEL) as (keyof typeof TOP_SEL)[]) {
+    const js = pressTop(k);
+    const clicked: string[] = [];
+    const backs: number[] = [];
+    let state: Record<string, unknown> = { f: 0, me: 1 };
+    const document = { querySelector: (q: string) => (q === TOP_SEL[k] ? { click: () => clicked.push(q) } : null) };
+    const history = {
+      get state() {
+        return state;
+      },
+      back: () => {
+        backs.push(1);
+        state = {};
+      },
+    };
+    const timers: (() => void)[] = [];
+    new Function("window", "history", "document", "setTimeout", js)({}, history, document, (f: () => void) => timers.push(f));
+    while (timers.length) timers.shift()!();
+    expect(backs.length).toBe(1);
+    expect(clicked).toEqual([TOP_SEL[k]]);
+  }
+});
+
+test("the page's own Us keeps for the child on screen go to the app once (the web app's keep() names)", () => {
+  const net = readFileSync(join(__dirname, "../../src/family/net.ts"), "utf8");
+  expect(net).toContain("const k = `aristora.family.${look !== null ? \"look\" : staff !== null ? \"staff\" : (currentId ?? \"_\")}.${key}`;");
+  const store: Record<string, string> = {
+    "aristora.family.kid_a.usGuide": "true",
+    "aristora.family.kid_a.usClapped": JSON.stringify(["l1", "l2"]),
+    "aristora.family.kid_b.usGuide": "true",
+  };
+  const sent: unknown[] = [];
+  const win = { localStorage: { getItem: (k: string) => store[k] ?? null }, ReactNativeWebView: { postMessage: (x: string) => sent.push(JSON.parse(x)) } };
+  new Function("window", usKeeps("kid_a"))(win);
+  expect(sent).toEqual([{ t: "usKeeps", id: "kid_a", usGuide: true, usClapped: ["l1", "l2"] }]);
 });

@@ -204,6 +204,113 @@ appId: org.aristora.app
       id: "home-signout"
     timeout: 30000
 - takeScreenshot: shots/09b-back-home
+# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; the chips; a 👏; a line opens the page's post
+# over it and Back comes back; the top row opens the page's own bell and Me; ▶ Continue plays his next Level.
+- tapOn:
+    id: "tab-us"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "us-guide"
+    timeout: 30000
+- takeScreenshot: shots/15a-us-guide
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_post_g8"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/15b-us-page
+- tapOn:
+    id: "us-chip-tch"
+- extendedWaitUntil:
+    visible:
+      id: "clap-fake_line_post_g8"
+    timeout: 30000
+- tapOn:
+    id: "clap-fake_line_post_g8"
+- takeScreenshot: shots/15c-us-teachers-clap
+- tapOn:
+    id: "us-chip-win"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_stage"
+    timeout: 30000
+- takeScreenshot: shots/15d-us-wins
+- tapOn:
+    id: "us-chip-learn"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_learn"
+    timeout: 30000
+- tapOn:
+    id: "card-fake_line_learn"
+- extendedWaitUntil:
+    visible:
+      text: "Post screen: fake_line_learn"
+    timeout: 30000
+- takeScreenshot: shots/15e-us-post-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_learn"
+    timeout: 30000
+- tapOn:
+    id: "us-bell"
+- extendedWaitUntil:
+    visible:
+      text: "Bell screen"
+    timeout: 30000
+- takeScreenshot: shots/15f-us-bell-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_learn"
+    timeout: 30000
+- tapOn:
+    id: "us-me"
+- extendedWaitUntil:
+    visible:
+      text: "Me page"
+    timeout: 30000
+- assertVisible:
+    id: "tab-us"
+- takeScreenshot: shots/15g-us-me-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_learn"
+    timeout: 30000
+- takeScreenshot: shots/15h-us-back
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "us-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Level screen"
+    timeout: 30000
+- pressKey: back
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn-continue"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "home-signout"
+    timeout: 30000
 # Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
 # "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
 - tapOn:

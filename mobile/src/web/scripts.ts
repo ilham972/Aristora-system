@@ -256,3 +256,44 @@ export function openPage(k: "us" | "chat" | "mate" | "book", id: string, n?: num
 })();
 true;`;
 }
+
+/** The native Us page's top row (5 Dec 2026) opens what the family app's own top row opens: Me, the Shop, the bell,
+ * feedback (src/family/app.tsx TopRow; the selectors are pinned by a test). */
+export type TopPress = "me" | "shop" | "bell" | "feedback";
+export const TOP_SEL: Record<TopPress, string> = {
+  me: ".f-toprow .f-who",
+  shop: ".f-toprow .f-pill.coin",
+  bell: ".f-toprow .f-bellb",
+  feedback: '.f-toprow .f-fbb[aria-label="Feedback: tell ARISTORA"]',
+};
+
+/** Presses one of the page's top-row buttons, quietly: any screen, sheet or Me open over its tabs is closed first. */
+export function pressTop(k: TopPress): string {
+  return `(function () {
+  var S = ${JSON.stringify(TOP_SEL[k])};
+  var tries = 0;
+  var q = window.aristoraQuietly || function (f) { f(); };
+  (function go() {
+    var st = history.state || {};
+    if (tries < 8 && (st.f || st.sheet || st.me)) { tries++; history.back(); return setTimeout(go, 160); }
+    var b = document.querySelector(S);
+    if (b) return q(function () { b.click(); });
+    if (tries++ < 30) setTimeout(go, 100);
+  })();
+})();
+true;`;
+}
+
+/** The family app's Us keeps for one child on this phone (its own storage), sent to the app once: the native Us page
+ * carries on from them (the guide seen, his 👏, the lines he opened, the welcome read). */
+export const US_KEEPS = ["usGuide", "usClapped", "usSeen", "usWelcome"] as const;
+export function usKeeps(kidId: string): string {
+  return `(function () {
+  try {
+    var P = ${JSON.stringify(`aristora.family.${kidId}.`)}, ls = window.localStorage, out = { t: "usKeeps", id: ${JSON.stringify(kidId)} };
+    ${JSON.stringify(US_KEEPS)}.forEach(function (k) { var v = ls.getItem(P + k); if (v !== null) out[k] = JSON.parse(v); });
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(out));
+  } catch (e) {}
+})();
+true;`;
+}

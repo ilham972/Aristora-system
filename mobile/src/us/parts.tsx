@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle, Path } from "react-native-svg";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { Icon, type IconName } from "../ui/Icon";
@@ -221,3 +222,15 @@ const s = StyleSheet.create({
   sheetX: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", gap: 8, paddingVertical: 28, paddingHorizontal: 22 },
 });
+
+/** His coins: the family app's gold coin (src/family/ui.tsx Coin), drawn the same. */
+export function Coin({ size = 18 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={10.5} fill={C.gold3d} />
+      <Circle cx={12} cy={11} r={9} fill={C.gold} />
+      <Circle cx={12} cy={11} r={6} fill="none" stroke={C.gold3d} strokeWidth={1.6} opacity={0.55} />
+      <Path d="M7.2 8.4a5.6 5.6 0 0 1 4-2.9" fill="none" stroke={C.goldHi} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}

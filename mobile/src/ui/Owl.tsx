@@ -92,6 +92,9 @@ type Paths = {
   darks: [SkPath, SkPath];
   smile: SkPath;
   sparks: SkPath[];
+  lenses: SkPath;
+  bridge: SkPath;
+  shine: SkPath;
 };
 let made: Paths | null = null;
 
@@ -123,6 +126,10 @@ function paths(): Paths {
     // Eyes closed in a smile (the family app's SMILE).
     smile: p("M523 618Q559 562 595 618M667 618Q703 562 739 618"),
     sparks: SPARKS.map(([x, y, s]) => p(sparkD(x, y, s))),
+    // Sunglasses (5 Dec 2026, the Us page's owl in his design): two lenses over the eyes, a bridge, a shine on each.
+    lenses: p("M494 566H622Q628 566 626 582Q618 642 561 644Q505 642 495 586Q492 566 494 566ZM768 566H640Q634 566 636 582Q644 642 701 644Q757 642 767 586Q770 566 768 566Z"),
+    bridge: p("M620 580Q631 568 642 580"),
+    shine: p("M512 590L540 576M656 590L684 576"),
   };
   return made;
 }
@@ -137,13 +144,15 @@ type Props = {
   tone?: Tone;
   /** Only its mood moves (several owls at once cost a phone its smoothness). */
   still?: boolean;
+  /** In sunglasses (the Us page's owl). */
+  shades?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
-export function Owl({ size, mood = "idle", tone = "light", still = false, onPress, onLongPress, style, testID }: Props) {
+export function Owl({ size, mood = "idle", tone = "light", still = false, shades = false, onPress, onLongPress, style, testID }: Props) {
   const P = paths();
   const { x: vx, y: vy, w: vw, h: vh } = OWL.view;
   const k = size / vh;
@@ -289,6 +298,13 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, onPres
             <Group opacity={sparkGlow}>
               <Path path={P.smile} style="stroke" strokeWidth={20} strokeCap="round" strokeJoin="round" color="#ffffff" />
             </Group>
+            {shades && (
+              <Group>
+                <Path path={P.lenses} color={C.owlCap} />
+                <Path path={P.bridge} style="stroke" strokeWidth={12} strokeCap="round" color={C.owlCap} />
+                <Path path={P.shine} style="stroke" strokeWidth={8} strokeCap="round" color="rgba(255,255,255,0.55)" />
+              </Group>
+            )}
             <Group transform={cap}>
               <Path path={P.cap} color={C.owlCap} />
               <Group origin={vec(OWL.tassel.at[0], OWL.tassel.at[1])} transform={tassel}>

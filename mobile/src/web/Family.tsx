@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, prime, startLevel, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, pressTop, prime, startLevel, usKeeps, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -18,7 +18,7 @@ import { C } from "../ui/theme";
 const Web = WebView<object>;
 type WebRef = InstanceType<typeof Web>;
 
-export { FAMILY_URL, type WebChildren, type WebKid, type WebTab };
+export { FAMILY_URL, type TopPress, type WebChildren, type WebKid, type WebTab };
 
 export type FamilyHandle = {
   /** Shows a tab (closing any screen open over the tabs first). */
@@ -35,9 +35,16 @@ export type FamilyHandle = {
   start(label: string): void;
   /** A lesson closed: the page reads its lesson stops again. */
   lessonsChanged(): void;
-  /** The Us hub opens one of the page's own screens: a line with its talk, a thread, a profile, a Level's book. */
+  /** Us opens one of the page's own screens: a line with its talk, a thread, a profile, a Level's book. */
   openPage(k: "us" | "chat" | "mate" | "book", id: string, n?: number): void;
+  /** Us's top row: the page's own top-row button (Me, the Shop, the bell, feedback). */
+  press(k: TopPress): void;
+  /** The page's own Us keeps for the child on screen, sent back once (onUsKeeps). */
+  usKeeps(): void;
 };
+
+/** The page's Us keeps for a child (what its storage holds; checked by the app before use). */
+export type WebUsKeeps = { id: string; usGuide?: unknown; usClapped?: unknown; usSeen?: unknown; usWelcome?: unknown };
 
 /** The page asks to open a skill's lesson (the native lesson screen): its id, the Level after it, its name. */
 export type LessonAsk = { id: string; unitId: string; n: number; label: string; live: boolean };
@@ -60,12 +67,14 @@ type Props = {
   onDepth?: (d: WebDepth) => void;
   /** The page didn't find what the app asked it to open (its map changed): the app shows the page itself. */
   onMiss?: () => void;
+  /** The page's Us keeps (usKeeps()). */
+  onUsKeeps?: (k: WebUsKeeps) => void;
   /** A lesson's stop tapped on the road (4 Dec 2026): the app opens the lesson; and the stops drawn (fetch them ahead). */
   onLesson?: (a: LessonAsk) => void;
   onLessons?: (ids: string[]) => void;
 };
 
-export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss, onLesson, onLessons }, ref) {
+export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss, onLesson, onLessons, onUsKeeps }, ref) {
   const web = useRef<WebRef>(null);
   // The page's own Back: by its depth, never the WebView's history (an entry the page added after the app's press has no
   // user's touch behind it, and Android's WebView skips such entries: canGoBack said no, and Back left Learn for Home).
@@ -107,6 +116,12 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     openPage(k, id, n) {
       web.current?.injectJavaScript(openPage(k, id, n));
     },
+    press(k) {
+      web.current?.injectJavaScript(pressTop(k));
+    },
+    usKeeps() {
+      web.current?.injectJavaScript(usKeeps(kids.cur));
+    },
   }));
 
   const onMessage = (e: WebViewMessageEvent) => {
@@ -117,6 +132,7 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
       }
       if (m.t === "lessons" && Array.isArray(m.ids)) onLessons?.(m.ids.filter((x): x is string => typeof x === "string").slice(0, 20));
       if (m.t === "ready") onLoaded?.();
+      if (m.t === "usKeeps" && typeof m.id === "string") onUsKeeps?.(m as unknown as WebUsKeeps);
       if (m.t === "depth") {
         depthNow.current = { f: Number(m.f) || 0, sheet: !!m.sheet, me: !!m.me };
         onDepth?.(depthNow.current);
