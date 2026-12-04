@@ -38,6 +38,10 @@ moment, and a strip of numbers. He judges it: go on in React Native, or switch t
 | expo-haptics | 58.0.8 | the buzz at every win |
 | convex | 1.48.0 (the root's) | `ConvexHttpClient`, the family functions over HTTP |
 | expo-updates | 58.0.23 | live updates: the "production" channel, the fingerprint runtime, the bar |
+| expo-image-picker, expo-image-manipulator | 58.0.10, 58.0.16 | the Us hub's photos: camera or gallery, Android's crop (violet), the two copies made again on the phone |
+| expo-audio | 58.0.12 | in the APK since the Us hub (4 Dec 2026) for voice notes (recorded and played while the app is open; no background) |
+| expo-image | 58.0.19 | in the APK since the Us hub (cached pictures for later screens) |
+| react-native-svg | 15.16.0 | the family app's own line icons (`ui/iconPaths.ts`, a copy pinned by a test) |
 | eas-cli (build machine only, never in package.json) | 27.11.0 | publishing updates; its own code makes and reads the key (`scripts/expo-key.cjs`) |
 | TypeScript, Jest (jest-expo) | 6.0.3, 30 | checks |
 
@@ -80,6 +84,10 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
+| The Us hub (4 Dec 2026): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
+| For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/us/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
+| Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/us/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
+| The line icons (the family app's paths) | `mobile/src/ui/Icon.tsx`, `mobile/src/ui/iconPaths.ts` |
 
 ## How it works
 
@@ -148,6 +156,44 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   shows `RewardMoment` over everything; Continue (or Back) puts the page's sound back as it was (`aristoraLoud`; by
   itself after 30 s) and reloads Home's data.
 
+- **The Us hub** (4 Dec 2026, Part 1; his voice note: "combine Aristora thread page and community page into one page
+  ... rebuild that in the Discord UI ... they never see the bottom bar ... a proper community that feels like community
+  for them, so they want to come again and again"; his answers: the door is the bar's Us, the bell moves inside as For
+  you, his grade and ARISTORA are two places, the photo and voice parts in this build, today's look). The bar is Home ·
+  Learn · Us · Race; Us opens `us/Hub.tsx` full screen (no bar; ‹ and the phone's Back go out to the tab before it).
+  - **The rail** (violet, on the left): ‹ · For you · Thread · Chats | Grade N · ARISTORA, labels under the icons. **The
+    honest number** (`hubCounts`, `usBadge`): red only for what is for him (the bell's fresh answers + Us's
+    `inboxNew` = For you; `chat.h` = Thread; `chat.d` = Chats); a place with only new chatter has a dot (its groups'
+    `un`, its lines new since his last visit); the bar's Us carries the red sum, or the dot. It opens on the first
+    place with a red number, else the place he left (`hubPlace`, per child).
+  - **For you** = the bell's page (`youRows`, the family app's words): opening it reads Us's lines (`us:seen`); a
+    teacher's answer opens that Level's book, a line of Us opens that line (both the page's, below).
+  - **Thread** = `help:mine` (every 15 s while shown): Pending · Follow-up · Understood · Closed (`openStage`: what
+    waits on him first), his Stages as chips, one row a thread (`stageRows`, `threadWords`). A thread itself: the page.
+  - **Chats** = his private chats (`chat:rooms` dms) and Members (`chat:people`: the rule line, search, grades, 💬 =
+    `chat:dm`, a name = his profile). **A chat room** (`us/Room.tsx`, the family app's RoomScreen): kept per child
+    (`room.<id>`), read every 4 s (`since` / `rv`), his words shown at once (pale until sent), by day, a tap = 😊 ↩ ⚑,
+    a hold = the reactions bar, reactions under it (a hold = who reacted), ↩ the quote (a tap goes there), @tags
+    (`typingTag`, `tagsIn`; a group's members on the first @), photos where allowed (`us/photos.ts`: Android's picker
+    and crop, two copies 1280 / 560 px made again on the phone, the 6 × 6 blurred squares by Skia, `family:photoUrl`
+    uploads), ⚑ report, ⛔ / 🔓 block (two taps), ↑ Earlier, the AI's navy card and full screen, "slow connection".
+    Not native yet: a swipe to reply (↩ on a tap does it).
+  - **Grade N and ARISTORA** (`us/Feed.tsx`): each place's group chats (`groupPlace`: his grade's own and a teacher's
+    in his; Everyone and other grades' in ARISTORA's) and the family app's chips as rooms of lines (`placeOf`,
+    `roomOf`, `placeRooms`: 📣 Notices, ❓ Questions, 🎉 Wins, 🙋 Doubts, 💡 Learned; a teacher's post for his grade in
+    his place, for everyone in ARISTORA's; a classmate's win in his, another grade's or several grades' in ARISTORA's).
+    A room of lines: the family app's cards (`us/Card.tsx`: the one tap `us:clap`, kept as `usClapped`; 💬 the count, 🔒
+    before his answer; the faces; the button it asks for), 🙋 a doubt and 💡 what he learned (`us/Write.tsx`:
+    `us:doubt`, `us:learn`, photos), "new" since his last visit (`usLast`, `usSeen`), ▶ Continue at the end (his next
+    Level, from Learn). ARISTORA's place shows the owner's welcome (two lines, a tap shows it whole).
+  - **Still the family app's own screens, over the hub** (`Main.tsx` `openWeb`): a line with its talk (answers, the
+    blur, comments), a thread, a classmate's profile, a Level's book. The app sends the page `aristora-open`
+    (`web/scripts.ts` `openPage`: the page's tabs first), the page's own listener opens it (`src/family/app.tsx`: chat,
+    us and bell through `fromAlert`; mate; book); while the page is deeper than its tabs it shows, and its Back returns
+    to the hub (`onDepth`). Nothing opened in 8 s (the clock starts once the page is ready) = the hub again and a toast.
+  - **The first visit**: three cards (the rail, the honest number, one tap / doubts / 💡 / Continue), kept per child
+    (`hubGuide`).
+
 - **Live updates** (4 Dec 2026, EAS Update on his Expo account): `app.config.ts` gives every APK the project's update
   address, the channel `production` (a request header: our APKs are built by Gradle, not EAS Build) and
   `runtimeVersion: { policy: "fingerprint" }`: a hash of everything native (the libraries, the config, the plugins,
@@ -195,7 +241,9 @@ until an iPhone build of this same code. The server stays one: the same function
 old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
-(`ui/TabBar.tsx`: Home, Learn, Us, Race, Thread; Us and Thread once Us is open), Home (`home/`), Learn's map
+(`ui/TabBar.tsx`: Home, Learn, Us, Race; Us once the owner opened it), **the Us hub** (`us/`, 4 Dec 2026, Part 1: the
+rail, For you, Thread's list, Chats + Members, a chat room, his grade's and ARISTORA's rooms of lines and their cards,
+the doubt and 💡 sheets), Home (`home/`), Learn's map
 (`learn/`: Worlds, the winding road, START, soon, locks, the O/L map, the other syllabus, the prediction paper), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
 (`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
@@ -222,11 +270,11 @@ named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of t
 | The reveal | `play.tsx` (`Result`) | the native reward plays over it; the web result screen still shows after |
 | Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
 | A classmate's profile | `mate.tsx`, `usage.tsx` | "A classmate's profile", "Online, studying, last seen and study time" |
-| Us | `us.tsx`, `usParts.ts`, `usPost.tsx`, `usStyle.ts` | "Us, the students' community": the owl's lines, shout-outs, teachers' posts and questions (answers hidden until his own), doubts (teachers / seniors / both), comments, 💡 posts, XP from comments, reports, the guide. Teachers act on it from the class app (`staff.tsx`, web) |
-| Thread | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online", the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
+| A line of Us opened (the hub's Part 2) | `usPost.tsx` (`ThreadScreen`), `talk.tsx` | "Us, the students' community" → "A line opened", "Who sees what", "The blur": who cheered, 👀 views, a question's answers (blurred until his own; ✍️ Answer), the talk (comments, replies, a teacher's ✓ and correction, 👏, ⚑, quick words, +1 XP for his own words), 🔍 find the mistake. Opened over the hub (`aristora-open` "us"). Teachers act on Us from the class app (`staff.tsx`, web) |
+| A thread (the hub's Part 2) | `help.tsx`, `chat.tsx` (`RoomScreen` with `HelpTop`), `talk.tsx` (`useParts`) | "Explain online": the header (Q · unit, faces, +, the moon), the students' cards and answers, the printed question with each part's answer, the talk under each wrong sub-question, voice notes (1 min, 5 a day), photos, ✓ எனக்குப் புரிந்தது, Hide my name / photos, add a friend, the AI's card. Opened over the hub (`aristora-open` "chat"). Teachers' side in the class app (web) |
 | Me | `me.tsx`, `profile.tsx`, `profile.css`, `kids.tsx`, `cert.tsx`, `download.ts` | "Me = his profile", "The report", "His photo", "A new name", "His birthday", "A Stage's certificate", "Two children on one phone", "Light, and Dark only from Me": trophies, sound |
 | The prediction paper's PDF (paid online families) | `pdf.tsx`, `pdfStyle.ts`, `download.ts` | "Online students", "The O/L Prediction Paper 2026": the download with its progress, the file with his name |
-| The bell | `bell.tsx`, `bellSheet.tsx`, `alerts.tsx` | "The bell's page", "Alerts that reach", "The bell and phone alerts" |
+| The bell's phone alerts | `bell.tsx`, `alerts.tsx` | "Alerts that reach", "The bell and phone alerts": the page's push card (web push never reaches the app: the foundation APK's alerts). The bell's page itself is the hub's For you (native) |
 | Feedback | `feedback.tsx` | "Feedback" |
 | The Shop, coins, quests, chests, the shield, gifts | `shop.tsx`, `quests.tsx`, `board.tsx` | "The Shop", "Gifts from the centre", the "today's quests" row |
 | Videos | `video.tsx`, `videoParts.ts`, `videoStyle.ts` | "A skill's videos": on the road, the player, watched |
@@ -239,7 +287,8 @@ named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of t
 Preview (`preview.tsx`), the families' link (`src/order/`), Settings.
 
 **Not working inside the Android app today** (the WebView can't): phone alerts (no web push: `pushable()` is false),
-voice notes in a thread (`RECORD_AUDIO` is blocked in `app.config.ts`), saving or sharing the certificate and PDFs (no
+voice notes in a thread (the microphone is in the APK since the Us hub, 4 Dec 2026: check on his phone whether the
+page's recorder works inside the WebView; Part 2's native thread records with expo-audio), saving or sharing the certificate and PDFs (no
 `navigator.share`; a `blob:` download goes nowhere), videos full screen (`allowsFullscreenVideo` off), the screen kept
 on during a Level (no wake lock). Photos (camera or gallery) go through the WebView's own picker: check on a phone.
 
@@ -318,6 +367,18 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Updates are off in the run-throughs' copy** (`updates.enabled: !e2e`): `Updates.isEnabled` is false there, so the
   hook asks nothing and the bar shows only on the version line's long press.
 
+- **The family app's first load is full** (66.9 of 67 KB on 4 Dec 2026, after the hub's `aristora-open` listener in
+  `src/family/app.tsx`): anything the Android app needs from the page goes in as few bytes as possible, in the listener
+  that exists; measure with `CONVEX_URL=https://qualified-fish-602.convex.cloud node scripts/build.mjs` (the build stops
+  over budget). The same listener opens every hub screen that is still the page's.
+- **Constants a test reads live in plain files** (`us/logic.ts` `RX`, `ui/iconPaths.ts`): a file that imports
+  `ui/kit.tsx` loads Reanimated, which Jest can't start (`loadUnpackersWithCode`).
+- **A gesture inside a Modal needs its own `GestureHandlerRootView`** (`us/Pics.tsx` Viewer: a Modal is another window).
+  Gesture handler 3's hooks (`usePinchGesture`, `usePanGesture`, `useTapGesture`, `useSimultaneousGestures`) with a
+  `"worklet"` in each callback.
+- **A chat list that grows upward**: `FlatList` `inverted` with the rows newest first (a day's line after its first
+  message in the data); "↑ Earlier" is its footer; a quote jumps with `scrollToIndex` (`onScrollToIndexFailed` scrolls
+  near it).
 - **react-native-webview's types under TypeScript 6**: its class is `WebView<P = undefined>` with props
   `WebViewProps & P`, which TypeScript 6 makes `never`: use `const Web = WebView<object>` (Family.tsx).
 - **`injectedJavaScriptBeforeContentLoaded` is not "before" on Android** (react-native-webview 14.0.1): it is run with
@@ -360,6 +421,12 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **The Us hub, Part 1** (4 Dec 2026, night): the bar Home · Learn · Us · Race; the hub (the rail, For you, Thread's
+  list, Chats + Members, a chat room, his grade's and ARISTORA's rooms of lines, the doubt and 💡 sheets); a line, a
+  thread, a profile and a Level's book still the page's, over the hub. A new APK (photos, voice, icons). The
+  run-through's Part D (`15a`–`15n`). Next, Part 2: a line opened (its talk, answers, the blur) and a thread native
+  (the printed question as a DOM component, voice notes with expo-audio), then a classmate's profile.
 
 - **Skill lessons, part 1** (4 Dec 2026): the native lesson screen and the pattern machine, the lesson stop on the
   road inside the app, the owner's Preview link; all in JavaScript (the fingerprint unchanged: a live update). The
