@@ -1,0 +1,38 @@
+# The Android app's Expo project and its permanent signing key (docs/android.md, "The key"). Each is made once; running
+# this again only shows them. Runs on a "ci-android-setup…" branch or by hand: one short job, nothing built.
+# The key never leaves Expo and this machine's memory: mobile/scripts/expo-key.cjs prints only the account, the
+# project and the certificate's SHA-256.
+name: expo
+
+on:
+  push:
+    branches: ["ci-android-setup*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # keytool makes the key (eas-cli's own way: random passwords, a 2048-bit RSA key for 10,000 days).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: eas-cli
+        run: npm i -g eas-cli@27.11.0 --no-audit --no-fund
+      - name: The Expo project and the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs setup
