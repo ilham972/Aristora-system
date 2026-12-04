@@ -28,6 +28,7 @@ import { ToastHost } from "../ui/Toast";
 import { UPDATE_BAR_SPACE, UpdateBar, useLive } from "../ui/UpdateBar";
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
+import { feel } from "../lib/feel";
 import { keep } from "../lib/store";
 import { adoptUsKeeps, UsPage, type UsPageHandle } from "../us/UsPage";
 import { Home } from "./Home";
@@ -115,10 +116,12 @@ export function Main({ kid }: { kid: Account }) {
     }
     // Us again: the page's screen over it closes (Me), else the top of Us.
     if (t === tab && t === "us") {
+      feel.tap();
       if (overUs) fam.current?.back();
       else usRef.current?.top();
       return;
     }
+    if (t === tab) return;
     setTab(t);
     setPageLearn(false);
     if (t === "learn") setLearnSeen(true);
