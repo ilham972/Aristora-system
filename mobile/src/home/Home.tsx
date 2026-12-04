@@ -19,6 +19,7 @@ import { Flame, Gem, Pill, Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
+import { demoBar, versionLine } from "../ui/UpdateBar";
 import type { HomeData } from "./useHome";
 
 const TOOLS = "speed.tools";
@@ -288,6 +289,10 @@ export function Home({ kid, me, cls, busy, problem, load, onLearn, bar }: Props)
               Sign out of this phone
             </Txt>
           </Pressable>
+          {/* Which version runs, and how it came: the founder's proof that a live update arrived (docs/android.md). */}
+          <Txt w="semi" size={11.5} color={C.ink3} style={s.version} testID="home-version" onLongPress={demoBar}>
+            {versionLine()}
+          </Txt>
         </View>
       </ScrollView>
     </View>
@@ -395,4 +400,5 @@ const s = StyleSheet.create({
   liveRing: { position: "absolute", width: 14, height: 14, borderRadius: 7, backgroundColor: "rgba(255,255,255,0.5)" },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#ffffff" },
   signOut: { alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 },
+  version: { textAlign: "center", marginTop: -6 },
 });

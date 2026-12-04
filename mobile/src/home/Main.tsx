@@ -18,6 +18,7 @@ import { Family, type FamilyHandle, type WebChildren, type WebDepth, type WebTab
 import { Owl } from "../ui/Owl";
 import { BAR_SPACE, TabBar, type TabId } from "../ui/TabBar";
 import { ToastHost } from "../ui/Toast";
+import { UPDATE_BAR_SPACE, UpdateBar, useLive } from "../ui/UpdateBar";
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { Home } from "./Home";
@@ -47,6 +48,8 @@ export function Main({ kid }: { kid: Account }) {
   const making = useRef(false);
   const pending = useRef<((h: FamilyHandle) => void) | null>(null);
   const loadedAt = useRef(Date.now());
+  // A live update ready, or a new APK (ui/UpdateBar.tsx): the bar offers it, never under a finger.
+  const live = useLive();
 
   /** The children and their keys, for the family app's page (read from the secure store once). */
   const makeWeb = useCallback(
@@ -165,6 +168,8 @@ export function Main({ kid }: { kid: Account }) {
   const nativeLearn = tab === "learn" && !deep && !pageLearn;
   const web = tab !== "home" && !nativeLearn;
   const bar = !lone && !(web && deep);
+  const offer = live.kind && !reward && !(web && deep) ? live : null;
+  const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
     <View style={s.page}>
       <StatusBar style="light" />
@@ -211,7 +216,8 @@ export function Main({ kid }: { kid: Account }) {
         </View>
       )}
       {bar && <TabBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
-      <ToastHost bottom={insets.bottom + (bar ? BAR_SPACE : 16)} />
+      {offer && <UpdateBar live={offer} bottom={above} />}
+      <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
       {reward && (
         <View style={StyleSheet.absoluteFill}>
           <RewardMoment plan={reward} onClose={endReward} />

@@ -1,12 +1,17 @@
-# The ARISTORA Android app (mobile/, aristora-android-app; docs/android.md). Three jobs on a GitHub machine (no Android
-# tools in a Claude chat):
+# The ARISTORA Android app (mobile/, aristora-android-app; docs/android.md). On a GitHub machine (no Android tools in a
+# Claude chat):
 # - check: typecheck, unit tests, the JavaScript bundle (a few minutes).
-# - apk: the phone's APK (64- and 32-bit ARM, throwaway signing for his own testing). On main it becomes the download
-#   at releases/download/android-speed-test/ARISTORA.apk (the link never changes; each build replaces the file).
-# - e2e: the run-through on an Android emulator: a copy of the app that talks to a fake server (mobile/e2e), Maestro
-#   taps through sign-in, Home and the reward moment; the pictures and logs come back as the "android-shots" artifact.
+# - plan: the fingerprint of the app's native side, against the one of the APK on GitHub. The same → this push reaches
+#   phones as a live update; another (a new native library) → a new APK.
+# - apk: the phone's APK (64- and 32-bit ARM), signed with the permanent key Expo keeps (mobile/scripts/expo-key.cjs).
+#   On main, only when the native side changed: it replaces releases/download/android/ARISTORA.apk and its note
+#   version.json (the fingerprint an older APK compares with its own to offer the download).
+# - update: the live update (EAS Update): on main to the "production" channel every APK listens to, only when the native
+#   side is unchanged; on a ci-android branch to the "ci" channel (no phone listens), to prove the publish works.
+# - e2e: the run-through on an Android emulator: a copy of the app (updates off) that talks to a fake server
+#   (mobile/e2e); Maestro taps through sign-in, Home and the reward moment; pictures and logs in "android-shots".
 # Runs on main (when the app or its sources change) and on "ci-android…" branches (a chat's own check; Vercel never
-# builds ci-…, and check.yml leaves them alone).
+# builds ci-…, and check.yml leaves them alone). EXPO_TOKEN (his Expo robot "Github") lives only in GitHub Secrets.
 name: android
 
 on:
@@ -32,6 +37,9 @@ concurrency:
 env:
   TZ: Asia/Colombo
   EXPO_NO_TELEMETRY: "1"
+  # The release the app's note and download live in (mobile/src/lib/live.ts: APK_URL, NOTE_URL).
+  RELEASE: android
+  EAS_CLI: eas-cli@27.11.0
 
 jobs:
   check:
@@ -61,12 +69,46 @@ jobs:
         working-directory: mobile
         run: npx expo export --platform android --output-dir dist-check
 
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      runtime: ${{ steps.fp.outputs.runtime }}
+      native: ${{ steps.fp.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      # Only the app's own packages, as the APK's build and the update's publish have them (the same fingerprint).
+      - name: Install
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: The native side's fingerprint
+        id: fp
+        working-directory: mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rt=$(npx expo-updates runtimeversion:resolve --platform android --workflow managed | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).runtimeVersion)')
+          [[ "$rt" =~ ^[0-9a-f]{40}$ ]] || { echo "No fingerprint: '$rt'"; exit 1; }
+          last=$(gh release download "$RELEASE" -p version.json -O - 2>/dev/null | node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).runtime || "") } catch {}' || true)
+          if [ "$rt" = "$last" ]; then native=false; else native=true; fi
+          echo "runtime=$rt" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          echo "Fingerprint $rt · the APK on GitHub: ${last:-none} · a new APK: $native" | tee -a "$GITHUB_STEP_SUMMARY"
+
   apk:
-    needs: check
+    needs: [check, plan]
+    # On main only when the native side changed: otherwise the change reaches phones as a live update.
+    if: github.ref_name != 'main' || needs.plan.outputs.native == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
       ARISTORA_VERSION_CODE: ${{ github.run_number }}
+      RUNTIME: ${{ needs.plan.outputs.runtime }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,7 +123,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Install
         working-directory: mobile
-        run: npm ci --no-audit --no-fund
+        run: |
+          npm ci --no-audit --no-fund
+          npm i -g "$EAS_CLI" --no-audit --no-fund
       - name: Native project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
@@ -92,9 +136,22 @@ jobs:
           # Once more on a failure: the plugin and library sites sometimes drop a download (3 Dec 2026).
           ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" ||
             ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
-          mkdir -p ../out
-          cp app/build/outputs/apk/release/app-release.apk ../out/ARISTORA.apk
-          ls -la ../out
+      # Gradle signs with the template's throwaway key; this replaces it with the permanent one and checks the result.
+      - name: Sign with the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          mkdir -p mobile/out
+          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign \
+            mobile/android/app/build/outputs/apk/release/app-release.apk mobile/out/ARISTORA.apk
+          ls -la mobile/out
+      # The APK carries the fingerprint the plan worked out: the live updates published for it will fit it.
+      - name: The APK's native side
+        run: |
+          got=$(unzip -p mobile/out/ARISTORA.apk assets/fingerprint)
+          echo "The APK's fingerprint: $got"
+          [ "$got" = "$RUNTIME" ] || { echo "It is not the plan's $RUNTIME: updates would never reach this APK"; exit 1; }
+          unzip -p mobile/out/ARISTORA.apk assets/app.manifest | head -c 200; echo
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -105,10 +162,71 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          printf '{"runtime":"%s","code":%s,"sha":"%s"}\n' "$RUNTIME" "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" > mobile/out/version.json
           size=$(du -m mobile/out/ARISTORA.apk | cut -f1)
-          notes="ARISTORA Android, session 1 (the speed test). Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}, ${size} MB. For the founder's own phone: signed with a throwaway key; uninstall it before the real app. Steps: docs/android.md."
+          notes="ARISTORA, the Android app. Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}, ${size} MB, signed with the app's permanent key: it installs over any ARISTORA app from this link and keeps the sign-in. Changes come inside the app by themselves (live updates); a new APK only when the app's native side changes. Fingerprint ${RUNTIME}. Steps: docs/android.md."
+          gh release delete "$RELEASE" --cleanup-tag --yes || true
+          gh release create "$RELEASE" mobile/out/ARISTORA.apk mobile/out/version.json --latest --title "ARISTORA Android app" --notes "$notes" --target "$GITHUB_SHA"
+          # The speed test's download had the throwaway key: it must not be installed again.
           gh release delete android-speed-test --cleanup-tag --yes || true
-          gh release create android-speed-test mobile/out/ARISTORA.apk --prerelease --title "ARISTORA Android: speed test" --notes "$notes" --target "$GITHUB_SHA"
+
+  update:
+    needs: [check, plan]
+    # On main only when the native side is the APK's: then every installed APK takes it.
+    if: github.ref_name != 'main' || needs.plan.outputs.native == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUNTIME: ${{ needs.plan.outputs.runtime }}
+      CHANNEL: ${{ github.ref_name == 'main' && 'production' || 'ci' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npm i -g "$EAS_CLI" --no-audit --no-fund
+      - name: Publish the live update
+        id: pub
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          export EXPO_PUBLIC_BUILD="${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
+          msg="$(git log -1 --format=%s | cut -c1-200)"
+          eas update --channel "$CHANNEL" --platform android --message "$msg" --non-interactive --json > "$RUNNER_TEMP/update.json"
+          node -e '
+            const u = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).find((x) => x.platform === "android");
+            if (!u) throw new Error("no Android update in the answer");
+            console.log(`update ${u.id} · runtime ${u.runtimeVersion} · ${u.branch}`);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `id=${u.id}\nruntime=${u.runtimeVersion}\n`);
+          ' "$RUNNER_TEMP/update.json"
+      # The update fits the APKs: Expo worked out the same fingerprint as the plan (and as the APK carries).
+      - name: The update's native side
+        run: |
+          [ "${{ steps.pub.outputs.runtime }}" = "$RUNTIME" ] || { echo "Expo published it for ${{ steps.pub.outputs.runtime }}, not $RUNTIME"; exit 1; }
+      # What a phone on this channel gets now (the same question the app asks): this update.
+      - name: Phones get it
+        working-directory: mobile
+        run: |
+          project=$(npx expo config --type public --json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).extra.eas.projectId)')
+          for i in 1 2 3 4 5 6; do
+            curl -sS -o "$RUNNER_TEMP/manifest.txt" "https://u.expo.dev/$project" \
+              -H "expo-platform: android" -H "expo-runtime-version: $RUNTIME" -H "expo-channel-name: $CHANNEL" \
+              -H "expo-protocol-version: 1" -H "accept: multipart/mixed" || true
+            if grep -q "${{ steps.pub.outputs.id }}" "$RUNNER_TEMP/manifest.txt"; then
+              echo "Expo serves update ${{ steps.pub.outputs.id }} on $CHANNEL" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          head -c 600 "$RUNNER_TEMP/manifest.txt"; echo
+          echo "Expo does not serve the new update yet"; exit 1
 
   e2e:
     needs: check
