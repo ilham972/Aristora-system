@@ -204,8 +204,9 @@ appId: org.aristora.app
       id: "home-signout"
     timeout: 30000
 - takeScreenshot: shots/09b-back-home
-# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; the chips; a 👏; a line opens the page's post
-# over it and Back comes back; the top row opens the page's own bell and Me; ▶ Continue plays his next Level.
+# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; a 👏; a chip (the chips past the screen's
+# edge are left alone: Maestro can't scroll a row); a line opens the page's post over Us and Back comes back; the top row
+# opens the page's own bell and Me (the bar stays with Me); Us again goes to the top; ▶ Continue plays his next Level.
 - tapOn:
     id: "tab-us"
     waitToSettleTimeoutMs: 500
@@ -222,44 +223,32 @@ appId: org.aristora.app
     id: "us-guide-next"
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_post_g8"
+      id: "clap-fake_line_post_g8"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: shots/15b-us-page
 - tapOn:
-    id: "us-chip-tch"
-- extendedWaitUntil:
-    visible:
-      id: "clap-fake_line_post_g8"
-    timeout: 30000
-- tapOn:
     id: "clap-fake_line_post_g8"
-- takeScreenshot: shots/15c-us-teachers-clap
+- takeScreenshot: shots/15c-us-clap
 - tapOn:
-    id: "us-chip-win"
+    id: "us-chip-ask"
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_stage"
+      id: "card-fake_line_ask"
     timeout: 30000
-- takeScreenshot: shots/15d-us-wins
+- takeScreenshot: shots/15d-us-doubts
 - tapOn:
-    id: "us-chip-learn"
+    id: "card-fake_line_ask"
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_learn"
-    timeout: 30000
-- tapOn:
-    id: "card-fake_line_learn"
-- extendedWaitUntil:
-    visible:
-      text: "Post screen: fake_line_learn"
+      text: "Post screen: fake_line_ask"
     timeout: 30000
 - takeScreenshot: shots/15e-us-post-in-page
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_learn"
+      id: "card-fake_line_ask"
     timeout: 30000
 - tapOn:
     id: "us-bell"
@@ -271,7 +260,7 @@ appId: org.aristora.app
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_learn"
+      id: "card-fake_line_ask"
     timeout: 30000
 - tapOn:
     id: "us-me"
@@ -285,9 +274,31 @@ appId: org.aristora.app
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_learn"
+      id: "card-fake_line_ask"
     timeout: 30000
-- takeScreenshot: shots/15h-us-back
+- tapOn:
+    id: "us-chip-all"
+- scrollUntilVisible:
+    element:
+      id: "card-fake_line_stage"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15h-us-stage-card
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15i-us-end
+- tapOn:
+    id: "tab-us"
+- extendedWaitUntil:
+    visible:
+      id: "us-help"
+    timeout: 30000
 - scrollUntilVisible:
     element:
       id: "us-continue"
