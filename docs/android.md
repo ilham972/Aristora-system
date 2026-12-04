@@ -263,7 +263,12 @@ update.
 7. **The Expo project and the key**: never make them again. `expo.yml` (push a `ci-android-setup…` branch: a new name
    each time, e.g. `ci-android-setup4`) only shows them once made (the account, the project, the certificate's SHA-256),
    then signs a tiny APK the way `android.yml` signs the real one: a two-minute proof of a signing change.
-8. **A workflow can't be started by hand from a chat** (`gh workflow run`: 403, "Resource not accessible by
+8. **Did a live update reach the phones?** Push a `ci-android-setup…` branch: `expo.yml`'s probe prints Expo's numbers
+   (`eas update:insights <group>`: installs = phones that downloaded it, failed installs, crash rate; `eas
+   channel:insights`) and opens the APK on GitHub twice on an emulator (ARM code through the image's translation; no
+   sign-in needed) with expo-updates' log (`dev.expo.updates`): the first open downloads, the second runs it. On 4 Dec
+   2026 his "update not arrived" was 1 install on his phone: it runs at the next open (or a tap on the bar).
+9. **A workflow can't be started by hand from a chat** (`gh workflow run`: 403, "Resource not accessible by
    integration"): a push is the only trigger. On main a new run waits for the one before (never stopped half-way); on a
    ci-android branch it stops it.
 
@@ -297,6 +302,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **The restart screen draws a picture only from an http, file or data address**: an APK's own pictures are Android
   resources (no address), and a failed picture brings a spinner. `SPLASH_OWL` is the splash owl as a data address
   (`tests/splashPng.test.ts` keeps them the same).
+- **Expo's asset server refuses a plain download** (403, "missing a valid authorization header"): the manifest's
+  `extensions.assetRequestHeaders` gives each asset its own `authorization` (EAS-HMAC-SHA256); expo-updates sends it. A
+  check by hand must send it too (`curl … -H "authorization: …"`).
 - **apksigner signs any zip but verifies only an APK with an `AndroidManifest.xml`** ("ApkFormatException: Missing
   AndroidManifest.xml", even with `--min-sdk-version`): `expo.yml`'s test APK is made by aapt2 (a manifest only).
   Re-signing a Gradle-signed APK leaves one signer, the new key (checked on it).
