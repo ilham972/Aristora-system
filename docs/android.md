@@ -183,6 +183,66 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   the project → Credentials → Android → org.aristora.app → Android Keystore → download (a zip: the keystore and its
   passwords), into his Google Drive. Lose the key and no APK installs over the app again: every family would remove it.
 
+## The native map (4 Dec 2026): what the phone draws, what is still the web app inside
+
+**His rule** (4 Dec 2026, his voice note and answers: "I don't want to build 2 times ... when I rebuild that, I can make
+that as a native at the same time"): the Android app becomes native **one screen at a time, when he redesigns it**: the
+new design, the native screen and any new feature in one build. **The web family app's student screens stay as they
+are** (his answer "Web stays as it is"): bug fixes only, plus what keeps the students still on it working (a new answer
+kind a new book needs, a server change). iPhone students, online families and the teachers' Us tab keep the web screens
+until an iPhone build of this same code. The server stays one: the same functions, old fields kept for the web app and
+old APKs (aristora-android-app §2 rules 1–3).
+
+**Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
+(`ui/TabBar.tsx`: Home, Learn, Us, Race, Thread; Us and Thread once Us is open), Home (`home/`), Learn's map
+(`learn/`: Worlds, the winding road, START, soon, locks, the O/L map, the other syllabus, the prediction paper), the
+reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
+(`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`).
+
+**Home is native but smaller than the web Home** (`src/family/home.tsx`, `quests.tsx`, `board.tsx`). Missing: today's
+quests and the chest (`HomePlus`, in place of the goal card), the PAYDAY card (→ the Shop), the flame shield, the
+birthday card, the pay card (online families in a trial), today's class card with its hours and "live now", a day hour
+by hour (`Timeline`), the greeting owl's line (`GreetOwl`). Its top row has the name, the flame and XP only: the face
+(→ Me), the coins (→ the Shop), the bell and Feedback are reached from the web tabs' own top row.
+
+**Still the web app inside** (`web/Family.tsx`: app.aristora.org/f/ in one WebView). Every feature of each: the bullet
+named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of the same words):
+
+| Screen | Web files (`src/family/`) | What it holds (read every feature before rebuilding it) |
+| --- | --- | --- |
+| A Stage | `map.tsx` (`StageScreen`), `road.tsx` | "A Stage", "today's quests …" row: its Levels on a road, START, ⌂, XP, road chests every 3rd Level, FINAL, the owl walking, classmates' faces, the skill's videos on the road, the photo and gate notes at the bottom, the unit gate (75 %), trial locks |
+| A Level | `play.tsx`, `kinds.tsx`, `level.ts`, `levelStyle.ts`, `next.tsx`, `away.ts`, `photo.tsx`, `crop.tsx`, `frame.ts`, `photos.ts`, `book.tsx` | "A Level" (rebuilt 14 Nov), "Answer kinds", "What he writes is typed", "Screenshots and AI answers", "Corrected at home", "His crop first", "Camera or Gallery", "Questions that come back", "Free marks", a tute's ladder: Check after every question and sub-question, the answer sheet, the bar of steps, the owl beside him, a long question's steps, every answer kind, the printed question full screen, no paste, leaving the app counted, ↻ questions, the free-marks gift, the teacher question + Learn steps, photos owed (camera or gallery, his crop), the level's book with solutions, her answers and voice notes, the trial lock |
+| The reveal | `play.tsx` (`Result`) | the native reward plays over it; the web result screen still shows after |
+| Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
+| A classmate's profile | `mate.tsx`, `usage.tsx` | "A classmate's profile", "Online, studying, last seen and study time" |
+| Us | `us.tsx`, `usParts.ts`, `usPost.tsx`, `usStyle.ts` | "Us, the students' community": the owl's lines, shout-outs, teachers' posts and questions (answers hidden until his own), doubts (teachers / seniors / both), comments, 💡 posts, XP from comments, reports, the guide. Teachers act on it from the class app (`staff.tsx`, web) |
+| Thread | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online", the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
+| Me | `me.tsx`, `profile.tsx`, `profile.css`, `kids.tsx`, `cert.tsx`, `download.ts` | "Me = his profile", "The report", "His photo", "A new name", "His birthday", "A Stage's certificate", "Two children on one phone", "Light, and Dark only from Me": trophies, sound |
+| The prediction paper's PDF (paid online families) | `pdf.tsx`, `pdfStyle.ts`, `download.ts` | "Online students", "The O/L Prediction Paper 2026": the download with its progress, the file with his name |
+| The bell | `bell.tsx`, `bellSheet.tsx`, `alerts.tsx` | "The bell's page", "Alerts that reach", "The bell and phone alerts" |
+| Feedback | `feedback.tsx` | "Feedback" |
+| The Shop, coins, quests, chests, the shield, gifts | `shop.tsx`, `quests.tsx`, `board.tsx` | "The Shop", "Gifts from the centre", the "today's quests" row |
+| Videos | `video.tsx`, `videoParts.ts`, `videoStyle.ts` | "A skill's videos": on the road, the player, watched |
+| Online and study time | `beat.ts`, `usage.tsx` | the page's beat runs inside the app |
+| Dark mode | `theme.ts`, `dark.css`, `boot.ts` | the native screens are light only |
+| The owl's surprise visits | `surprise.tsx`, `owlBody.tsx` | the native owl has its moods, not its visits |
+| Online families: the pay sheet, the closed app | `app.tsx`, `map.tsx`, `play.tsx` (`me.payLink`) | "Online students", "Before they pay: the trial", "A closed app": a Google Play build must hide every pay button (aristora-android-app §6) |
+
+**Stays web, never in the Android app**: the class app (teachers), the teachers' Us tab (`staff.tsx`), the owner's
+Preview (`preview.tsx`), the families' link (`src/order/`), Settings.
+
+**Not working inside the Android app today** (the WebView can't): phone alerts (no web push: `pushable()` is false),
+voice notes in a thread (`RECORD_AUDIO` is blocked in `app.config.ts`), saving or sharing the certificate and PDFs (no
+`navigator.share`; a `blob:` download goes nowhere), videos full screen (`allowsFullscreenVideo` off), the screen kept
+on during a Level (no wake lock). Photos (camera or gallery) go through the WebView's own picker: check on a phone.
+
+**The foundation APK** (next session, his yes 4 Dec 2026: "this first", before the design chats; the plan in
+aristora-android-app §5): phone alerts (expo-notifications, his Firebase project, Expo push from the server beside web
+push), voice notes (the microphone), saving and sharing (a bridge to expo-sharing), screenshots blocked while a Level
+is open (his yes; expo-screen-capture), the screen kept on in a Level (expo-keep-awake), join links opening the app,
+videos full screen, error reports, and every native library the redesigns will need, so each design chat ships by live
+update.
+
 ## Working on it
 
 1. `cd mobile && npm ci` (the root's `npm ci --ignore-scripts` too: the app's typecheck reads the server's types).
