@@ -4,16 +4,40 @@
 // - ARISTORA_E2E=1 builds the run-throughs' copy: it talks to a fake server on the emulator's host (plain http).
 // - EXPO_PUBLIC_BUILD names the build on the speed strip; ARISTORA_VERSION_CODE grows with every build so each new
 //   APK installs over the last one.
+// - Live updates (4 Dec 2026, docs/android.md "Live updates"): the project on his Expo account; every APK listens to
+//   the "production" channel; an update reaches only the APKs whose native side it fits (the fingerprint). Nothing
+//   here may depend on the build machine's environment except the run-throughs' copy: the APK's build and the
+//   update's publish must work out the same fingerprint.
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const e2e = process.env.ARISTORA_E2E === "1";
 const versionCode = Number(process.env.ARISTORA_VERSION_CODE ?? 1);
 
+/** His Expo project @ilhamceylons-team/aristora (not a secret: every APK carries it). */
+const PROJECT_ID = "1b756488-e217-4fc0-8e9d-af17bf01aa49";
+/** The channel every APK listens to; the build machine publishes main's updates there. */
+const CHANNEL = "production";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "ARISTORA",
   slug: "aristora",
+  owner: "ilhamceylons-team",
   version: "0.1.0",
+  runtimeVersion: { policy: "fingerprint" },
+  updates: {
+    // The run-throughs' copy never asks Expo for updates (it talks to a fake server only).
+    enabled: !e2e,
+    url: `https://u.expo.dev/${PROJECT_ID}`,
+    requestHeaders: { "expo-channel-name": CHANNEL },
+    // On every open: start at once with what the phone has, fetch a newer update quietly (the bar offers it).
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0,
+    // Only the changed part of the code travels (a patch from what the phone has): less mobile data. The phone's
+    // default; said here so the build machine also prepares the patch when it publishes.
+    enableBsdiffPatchSupport: true,
+  },
+  extra: { eas: { projectId: PROJECT_ID } },
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "aristora",
@@ -67,6 +91,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-secure-store",
+    "expo-updates",
     // Android 14+ samples every app's memory with GWP-ASan; its stack walk crashes inside Hermes (docs/android.md).
     "./plugins/no-gwp-asan.js",
     // Short sounds only: no background audio, no foreground service, no microphone.

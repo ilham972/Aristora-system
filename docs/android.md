@@ -1,7 +1,8 @@
 # The Android app (`mobile/`)
 
 The technical memory of the ARISTORA Android app, updated in the same commit as each change (the plan, his decisions
-and the session list are in the skill **aristora-android-app**). Started 3 Dec 2026, session 1: the speed test.
+and the session list are in the skill **aristora-android-app**). Started 3 Dec 2026, session 1: the speed test; live
+updates and the permanent key on 4 Dec 2026.
 
 ## What it is
 
@@ -11,12 +12,17 @@ is a speed test for the founder's Redmi, not the app yet: sign in, Home with rea
 moment, and a strip of numbers. He judges it: go on in React Native, or switch to Kotlin before more is built.
 
 - Package `org.aristora.app` (permanent once on Google Play: his choice, 3 Dec 2026), name under the icon **ARISTORA**.
-- Download (built from `main`): https://github.com/ilham972/Aristora-system/releases/download/android-speed-test/ARISTORA.apk
-  (the link never changes; each build on main replaces the file). Signed with the React Native template's own debug
-  key (`android/app/debug.keystore`, made fresh by `expo prebuild`): a throwaway key, the same on every build, so a new
-  APK installs over the old one. **Never for students**: the permanent key comes in session 2, and the test app must be
-  uninstalled before the real one goes on (a different key can't install over it).
+- Download (built from `main`): https://github.com/ilham972/Aristora-system/releases/download/android/ARISTORA.apk, with
+  its note `version.json` beside it (the link never changes; main's build replaces both, only when the app's native side
+  changes). Signed with **the permanent key** Expo keeps (4 Dec 2026, "The key" below): every later APK installs over it.
+  The speed test's download (`releases/download/android-speed-test/`, a throwaway key) is deleted by main's build: an
+  APK with another key can't install over the app.
+- **Live updates** (4 Dec 2026, "Live updates" below): a change to the app's JavaScript reaches every installed APK by
+  itself; a new APK only for a new native library.
 - `versionCode` = the GitHub run number (`ARISTORA_VERSION_CODE`), so each build is newer than the last.
+- His Expo account: the organization `ilhamceylons-team`, its robot **Github** (role Developer) whose token is
+  `EXPO_TOKEN` in GitHub Secrets (added by him, 4 Dec 2026), the project `@ilhamceylons-team/aristora`
+  (id `1b756488-e217-4fc0-8e9d-af17bf01aa49`, in `app.config.ts`).
 
 ## The stack (pinned in `mobile/package.json`)
 
@@ -31,6 +37,8 @@ moment, and a strip of numbers. He judges it: go on in React Native, or switch t
 | expo-secure-store, expo-crypto | 58.x | the child's key, made on the phone |
 | expo-haptics | 58.0.8 | the buzz at every win |
 | convex | 1.48.0 (the root's) | `ConvexHttpClient`, the family functions over HTTP |
+| expo-updates | 58.0.23 | live updates: the "production" channel, the fingerprint runtime, the bar |
+| eas-cli (build machine only, never in package.json) | 27.11.0 | publishing updates; its own code makes and reads the key (`scripts/expo-key.cjs`) |
 | TypeScript, Jest (jest-expo) | 6.0.3, 30 | checks |
 
 Build: Gradle 9.4.1, Android Gradle Plugin 9.2.1, compileSdk 37, targetSdk 36, minSdk 24, NDK 27.1, JDK 17.
@@ -68,6 +76,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The icon, the splash owl | `mobile/assets/*.png`, made by `mobile/scripts/icons.ts`; flame and gem `mobile/assets/icons/` |
 | Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting) |
 | The emulator run-through | `mobile/e2e/flow.yaml` (Maestro), `mobile/e2e/server.mjs` (fake Convex), `mobile/e2e/run.sh` |
+| Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
+| The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
 
 ## How it works
@@ -137,6 +147,42 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   shows `RewardMoment` over everything; Continue (or Back) puts the page's sound back as it was (`aristoraLoud`; by
   itself after 30 s) and reloads Home's data.
 
+- **Live updates** (4 Dec 2026, EAS Update on his Expo account): `app.config.ts` gives every APK the project's update
+  address, the channel `production` (a request header: our APKs are built by Gradle, not EAS Build) and
+  `runtimeVersion: { policy: "fingerprint" }`: a hash of everything native (the libraries, the config, the plugins,
+  the icons). An update reaches only the APKs with its fingerprint, so a JavaScript change can never land on an APK
+  whose native side it doesn't fit. On every open Android asks Expo (`checkAutomatically: ON_LOAD`), starts at once
+  with what the phone has (`fallbackToCacheTimeout: 0`) and fetches a newer update quietly; the app asks again when it
+  comes back to the screen (at most every 2 minutes). A fetched update starts by itself at the next open; until then
+  `UpdateBar` offers it ("A new version is ready", UPDATE): `Updates.reloadAsync` with the splash's owl on violet, no
+  spinner. The bar never shows under a finger (a Stage, a Level, a sheet or the reward open). The first open of a
+  live update shows "ARISTORA updated ✓" once; the bottom of Home says which version runs ("ARISTORA · 4 Dec, 11:20 AM
+  · from the download" or "· live update"). Only the changed part travels (bsdiff patches, `enableBsdiffPatchSupport`).
+- **A new APK** (another fingerprint: a new native library, a plugin, the icon): main's build makes it and puts its note
+  beside it (`version.json`: `runtime`, `code`, `sha`). An installed APK reads the note at most every 6 hours; another
+  fingerprint than its own → the same bar offers DOWNLOAD (the APK link in the phone's browser). The run-throughs'
+  copy has updates off: no bar, never a call to Expo or GitHub (a long press of its version line shows the bar, to see
+  it on the emulator).
+- **The build machine decides** (`android.yml`): `plan` works out the fingerprint (`npx expo-updates
+  runtimeversion:resolve`, only the app's own packages installed, as the build and the publish have them) and reads the
+  note on GitHub, and whether the push changed the app's own files (`mobile/src`, `assets`, `modules`, `plugins`,
+  `app.config.ts`, the package files: a server, test or docs change alone rings no phone's bar). On main: the same
+  fingerprint and the app's files changed → `update` (`eas update --channel production`, the commit's subject as its
+  message, `EXPO_PUBLIC_BUILD` = run · commit), then checks Expo published it for that fingerprint and serves it;
+  another → `apk` (built, signed with the permanent key, checked to carry the plan's fingerprint in
+  `assets/fingerprint`, released with its note). On a ci-android branch both run: the APK is signed and checked (an
+  artifact only) and the update goes to the channel `ci`, which no phone listens to; the run-through runs there only
+  (main gets a tree whose run-through passed), so main's live update is out about 5 minutes after the push, a new
+  APK about 25.
+- **The key** (4 Dec 2026, his yes: "Permanent key now"): made once by `expo.yml` (`expo-key.cjs setup`: eas-cli's own
+  `generateRandomKeystoreAsync`, keytool, random passwords, RSA 2048, 10,000 days) and kept by Expo as the app's default
+  build credentials (certificate SHA-256 `da4a74bcdb0f75c6c7148c9a2a8613c62ec4b96fb72d81bfdc9e5e5ed341be6e`). Gradle
+  signs with the template's throwaway key; `expo-key.cjs sign` then re-signs the APK with the permanent key (apksigner,
+  passwords through the environment, the key file deleted at once) and fails unless the APK has exactly one signer, the
+  Expo key's certificate and scheme v2. Nothing prints the key, its passwords or its alias. **His copy**: expo.dev →
+  the project → Credentials → Android → org.aristora.app → Android Keystore → download (a zip: the keystore and its
+  passwords), into his Google Drive. Lose the key and no APK installs over the app again: every family would remove it.
+
 ## Working on it
 
 1. `cd mobile && npm ci` (the root's `npm ci --ignore-scripts` too: the app's typecheck reads the server's types).
@@ -147,8 +193,19 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
    runs there; Vercel and `check.yml` leave it alone), read the jobs with `gh run view <id> --json jobs`, the failed
    step with `gh run view <id> --log-failed`, and fetch the pictures with
    `gh run download <id> -n android-shots -D /tmp/shots`. Then merge onto main: main builds the download.
-5. After changing `public/splash.html`: `node mobile/scripts/owl.ts` and `node mobile/scripts/icons.ts`; after the
-   family font: `python3 mobile/scripts/fonts.py` (fonttools + brotli).
+5. After changing `public/splash.html`: `node mobile/scripts/owl.ts`, `node mobile/scripts/icons.ts` and
+   `node mobile/scripts/splashPng.ts`; after the family font: `python3 mobile/scripts/fonts.py` (fonttools + brotli).
+6. **Shipping**: a change on main reaches phones by itself. JavaScript only (the fingerprint unchanged) → a live update
+   minutes after the push; the founder opens the app (or taps the bar). A new native library, a plugin, a config
+   change that touches native code → a new APK at the same link, and installed APKs offer its download. Before such a
+   change, say so: it costs every family a download. `npx expo-updates runtimeversion:resolve --platform android`
+   here shows whether a change moves the fingerprint (compare with main's).
+7. **The Expo project and the key**: never make them again. `expo.yml` (push a `ci-android-setup…` branch: a new name
+   each time, e.g. `ci-android-setup4`) only shows them once made (the account, the project, the certificate's SHA-256),
+   then signs a tiny APK the way `android.yml` signs the real one: a two-minute proof of a signing change.
+8. **A workflow can't be started by hand from a chat** (`gh workflow run`: 403, "Resource not accessible by
+   integration"): a push is the only trigger. On main a new run waits for the one before (never stopped half-way); on a
+   ci-android branch it stops it.
 
 ## The run-through on the emulator
 
@@ -159,12 +216,32 @@ request, its result screen and sound switch)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
 5678 only), `family:me`, `family:classes`, `family:hello` about a made-up student (never a real one: the repo is
 public). An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
-2.10.0 (`flow.yaml`: a wrong code, the right one, Home, the owl, the reward start to end, a perfect run, a cold open
-from kept data), Android's own cold-start times (`am start -W`, three opens), the app's log. Everything lands in the
+2.10.0 (`flow.yaml`: a wrong code, the right one, Home, the owl, the version line and the update bar (shown by a long
+press: updates are off in this copy), the reward start to end, a perfect run, a cold open from kept data), Android's own cold-start times (`am start -W`, three opens), the app's log. Everything lands in the
 run's `android-shots` artifact; the job fails only if the flow fails. The owl never stops moving, so
 `waitForAnimationToEnd` with a timeout is a plain wait.
 
 ## Gotchas
+
+- **The fingerprint must not depend on the build machine**: the APK's build (Gradle runs
+  `expo-updates/utils/build/createUpdatesResources.js`) and the update's publish (`eas update` runs
+  `expo-updates runtimeversion:resolve`) each work it out; if `app.config.ts` read an environment variable that differs
+  between them, no update would ever reach the APK. Allowed: `ARISTORA_E2E` (the run-throughs' copy never takes
+  updates) and `ARISTORA_VERSION_CODE` (`android.versionCode` is left out of the fingerprint). `android/` is git-ignored,
+  so both see the "managed" workflow and leave it out: the fingerprint is the same before and after `expo prebuild`,
+  and the root's packages don't change it (checked 4 Dec 2026). The `apk` and `update` jobs fail when it differs.
+- **`eas init` and `eas credentials` can't run on the build machine**: `eas init` stops at "dynamic app configuration
+  cannot be automatically modified" (app.config.ts), and `eas credentials` asks questions. `scripts/expo-key.cjs`
+  calls eas-cli's own functions instead (pinned 27.11.0: its paths under `build/` are not a public API; check them
+  before raising the version).
+- **The restart screen draws a picture only from an http, file or data address**: an APK's own pictures are Android
+  resources (no address), and a failed picture brings a spinner. `SPLASH_OWL` is the splash owl as a data address
+  (`tests/splashPng.test.ts` keeps them the same).
+- **apksigner signs any zip but verifies only an APK with an `AndroidManifest.xml`** ("ApkFormatException: Missing
+  AndroidManifest.xml", even with `--min-sdk-version`): `expo.yml`'s test APK is made by aapt2 (a manifest only).
+  Re-signing a Gradle-signed APK leaves one signer, the new key (checked on it).
+- **Updates are off in the run-throughs' copy** (`updates.enabled: !e2e`): `Updates.isEnabled` is false there, so the
+  hook asks nothing and the bar shows only on the version line's long press.
 
 - **react-native-webview's types under TypeScript 6**: its class is `WebView<P = undefined>` with props
   `WebViewProps & P`, which TypeScript 6 makes `never`: use `const Web = WebView<object>` (Family.tsx).
@@ -219,4 +296,8 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   cards, the native reward on every Level checked in the app. The family app itself unchanged.
 - **Part B: Learn, native** (3 Dec 2026, night): the map drawn by the phone; a Stage, a Level and every sheet still the
   family app's own screens over it.
+- **Session 2, live updates and the permanent key** (4 Dec 2026): the Expo project and the key made on the build
+  machine (`expo.yml`), the APK signed with it, expo-updates with the fingerprint, the bar and the version line, the
+  new-APK note, `android.yml` deciding update or APK. The founder removes the test-key app once and installs the new
+  one; after that every change comes inside the app.
 

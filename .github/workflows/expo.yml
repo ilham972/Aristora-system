@@ -1,0 +1,54 @@
+# The Android app's Expo project and its permanent signing key (docs/android.md, "The key"). Each is made once; running
+# this again only shows them, then signs a small test file with the key the way android.yml signs the APK (re-signing
+# over a throwaway key, then the checks): a two-minute proof without a 20-minute build. Runs on a "ci-android-setup…"
+# branch or by hand.
+# The key never leaves Expo and this machine's memory: mobile/scripts/expo-key.cjs prints only the account, the
+# project and the certificate's SHA-256.
+name: expo
+
+on:
+  push:
+    branches: ["ci-android-setup*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # keytool makes the key (eas-cli's own way: random passwords, a 2048-bit RSA key for 10,000 days).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: eas-cli
+        run: npm i -g eas-cli@27.11.0 --no-audit --no-fund
+      - name: The Expo project and the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs setup
+      - name: Sign a test APK with the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          # The smallest real APK (a manifest only, made by aapt2), first signed with a throwaway key as Gradle signs.
+          t="$RUNNER_TEMP/sign-test"; mkdir -p "$t"
+          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aristora.signtest"><application android:label="t"/></manifest>\n' > "$t/AndroidManifest.xml"
+          bt=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          plat=$(ls "$ANDROID_HOME/platforms" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$bt/aapt2" link -o "$t/test.apk" --manifest "$t/AndroidManifest.xml" -I "$ANDROID_HOME/platforms/$plat/android.jar" --min-sdk-version 24 --target-sdk-version 34
+          p=$(openssl rand -hex 16)
+          keytool -genkey -storetype JKS -storepass "$p" -keypass "$p" -keystore "$t/throwaway.jks" -alias t -keyalg RSA -keysize 2048 -validity 100 -dname "CN=throwaway" > /dev/null 2>&1
+          "$ANDROID_HOME/build-tools/$bt/apksigner" sign --ks "$t/throwaway.jks" --ks-pass "pass:$p" --out "$t/pre.apk" "$t/test.apk"
+          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign "$t/pre.apk" "$t/out.apk"

@@ -45,7 +45,33 @@ appId: org.aristora.app
     element:
       id: "home-signout"
     direction: DOWN
+# Live updates (4 Dec 2026): the version line; this copy has updates off (no bar, never a call to Expo).
+- scrollUntilVisible:
+    element:
+      id: "home-version"
+    direction: DOWN
+- assertVisible:
+    text: "ARISTORA · build e2e .*"
+- assertNotVisible:
+    id: "update-bar"
 - takeScreenshot: shots/05-home-bottom
+# The bar as a phone shows it when an update is ready (this copy: on a long press of the version line).
+- longPressOn:
+    id: "home-version"
+- extendedWaitUntil:
+    visible:
+      id: "update-bar"
+    timeout: 10000
+- assertVisible:
+    text: "A new version is ready"
+- takeScreenshot: shots/05a-update-bar
+- tapOn:
+    id: "update-bar"
+- extendedWaitUntil:
+    notVisible:
+      id: "update-bar"
+    timeout: 10000
+- takeScreenshot: shots/05b-update-bar-tapped
 # Part A: the family app's own screens inside, from the native bar.
 - tapOn:
     id: "tab-race"
