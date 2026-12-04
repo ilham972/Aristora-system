@@ -1,6 +1,7 @@
 // Live updates on the phone (4 Dec 2026, docs/android.md "Live updates"; the rules: lib/live.ts).
 // - Android asks Expo for a newer update on every open (app.config.ts: checkAutomatically ON_LOAD) and fetches it
-//   quietly; the app asks again when it comes back to the screen (at most every 2 minutes).
+//   quietly; the app asks again when it comes back to the screen (at most every 2 minutes), and a minute after a
+//   check that failed (opened with no network). The first update that reached phones this way: 4 Dec 2026.
 // - A fetched update starts by itself at the next open. Until then the bar offers it: one tap, a second of the owl on
 //   violet, and the new version runs. Never under a finger: not while a Stage, a Level, a sheet or the reward is open.
 // - A new APK (another native side, so no update fits this phone): the same bar offers its download.
@@ -119,6 +120,13 @@ export function useLive(): Live {
     });
     return () => sub.remove();
   }, []);
+
+  // Opened with no network: Android's own check failed; ask again a minute later (the phone may be online by then).
+  useEffect(() => {
+    if (!Updates.isEnabled || !u.checkError) return;
+    const t = setTimeout(() => void askExpo(), 60_000);
+    return () => clearTimeout(t);
+  }, [u.checkError]);
 
   const kind = Updates.isEnabled ? barKind({ pending: u.isUpdatePending, apk }) : shown ? "update" : null;
   const go = () => {

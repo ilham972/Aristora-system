@@ -153,7 +153,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   the icons). An update reaches only the APKs with its fingerprint, so a JavaScript change can never land on an APK
   whose native side it doesn't fit. On every open Android asks Expo (`checkAutomatically: ON_LOAD`), starts at once
   with what the phone has (`fallbackToCacheTimeout: 0`) and fetches a newer update quietly; the app asks again when it
-  comes back to the screen (at most every 2 minutes). A fetched update starts by itself at the next open; until then
+  comes back to the screen (at most every 2 minutes) and a minute after a check that failed (opened offline). A fetched update starts by itself at the next open; until then
   `UpdateBar` offers it ("A new version is ready", UPDATE): `Updates.reloadAsync` with the splash's owl on violet, no
   spinner. The bar never shows under a finger (a Stage, a Level, a sheet or the reward open). The first open of a
   live update shows "ARISTORA updated ✓" once; the bottom of Home says which version runs ("ARISTORA · 4 Dec, 11:20 AM
@@ -299,5 +299,6 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Session 2, live updates and the permanent key** (4 Dec 2026): the Expo project and the key made on the build
   machine (`expo.yml`), the APK signed with it, expo-updates with the fingerprint, the bar and the version line, the
   new-APK note, `android.yml` deciding update or APK. The founder removes the test-key app once and installs the new
-  one; after that every change comes inside the app.
+  one; after that every change comes inside the app. The first live update (the retry after a failed check) went out
+  right after the first APK with the key, as the proof on his phone: Home's last line turns "live update".
 
