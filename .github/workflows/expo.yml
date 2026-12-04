@@ -38,14 +38,17 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs setup
-      - name: Sign a test file with the permanent key
+      - name: Sign a test APK with the permanent key
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          t="$RUNNER_TEMP/sign-test"; mkdir -p "$t"; echo "ARISTORA" > "$t/a.txt"; (cd "$t" && zip -q test.zip a.txt)
-          # First signed with a throwaway key, as Gradle signs the APK.
+          # The smallest real APK (a manifest only, made by aapt2), first signed with a throwaway key as Gradle signs.
+          t="$RUNNER_TEMP/sign-test"; mkdir -p "$t"
+          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aristora.signtest"><application android:label="t"/></manifest>\n' > "$t/AndroidManifest.xml"
+          bt=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          plat=$(ls "$ANDROID_HOME/platforms" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$bt/aapt2" link -o "$t/test.apk" --manifest "$t/AndroidManifest.xml" -I "$ANDROID_HOME/platforms/$plat/android.jar" --min-sdk-version 24 --target-sdk-version 34
           p=$(openssl rand -hex 16)
           keytool -genkey -storetype JKS -storepass "$p" -keypass "$p" -keystore "$t/throwaway.jks" -alias t -keyalg RSA -keysize 2048 -validity 100 -dname "CN=throwaway" > /dev/null 2>&1
-          bt=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
-          "$ANDROID_HOME/build-tools/$bt/apksigner" sign --ks "$t/throwaway.jks" --ks-pass "pass:$p" --min-sdk-version 24 --out "$t/pre.apk" "$t/test.zip"
-          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign "$t/pre.apk" "$t/out.apk" 24
+          "$ANDROID_HOME/build-tools/$bt/apksigner" sign --ks "$t/throwaway.jks" --ks-pass "pass:$p" --out "$t/pre.apk" "$t/test.apk"
+          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign "$t/pre.apk" "$t/out.apk"
