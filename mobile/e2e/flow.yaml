@@ -411,13 +411,16 @@ appId: org.aristora.app
     visible:
       id: "tab-home"
     timeout: 30000
-# The speed test's tools: a long press on the owl.
+# The speed test's tools: a long press on the owl, once the scroll has come to rest (5 Dec 2026: a press during the
+# scroll's last move never opened them, and the run failed at the tools' START).
 - scrollUntilVisible:
     element:
       id: "home-owl"
     direction: UP
     timeout: 60000
     waitToSettleTimeoutMs: 500
+- waitForAnimationToEnd:
+    timeout: 2000
 - longPressOn:
     id: "home-owl"
 # Centred: at the bottom of the page the floating bar would take the tap.
