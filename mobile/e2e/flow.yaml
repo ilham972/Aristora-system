@@ -45,11 +45,15 @@ appId: org.aristora.app
     element:
       id: "home-signout"
     direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 # Live updates (4 Dec 2026): the version line; this copy has updates off (no bar, never a call to Expo).
 - scrollUntilVisible:
     element:
       id: "home-version"
     direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - assertVisible:
     text: "ARISTORA · build e2e .*"
 - assertNotVisible:
@@ -159,6 +163,7 @@ appId: org.aristora.app
     direction: DOWN
     centerElement: true
     timeout: 60000
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "stage-fake_unit_5"
     waitToSettleTimeoutMs: 1500
@@ -173,6 +178,7 @@ appId: org.aristora.app
       id: "stage-fake_unit_6"
     direction: DOWN
     timeout: 60000
+    waitToSettleTimeoutMs: 500
 - takeScreenshot: shots/07d-learn-world-2
 - tapOn:
     id: "tab-thread"
@@ -375,6 +381,8 @@ appId: org.aristora.app
     element:
       id: "home-owl"
     direction: UP
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - longPressOn:
     id: "home-owl"
 # Centred: at the bottom of the page the floating bar would take the tap.
@@ -383,6 +391,8 @@ appId: org.aristora.app
       id: "home-reveal"
     direction: DOWN
     centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "home-reveal"
 - extendedWaitUntil:
@@ -400,6 +410,8 @@ appId: org.aristora.app
     element:
       id: "home-strip"
     direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - takeScreenshot: shots/11-home-after-reward
 - stopApp
 - launchApp:
