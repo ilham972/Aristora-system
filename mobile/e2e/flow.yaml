@@ -313,10 +313,13 @@ appId: org.aristora.app
     timeout: 30000
 - pressKey: back
 - pressKey: back
+# Learn's map, where Part B left it (scrolled down to World 2).
 - extendedWaitUntil:
     visible:
-      id: "learn-continue"
+      id: "learn"
     timeout: 30000
+- assertVisible:
+    id: "tab-learn"
 - pressKey: back
 - extendedWaitUntil:
     visible:
