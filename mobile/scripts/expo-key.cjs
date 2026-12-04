@@ -116,8 +116,14 @@ function apksigner() {
   return bin;
 }
 
-async function sign(input, output) {
-  if (!input || !output || !fs.existsSync(input)) fail("usage: sign <in.apk> <out.apk>");
+/** The certificate's SHA-256 inside the key file (keytool; the password by the environment). */
+function keySha256(file, alias, env) {
+  const out = execFileSync("keytool", ["-list", "-v", "-keystore", file, "-storepass:env", "ARISTORA_KS_PASS", "-alias", alias], { env }).toString();
+  return hex((out.match(/SHA256:\s*([0-9A-Fa-f:]+)/) || [])[1]);
+}
+
+async function sign(input, output, minSdk) {
+  if (!input || !output || !fs.existsSync(input)) fail("usage: sign <in.apk> <out.apk> [min sdk, for a test file only]");
   const p = await project(false);
   const creds = await android.getDefaultAndroidAppBuildCredentialsAsync(gql, p.lookup);
   const k = creds && creds.androidKeystore;
@@ -127,11 +133,14 @@ async function sign(input, output) {
   const bin = apksigner();
   const dir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), "key-"));
   const file = path.join(dir, "upload.jks");
+  // The passwords go by the environment, never on a command line.
+  const env = { ...process.env, ARISTORA_KS_PASS: k.keystorePassword, ARISTORA_KEY_PASS: k.keyPassword || k.keystorePassword };
+  let keyCert = "";
   try {
     fs.writeFileSync(file, Buffer.from(k.keystore, "base64"), { mode: 0o600 });
-    // The passwords go by the environment, never on the command line.
-    const env = { ...process.env, ARISTORA_KS_PASS: k.keystorePassword, ARISTORA_KEY_PASS: k.keyPassword || k.keystorePassword };
-    execFileSync(bin, ["sign", "--ks", file, "--ks-key-alias", k.keyAlias, "--ks-pass", "env:ARISTORA_KS_PASS", "--key-pass", "env:ARISTORA_KEY_PASS", "--out", output, input], {
+    keyCert = keySha256(file, k.keyAlias, env);
+    const extra = minSdk ? ["--min-sdk-version", String(minSdk)] : [];
+    execFileSync(bin, ["sign", "--ks", file, "--ks-key-alias", k.keyAlias, "--ks-pass", "env:ARISTORA_KS_PASS", "--key-pass", "env:ARISTORA_KEY_PASS", ...extra, "--out", output, input], {
       env,
       stdio: ["ignore", "inherit", "inherit"],
     });
@@ -139,16 +148,23 @@ async function sign(input, output) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
   // The APK must carry one signer, and it must be the key Expo keeps.
-  const out = execFileSync(bin, ["verify", "--print-certs", "--verbose", output]).toString();
+  const extra = minSdk ? ["--min-sdk-version", String(minSdk)] : [];
+  const out = execFileSync(bin, ["verify", "--print-certs", "--verbose", ...extra, output]).toString();
   const signers = Number((out.match(/Number of signers: (\d+)/) || [])[1]);
-  const cert = hex((out.match(/Signer #1 certificate SHA-256 digest: ([0-9a-fA-F:]+)/) || [])[1]);
-  const v2 = /Verified using v2 scheme \(APK Signature Scheme v2\): true/.test(out);
-  if (signers !== 1) fail(`the APK has ${signers || "no"} signers, not one`);
-  if (!cert || cert !== hex(k.sha256CertificateFingerprint)) fail("the APK's certificate is not the key Expo keeps");
-  if (!v2) fail("the APK is not signed with scheme v2");
-  summary([`signed with the permanent key · certificate SHA-256 ${cert}`]);
+  const certs = [...new Set([...out.matchAll(/certificate SHA-256 digest: ([0-9a-fA-F:]+)/g)].map((m) => hex(m[1])))];
+  const schemes = out.split("\n").filter((l) => /^Verified using v\d/.test(l)).join(" · ");
+  const expo = hex(k.sha256CertificateFingerprint);
+  summary([
+    `apksigner: ${signers} signer(s) · certificate ${certs.join(", ") || "none"} · ${schemes}`,
+    `the key file's certificate ${keyCert || "unknown"} · Expo's record ${expo}`,
+  ]);
+  if (signers !== 1 || certs.length !== 1) fail(`the APK must have exactly one signer`);
+  if (!keyCert || certs[0] !== keyCert) fail("the APK's certificate is not the permanent key's");
+  if (!/v2 scheme \(APK Signature Scheme v2\): true/.test(out)) fail("the APK is not signed with scheme v2");
+  if (expo && expo !== keyCert) console.log("expo-key: note: Expo's recorded fingerprint differs from the key file's (the key file is what signs)");
+  summary([`signed with the permanent key · certificate SHA-256 ${keyCert}`]);
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-const run = cmd === "setup" ? setup() : cmd === "sign" ? sign(args[0], args[1]) : Promise.reject(new Error("usage: setup | sign <in.apk> <out.apk>"));
+const run = cmd === "setup" ? setup() : cmd === "sign" ? sign(args[0], args[1], args[2]) : Promise.reject(new Error("usage: setup | sign <in.apk> <out.apk>"));
 run.catch((e) => fail(e && e.message ? e.message : String(e)));

@@ -1,5 +1,7 @@
 # The Android app's Expo project and its permanent signing key (docs/android.md, "The key"). Each is made once; running
-# this again only shows them. Runs on a "ci-android-setup…" branch or by hand: one short job, nothing built.
+# this again only shows them, then signs a small test file with the key the way android.yml signs the APK (re-signing
+# over a throwaway key, then the checks): a two-minute proof without a 20-minute build. Runs on a "ci-android-setup…"
+# branch or by hand.
 # The key never leaves Expo and this machine's memory: mobile/scripts/expo-key.cjs prints only the account, the
 # project and the certificate's SHA-256.
 name: expo
@@ -36,3 +38,14 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs setup
+      - name: Sign a test file with the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          t="$RUNNER_TEMP/sign-test"; mkdir -p "$t"; echo "ARISTORA" > "$t/a.txt"; (cd "$t" && zip -q test.zip a.txt)
+          # First signed with a throwaway key, as Gradle signs the APK.
+          p=$(openssl rand -hex 16)
+          keytool -genkey -storetype JKS -storepass "$p" -keypass "$p" -keystore "$t/throwaway.jks" -alias t -keyalg RSA -keysize 2048 -validity 100 -dname "CN=throwaway" > /dev/null 2>&1
+          bt=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$bt/apksigner" sign --ks "$t/throwaway.jks" --ks-pass "pass:$p" --min-sdk-version 24 --out "$t/pre.apk" "$t/test.zip"
+          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign "$t/pre.apk" "$t/out.apk" 24
