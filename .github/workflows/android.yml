@@ -151,9 +151,16 @@ jobs:
         working-directory: mobile/android
         run: |
           export EXPO_PUBLIC_BUILD="${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
-          # Once more on a failure: the plugin and library sites sometimes drop a download (3 Dec 2026).
-          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" ||
-            ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          # Three tries, each waiting longer (4 Dec 2026). The plugin and library sites sometimes drop a
+          # download (3 Dec 2026), and Maven Central answers GitHub's runners "429 Too Many Requests" often
+          # enough to stop a run on its own: it killed the e2e build of three runs in a row, always on
+          # kotlin-gradle-plugins-bom. Two tries back to back meet the same rate limit, so they must wait.
+          ok=
+          for wait in 0 45 90; do
+            [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
+            if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+          done
+          [ -n "$ok" ]
       # Gradle signs with the template's throwaway key; this replaces it with the permanent one and checks the result.
       - name: Sign with the permanent key
         env:
@@ -278,8 +285,13 @@ jobs:
         working-directory: mobile/android
         run: |
           export EXPO_PUBLIC_BUILD="e2e ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
-          ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" ||
-            ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          # Three tries, each waiting longer: the same 429 from Maven Central as the APK job above.
+          ok=
+          for wait in 0 45 90; do
+            [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
+            if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+          done
+          [ -n "$ok" ]
       - name: Maestro
         run: |
           curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.10.0/maestro.zip
