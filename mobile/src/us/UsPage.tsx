@@ -191,7 +191,8 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
 
   const all = feed?.items ?? [];
   const items = guide ? [] : all.filter(usShows[show]);
-  usePics([me?.photo?.key, ...items.flatMap((m) => [m.pic, m.bp, ...(m.ppl ?? []).map((p) => p.pic), ...(m.lp ?? []).map((p) => p.pic)])].slice(0, 50));
+  // The faces, once the calls are ready (asked before that, they would wait for the next read).
+  usePics(api ? [me?.photo?.key, ...items.flatMap((m) => [m.pic, m.bp, ...(m.ppl ?? []).map((p) => p.pic), ...(m.lp ?? []).map((p) => p.pic)])].slice(0, 50) : []);
 
   const mate = (id: string) => {
     if (id === feed?.you) onTop("me");
