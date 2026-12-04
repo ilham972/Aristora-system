@@ -411,6 +411,17 @@ up: `mobile/e2e/lesson.json`). With the link code in `ARISTORA_LINK_FILE` (never
    lines the app says still need a clip; a changed line has a new hash, so only it is voiced again.
 6. **Show it**: he taps Shown on the Lesson card. Students see it on the road once every line is voiced.
 
+**A spoken line never names a Level number or a question count** (4 Dec 2026, found on the G9-U01 pilot). The app
+decides which Level a lesson's stop sits before (`firstLevels`), and the road, the stop's words and the END button
+all say the level's **name** (`lvText`, `src/levelNames.ts`: "Never write `Level ${n}` for a workbook"). The name is
+not the number whenever a big skill was cut into parts: in G9-U01, skill S4's level is `n: 5` but is named "4"
+(S3 became 3·1 and 3·2), so a line saying "Level அஞ்சு" would have been heard over a button reading
+**START · Level 4**. A number in a line also goes stale at the next re-tag, re-level or new edition, and putting it
+right costs a re-voice — ElevenLabs characters, not a code change. So end a lesson with "இப்ப உங்கட turn, போய்
+செய்யுங்க", never with the Level or how many questions it holds (his pick, asked). If a line must name one, read it
+off the unit's own levels first (`scripts/skills.ts pull <dir> <KEY>` → `unit.json` `data.levels`: each level's `n`,
+its `name` and its `from`/`to` questions), never off the skill's number.
+
 The phone's copy of the core: after changing `convex/lib/lessonCore.ts`, `cp convex/lib/lessonCore.ts
 mobile/src/lesson/core.ts` (`mobile/tests/lessonCore.test.ts` fails until they are the same). A change to the
 lesson screen is the Android app's: the ci-android run-through (Part C of `mobile/e2e/flow.yaml`, shots `13*`, `14a`)
