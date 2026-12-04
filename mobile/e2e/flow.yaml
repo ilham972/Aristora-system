@@ -22,7 +22,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "signin-error"
-    timeout: 20000
+    timeout: 30000
 - takeScreenshot: shots/02-wrong-code
 - tapOn:
     id: "signin-code"
@@ -65,7 +65,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "update-bar"
-    timeout: 10000
+    timeout: 30000
 - assertVisible:
     text: "A new version is ready"
 - takeScreenshot: shots/05a-update-bar
@@ -74,7 +74,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     notVisible:
       id: "update-bar"
-    timeout: 10000
+    timeout: 30000
 - takeScreenshot: shots/05b-update-bar-tapped
 # Part A: the family app's own screens inside, from the native bar.
 - tapOn:
@@ -95,7 +95,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "stage-fake_unit_4"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: shots/07a-learn-map
@@ -105,7 +105,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       text: "Stage screen: Stage 3"
-    timeout: 15000
+    timeout: 30000
 - assertNotVisible:
     id: "tab-home"
 - takeScreenshot: shots/07c-stage-in-page
@@ -113,7 +113,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "stage-fake_unit_4"
-    timeout: 15000
+    timeout: 30000
 - assertVisible:
     id: "tab-home"
 # A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
@@ -123,13 +123,13 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       text: "Level screen"
-    timeout: 15000
+    timeout: 30000
 - tapOn:
     text: "Check a Level"
 - extendedWaitUntil:
     visible:
       id: "reveal-continue"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: shots/08a-reward-answers
@@ -141,18 +141,18 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       text: "Page result skipped"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       text: "Page sound: on"
-    timeout: 15000
+    timeout: 30000
 - takeScreenshot: shots/08c-after-reward
 - pressKey: back
 - pressKey: back
 - extendedWaitUntil:
     visible:
       id: "learn-continue"
-    timeout: 15000
+    timeout: 30000
 - assertVisible:
     id: "tab-home"
 # A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
@@ -185,39 +185,41 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       text: "Thread page"
-    timeout: 20000
+    timeout: 30000
 - tapOn:
     text: "Open a Stage"
 - extendedWaitUntil:
     visible:
       text: "A Stage screen"
-    timeout: 10000
+    timeout: 30000
 - takeScreenshot: shots/09a-thread-screen
 - pressKey: back
 - extendedWaitUntil:
     visible:
       text: "Thread page"
-    timeout: 10000
+    timeout: 30000
 - pressKey: back
 - extendedWaitUntil:
     visible:
       id: "home-signout"
-    timeout: 10000
+    timeout: 30000
 - takeScreenshot: shots/09b-back-home
 # Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
 # "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
 - tapOn:
     id: "tab-race"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       text: "Race page"
-    timeout: 20000
+    timeout: 30000
 - tapOn:
     text: "Open a lesson"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "lesson"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/13a-lesson-talk
@@ -226,30 +228,38 @@ appId: org.aristora.app
 - takeScreenshot: shots/13b-lesson-said
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "pad"
-    timeout: 10000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: shots/13c-lesson-ask
 # A usual mistake (20: two added, not six) beside a right 28; then 22.
 - tapOn:
     id: "key-2"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-0"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "box-b"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-2"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-8"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13d-lesson-wrong
@@ -257,99 +267,123 @@ appId: org.aristora.app
     timeout: 2500
 - tapOn:
     id: "key-2"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-2"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13e-lesson-right
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 # The n machine: 598.
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "key-5"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-9"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-8"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13f-lesson-machine
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 # Is 50 in it? No.
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "chip-1"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13g-lesson-pick
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 # Square dots: 16.
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "key-1"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "key-6"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13h-lesson-dots
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 # The term that breaks the pattern: tapped.
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "cell-t4"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13i-lesson-tap
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 # Matchstick triangles: 9.
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "key-9"
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "lesson-check"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 1200
 - takeScreenshot: shots/13j-lesson-sticks
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 - waitForAnimationToEnd:
     timeout: 3500
 - tapOn:
     id: "lesson-next"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "lesson-end"
-    timeout: 10000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/13k-lesson-end
 # START · Level 3: the page's own Level 3 opens; the page reads its lesson stops again.
 - tapOn:
     id: "lesson-start"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       text: "Level 3 from the lesson"
-    timeout: 15000
+    timeout: 30000
 - assertVisible:
     text: "Lesson stops read again"
 - takeScreenshot: shots/13l-level-after-lesson
@@ -358,13 +392,13 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "tab-home"
-    timeout: 15000
+    timeout: 30000
 # The owner's Preview: the T page's link opens the lesson in the app (its key from the fake server), then Close.
 - openLink: "aristora://lesson?p=e2e-look-key-0123456789abcdefghijklmnop"
 - extendedWaitUntil:
     visible:
       id: "lesson"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 1500
 - assertVisible:
@@ -372,10 +406,11 @@ appId: org.aristora.app
 - takeScreenshot: shots/14a-lesson-preview
 - tapOn:
     id: "lesson-x"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "tab-home"
-    timeout: 15000
+    timeout: 30000
 # The speed test's tools: a long press on the owl.
 - scrollUntilVisible:
     element:
@@ -398,7 +433,7 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "reveal"
-    timeout: 20000
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       text: "Smoothness.*"
