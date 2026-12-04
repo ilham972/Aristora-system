@@ -1,0 +1,222 @@
+// The Us hub's rules (src/us/logic.ts) and the copies it keeps of the server's and the family app's (the reactions, the
+// line icons, the page's listener). Made-up students only: the repo is public.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ChatLine } from "../../convex/chat";
+import type { BellItem } from "../../convex/family";
+import type { HelpLine } from "../../convex/help";
+import type { UsItem } from "../../convex/lib/us";
+import type { UsInboxItem } from "../../convex/lib/usTalk";
+import {
+  ago,
+  agoShort,
+  continues,
+  dayWords,
+  groupPlace,
+  hubCounts,
+  isFresh,
+  openStage,
+  placeOf,
+  placeRooms,
+  reacted,
+  RX,
+  roomOf,
+  stageRows,
+  stamp,
+  tagsIn,
+  threadWords,
+  timeOf,
+  typingTag,
+  usBadge,
+  youRows,
+} from "../src/us/logic";
+import { PATHS } from "../src/ui/iconPaths";
+import { openPage } from "../src/web/scripts";
+
+// 4 Dec 2026 is a Friday. Sri Lanka is UTC+5:30.
+const at = (hhmm: string, day = "2026-12-04") => Date.parse(`${day}T${hhmm}:00+05:30`);
+const NOW = at("21:00");
+
+const item = (over: Partial<UsItem>): UsItem => ({ id: "x", k: "stage", at: at("10:00"), c: 0, ...over });
+
+test("the words for when, in Sri Lanka's days", () => {
+  expect(timeOf(at("15:30"))).toBe("3:30 PM");
+  expect(timeOf(at("00:05"))).toBe("12:05 AM");
+  expect(dayWords(at("08:00"), NOW)).toBe("இன்று");
+  expect(dayWords(at("23:50", "2026-12-03"), NOW)).toBe("நேற்று");
+  expect(dayWords(at("10:00", "2026-11-28"), NOW)).toBe("28 Nov");
+  expect(agoShort(NOW - 30_000, NOW)).toBe("now");
+  expect(agoShort(NOW - 5 * 60_000, NOW)).toBe("5m");
+  expect(agoShort(at("18:00"), NOW)).toBe("3h");
+  expect(agoShort(at("18:00", "2026-12-03"), NOW)).toBe("Yesterday");
+  expect(agoShort(at("18:00", "2026-11-02"), NOW)).toBe("2 Nov");
+  expect(ago(at("18:00", "2026-11-30"), NOW)).toBe("Mon 30 Nov");
+  expect(stamp(at("09:15"), NOW)).toBe("9:15 AM");
+  expect(stamp(at("09:15", "2026-11-30"), NOW)).toBe("30 Nov 9:15 AM");
+  // 23:50 UTC on 3 Dec is already 4 Dec in Colombo.
+  expect(dayWords(Date.parse("2026-12-03T20:00:00Z"), NOW)).toBe("இன்று");
+});
+
+test("each line of Us lives in one room of one place: his grade's, or ARISTORA's", () => {
+  // A teacher's notice and question for his grade; for everyone.
+  expect([placeOf(item({ k: "post", gs: [8] }), 8), roomOf(item({ k: "post", gs: [8] }))]).toEqual(["grade", "notice"]);
+  expect(placeOf(item({ k: "post" }), 8)).toBe("all");
+  expect([placeOf(item({ k: "post", qn: true, gs: [8, 9] }), 8), roomOf(item({ k: "post", qn: true }))]).toEqual(["grade", "q"]);
+  expect(placeOf(item({ k: "post", qn: true }), 8)).toBe("all");
+  // A classmate's win; another grade's; several grades at once; yesterday's count.
+  expect([placeOf(item({ k: "stage", g: 8 }), 8), roomOf(item({ k: "stage" }))]).toEqual(["grade", "win"]);
+  expect(placeOf(item({ k: "flame", g: 9 }), 8)).toBe("all");
+  expect(placeOf(item({ k: "champs", g: 8 }), 8)).toBe("all");
+  expect(placeOf(item({ k: "count" }), 8)).toBe("all");
+  // A shout-out is a win; a doubt, a 💡; his own lines are always his grade's.
+  expect(roomOf(item({ k: "shout" }))).toBe("win");
+  expect([placeOf(item({ k: "ask", g: 7 }), 8), roomOf(item({ k: "ask" }))]).toEqual(["all", "ask"]);
+  expect([placeOf(item({ k: "learn", g: 9, mine: true }), 8), roomOf(item({ k: "learn" }))]).toEqual(["grade", "learn"]);
+  // No grade (a phone from before): a line about one student goes to ARISTORA's place.
+  expect(placeOf(item({ k: "stage", g: 8 }), null)).toBe("all");
+});
+
+test("a place's rooms: pinned first, then the liveliest; its newest; what is new since his last visit", () => {
+  const items = [
+    item({ id: "a", k: "stage", g: 8, at: at("09:00") }),
+    item({ id: "b", k: "bday", g: 8, at: at("08:00"), la: at("12:00") }),
+    item({ id: "c", k: "post", gs: [8], at: at("07:00"), pin: true }),
+    item({ id: "d", k: "post", at: at("11:00") }),
+    item({ id: "e", k: "learn", g: 8, at: at("13:00"), mine: true }),
+  ];
+  const since = at("10:00");
+  const seen = (id: string) => (id === "b" ? at("12:30") : 0);
+  const grade = placeRooms(items, 8, "grade", seen, since);
+  expect(grade.map((r) => r.room)).toEqual(["notice", "q", "win", "ask", "learn"]);
+  const win = grade.find((r) => r.room === "win")!;
+  expect(win.items.map((m) => m.id)).toEqual(["b", "a"]);
+  expect(win.last?.id).toBe("b");
+  // b came alive at 12:00 but he opened it at 12:30; a is older than his last visit.
+  expect(win.fresh).toBe(0);
+  expect(grade.find((r) => r.room === "notice")!.items.map((m) => m.id)).toEqual(["c"]);
+  // His own 💡 is never "new" to him.
+  expect(grade.find((r) => r.room === "learn")!.fresh).toBe(0);
+  const all = placeRooms(items, 8, "all", seen, since);
+  expect(all.find((r) => r.room === "notice")!.items.map((m) => m.id)).toEqual(["d"]);
+  expect(all.find((r) => r.room === "notice")!.fresh).toBe(1);
+  expect(isFresh(items[3], seen, since)).toBe(true);
+});
+
+const line = (over: Partial<ChatLine>): ChatLine => ({ id: "r", k: "g", name: "Grade 8", la: 0, un: 0, ...over });
+
+test("the groups: his grade's and a teacher's in his place, Everyone and another grade's in ARISTORA's", () => {
+  expect(groupPlace(line({ gg: 8 }), 8)).toBe("grade");
+  expect(groupPlace(line({ gg: 0 }), 8)).toBe("all");
+  expect(groupPlace(line({ gg: 9 }), 8)).toBe("all");
+  expect(groupPlace(line({}), 8)).toBe("grade");
+});
+
+const bell = (over: Partial<BellItem>): BellItem => ({ unitId: "u1" as BellItem["unitId"], no: 3, n: 2, q: 5, what: "done", by: "Nila", at: at("10:00"), fresh: false, ask: null, ...over });
+
+test("the honest number: only what is for him is red; chatter is a dot", () => {
+  const me = { bell: [bell({ fresh: true }), bell({})], inboxNew: 2, chat: { g: 4, d: 1, h: 3 } };
+  const c0 = hubCounts(me);
+  expect(c0).toEqual({ you: 3, thread: 3, chats: 1, gradeDot: true, allDot: false });
+  expect(usBadge(c0)).toEqual({ n: 7, dot: false });
+  // Only group chatter: a dot on Us, never a number.
+  const quiet = hubCounts({ bell: [], inboxNew: 0, chat: { g: 2, d: 0, h: 0 } });
+  expect(usBadge(quiet)).toEqual({ n: 0, dot: true });
+  // Once the hub has read its groups and lines: each place its own dot.
+  const read = hubCounts({ bell: [], inboxNew: 0, chat: { g: 2, d: 0, h: 0 } }, { groups: [line({ gg: 0, un: 3 }), line({ gg: 8 })], grade: 8, fresh: { grade: 1, all: 0 } });
+  expect([read.gradeDot, read.allDot]).toEqual([true, true]);
+  expect(usBadge(hubCounts(null))).toEqual({ n: 0, dot: false });
+});
+
+test("For you: his teachers' answers and Us's lines, newest first, by day", () => {
+  const us: UsInboxItem[] = [{ id: "i1", k: "r", mid: "m1", n: "Mira J", at: at("20:00"), fresh: true } as UsInboxItem];
+  const b = [bell({ at: at("09:00") }), bell({ at: at("09:00", "2026-12-03"), what: "retake" }), bell({ at: at("09:00", "2026-11-20") })];
+  const all = youRows(b, us, "all", NOW);
+  expect(all.map((g) => [g.h, g.list.length])).toEqual([
+    ["இன்று", 2],
+    ["நேற்று", 1],
+    ["முன்பு", 1],
+  ]);
+  expect(all[0].list[0].u?.id).toBe("i1");
+  expect(youRows(b, us, "us", NOW).flatMap((g) => g.list).length).toBe(1);
+  expect(youRows(b, us, "class", NOW).flatMap((g) => g.list).length).toBe(3);
+});
+
+const help = (over: Partial<HelpLine>): HelpLine => ({ aid: "a", id: "t1", unitId: "u1", no: 3, unit: "பின்னங்கள்", n: 2, q: 7, st: "open", at: at("10:00"), tid: "x", tname: "Nila", ph: true, from: "s", la: at("10:00"), sg: "pend", ...over });
+
+test("Thread: where each stands in his words; it opens on what waits on him", () => {
+  expect(threadWords(help({}))).toBe("Nila ஆசிரியர் விளக்குவார்");
+  expect(threadWords(help({ sg: "fol" }))).toBe("ஆசிரியர் பதில் அனுப்பினார்");
+  expect(threadWords(help({ sg: "fol", rp: true }))).toBe("ஆசிரியரின் பதிலுக்காக");
+  expect(threadWords(help({ sg: "fol", pw: true, ph: false }))).toBe("படம் அனுப்பு");
+  expect(threadWords(help({ sg: "fol", tu: true }))).toBe("புரிந்ததா? ✓ அழுத்து");
+  expect(threadWords(help({ sg: "und" }))).toBe("✓ நீ புரிந்தது என்றாய்");
+  expect(threadWords(help({ sg: "closed", st: "class" }))).toBe("✓ வகுப்பில் விளக்கப்பட்டது");
+  const lines = [help({ id: "p" }), help({ id: "f1", sg: "fol", rp: true, la: at("12:00") }), help({ id: "f2", sg: "fol", la: at("11:00") })];
+  expect(openStage(lines, null)).toBe("fol");
+  expect(openStage([help({})], null)).toBe("pend");
+  expect(openStage(lines, "closed")).toBe("closed");
+  // What waits on him first, then the newest; one row a thread.
+  expect(stageRows([...lines, help({ id: "f2", aid: "b", sg: "fol", la: at("11:00") })], "fol", null).map((l) => l.id)).toEqual(["f2", "f1"]);
+});
+
+test("chats: who continues, tags still in the words, the tag being typed, a reaction's counts", () => {
+  const m = (w: string, t: string, n = "Mira") => ({ w, at: at(t), n });
+  expect(continues(m("s:1", "10:00"), m("s:1", "10:03"))).toBe(true);
+  expect(continues(m("s:1", "10:00"), m("s:1", "10:06"))).toBe(false);
+  expect(continues(m("s:1", "10:00"), m("s:2", "10:01"))).toBe(false);
+  expect(continues(m("u:1", "10:00", "ARISTORA AI"), m("u:1", "10:01", "ARISTORA AI"))).toBe(false);
+  expect(tagsIn("hi @Mira J and @Omar", [{ id: "1", n: "Mira J" }, { id: "2", n: "Sara" }, { id: "1", n: "Mira J" }])).toEqual(["1"]);
+  expect(typingTag("hello @Mi", 9)).toEqual({ q: "Mi", from: 6, to: 9 });
+  expect(typingTag("hello @Mi there", 15)).toBeNull();
+  expect(typingTag("@", 1)).toEqual({ q: "", from: 0, to: 1 });
+  expect(reacted({ c: 2 }, undefined, "h")).toEqual({ rx: { c: 2, h: 1 }, my: "h" });
+  expect(reacted({ c: 2, h: 1 }, "h", "h")).toEqual({ rx: { c: 2 } });
+  expect(reacted({ c: 1 }, "c", "f")).toEqual({ rx: { f: 1 }, my: "f" });
+});
+
+test("the reactions are the server's own", () => {
+  const server = readFileSync(join(__dirname, "../../convex/lib/chat.ts"), "utf8");
+  const m = /export const RX = (\{[^}]+\}) as const;/.exec(server);
+  expect(m).not.toBeNull();
+  const rx = new Function(`return ${m![1]}`)() as Record<string, string>;
+  expect(RX).toEqual(rx);
+});
+
+test("the line icons are the family app's, letter for letter", () => {
+  const web = readFileSync(join(__dirname, "../../src/family/ui.tsx"), "utf8");
+  for (const [name, d] of Object.entries(PATHS)) expect(web).toContain(`  ${name}: ${JSON.stringify(d)},`);
+});
+
+test("the page opens the hub's screens through its own listener, closing what is open first", () => {
+  const app = readFileSync(join(__dirname, "../../src/family/app.tsx"), "utf8");
+  expect(app).toContain('addEventListener("aristora-open", app)');
+  for (const k of ["us", "chat", "mate", "book"] as const) {
+    const js = openPage(k, "id<1>", k === "book" ? 4 : undefined);
+    const told: unknown[] = [];
+    const backs: number[] = [];
+    let state: Record<string, unknown> = { f: 1 };
+    const win = { dispatchEvent: (e: { detail: unknown }) => told.push(e.detail) };
+    class CustomEvent {
+      detail: unknown;
+      constructor(_t: string, o: { detail: unknown }) {
+        this.detail = o.detail;
+      }
+    }
+    const history = {
+      get state() {
+        return state;
+      },
+      back: () => {
+        backs.push(1);
+        state = {};
+      },
+    };
+    const timers: (() => void)[] = [];
+    new Function("window", "history", "CustomEvent", "setTimeout", js)(win, history, CustomEvent, (f: () => void) => timers.push(f));
+    while (timers.length) timers.shift()!();
+    expect(backs.length).toBe(1);
+    expect(told).toEqual([{ k, id: "id<1>", ...(k === "book" ? { n: 4 } : {}) }]);
+    expect(js).not.toContain("id<1>");
+  }
+});

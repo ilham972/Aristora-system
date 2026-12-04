@@ -51,15 +51,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: "#6C5CE7",
     },
     predictiveBackGestureEnabled: false,
-    // Only what it uses: the internet, and the vibration motor for the buzz on every win.
-    permissions: ["android.permission.INTERNET", "android.permission.VIBRATE"],
+    // Only what it uses: the internet, the vibration motor for the buzz on every win, and since the Us hub (4 Dec 2026,
+    // his yes: "in this build") the camera for a photo in a chat and the microphone for a voice note. Android asks him
+    // the first time each is used, never at the start. The gallery needs no permission (Android's own photo picker).
+    permissions: [
+      "android.permission.INTERNET",
+      "android.permission.VIBRATE",
+      "android.permission.CAMERA",
+      "android.permission.RECORD_AUDIO",
+      "android.permission.MODIFY_AUDIO_SETTINGS",
+    ],
     blockedPermissions: [
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
       "android.permission.SYSTEM_ALERT_WINDOW",
-      "android.permission.RECORD_AUDIO",
       "android.permission.FOREGROUND_SERVICE",
       "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     ],
   },
   plugins: [
@@ -94,7 +102,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-updates",
     // Android 14+ samples every app's memory with GWP-ASan; its stack walk crashes inside Hermes (docs/android.md).
     "./plugins/no-gwp-asan.js",
-    // Short sounds only: no background audio, no foreground service, no microphone.
+    // The app's own sounds: short tones only, no background audio, no foreground service.
     [
       "react-native-audio-api",
       {
@@ -103,6 +111,32 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         androidPermissions: [],
       },
     ],
+    // The Us hub (4 Dec 2026): a photo from the camera or the gallery, cropped in Android's own crop screen in
+    // ARISTORA's violet; voice notes recorded and played while the app is open (never in the background).
+    [
+      "expo-image-picker",
+      {
+        cameraPermission: "ARISTORA takes a photo for your message.",
+        photosPermission: "ARISTORA sends the photo you pick.",
+        colors: {
+          cropToolbarColor: "#6C5CE7",
+          cropToolbarIconColor: "#ffffff",
+          cropToolbarActionTextColor: "#ffffff",
+          cropBackButtonIconColor: "#ffffff",
+          cropBackgroundColor: "#1c1a3a",
+        },
+      },
+    ],
+    [
+      "expo-audio",
+      {
+        microphonePermission: "ARISTORA records your voice note.",
+        recordAudioAndroid: true,
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
+    ],
+    "expo-image",
     [
       "expo-build-properties",
       {

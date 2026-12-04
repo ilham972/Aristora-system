@@ -436,7 +436,20 @@ export function App() {
       }
     };
     navigator.serviceWorker?.addEventListener("message", told);
-    return () => navigator.serviceWorker?.removeEventListener("message", told);
+    // The Android app's Us hub (4 Dec 2026) opens a thread, a post, a classmate's profile or a Level's book here: never
+    // sent on the web.
+    const app = (e: Event) => {
+      const d = (e as CustomEvent<{ k: string; id: string; n?: number }>).detail;
+      if (screenRef.current.k !== "main") return;
+      if (d.k === "mate") go({ k: "mate", id: d.id, row: null });
+      else if (d.k === "book") go({ k: "book", unitId: d.id, n: d.n ?? 0 });
+      else fromAlert(d.k, d.id);
+    };
+    addEventListener("aristora-open", app);
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", told);
+      removeEventListener("aristora-open", app);
+    };
   }, []);
 
   /** A child signed in on this phone (his link, or index and code): he is the one on screen. */

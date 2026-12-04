@@ -76,10 +76,128 @@ function me() {
     nameAsk: null,
     cheers: { n: 2, from: ["Nila", "Raj"] },
     gifts: [{ id: "fake_gift_1", what: "Ice cream", kind: "champ", wk: 0, g: 8 }],
-    bell: [],
+    bell: [
+      { unitId: "fake_unit_4", no: 4, n: 2, q: 5, what: "done", by: "Nila", at: now - 40 * 60_000, fresh: true, ask: null },
+      { unitId: "fake_unit_3", no: 3, n: 1, q: 2, what: "retake", by: "Raj", at: now - 26 * 3_600_000, fresh: false, ask: null },
+    ],
     us: true,
-    chat: { g: 1, d: 2 },
+    inbox: [
+      { id: "fake_in_1", k: "r", mid: "fake_line_q8", n: "Mira J", t: "நானும் இதே வழியில் செய்தேன்!", at: now - 15 * 60_000, fresh: true },
+      { id: "fake_in_2", k: "ok", mid: "fake_line_q8", n: "Nila", tch: true, x: 5, at: now - 3 * 3_600_000 },
+    ],
+    inboxNew: 1,
+    chat: { g: 1, d: 1, h: 1 },
   };
+}
+
+// ---------------------------------------------------------------- the Us hub (4 Dec 2026): made-up chats and lines
+
+const T0 = Date.now();
+const ROOMS = {
+  fake_room_g8: { k: "g", name: "Grade 8", gg: 8, members: 14 },
+  fake_room_all: { k: "g", name: "Everyone", gg: 0, emo: "🦉", members: 52 },
+  fake_room_quiz: { k: "g", name: "Quiz club", emo: "🧠", members: 6 },
+  fake_room_dm_tch: { k: "d", name: "Nila", w: "u:fake_t1", tch: true },
+  fake_room_dm_st: { k: "d", name: "Arun K", w: "s:fake_s2", g: 8 },
+};
+const msg = (id, w, n, t, minsAgo, over = {}) => ({ id, at: T0 - minsAgo * 60_000, w, n, t, ...over });
+const MSGS = {
+  fake_room_g8: [
+    msg("m1", "u:fake_t1", "Nila", "நாளை வகுப்பில் Stage 4 இன் Level 3. தயாராக வாருங்கள்! 📚", 300, { tch: true, rx: { c: 4, h: 1 } }),
+    msg("m2", "s:fake_s3", "Mira J", "சரி ஆசிரியர் 👍", 290, { g: 8 }),
+    msg("m3", "s:fake_s2", "Arun K", "@Kumar S. நீ Level 2 முடித்தாயா?", 40, { g: 8, mt: [{ id: "fake_s1", n: "Kumar S." }] }),
+  ],
+  fake_room_all: [msg("a1", "u:fake_t2", "Raj", "இந்த வார champions க்கு வாழ்த்துகள்! 🏆", 600, { tch: true })],
+  fake_room_quiz: [],
+  fake_room_dm_tch: [msg("t1", "u:fake_t1", "Nila", "Q5 இல் உன் working நன்றாக இருந்தது. 👏", 50, { tch: true })],
+  fake_room_dm_st: [msg("s1", "s:fake_s2", "Arun K", "நாளை வகுப்புக்கு வருவாயா?", 25, { g: 8 }), msg("s2", "s:fake_s1", "Kumar S.", "ஆம்! 4 மணிக்கு", 20, { g: 8, mine: true, re: "s1" })],
+};
+const un = { fake_room_g8: 2, fake_room_all: 0, fake_room_quiz: 0, fake_room_dm_tch: 1, fake_room_dm_st: 0 };
+let blocked = false;
+
+function lineOfRoom(id) {
+  const r = ROOMS[id];
+  const l = MSGS[id][MSGS[id].length - 1];
+  return { id, ...r, la: l ? l.at : 0, ...(l ? { lt: l.t, ln: l.n, ...(l.mine ? { mine: true } : {}) } : {}), un: un[id], ...(id === "fake_room_dm_st" && blocked ? { blk: true } : {}) };
+}
+function headOf(id) {
+  const r = ROOMS[id];
+  const write = !(id === "fake_room_all" && false);
+  return { id, ...r, can: { write, photos: r.k === "g" || !!r.tch }, ...(id === "fake_room_dm_st" && blocked ? { blk: true } : {}), rv: 1 };
+}
+const line = (id, k, minsAgo, over = {}) => ({ id, k, at: T0 - minsAgo * 60_000, c: 0, ...over });
+const LINES = [
+  line("fake_line_post_g8", "post", 120, { t: "நாளை Grade 8 க்கு சிறிய quiz. Stage 4 ஐ மீண்டும் பார்!", by: "Nila", gs: [8], c: 5, cm: 2, lp: [{ n: "Mira J" }, { n: "Nila", tch: true }] }),
+  line("fake_line_post_all", "post", 400, { t: "ARISTORA வில் இந்த வாரம் 140 Levels! அருமை!", by: "Raj", c: 9 }),
+  line("fake_line_q8", "post", 200, { qn: true, t: "-3 + 7 = ? உன் வழிமுறையையும் எழுது.", by: "Nila", gs: [8], an: 6, my: "ok", cm: 3 }),
+  line("fake_line_stage", "stage", 60, { sid: "fake_s3", n: "Mira J", g: 8, x: 3, t: "எண்கள்", c: 4 }),
+  line("fake_line_bday", "bday", 500, { sid: "fake_s4", n: "Sara P", g: 8, c: 2 }),
+  line("fake_line_flame9", "flame", 90, { sid: "fake_s9", n: "Omar F", g: 9, x: 14, c: 6 }),
+  line("fake_line_champs", "champs", 1500, { ppl: [{ sid: "fake_s3", n: "Mira J", g: 8 }, { sid: "fake_s9", n: "Omar F", g: 9 }], c: 11 }),
+  line("fake_line_count", "count", 700, { x: 23, c: 0 }),
+  line("fake_line_ask", "ask", 30, { g: 8, t: "பின்னங்களைக் கூட்டும்போது பகுதியை ஏன் கூட்டக்கூடாது?", aud: "ts", an: 1 }),
+  line("fake_line_learn", "learn", 10, { sid: "fake_s1", n: "Kumar S.", g: 8, mine: true, lst: "w", t: "இன்று கற்றது: மறை எண் + நேர் எண் = பெரிய எண்ணின் குறி." }),
+];
+const THREADS = [
+  { aid: "fa1", id: "fake_thread_1", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 5, st: "open", at: T0 - 5 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 30 * 60_000, sg: "fol", fresh: true },
+  { aid: "fa2", id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, st: "open", at: T0 - 2 * 3_600_000, tid: "fake_t2", tname: "Raj", ph: true, from: "s", la: T0 - 2 * 3_600_000, sg: "pend", k: 3 },
+  { aid: "fa3", id: "fake_thread_3", unitId: "fake_unit_3", no: 3, unit: "எண்கள்", n: 1, q: 2, st: "done", at: T0 - 50 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 40 * 3_600_000, sg: "closed" },
+];
+const PEOPLE = {
+  tch: [
+    { w: "u:fake_t1", n: "Nila", tch: true, m: true },
+    { w: "u:fake_t2", n: "Raj", tch: true, m: true },
+  ],
+  st: [
+    { w: "s:fake_s7", n: "Hari M", g: 7, m: true },
+    { w: "s:fake_s1", n: "Kumar S.", g: 8, m: false, me: true },
+    { w: "s:fake_s2", n: "Arun K", g: 8, m: true },
+    { w: "s:fake_s3", n: "Mira J", g: 8, m: false },
+    { w: "s:fake_s9", n: "Omar F", g: 9, m: true },
+  ],
+  sex: "b",
+};
+
+function hub(kind, path, a) {
+  if (path === "chat:rooms")
+    return { groups: ["fake_room_g8", "fake_room_all", "fake_room_quiz"].map(lineOfRoom), dms: ["fake_room_dm_tch", "fake_room_dm_st"].map(lineOfRoom) };
+  if (path === "chat:room") {
+    if (!ROOMS[a.id]) return null;
+    const all = MSGS[a.id];
+    const msgs = a.since ? all.filter((m) => m.at > a.since) : a.before ? [] : all;
+    return { head: headOf(a.id), msgs, more: false, full: !a.since };
+  }
+  if (path === "chat:send") {
+    const at = Date.now();
+    const m = msg(`m${at}`, "s:fake_s1", "Kumar S.", a.text ?? "", 0, { at, g: 8, mine: true, ...(a.re ? { re: a.re } : {}), ...(a.ph ? { ph: a.ph.map((p) => ({ s: `http://10.0.2.2:${PORT}/pic/${p.s}`, b: `http://10.0.2.2:${PORT}/pic/${p.b}`, w: p.w, h: p.h })) } : {}) });
+    m.at = at;
+    MSGS[a.id].push(m);
+    return { id: m.id, rid: a.id, at };
+  }
+  if (path === "chat:read") {
+    un[a.id] = 0;
+    return null;
+  }
+  if (path === "chat:react") return { rx: { [a.e ?? "c"]: 1 }, my: a.e };
+  if (path === "chat:reactors") return [{ n: "Mira J", e: "c" }, { n: "Nila", tch: true, e: "h" }];
+  if (path === "chat:report") return null;
+  if (path === "chat:block") {
+    blocked = !!a.on;
+    return null;
+  }
+  if (path === "chat:dm") return { id: a.to === "u:fake_t1" ? "fake_room_dm_tch" : "fake_room_dm_st" };
+  if (path === "chat:people") return PEOPLE;
+  if (path === "us:feed") return { open: true, welcome: "ARISTORA வுக்கு வரவேற்கிறோம்! இங்கே நாம் ஒருவருக்கொருவர் உதவுவோம், பாராட்டுவோம். ஒவ்வொரு நாளும் ஒரு Level.", today: 12, items: LINES, you: "fake_s1" };
+  if (path === "us:clap") {
+    const l = LINES.find((x) => x.id === a.id);
+    if (l) l.c += 1;
+    return { c: l ? l.c : 1 };
+  }
+  if (path === "us:seen" || path === "us:doubt" || path === "us:learn") return null;
+  if (path === "help:mine") return THREADS;
+  if (path === "family:photos") return {};
+  if (path === "family:photoUrl") return `http://10.0.2.2:${PORT}/upload`;
+  return undefined;
 }
 
 function classes() {
@@ -138,6 +256,8 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  const h = hub(kind, path, a);
+  if (h !== undefined) return h === null && path === "chat:room" ? fail("This chat isn't here.") : { status: "success", value: h };
   if (kind === "mutation" && path === "family:check") {
     const q = (n, got, max = 2) => ({ q: n, max, ok: [got === null ? null : Array.from({ length: max }, (_, i) => i < got)], got, phoneGot: got ?? 0 });
     const results = [q(1, 2), q(2, 2), q(3, 2), q(4, 0), q(5, 2), q(6, 1), q(7, 2), q(8, null)];
@@ -195,6 +315,12 @@ function lesson() {
   window.ReactNativeWebView.postMessage(JSON.stringify({ t: "lesson", id: "fake_lesson_1", unitId: "fake_unit_4", n: 3, label: "3", live: true }));
 }
 window.addEventListener("aristora-lessons", function () { document.getElementById("lessonbtn").textContent = "Lesson stops read again"; });
+// The Us hub opens one of the page's screens (a line, a thread, a profile, a Level's book).
+var SCREEN = { us: "Post screen", chat: "Thread screen", mate: "Profile screen", book: "Book screen" };
+window.addEventListener("aristora-open", function (e) {
+  var d = e.detail || {};
+  deep(d.k === "book" ? 2 : 1, (SCREEN[d.k] || "Screen") + ": " + d.id + (d.n !== undefined ? " · " + d.n : ""));
+});
 setInterval(function () { document.getElementById("sound").textContent = "Page sound: " + (localStorage.getItem("aristora.family.sound") || "on"); }, 300);
 setTimeout(function () {
   document.getElementById("bar").textContent = "Own bar: " + getComputedStyle(document.querySelector(".f-tabs")).display;
@@ -217,6 +343,15 @@ createServer((req, res) => {
   if (req.method === "GET") {
     res.writeHead(404);
     res.end();
+    return;
+  }
+  if (req.method === "POST" && req.url === "/upload") {
+    req.resume();
+    req.on("end", () => {
+      appendFileSync(join(out, "calls.log"), `${new Date().toISOString()} POST /upload\n`);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ storageId: `fake_file_${Date.now()}` }));
+    });
     return;
   }
   let body = "";

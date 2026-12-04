@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, lessonsChanged, openStage, ORIGIN, playNow, pressTab, prime, startLevel, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, prime, startLevel, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -35,6 +35,8 @@ export type FamilyHandle = {
   start(label: string): void;
   /** A lesson closed: the page reads its lesson stops again. */
   lessonsChanged(): void;
+  /** The Us hub opens one of the page's own screens: a line with its talk, a thread, a profile, a Level's book. */
+  openPage(k: "us" | "chat" | "mate" | "book", id: string, n?: number): void;
 };
 
 /** The page asks to open a skill's lesson (the native lesson screen): its id, the Level after it, its name. */
@@ -101,6 +103,9 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     },
     lessonsChanged() {
       web.current?.injectJavaScript(lessonsChanged());
+    },
+    openPage(k, id, n) {
+      web.current?.injectJavaScript(openPage(k, id, n));
     },
   }));
 
