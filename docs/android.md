@@ -180,14 +180,16 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     sheet, or Me: `depth.me`), Us stays under it (its place in the list kept). Over Us the bar shows with Me only (Me
     is a tab in the web app); Us again closes it. When the page is back at its tabs (`usShown` first: it did open), Us
     reads its lines again (at most every 10 s: his answer, a comment) and Home's data (the bell read, a coin spent).
-    8 s with nothing opened: a toast, Us stays.
+    8 s with nothing opened: a toast, Us stays. **Us again on the bar**: the top of Us, or Me over it closes (the bar
+    now passes a tap on the tab he is on to `Main.tsx` `go`, which decides: Learn again also leaves the page's own
+    Learn for the map).
   - **The keeps** are the web's names on the phone's own memory, per child: `us`, `usAt` (a read at most once a minute
     when Us shows; a pull at once), `usLast`, `usSeen` (the dots), `usClapped`, `usWelcome`, `usGuide`. Once per child,
     when the page is ready, its own keeps come over (`usKeeps` → `adoptUsKeeps`, merged, `usWebKeeps`): a student who
     used the web Us doesn't see the guide again, and his 👏 stay lit (the server counts a 👏 once anyway: `us:clap`).
   - Not carried over: the web's one-time "🆕 Thread" card of 12 Nov 2026 (`usNews3`). The web app's Us is unchanged.
-  - The run-through's Us part (`15a`–`15h`): the guide, the page, Teachers + a 👏, Wins, Learned, a line in the page and
-    Back, the bell, Me (with the bar), Continue to a Level and back to Learn.
+  - The run-through's Us part (`15a`–`15i`): the guide, the page, a 👏, Doubts, a line in the page and Back, the bell,
+    Me (with the bar), a Stage's card, the end, Us again (its top), Continue to a Level and back to Learn.
 - **The Us hub: built, then parked** (5 Dec 2026, about 01:30). He installed it, looked at ARISTORA's place and said
   "this is too much tabs ... same thing again and again for grades and the whole classroom ... they will get confused
   and overwhelmed ... Earlier one is good enough"; my answer (density yes: 12 rooms of 5 kinds, mostly empty; going
@@ -458,6 +460,17 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Plugins add what you didn't ask for**: the audio plugin's defaults (foreground service, two permissions);
   `blockedPermissions` in `app.config.ts` removes the template's storage and overlay permissions. Read
   `android/app/src/main/AndroidManifest.xml` after `prebuild` when a plugin is added.
+- **A native page that shows the page's screens over itself** (`Main.tsx` `fromUs`): mark it, press, show the page only
+  while it is deeper than its tabs (a screen, a sheet, or Me: `depth.me`, which the tabs' `deep` leaves out), and count
+  "back at its tabs" as closed only after it did open (`usShown`): the press first closes what's open, and that "0"
+  comes first. Keep the native page under the page (not `display: none`) so its list keeps its place.
+- **The native pages keep their own memory** (MMKV), not the WebView's `localStorage`: carry the page's keeps over once
+  when a screen goes native (`usKeeps` → `adoptUsKeeps`), or every student meets its guide again.
+- **Faces asked for before the calls exist are dropped** (`pics.ts`: no source yet): ask with the calls ready
+  (`usePics(api ? keys : [])`).
+- **Maestro can't scroll a row sideways** on its own: tap only the chips on the screen (the run-through's Us part).
+- **Print a fingerprint short**: `npx expo-updates runtimeversion:resolve --platform android | head -c 80` (it prints
+  every source, 30 KB).
 - The Rive CLI's installer was refused in the chat's machine (an installer from the internet): ask him before trying
   again, or build `.riv` files on the build machine with his OK.
 
