@@ -13,6 +13,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { FamilyMe } from "../../convex/family";
 import type { StageVideo, StageVideos } from "../../convex/familyVideos";
+import type { StageLesson, StageLessons } from "../../convex/familyLessons";
 import type { World, WorldLevel } from "../../convex/lib/family";
 import { keep, query, sameOr } from "./net";
 import { nextPlay } from "./next";
@@ -434,6 +435,33 @@ function useStageVideos(unitId: string, on: boolean): [StageVideos | null, () =>
 
 const mmss = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 
+// ---- A skill's lesson on the road (4 Dec 2026, his rule: "we are building this for the Aristora android app, not for
+// the web app"): only inside the Android app (its WebView gives the page `ReactNativeWebView`), where the lesson is the
+// app's own native screen. The stop sits where the skill's video stop was (a lesson wins over a video: the server says
+// which videos leave); a tap asks the app to open it; the app says when to read the stops again (its ✓). ----
+
+type AppBridge = { ReactNativeWebView?: { postMessage: (m: string) => void } };
+const app = () => (window as AppBridge).ReactNativeWebView ?? null;
+
+function useStageLessons(unitId: string, on: boolean): StageLessons | null {
+  const key = `lessons.${unitId}`;
+  const [v, setV] = useState<StageLessons | null>(() => (on ? keep<StageLessons>(key) : null));
+  useEffect(() => {
+    if (!on) return;
+    const load = () =>
+      query("familyLessons:stage", { unitId })
+        .then((x) => {
+          keep(key, x);
+          setV((shown) => sameOr(shown, x as StageLessons));
+        })
+        .catch(() => {});
+    load();
+    window.addEventListener("aristora-lessons", load);
+    return () => window.removeEventListener("aristora-lessons", load);
+  }, [unitId, on]);
+  return v;
+}
+
 export function StageScreen(props: {
   me: FamilyMe;
   world: World;
@@ -455,14 +483,23 @@ export function StageScreen(props: {
   const n = w.levels.length;
   const done = levelsDone(w);
   const [vids, reloadVids] = useStageVideos(w.unitId, w.book);
+  const lessons = useStageLessons(w.unitId, w.book && !!app());
   const [vm, setVm] = useState<VideoMod | null>(null);
-  // The road's stops in order: a Level's videos (one stop) right before it, then the Level; the cup last.
-  const before = new Map((vids?.at ?? []).map((x) => [x.n, x.v]));
+  // The road's stops in order: a Level's lessons (inside the app), its videos (one stop), then the Level; the cup last.
+  const hide = new Set<string>(lessons?.hide ?? []);
+  const before = new Map((vids?.at ?? []).map((x) => [x.n, x.v.filter((v) => !hide.has(v.id))]));
   const stops: { x: number; y: number }[] = [];
   const lvAt: number[] = [];
   const vdAt: { k: number; n: number; v: StageVideo[] }[] = [];
+  const lsAt: { k: number; l: StageLesson }[] = [];
   let y = LV_HEAD;
   for (const l of w.levels) {
+    for (const ls of lessons?.at ?? []) {
+      if (ls.n !== l.n || l.n <= 0) continue;
+      lsAt.push({ k: stops.length, l: ls });
+      stops.push({ x: xAt(stops.length), y });
+      y += VD_STEP;
+    }
     const v = l.n > 0 ? before.get(l.n) : undefined;
     if (v?.length) {
       vdAt.push({ k: stops.length, n: l.n, v });
@@ -529,6 +566,16 @@ export function StageScreen(props: {
     loadVideo()
       .then(show)
       .catch(() => toast("இப்போது video திறக்க முடியவில்லை: data அல்லது Wi-Fi பார்."));
+  };
+  // Inside the app: its lessons fetched ahead, so a tap opens one at once.
+  const lessonIds = lsAt.map((x) => x.l.id).join(",");
+  useEffect(() => {
+    if (lessonIds) app()?.postMessage(JSON.stringify({ t: "lessons", ids: lessonIds.split(",") }));
+  }, [lessonIds]);
+  const openLesson = (x: StageLesson) => {
+    buzz();
+    sound("tap");
+    app()?.postMessage(JSON.stringify({ t: "lesson", id: x.id, unitId: w.unitId, n: x.n, label: lvText(w.unitId, x.n), live: canPlay && w.levels.some((l) => l.n === x.n && l.s === "play") }));
   };
   useEffect(() => {
     const el = document.querySelector(".f-lv.play");
@@ -645,6 +692,24 @@ export function StageScreen(props: {
           )}
           <div class="f-roadbox lv" style={{ height: `${height}px` }}>
             <Road pts={[...stops, cup]} height={height} reached={reachedStop} />
+            {lsAt.map((x) => {
+              const p = stops[x.k];
+              return (
+                <button
+                  key={`l${x.l.id}`}
+                  type="button"
+                  class={`f-vd ls ${p.x < 50 ? "r" : "l"}${x.l.done ? " done" : ""}`}
+                  style={{ left: `${p.x}%`, top: `${p.y}px`, "--w": x.l.done ? "100" : "0" }}
+                  aria-label={`Lesson before Level ${lvText(w.unitId, x.l.n)}: ${x.l.t}${x.l.done ? ", done" : ""}`}
+                  onClick={() => openLesson(x.l)}
+                >
+                  <span class="f-vd-c">
+                    <Icon name={x.l.done ? "check" : "bulb"} size={x.l.done ? 24 : 22} />
+                  </span>
+                  <small>Lesson</small>
+                </button>
+              );
+            })}
             {vdAt.map((x) => {
               const p = stops[x.k];
               const all = x.v.every((v) => v.done);
@@ -716,7 +781,7 @@ export function StageScreen(props: {
             <span class={`f-chest${w.allDone ? " won" : ""}`} style={{ left: `${cup.x}%`, top: `${cup.y}px` }}>
               <Icon name="trophy" size={24} />
             </span>
-            {props.parts && <props.parts.RoadPlus w={w} pts={pts} cup={cup} playIdx={playIdx} onChange={props.onChange} road={vdAt.length ? [...stops, cup] : undefined} stopOf={vdAt.length ? [...lvAt, stops.length] : undefined} />}
+            {props.parts && <props.parts.RoadPlus w={w} pts={pts} cup={cup} playIdx={playIdx} onChange={props.onChange} road={vdAt.length || lsAt.length ? [...stops, cup] : undefined} stopOf={vdAt.length || lsAt.length ? [...lvAt, stops.length] : undefined} />}
           </div>
           {w.allDone && props.onCert && (
             <div class="f-pad-x f-stage-cert">

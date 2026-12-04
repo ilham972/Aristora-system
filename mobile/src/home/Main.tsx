@@ -14,7 +14,12 @@ import { planOf, type Checked, type RewardPlan } from "../reward/plan";
 import { RewardMoment } from "../reward/RewardMoment";
 import { Learn } from "../learn/Learn";
 import { stageLabel } from "../learn/map";
-import { Family, type FamilyHandle, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
+import { Family, type FamilyHandle, type LessonAsk, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
+import { forgetLessons, lessonFor } from "../lesson/data";
+import type { LessonPlay } from "../../../convex/familyLessons";
+import { LessonScreen } from "../lesson/Lesson";
+import { problemWords } from "../lib/net";
+import { toast } from "../ui/Toast";
 import { Owl } from "../ui/Owl";
 import { BAR_SPACE, TabBar, type TabId } from "../ui/TabBar";
 import { ToastHost } from "../ui/Toast";
@@ -38,6 +43,8 @@ export function Main({ kid }: { kid: Account }) {
   const [start, setStart] = useState<WebTab>("learn");
   const [ready, setReady] = useState(false);
   const [reward, setReward] = useState<RewardPlan | null>(null);
+  // A skill's lesson open over everything (4 Dec 2026): asked by its stop on the page's road.
+  const [lesson, setLesson] = useState<{ ask: LessonAsk; play: LessonPlay | null; token: string | null } | null>(null);
   // How deep the page is (a Stage, a Level, a sheet over its tabs): over Learn's map, the page shows while it is deeper.
   const [depth, setDepth] = useState<WebDepth>({ f: 0, sheet: false });
   // The page couldn't find what the map asked it to open: it shows its own Learn instead, until another tab.
@@ -136,10 +143,46 @@ export function Main({ kid }: { kid: Account }) {
     void data.load();
   };
 
-  // Android's Back: the reward first, then the page, then Home, then out.
+  /** A lesson's stop tapped on the road: the lesson (fetched ahead as the Stage drew it), over everything. */
+  const openLesson = async (a: LessonAsk) => {
+    const token = await tokenOf(kid.id);
+    if (!token) return;
+    setLesson({ ask: a, play: null, token });
+    try {
+      const p = await lessonFor(token, a.id);
+      if (!p) {
+        setLesson(null);
+        toast("இந்த lesson இப்போது இல்லை.");
+        return;
+      }
+      setLesson((x) => (x && x.ask.id === a.id ? { ...x, play: p } : x));
+    } catch (e) {
+      setLesson(null);
+      toast(problemWords(e));
+    }
+  };
+  const endLesson = (start: boolean) => {
+    const a = lesson?.ask;
+    setLesson(null);
+    forgetLessons();
+    fam.current?.lessonsChanged();
+    // START · Level n: that Level on the page, as if he had tapped it.
+    if (start && a) setTimeout(() => fam.current?.start(a.label), 60);
+  };
+  const lessonsAhead = (ids: string[]) => {
+    void tokenOf(kid.id).then((token) => {
+      if (token) for (const id of ids) void lessonFor(token, id).catch(() => {});
+    });
+  };
+
+  // Android's Back: the lesson, the reward, then the page, then Home, then out.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (lesson) {
+          endLesson(false);
+          return true;
+        }
         if (reward) {
           endReward();
           return true;
@@ -152,7 +195,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -167,8 +210,8 @@ export function Main({ kid }: { kid: Account }) {
 
   const nativeLearn = tab === "learn" && !deep && !pageLearn;
   const web = tab !== "home" && !nativeLearn;
-  const bar = !lone && !(web && deep);
-  const offer = live.kind && !reward && !(web && deep) ? live : null;
+  const bar = !lone && !(web && deep) && !lesson;
+  const offer = live.kind && !reward && !lesson && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
     <View style={s.page}>
@@ -204,6 +247,8 @@ export function Main({ kid }: { kid: Account }) {
             onLoaded={() => setReady(true)}
             onDepth={onDepth}
             onMiss={() => setPageLearn(true)}
+            onLesson={(a) => void openLesson(a)}
+            onLessons={lessonsAhead}
           />
         </View>
       )}
@@ -221,6 +266,26 @@ export function Main({ kid }: { kid: Account }) {
       {reward && (
         <View style={StyleSheet.absoluteFill}>
           <RewardMoment plan={reward} onClose={endReward} />
+        </View>
+      )}
+      {lesson && (
+        <View style={StyleSheet.absoluteFill}>
+          {lesson.play ? (
+            <LessonScreen
+              play={lesson.play}
+              token={lesson.token}
+              level={lesson.ask.label}
+              onStart={lesson.ask.live ? () => endLesson(true) : undefined}
+              onClose={() => endLesson(false)}
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, s.wait]} testID="lesson-wait">
+              <Owl size={120} />
+              <Txt w="semi" size={15} color={C.ink2}>
+                Opening…
+              </Txt>
+            </View>
+          )}
         </View>
       )}
     </View>

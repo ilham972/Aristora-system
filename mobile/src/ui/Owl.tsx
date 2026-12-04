@@ -4,7 +4,9 @@
 //   lids blink (a double blink too), the tassel swings behind every move, the cap hops, the wings shake, it breathes.
 // - cheer: the family app's "cheer" (src/family/owl.tsx + family.css): eyes closed in a smile, a squash-and-stretch
 //   hop, wings flapping, gold sparks twinkling around it.
-// Session 1 draws it with Skia (the Rive CLI could not be installed on the build machine); the same two moods can move
+// - talk / think / oops (4 Dec 2026, the lessons): the owl speaking his lines (the head nods to the voice, eyes on the
+//   student), waiting for his answer (head tilted, eyes up), a wrong answer (a quick head shake, eyes down).
+// Session 1 draws it with Skia (the Rive CLI could not be installed on the build machine); the same moods can move
 // to a Rive file later without changing where the owl is used.
 
 import { Canvas, Circle, Group, Oval, Path, Skia, rect, vec, type SkPath } from "@shopify/react-native-skia";
@@ -14,7 +16,8 @@ import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } f
 import { OWL } from "../owl/drawing";
 import { C } from "./theme";
 
-export type Mood = "idle" | "cheer";
+export type Mood = "idle" | "cheer" | "talk" | "think" | "oops";
+const MOOD_N: Record<Mood, number> = { idle: 0, cheer: 1, talk: 2, think: 3, oops: 4 };
 type Tone = "light" | "white";
 
 // ---- Motion helpers (worklets: they run on the UI thread) ----
@@ -151,9 +154,12 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, onPres
   // One clock for every part: milliseconds since the owl appeared.
   const clock = useSharedValue(0);
   const cheer = useSharedValue(mood === "cheer" ? 1 : 0);
+  // The lessons' moods (talk 2, think 3, oops 4); 0 and 1 = idle and cheer, as before.
+  const moodN = useSharedValue(MOOD_N[mood]);
   useEffect(() => {
     cheer.set(mood === "cheer" ? 1 : 0);
-  }, [mood, cheer]);
+    moodN.set(MOOD_N[mood]);
+  }, [mood, cheer, moodN]);
   const ticking = useFrameCallback((f) => {
     "worklet";
     clock.set(f.timeSinceFirstFrame);
@@ -190,14 +196,33 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, onPres
   };
   const wingL = useDerivedValue(() => [{ rotate: (cheer.get() > 0.5 ? flap() : kf(loopP(), WING_S, WING_V, SNAP)) * DEG }]);
   const wingR = useDerivedValue(() => [{ rotate: -(cheer.get() > 0.5 ? flap() : kf(loopP(), WING_S, WING_V, SNAP)) * DEG }]);
-  const head = useDerivedValue(() => [
-    { rotate: (cheer.get() > 0.5 ? Math.sin(hopP() * Math.PI * 2) * 6 : kf(loopP(), HEAD_S, HEAD_V, SNAP)) * DEG },
-  ]);
+  const head = useDerivedValue(() => {
+    const m = moodN.get();
+    const t = clock.get();
+    // Talk: a soft nod with the voice; think: tilted, still; oops: a quick shake.
+    if (m === 2) return [{ rotate: Math.sin((t / 420) * Math.PI * 2) * 3.5 * DEG }, { translateY: Math.abs(Math.sin((t / 420) * Math.PI)) * -6 }];
+    if (m === 3) return [{ rotate: 9 * DEG }, { translateY: 0 }];
+    if (m === 4) return [{ rotate: Math.sin((t / 170) * Math.PI * 2) * 8 * DEG }, { translateY: 4 }];
+    return [{ rotate: (cheer.get() > 0.5 ? Math.sin(hopP() * Math.PI * 2) * 6 : kf(loopP(), HEAD_S, HEAD_V, SNAP)) * DEG }, { translateY: 0 }];
+  });
+  /** Where the eyes look in the lessons' moods: at him (talk), up (think), down (oops). */
+  const gaze = (side: number) => {
+    "worklet";
+    const m = moodN.get();
+    if (m === 2) return [{ translateX: -4 * side }, { translateY: 10 }];
+    if (m === 3) return [{ translateX: 12 }, { translateY: -14 }];
+    if (m === 4) return [{ translateX: 0 }, { translateY: 26 }];
+    return null;
+  };
   const pupilL = useDerivedValue(() => {
+    const g = gaze(-1);
+    if (g) return g;
     const p = loopP();
     return [{ translateX: kf(p, LOOK_S, LOOK_LX, SNAP) }, { translateY: kf(p, LOOK_S, LOOK_Y, SNAP) }];
   });
   const pupilR = useDerivedValue(() => {
+    const g = gaze(1);
+    if (g) return g;
     const p = loopP();
     return [{ translateX: kf(p, LOOK_S, LOOK_RX, SNAP) }, { translateY: kf(p, LOOK_S, LOOK_Y, SNAP) }];
   });

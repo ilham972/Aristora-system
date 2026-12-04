@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, openStage, ORIGIN, playNow, pressTab, prime, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, lessonsChanged, openStage, ORIGIN, playNow, pressTab, prime, startLevel, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -31,7 +31,14 @@ export type FamilyHandle = {
   open(label: string): void;
   /** His next Level on the page (Learn's Continue). */
   play(): void;
+  /** A lesson ended with START: that Level on the page's Stage (by its name on the road). */
+  start(label: string): void;
+  /** A lesson closed: the page reads its lesson stops again. */
+  lessonsChanged(): void;
 };
+
+/** The page asks to open a skill's lesson (the native lesson screen): its id, the Level after it, its name. */
+export type LessonAsk = { id: string; unitId: string; n: number; label: string; live: boolean };
 
 /** How deep the page is: a screen over its tabs (f > 0), a sheet over them. */
 export type WebDepth = { f: number; sheet: boolean; me?: boolean };
@@ -51,9 +58,12 @@ type Props = {
   onDepth?: (d: WebDepth) => void;
   /** The page didn't find what the app asked it to open (its map changed): the app shows the page itself. */
   onMiss?: () => void;
+  /** A lesson's stop tapped on the road (4 Dec 2026): the app opens the lesson; and the stops drawn (fetch them ahead). */
+  onLesson?: (a: LessonAsk) => void;
+  onLessons?: (ids: string[]) => void;
 };
 
-export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss }, ref) {
+export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss, onLesson, onLessons }, ref) {
   const web = useRef<WebRef>(null);
   // The page's own Back: by its depth, never the WebView's history (an entry the page added after the app's press has no
   // user's touch behind it, and Android's WebView skips such entries: canGoBack said no, and Back left Learn for Home).
@@ -86,11 +96,21 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     play() {
       web.current?.injectJavaScript(playNow());
     },
+    start(label) {
+      web.current?.injectJavaScript(startLevel(label));
+    },
+    lessonsChanged() {
+      web.current?.injectJavaScript(lessonsChanged());
+    },
   }));
 
   const onMessage = (e: WebViewMessageEvent) => {
     try {
-      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked; f?: number; sheet?: boolean; me?: boolean };
+      const m = JSON.parse(e.nativeEvent.data) as { t?: string; list?: WebKid[]; cur?: string; unitId?: string; n?: number; value?: Checked; f?: number; sheet?: boolean; me?: boolean; id?: string; ids?: unknown; label?: string; live?: boolean };
+      if (m.t === "lesson" && typeof m.id === "string" && typeof m.unitId === "string") {
+        onLesson?.({ id: m.id, unitId: m.unitId, n: Number(m.n) || 0, label: typeof m.label === "string" ? m.label.slice(0, 12) : String(m.n ?? ""), live: !!m.live });
+      }
+      if (m.t === "lessons" && Array.isArray(m.ids)) onLessons?.(m.ids.filter((x): x is string => typeof x === "string").slice(0, 20));
       if (m.t === "ready") onLoaded?.();
       if (m.t === "depth") {
         depthNow.current = { f: Number(m.f) || 0, sheet: !!m.sheet, me: !!m.me };

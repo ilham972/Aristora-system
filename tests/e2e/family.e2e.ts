@@ -6033,6 +6033,109 @@ test("Videos on the road (23 Nov 2026): a skill's video right before its Level, 
   expect(problems.slice(before).filter((p) => !/mux\.com|ERR_FAILED|Failed to load resource/.test(p))).toEqual([]);
 }, 120_000);
 
+test("Lessons on the road (4 Dec 2026): only inside the Android app, where the skill's video stop was; a tap asks the app", async () => {
+  const before = problems.length;
+  const backend = makeBackend(modules);
+  const t = backend.t;
+  await addPerson(t, { name: "Owner", token: OWNER_TOKEN, role: "owner" });
+  const as = { token: OWNER_TOKEN };
+  await t.mutation(api.setup.ensure, as);
+  const u01 = await t.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
+  await t.mutation(api.catalog.saveWorkbook, {
+    ...as,
+    unitId: u01,
+    parts: BOOK.data.parts.map((p) => ({ id: p.id, to: p.to, ...(p.each ? { each: p.each } : {}) })),
+    levels: BOOK.data.levels.map((l) => ({ to: l.to, max: l.max })),
+    marks: BOOK.data.marks ?? {},
+    replace: true,
+    key: fakeKey(),
+  });
+  const hana = await t.mutation(api.students.add, { ...as, name: "Hana K", grade: 8, term: 1, stage: "master", unitId: u01 });
+  const code = "hana-lesson-link-0123456789abcd";
+  await t.mutation(api.families.makeLink, { ...as, studentId: hana, codeHash: secretHash("family-link", code) });
+  // Three made-up skills; a video for S1 and S2; a lesson for S2 (shown, every line voiced): inside the app the lesson
+  // takes S2's video stop's place; S1's video stays.
+  const { generateKeyPairSync } = await import("node:crypto");
+  const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+  const lessonId = await t.run(async (ctx) => {
+    await ctx.db.insert("skillTags", {
+      unitId: u01,
+      stage: "master",
+      skills: [1, 2, 3].map((n) => ({ id: `G8-U01-S${n}`, ta: ["முதல் திறன்", "இரண்டாம் திறன்", "மூன்றாம் திறன்"][n - 1], en: `Skill ${n}`, k: `k${n}` })),
+      tags: Array.from({ length: 73 }, (_, i) => ({ q: i + 1, s: `G8-U01-S${i < 20 ? 1 : i < 40 ? 2 : 3}` })),
+      by: "test",
+      updatedAt: 1,
+    });
+    await ctx.db.insert("videoKeys", { p: "mux", kid: "KID1", pem, at: 1 });
+    for (const sk of ["k1", "k2"]) await ctx.db.insert("videos", { unitId: u01, sk, kind: "skill", order: 1, host: { p: "mux", asset: `a-${sk}`, play: `P-${sk}` }, state: "ready", sec: 60, ratio: "16:9", live: true, by: "Owner", at: 1, updatedAt: 1 });
+    const script = {
+      v: 1,
+      unit: "G8-U01",
+      sk: "k2",
+      tool: "pattern",
+      title: "ஒரு பாடம்",
+      lines: [{ id: "l01", ta: "Look at {4, 10|four, ten}." }],
+      steps: [{ say: "l01", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10"] }] } }],
+    };
+    const { hashesOf } = await import("../../convex/lib/lessons");
+    for (const h of hashesOf(script as never).values()) {
+      const file = await ctx.storage.store(new Blob([new Uint8Array([0xff, 0xfb, 0x90, 0])], { type: "audio/mpeg" }));
+      await ctx.db.insert("lessonVoices", { h, voice: "ilham_el", file, bytes: 4, sec: 1.5, w: [0, 0.2, 0.3, 0.5, 0.6, 0.8, 0.9, 1.2], at: 1 });
+    }
+    return await ctx.db.insert("lessons", { unitId: u01, sk: "k2", skill: "G8-U01-S2", script, v: 1, live: true, by: "test", at: 1, updatedAt: 1 });
+  });
+  const level2 = BOOK.data.levels.find((l) => l.from <= 21 && l.to >= 21)!.n;
+
+  // The web family app (a browser, an iPhone): no lesson anywhere; both videos on the road as before.
+  const W = await open(backend, `${site.url}/f/#join=${code}`);
+  await W.route(/mux\.com/, (r) => r.abort());
+  await W.getByRole("button", { name: "START" }).click();
+  await tabTo(W, /Learn/);
+  await W.locator(".f-node.s-now").click();
+  await playIs(W, "Level 1");
+  await until(async () => (await W.locator(".f-vd").count()) === 2, "two video stops on the web");
+  expect(await W.locator(".f-vd.ls").count()).toBe(0);
+  await W.context().close();
+
+  // Inside the Android app (its WebView gives the page ReactNativeWebView): the lesson's stop where S2's video was.
+  // (A link is used once, and a new one replaces it: the app's page joins with its own.)
+  const code2 = "hana-lesson-link2-0123456789abc";
+  await t.mutation(api.families.makeLink, { ...as, studentId: hana, codeHash: secretHash("family-link", code2) });
+  const A = await open(backend, `${site.url}/f/#join=${code2}`, size(360, 740), () => {
+    const w = window as unknown as { __sent: string[]; ReactNativeWebView: { postMessage: (m: string) => void } };
+    w.__sent = [];
+    w.ReactNativeWebView = { postMessage: (m: string) => w.__sent.push(m) };
+  });
+  await A.route(/mux\.com/, (r) => r.abort());
+  await A.getByRole("button", { name: "START" }).click();
+  await tabTo(A, /Learn/);
+  await A.locator(".f-node.s-now").click();
+  await playIs(A, "Level 1");
+  await until(async () => (await A.locator(".f-vd.ls").count()) === 1, "the lesson's stop");
+  await until(async () => (await A.locator(".f-vd").count()) === 2, "S1's video and S2's lesson");
+  expect(await A.locator(".f-vd:not(.ls)").getAttribute("aria-label")).toMatch(/^Video before Level 1: முதல் திறன்/);
+  expect(await A.locator(".f-vd.ls").getAttribute("aria-label")).toBe(`Lesson before Level ${level2}: ஒரு பாடம்`);
+  // On the road it stands where S2's video stood: above its Level, below S1's video.
+  const yOf = async (l: L) => (await l.boundingBox())!.y;
+  expect(await yOf(A.locator(".f-vd.ls"))).toBeGreaterThan(await yOf(A.locator(".f-vd:not(.ls)")));
+  await contains(A.locator(".f-vd.ls small"), "Lesson");
+  await noSideScroll(A);
+  await shot(A, "ls01-stage-in-app");
+  // Its lesson fetched ahead; a tap asks the app to open it (the lesson is the app's own screen).
+  await until(async () => (await A.evaluate(() => (window as unknown as { __sent: string[] }).__sent)).some((m) => JSON.parse(m).t === "lessons"), "the lessons told ahead");
+  await A.locator(".f-vd.ls").click();
+  const sent = (await A.evaluate(() => (window as unknown as { __sent: string[] }).__sent)).map((m) => JSON.parse(m) as Record<string, unknown>);
+  expect(sent.find((m) => m.t === "lessons")).toEqual({ t: "lessons", ids: [lessonId] });
+  expect(sent.find((m) => m.t === "lesson")).toEqual({ t: "lesson", id: lessonId, unitId: u01, n: level2, label: String(level2), live: false });
+  // The app finished it: the page reads its stops again and shows ✓.
+  await t.run(async (ctx) => {
+    await ctx.db.insert("lessonViews", { lessonId, studentId: hana, unitId: u01, v: 1, step: 0, n: 1, done: Date.now(), first: 1, last: 1, checks: [] });
+  });
+  await A.evaluate(() => window.dispatchEvent(new Event("aristora-lessons")));
+  await until(async () => (await A.locator(".f-vd.ls.done").count()) === 1, "the lesson's stop ✓");
+  expect(problems.slice(before).filter((p) => !/mux\.com|ERR_FAILED|Failed to load resource/.test(p))).toEqual([]);
+}, 120_000);
+
 test("a skill workbook on the phone (23 Nov 2026, \"make everything synced pipeline\"): Home, the Stage and the Level say the printed names", async () => {
   const backend = makeBackend(modules);
   const t = backend.t;

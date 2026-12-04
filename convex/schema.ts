@@ -562,6 +562,71 @@ export default defineSchema({
   videoKeys: defineTable({ p: v.literal("mux"), kid: v.string(), pem: v.string(), at: v.number() }).index("by_p", ["p"]),
 
   /**
+   * A skill's lesson (4 Dec 2026, convex/lib/lessons.ts; his plan: "the owl talks, the student does the maths on the
+   * screen, then he goes to the skill's Level"): its script (lib/lessonCore.ts `Script`, checked by `lessonProblem`), one
+   * a skill key, saved only through the Claude link. v = its version (one more at every save); live = students see it
+   * (a new one waits for the owner's Preview). Students' counts: who opened it, who finished it (each once).
+   */
+  lessons: defineTable({
+    unitId: v.id("units"),
+    sk: v.string(),
+    /** The skill's id at the last save ("G9-U01-S4"): for people; the key is what counts. */
+    skill: v.string(),
+    script: v.any(),
+    v: v.number(),
+    live: v.boolean(),
+    seen: v.optional(v.number()),
+    ended: v.optional(v.number()),
+    by: v.string(),
+    at: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_unit", ["unitId", "sk"])
+    .index("by_sk", ["sk"]),
+
+  /**
+   * One line's voice (4 Dec 2026): the clip (mp3) in file storage, found by the line's hash (the voice and exactly the
+   * words it reads, lib/lessons.ts lineHash), so the same words in any lesson share one clip and a changed line simply
+   * has none yet. `w` = each spoken word's start and end in seconds, flat [s0, e0, s1, e1 …] (the forced alignment of
+   * his own words): the screen lights each word as the voice reaches it.
+   */
+  lessonVoices: defineTable({
+    h: v.string(),
+    voice: v.string(),
+    file: v.id("_storage"),
+    bytes: v.number(),
+    sec: v.number(),
+    w: v.array(v.number()),
+    at: v.number(),
+  }).index("by_h", ["h"]),
+
+  /**
+   * One student and one lesson (4 Dec 2026, like videoViews): the furthest step, when he first finished it, how often
+   * he opened it, and each check he met the first time: its step, his tries, right at the first try, the usual
+   * mistake he made first (its reply line). The step most students miss is read from here.
+   */
+  lessonViews: defineTable({
+    lessonId: v.id("lessons"),
+    studentId: v.id("students"),
+    unitId: v.id("units"),
+    v: v.number(),
+    step: v.number(),
+    n: v.number(),
+    done: v.optional(v.number()),
+    first: v.number(),
+    last: v.number(),
+    checks: v.array(v.object({ s: v.number(), t: v.number(), ok: v.boolean(), m: v.optional(v.string()) })),
+  })
+    .index("by_lesson", ["lessonId", "studentId"])
+    .index("by_student", ["studentId", "unitId"]),
+
+  /**
+   * The owner's Preview of a lesson in the Android app (4 Dec 2026): his phone makes a key, the link carries it
+   * (aristora://lesson?p=…), the row keeps only its sha256, for an hour. It shows that lesson and records nothing.
+   */
+  lessonLooks: defineTable({ h: v.string(), lessonId: v.id("lessons"), until: v.number(), by: v.string() }).index("by_h", ["h"]),
+
+  /**
    * The government's own textbook for a unit (23 Nov 2026, convex/lib/gov.ts): the row says a unit HAS one and how
    * big it is. This is all the app ever reads of it (Settings → Books colours the unit's number); the pages
    * themselves are in `govParts` and are read only by the Claude link, for the AI.

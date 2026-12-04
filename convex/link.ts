@@ -37,6 +37,10 @@
 //   book, its key, the board script, the unit test or its key) for one academy, in parts; a Node action checks the
 //   whole file and stores it. `ask` "fighter" reads a unit's files back (their sha) and any refusal. `tell` "brand"
 //   saves another academy's name, seal and words (never in this public repository); `ask` "brands" lists them.
+// - A skill's lesson (4 Dec 2026, convex/lessonLink.ts; his plan: "a lesson is a script ... a wrong word = fix that one
+//   line"): `ask` "lessons" reads a unit's lessons and the lines still to voice; `tell` "lesson" saves one lesson's script
+//   (lib/lessons.ts lessonProblem, all or nothing); `tell` "voice" saves clips of its lines (his clone's mp3s with their
+//   word times), each checked against the line it says.
 // - The threads link (20 Nov 2026, convex/linkThreads.ts; his ask: "so many pendings and so many follow-ups ... create
 //   the link feature ... same like that"): a link of its own (`scope` "threads", Settings → Community), whose code reads
 //   the open threads and answers them (`ask` "threads" / "thread", `tell` "reply") and nothing else; the books link's
@@ -70,6 +74,7 @@ import { coverProblem, coverSize } from "./lib/cover";
 import { filePartProblem, type Brand, type FilePart } from "./lib/fighterFiles";
 import { academies, filesOf, takePart } from "./fighterFiles";
 import { saveBrand } from "./brands";
+import { lessonSave, lessonsAsk, voiceSave } from "./lessonLink";
 
 /** A link works this long, unless the owner turns it off first. */
 export const LINK_DAYS = 7;
@@ -429,6 +434,8 @@ export const ask = query({
       return sealed(o, { ok: true, unit: unit.key, ...(await filesOf(ctx, unit._id)) });
     }
     if (req.op === "brands") return sealed(o, { ok: true, academies: await academies(ctx) });
+    // A skill's lessons (4 Dec 2026, convex/lessonLink.ts): the skills' keys, each lesson, the lines still to voice.
+    if (req.op === "lessons") return sealed(o, await lessonsAsk(ctx, req));
     return sealed(o, { ok: false, error: "The app doesn't know that request." });
   },
 });
@@ -1005,7 +1012,11 @@ export const tell = mutation({
                   ? await saveFighterPart(ctx, row, o.req)
                   : o.req.op === "brand"
                     ? await saveBrand(ctx, row.by, o.req as unknown as Partial<Brand>, now)
-                    : { ok: false, error: "The app doesn't know that request." };
+                    : o.req.op === "lesson"
+                      ? await lessonSave(ctx, row.by, o.req, now)
+                      : o.req.op === "voice"
+                        ? await voiceSave(ctx, o.req)
+                        : { ok: false, error: "The app doesn't know that request." };
     await ctx.db.patch(row._id, { last: o.t, usedAt: now, uses: (row.uses ?? 0) + 1 });
     return sealed(o, answer);
   },

@@ -198,6 +198,178 @@ appId: org.aristora.app
       id: "home-signout"
     timeout: 10000
 - takeScreenshot: shots/09b-back-home
+# Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
+# "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
+- tapOn:
+    id: "tab-race"
+- extendedWaitUntil:
+    visible:
+      text: "Race page"
+    timeout: 20000
+- tapOn:
+    text: "Open a lesson"
+- extendedWaitUntil:
+    visible:
+      id: "lesson"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/13a-lesson-talk
+- waitForAnimationToEnd:
+    timeout: 4500
+- takeScreenshot: shots/13b-lesson-said
+- tapOn:
+    id: "lesson-next"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "lesson-next"
+- extendedWaitUntil:
+    visible:
+      id: "pad"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/13c-lesson-ask
+# A usual mistake (20: two added, not six) beside a right 28; then 22.
+- tapOn:
+    id: "key-2"
+- tapOn:
+    id: "key-0"
+- tapOn:
+    id: "box-b"
+- tapOn:
+    id: "key-2"
+- tapOn:
+    id: "key-8"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13d-lesson-wrong
+- waitForAnimationToEnd:
+    timeout: 2500
+- tapOn:
+    id: "key-2"
+- tapOn:
+    id: "key-2"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13e-lesson-right
+- tapOn:
+    id: "lesson-next"
+# The n machine: 598.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "key-5"
+- tapOn:
+    id: "key-9"
+- tapOn:
+    id: "key-8"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13f-lesson-machine
+- tapOn:
+    id: "lesson-next"
+# Is 50 in it? No.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "chip-1"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13g-lesson-pick
+- tapOn:
+    id: "lesson-next"
+# Square dots: 16.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "key-1"
+- tapOn:
+    id: "key-6"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13h-lesson-dots
+- tapOn:
+    id: "lesson-next"
+# The term that breaks the pattern: tapped.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "cell-t4"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13i-lesson-tap
+- tapOn:
+    id: "lesson-next"
+# Matchstick triangles: 9.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "key-9"
+- tapOn:
+    id: "lesson-check"
+- waitForAnimationToEnd:
+    timeout: 1200
+- takeScreenshot: shots/13j-lesson-sticks
+- tapOn:
+    id: "lesson-next"
+- waitForAnimationToEnd:
+    timeout: 3500
+- tapOn:
+    id: "lesson-next"
+- extendedWaitUntil:
+    visible:
+      id: "lesson-end"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/13k-lesson-end
+# START · Level 3: the page's own Level 3 opens; the page reads its lesson stops again.
+- tapOn:
+    id: "lesson-start"
+- extendedWaitUntil:
+    visible:
+      text: "Level 3 from the lesson"
+    timeout: 15000
+- assertVisible:
+    text: "Lesson stops read again"
+- takeScreenshot: shots/13l-level-after-lesson
+- pressKey: back
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "tab-home"
+    timeout: 15000
+# The owner's Preview: the T page's link opens the lesson in the app (its key from the fake server), then Close.
+- openLink: "aristora://lesson?p=e2e-look-key-0123456789abcdefghijklmnop"
+- extendedWaitUntil:
+    visible:
+      id: "lesson"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertVisible:
+    text: "Preview"
+- takeScreenshot: shots/14a-lesson-preview
+- tapOn:
+    id: "lesson-x"
+- extendedWaitUntil:
+    visible:
+      id: "tab-home"
+    timeout: 15000
 # The speed test's tools: a long press on the owl.
 - scrollUntilVisible:
     element:
