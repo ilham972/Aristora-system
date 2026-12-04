@@ -32,6 +32,7 @@ import { bookFileName, clearPrint, printSkillBook, skillBookPlan } from "./skill
 import { act, currentRole, may, toast, type Unit } from "./store";
 import { Sheet } from "./ui";
 import { VideoShelf, type VideoList } from "./videoShelf";
+import { LessonCard, type LessonList } from "./lessonCard";
 
 type Printed = { css: string | null; qs: Map<number, string>; cover: string | null };
 
@@ -55,6 +56,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const u = useQuery<SkillBookUnit | null>(api.skillBook.unit, { unitId });
   // The skills' videos (23 Nov 2026): the open level's under its head; a dot on a level whose skill has one ready.
   const vids = useQuery<VideoList>(api.videos.list, { unitId });
+  const lessons = useQuery<LessonList>(api.lessons.list, { unitId });
 
   const [printed, setPrinted] = useState<Printed | null | "failed">(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -281,6 +283,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                 {label(l.skill)}
                 <small>{l.qs.length}</small>
                 {vids?.videos.some((x) => x.state === "ready" && x.kind === "skill" && x.sk === u.skills.find((sk) => sk.id === l.skill)?.k) && <i class="vs-dot" aria-label="has a video" />}
+                {lessons?.lessons.some((x) => x.sk === u.skills.find((sk) => sk.id === l.skill)?.k) && <i class="vs-dot ls-dot" aria-label="has a lesson" />}
               </button>
             ))}
           </HRow>
@@ -317,6 +320,8 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                 )}
               </div>
             )}
+            {/* A skill's lesson (4 Dec 2026) above its videos: in the Android app it takes the video's place. */}
+            {open && u.skills.some((x) => x.id === open.skill && x.k) && <LessonCard skill={u.skills.find((x) => x.id === open.skill)!} list={lessons} />}
             {open && u.skills.some((x) => x.id === open.skill) && (
               <VideoShelf unitId={unitId} skill={u.skills.find((x) => x.id === open.skill)!} skills={u.skills} label={label} list={vids} />
             )}

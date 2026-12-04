@@ -3183,6 +3183,68 @@ learning app of our education institute"): one profile, his class times, what he
     (`MasterData.was`). **Not built yet** (his plan, in order): part 3, the **mistake video** (the second kind: after a lost
     question); "does it help?" (first-try marks of watchers vs not, per video); the chat that makes a video sending it
     straight in (today he uploads the file).
+- **A skill's lesson** (4 Dec 2026, part 1 of his plan "Brilliant-style lessons instead of explanation videos": "the
+  owl talks, the student does the maths on the screen, then he goes to the skill's Level"; the same day: "we are
+  building this for the Aristora android app, not for the web app"). Rules `convex/lib/lessons.ts`, the script and what
+  the phone shares `convex/lib/lessonCore.ts`, teachers `convex/lessons.ts`, students `convex/familyLessons.ts`, the link
+  `convex/lessonLink.ts`, clips `convex/lessonStore.ts`, the screen `mobile/src/lesson/`.
+  - **A lesson is a script (data), never code or a film**: the owl's lines (`Line`: an id, his spoken Tamil, an English
+    note for him), the steps (`Step`: the line said, the tool's state as it starts, the tool's moves on his words `at`,
+    a check `ask`, the owl's replies `right` / `miss` (his usual mistakes by name) / `wrong` / `show`). A line's words are
+    written once for three uses (`parseLine`): `[curious]` an ElevenLabs v4 emotion tag (the voice only), `{4n − 1|நாலு
+    என் கழித்தல் ஒன்னு}` a group (the screen shows the left side as ONE piece, maths in digits; the voice says the
+    right side in his spoken numbers), the rest shown and said. A wrong word = that one line changed and voiced again.
+  - **One lesson a skill**, by its permanent key (`Skill.k`), like its videos. Saved ONLY through the Claude link (`tell`
+    "lesson"), checked by THE check (`lessonProblem`: the key is the unit's, every line said, every box asked, every
+    move on a real word, every pointer on a real cell, 2–4 chips, at most 8 columns and 6 rows a phone, …), all or
+    nothing; the chat's tool runs the same function first (`scripts/lesson.ts check`). A save replaces the lesson (its
+    version + 1) and keeps Shown / Hidden; a new one is **Hidden** until the owner previewed it.
+  - **The tools** (his rule: about 10 for the whole syllabus, built once each, never a picture for one lesson: improve
+    the tool instead). The first, **the pattern machine** (`Script.tool` "pattern", `PatternState`), covers every skill of
+    Grade 8 and Grade 9's Number patterns: rows on one grid of columns (the terms as tiles with a comma between every
+    two, the jumps on arcs under them, the places n, the multiples 4n, the gap), the n machine (a rule, what goes in,
+    what comes out: put n in, which term, n + 1), working lines (4 × 100 − 1; 3n = 40, n = 13⅓; a total), figures over
+    the terms (square dots, triangle dots, two triangles in a rectangle, odd numbers in L layers, rows of dots,
+    matchstick triangles and squares: one canvas), the owl's pointer (a gold ring). His boxes `?a` are where he types.
+    The next tools come in the order he teaches units (number line, fraction bars, geometry board, graph paper, algebra
+    tiles, sets, charts, measures, place value); proof cards for theorems later.
+  - **His answers** (`sameAnswer`): the same number his other ways (−3 = -3, 0.30 = 0.3, 2¾ = 2 3/4 = 11/4), the same
+    general term written another way (the same values for n = 1 to 7: 4n − 1 = −1 + 4n), else the same words. A fill
+    checks each box (a right one stays blue, a wrong one rose until he types again); his usual mistake gets its own
+    reply (`missOf`); after his second wrong try the owl shows the answer (`TRIES`). The pad shows digits, ⌫ and only
+    the keys his answer needs (`padKeys`: a minus for a negative, n + − for a general term).
+  - **The voice**: his ElevenLabs clone (`LESSON_VOICE` = "ilham_el", the one setting: another owl voice = every line
+    voiced again), made in the aristora-videos pipeline (its Actions secret; `scripts/lesson_voice.py` there), one clip
+    a line in file storage (`lessonVoices`), found by the line's hash (the voice and exactly the words it reads:
+    `lineHash`), so only a changed line needs voicing and the same words anywhere share one clip. Each spoken word's
+    start and end (`w`, from the forced alignment of his own words) light the words on the screen. A line with no clip
+    plays **silent**: its words light at reading speed (the Preview before the voice). Students get a lesson only when
+    every line is voiced.
+  - **On the road** (inside the ARISTORA Android app only): the stop right before the Level where its skill first comes
+    (`firstLevels`, where its video stop was): a lesson wins over a video (`familyLessons.stage` says which videos
+    leave). The Stage is still the family app's page inside the app: it draws the stop only when the page has
+    `ReactNativeWebView` (the app's WebView), never on the web or an iPhone (his rule: no web version). A tap posts
+    `{t: "lesson"}` to the app, which opens its own native lesson screen over everything (`Main.tsx`); the stops' lessons
+    are fetched ahead (`{t: "lessons"}`). At the end, **START · Level n** opens that Level on the page (a quiet press on
+    its own button, `startLevel`), and the page reads its stops again (the ✓, the "aristora-lessons" event).
+  - **The lesson screen** (`mobile/src/lesson/Lesson.tsx`, the steps `flow.ts`): ✕ and the bar of how far he is; the
+    owl (talks with the voice, thinks while he works, cheers when he is right, shakes its head when he is wrong) and its
+    bubble (each word lit as said, the one being said on a lavender pill, ↻ says it again); the tool; Check / Next, our
+    3D buttons, blue when right, rose when wrong, the panel tinted the same; the end: the owl cheers, START · Level n or
+    Back. The voice plays through the app's own audio engine (react-native-audio-api, already in the APK: no new APK;
+    it plays whatever the effects' switch says: it is the lesson). Light on a cheap Redmi: Reanimated, transform and
+    opacity only, one clock on the UI thread for the words; clips fetched as it opens (the first lines first), each
+    decoded only when it plays.
+  - **What he did** (`familyLessons.seen`, like `familyVideos.seen`): opened (`n`), the furthest step, each check the
+    first time (its step, his tries, right at once, his usual mistake), finished (`done`, counted once on the lesson).
+    **No XP and no marks** for a lesson (his rule: ask him first; a Level's marks, the gate and the levels unchanged).
+  - **The T page** (Settings → Books → T → the skill, above its Videos card; a dark dot on the skill's pill): the
+    **Lesson** card (`src/lessonCard.tsx`): its title, version, steps and checks, how many lines are voiced, opened /
+    finished, the check most students miss (once 3 met it), **Shown / Hidden** (Books), ✕ (the owner), and **The N
+    lines**: each as the screen shows it, his English under it, the steps that say it, ▶ to hear its voice ("no voice"
+    until voiced). **Preview** (on his Android phone): a key made on the phone (`lessons.look`, an hour) and the link
+    `intent://lesson?p=…` opens the ARISTORA app at that lesson (`mobile/src/app/lesson.tsx`: hidden or silent all the
+    same, recording nothing; Back or Close returns); on a computer or an iPhone it says to open the page on the phone.
 - The server marks with the uploaded answer keys (`convex/lib/phone.ts`; a key without kinds, version 1): numbers,
   several numbers, answers in n (same values for n = 1..7), labelled answers (x = 52), "also accepted" notes. Since 4 Nov 2026 (his screenshot: "0.25 as a
   percentage" was the teacher's, so whole Percentages Stages were): a number with its unit (25%, 45°, −3 °C, 12 cm,

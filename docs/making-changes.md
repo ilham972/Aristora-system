@@ -389,6 +389,33 @@ node $TSX scripts/skills.ts push $B G8-U05         # check → saved in the app 
 - `scripts/digitize.ts` sets its carrier branch inside `main()` now, not as the file loads: `skills.ts` imports its
   helpers (`load`, `plain`, `blocks`, `partRanges`, `pull`, `bookList`).
 
+## A skill's lesson: write, check, save, voice (4 Dec 2026)
+
+A lesson is a script saved in the app (docs/how-it-works.md "A skill's lesson"); his content, so its source lives in
+the app and in the private aristora-videos repo (`lessons/drafts/`), never in this public repo (test lessons are made
+up: `mobile/e2e/lesson.json`). With the link code in `ARISTORA_LINK_FILE` (never in the repo):
+
+1. **Read the unit's skills and keys**: `npx tsx scripts/skills.ts pull <dir> G9-U01` (skills.json has each `k`).
+2. **Write the script** (lib/lessonCore.ts `Script`): his lines first, as the videos do (numbered, English + his
+   Tamil from aristora-videos `rules/TAMIL_LEARNED.md`, maths in `{digits|his spoken words}` groups, fresh numbers,
+   never the unit's own questions), the tool's states and moves, the checks and the replies to his usual mistakes. A
+   builder that finds each move's word by the word itself keeps the `at` numbers right.
+3. **Check** (THE check the app runs): `npx tsx scripts/lesson.ts check lesson.json <dir>/G9-U01/skills.json`;
+   `lines lesson.json` prints the numbered lines (shown, said) to send him.
+4. **Save**: `npx tsx scripts/lesson.ts ship lesson.json` (a new lesson is Hidden; it prints the lines to voice). He
+   previews it on his Android phone: Settings → Books → T → the skill → Lesson → Preview (silent until voiced).
+5. **Voice, after his OK on the Tamil** (his clone, aristora-videos ENGINE.md 4b): `npx tsx scripts/lesson.ts need
+   G9-U01 need.json`, then there `python3 scripts/lesson_voice.py voice need.json` (check the month's characters first),
+   push, wait, pull; `check <job>` (speaker check + forced alignment), push, wait, pull; then here `npx tsx
+   scripts/lesson.ts send need.json <videos>/voice/out/<job> <videos>/voice/out/align-<job>/<job>`. It sends only the
+   lines the app says still need a clip; a changed line has a new hash, so only it is voiced again.
+6. **Show it**: he taps Shown on the Lesson card. Students see it on the road once every line is voiced.
+
+The phone's copy of the core: after changing `convex/lib/lessonCore.ts`, `cp convex/lib/lessonCore.ts
+mobile/src/lesson/core.ts` (`mobile/tests/lessonCore.test.ts` fails until they are the same). A change to the
+lesson screen is the Android app's: the ci-android run-through (Part C of `mobile/e2e/flow.yaml`, shots `13*`, `14a`)
+before main; the web family app changes only the road's stop inside the app.
+
 ## Answer the threads (through the threads link)
 
 20 Nov 2026, his ask: "so many pendings and so many follow-ups ... I don't have time ... you are the one need to clear
@@ -507,6 +534,9 @@ After adding functions, every function must print GUARD except the open ones on 
 and `join` check the family link; the rest call `familyViewer` / `familyActor`: the family phone only). Also `link.ask`
 and `link.tell` (10 Nov 2026, the Claude link): they answer only a request sealed with the link's key (`opened`); the
 threads link (20 Nov 2026) is inside them (`scope`), never a function of its own.
+And `familyLessons.look` (4 Dec 2026, the owner's Preview of a lesson in the Android app): OPEN on purpose, its key is
+the sign-in (made on his phone by `lessons.look`, kept only as sha256, an hour; a wrong or old key answers null; tested
+in `tests/lessons.test.ts`). `familyLessons.stage`, `lesson`, `seen` call `familyViewer` / `familyActor`.
 And `coins.shop`, `coins.buy`, `coins.cancel` (10 Nov 2026, the Shop: `familyViewer` / `familyActor`, which the
 script's lower-case match misses); `coins.payday` is internal. And `familyVideos.stage`, `links`, `seen` (23 Nov 2026,
 the videos: `familyViewer` / `familyActor`, tested signed out in `tests/videos.test.ts`); `videoHost.*` and the `host*`,

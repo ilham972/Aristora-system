@@ -196,7 +196,7 @@ function askProblem(a: Ask, s: PatternState, where: string): string {
  * What is wrong with a lesson's script ("" = fine), in plain words, before anything is saved. `skills` = the unit's
  * skills (id and key): the lesson's key must be one of them.
  */
-export function lessonProblem(script: Script, unitKey: string, skills: readonly { id: string; k?: string }[]): string {
+export function lessonProblem(script: Script, unitKey: string, skills: readonly { id: string; k?: string | null }[]): string {
   if (!script || typeof script !== "object") return "No script.";
   if (JSON.stringify(script).length > LESSON_BYTES_MAX) return `The script is over ${LESSON_BYTES_MAX / 1000} KB: split the lesson, or shorten it.`;
   if (script.v !== 1) return "The script's version (v) is 1.";

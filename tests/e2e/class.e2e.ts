@@ -5651,6 +5651,100 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   expect(problems).toEqual([]);
 });
 
+test("A skill's lesson on the T page (4 Dec 2026): its card above the videos, its lines, Shown / Hidden, the Preview into the Android app", async () => {
+  const backend = await newClass();
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  const S = (n: number) => `G7-U08-S${n}`;
+  // A tagged unit (made-up skills with their keys), its questions, a lesson for S2 (made-up lines; one voiced).
+  const { lessonId, u08 } = await backend.t.run(async (ctx) => {
+    const u = (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G7-U08")).first())!;
+    await ctx.db.insert("skillTags", {
+      unitId: u._id,
+      stage: "master",
+      skills: [1, 2].map((n) => ({ id: S(n), ta: ["முதல் திறன்", "இரண்டாம் திறன்"][n - 1], en: `A made-up skill ${n}`, eg: n === 1 ? 1 : 30, k: `kq${n}` })),
+      tags: Array.from({ length: 57 }, (_, i) => ({ q: i + 1, s: S(i < 29 ? 1 : 2) })),
+      by: "Owner",
+      updatedAt: Date.now(),
+    });
+    for (let q = 1; q <= 57; q++) await ctx.db.insert("questions", { unitId: u._id, stage: "master", q, html: `<div class="si" data-q="${q}"><span class="qn">${q}</span> A made-up question ${q}.</div>` });
+    await ctx.db.insert("bookCss", { unitId: u._id, stage: "master", css: bookCssOf(TUTE_BOOK), updatedAt: Date.now() });
+    const script = {
+      v: 1,
+      unit: "G7-U08",
+      sk: "kq2",
+      tool: "pattern",
+      title: "ஒரு மாதிரி பாடம்",
+      lines: [
+        { id: "l01", ta: "[curious] இந்த {4, 10, 16|நாலு கமா, பத்து கமா, பதினாறு} பாருங்க.", en: "Look at the pattern." },
+        { id: "l02", ta: "அடுத்தது?", en: "What comes next?" },
+        { id: "r01", ta: "சரி!" },
+        { id: "w01", ta: "இல்ல." },
+      ],
+      steps: [
+        { say: "l01", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10", "16"] }] } },
+        { say: "l02", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10", "16", "?a"] }] }, ask: { k: "fill", want: { a: "22" } }, right: "r01", wrong: "w01" },
+      ],
+    };
+    const { hashesOf } = await import("../../convex/lib/lessons");
+    const file = await ctx.storage.store(new Blob([new Uint8Array([0xff, 0xfb, 0x90, 0])], { type: "audio/mpeg" }));
+    await ctx.db.insert("lessonVoices", { h: hashesOf(script as never).get("l02")!, voice: "ilham_el", file, bytes: 4, sec: 1, w: [0, 0.8], at: 1 });
+    const lessonId = await ctx.db.insert("lessons", { unitId: u._id, sk: "kq2", skill: S(2), script, v: 3, live: false, by: "Owner", at: 1, updatedAt: 1 });
+    return { lessonId, u08: u._id };
+  });
+  expect(u08).toBeTruthy();
+
+  const C = await phone(backend, "focus");
+  await C.getByRole("button", { name: "Settings" }).click();
+  await C.getByRole("button", { name: "Books", exact: true }).click();
+  await C.locator(".grade-row").getByRole("button", { name: /^Grade 7\b/ }).click();
+  await C.locator(".unit-list li", { hasText: "U08" }).getByRole("button", { name: "U08: skills of its questions" }).click();
+  const P = C.locator(".sb");
+  await visible(P);
+  // The skill with a lesson has its dark dot; S1 has none.
+  await visible(P.locator(".sb-pill", { hasText: "S2" }).locator(".ls-dot"));
+  expect(await P.locator(".sb-pill", { hasText: "S1" }).locator(".ls-dot").count()).toBe(0);
+  // S1: no lesson yet (a chat writes it).
+  await P.locator(".sb-pill", { hasText: "S1" }).click();
+  await contains(P.locator(".ls-card"), "none yet");
+  await P.locator(".sb-pill", { hasText: "S2" }).click();
+  const L = P.locator(".ls-card");
+  await contains(L.locator(".vs-head"), "v3 · 2 steps · 1 check");
+  await contains(L.locator(".vs-t b"), "ஒரு மாதிரி பாடம்");
+  await contains(L.locator(".vs-t small").first(), "1 of 4 lines voiced");
+  await contains(L.locator(".vs-live"), "Hidden");
+  // His lines: as the screen shows them (maths in digits), his English under, ▶ where voiced.
+  await L.getByRole("button", { name: "The 4 lines" }).click();
+  await count(L.locator(".ls-lines li"), 4);
+  await contains(L.locator(".ls-lines li").first(), "இந்த 4, 10, 16 பாருங்க.");
+  await contains(L.locator(".ls-lines li").first(), "Look at the pattern.");
+  await contains(L.locator(".ls-lines li").first().locator(".ls-id"), "step 1");
+  await contains(L.locator(".ls-lines li").first(), "no voice");
+  await visible(L.getByRole("button", { name: "Hear line l02" }));
+  await shot(C, "ls01-t-card");
+  // Shown: students see it (once every line is voiced).
+  await L.locator(".vs-live").click();
+  await contains(L.locator(".vs-live"), "Shown");
+  expect((await backend.t.run(async (ctx) => ctx.db.get(lessonId)))!.live).toBe(true);
+  // The Preview: on a computer it says where; on an Android phone it makes a key for an hour and opens the app.
+  await L.getByRole("button", { name: "Preview" }).click();
+  await contains(C.locator(".toast"), "open this page on your Android phone");
+  expect(await backend.t.run(async (ctx) => (await ctx.db.query("lessonLooks").collect()).length)).toBe(0);
+  await C.evaluate(() => Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 14; Redmi) Chrome/131.0 Mobile" }));
+  const went = C.waitForEvent("request", { predicate: (r) => r.url().startsWith("intent:"), timeout: 5000 }).catch(() => null);
+  await L.getByRole("button", { name: "Preview" }).click();
+  await until(async () => (await backend.t.run(async (ctx) => (await ctx.db.query("lessonLooks").collect()).length)) === 1, "a Preview key kept");
+  await went;
+  const look = (await backend.t.run(async (ctx) => (await ctx.db.query("lessonLooks").collect())[0]))!;
+  expect(look).toMatchObject({ lessonId, by: "Owner" });
+  expect(look.until - Date.now()).toBeGreaterThan(55 * 60_000);
+  // The owner's ✕ removes it.
+  C.once("dialog", (d) => void d.accept());
+  await L.getByRole("button", { name: "Remove this lesson" }).click();
+  await contains(P.locator(".ls-card"), "none yet");
+  expect(problems.filter((p) => !/intent:|scheme does not have a registered handler|ERR_UNKNOWN_URL_SCHEME|ERR_ABORTED/.test(p))).toEqual([]);
+  problems.length = 0;
+});
+
 test("Fighter book: F lights on Books, T opens, F on the T page: each academy's files to preview, download and share; the government book's Preview", async () => {
   // 2 Dec 2026, his ask: "in the skills page, you have to put the download button for fighter book also ... instead of
   // save button, change that into preview button ... [the other academy] or Aristora". Made-up PDFs and a made-up

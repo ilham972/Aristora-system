@@ -240,3 +240,23 @@ describe("the emulator's made-up lesson (mobile/e2e/lesson.json)", () => {
     expect(parseLine(s.lines[0].ta).words).toHaveLength(7);
   });
 });
+
+describe("the chat's tool (scripts/lesson.ts)", () => {
+  test("the aligner's word times for every spoken word: a word it skipped (a digit, a sign) gets the time between its neighbours", async () => {
+    const { timesFor } = await import("../scripts/lesson");
+    expect(
+      timesFor(
+        ["a", "b", "c"],
+        [
+          { text: "a", start: 0, end: 0.3 },
+          { text: "c", start: 0.8, end: 1 },
+        ],
+        1.2,
+      ),
+    ).toEqual([0, 0.3, 0.3, 0.8, 0.8, 1]);
+    // Nothing aligned at all: the clip spread over its words, in order, inside the clip.
+    expect(timesFor(["a", "b"], [], 1)).toEqual([0, 1, 1, 1]);
+    // An overlap of a frame is put in order.
+    expect(timesFor(["a", "b"], [{ text: "a", start: 0, end: 0.52 }, { text: "b", start: 0.5, end: 0.9 }], 1)).toEqual([0, 0.52, 0.52, 0.9]);
+  });
+});
