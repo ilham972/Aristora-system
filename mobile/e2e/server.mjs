@@ -81,6 +81,7 @@ function me() {
       { unitId: "fake_unit_3", no: 3, n: 1, q: 2, what: "retake", by: "Raj", at: now - 26 * 3_600_000, fresh: false, ask: null },
     ],
     us: true,
+    coins: { n: 54, wk: 0, last: 0 },
     inbox: [
       { id: "fake_in_1", k: "r", mid: "fake_line_q8", n: "Mira J", t: "நானும் இதே வழியில் செய்தேன்!", at: now - 15 * 60_000, fresh: true },
       { id: "fake_in_2", k: "ok", mid: "fake_line_q8", n: "Nila", tch: true, x: 5, at: now - 3 * 3_600_000 },
@@ -273,7 +274,12 @@ function answer(kind, path, args) {
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{font:18px sans-serif;margin:0;background:#f6f5fd}header{background:#6c5ce7;color:#fff;padding:calc(var(--safe-t,0px) + 12px) 16px 16px}
 main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}.f-tabs button{flex:1;padding:12px}</style></head>
-<body><header><b id="who">…</b></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
+<body><header><b id="who">…</b>
+<div class="f-toprow"><button class="f-who" aria-label="Kumar S.: your profile" onclick="meOpen()">Me</button>
+<button class="f-pill fire" onclick="meOpen()">6</button><span class="f-wallet"><button class="f-pill gem">XP</button>
+<button class="f-pill coin" onclick="deep(1, 'Shop screen')">54</button></span>
+<button class="f-fbb f-bellb" onclick="deep(1, 'Bell screen')">Bell</button>
+<button class="f-fbb" aria-label="Feedback: tell ARISTORA" onclick="sheet('Feedback sheet')">Smile</button></div></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
 <button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button>
 <div class="f-hero"><button class="f-btn gold f-cont" onclick="deep(2, 'Level screen')">Level 3</button></div>
 <p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="deep(1, 'Stage screen: Stage 3')">3</button>
@@ -298,6 +304,15 @@ function deep(n, t) {
   for (var i = 0; i < n; i++) history.pushState({ f: i + 1 }, "");
   document.getElementById("page").textContent = t;
 }
+// The top row (the native Us page presses these): Me is a step on the history, feedback a sheet.
+function meOpen() {
+  history.pushState({ f: 0, me: 1 }, "");
+  document.getElementById("page").textContent = "Me page";
+}
+function sheet(t) {
+  history.pushState({ f: 0, sheet: 1 }, "");
+  document.getElementById("page").textContent = t;
+}
 function checkLevel() {
   fetch("/api/mutation", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path: "family:check", args: { token: me && me.token, unitId: "fake_unit_4", n: 3, typed: [] }, format: "json" }) })
@@ -315,7 +330,7 @@ function lesson() {
   window.ReactNativeWebView.postMessage(JSON.stringify({ t: "lesson", id: "fake_lesson_1", unitId: "fake_unit_4", n: 3, label: "3", live: true }));
 }
 window.addEventListener("aristora-lessons", function () { document.getElementById("lessonbtn").textContent = "Lesson stops read again"; });
-// The Us hub opens one of the page's screens (a line, a thread, a profile, a Level's book).
+// The native Us page (and the parked hub) opens one of the page's screens (a line, a thread, a profile, a Level's book).
 var SCREEN = { us: "Post screen", chat: "Thread screen", mate: "Profile screen", book: "Book screen" };
 window.addEventListener("aristora-open", function (e) {
   var d = e.detail || {};

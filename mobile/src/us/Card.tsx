@@ -5,7 +5,7 @@
 // cheered, and the button it asks for (✍️ Answer, 💬 Help, ▶ இன்று நானும்). A tap anywhere opens the line.
 
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { UsItem } from "../../../convex/lib/us";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
@@ -13,7 +13,6 @@ import { C, FONT, W } from "../ui/theme";
 import { ago, gradesWords, MONTH } from "./logic";
 import { Face, GChip, tick } from "./parts";
 import { Pics } from "./Pics";
-import { OwlMark } from "./Room";
 
 /** A shout-out's reason, in his words (convex/lib/us.ts SHOUT_WHY: the phone keeps its own copy). */
 const WHY_TA: Record<string, string> = {
@@ -137,7 +136,7 @@ function who(m: UsItem): string {
 /** What it is and when ("🏁 Stage முடிவு · 2h", "❓ கேள்வி · Grade 8 · now"). */
 function what(m: UsItem): string {
   const kind = m.spot ? "🔍 தவறைக் கண்டுபிடி" : m.qn ? "❓ கேள்வி" : m.k === "post" ? `📣 ${gradesWords(m.gs)}` : m.k === "ask" ? `🙋 ${AUD[m.aud ?? "t"]}` : `${MARK[m.k]} ${KIND[m.k]}`;
-  return `${m.pin ? "📌 " : ""}${kind}${m.qn && m.gs ? ` · ${gradesWords(m.gs)}` : ""} · ${ago(m.at)}`;
+  return `${m.pin ? "📌 " : ""}${kind}${m.qn && m.gs ? ` • ${gradesWords(m.gs)}` : ""} • ${ago(m.at)}`;
 }
 
 /** The line's own state on a question, a doubt or a 💡 post. */
@@ -168,6 +167,14 @@ type Props = {
   onOpen: () => void;
 };
 
+/** The owl in the app's light purple, for light backgrounds (design/look-v2/png/owl-purple.png). */
+const OWL_PURPLE = require("../../assets/owl-purple.png") as number;
+
+/**
+ * The card in his "Unified" look (5 Dec 2026, his screenshot: "I want this UI in the community page"): white with a
+ * soft edge, the owl in a lavender circle with ✓, a big line of words, a gold box for a Stage or days in a row, an
+ * outlined 💬 count and the gold button the line asks for.
+ */
 export const Card = memo(function Card({ m, fresh, done, onClap, onPlay, onMate, onOpen }: Props) {
   const ask = ASK[m.k] ?? "👏";
   const talkN = m.k === "ask" ? (m.an ?? 0) : (m.cm ?? 0);
@@ -182,63 +189,86 @@ export const Card = memo(function Card({ m, fresh, done, onClap, onPlay, onMate,
     </Text>
   );
   const words = m.spot ? null : say(m, name);
+  const win = m.k === "stage" || m.k === "flame";
+  const body =
+    words !== null && words !== undefined ? (
+      <Text allowFontScaling={false} style={[s.words, win && s.winWords]}>
+        {words}
+      </Text>
+    ) : null;
   return (
     <Pressable testID={`card-${m.id}`} accessibilityRole="button" accessibilityLabel={`${who(m)}: ${KIND[m.k]}`} onPress={() => (tick(), onOpen())} style={[s.card, m.mine && s.mine, m.pin && s.pin]}>
       <View style={s.head}>
         <View>
           {owl ? (
             <View style={s.owl}>
-              <OwlMark size={34} />
+              <Image source={OWL_PURPLE} style={{ width: 40, height: 40 }} resizeMode="contain" fadeDuration={0} />
             </View>
           ) : teacher ? (
-            <Face name={m.by ?? "?"} pic={m.bp} size={42} tch />
+            <Face name={m.by ?? "?"} pic={m.bp} size={54} tch />
           ) : m.n ? (
             <Pressable disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))}>
-              <Face name={m.n} pic={m.pic} size={42} />
+              <Face name={m.n} pic={m.pic} size={54} />
             </Pressable>
           ) : (
-            <View style={s.emo}>
-              <Txt size={22}>{m.k === "ask" ? "🙋" : "🦉"}</Txt>
+            <View style={s.owl}>
+              <Txt size={24}>{m.k === "ask" ? "🙋" : "🦉"}</Txt>
             </View>
           )}
           {(teacher || (!owl && !!m.n)) && (
             <View style={s.mark}>
-              <Txt size={11}>{m.spot ? "🔍" : m.qn ? "❓" : MARK[m.k]}</Txt>
+              <Txt size={12}>{m.spot ? "🔍" : m.qn ? "❓" : MARK[m.k]}</Txt>
             </View>
           )}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.whoRow}>
-            <Txt w="heavy" size={15} color={owl ? C.brand : C.ink} numberOfLines={1} style={{ flexShrink: 1 }}>
+            <Txt w="heavy" size={18} color={owl ? C.brand : C.ink} numberOfLines={1} style={{ flexShrink: 1 }}>
               {who(m)}
             </Txt>
+            {owl && (
+              <View style={s.tick} accessibilityLabel="ARISTORA's owl">
+                <Txt w="heavy" size={12} color={C.brand}>
+                  ✓
+                </Txt>
+              </View>
+            )}
             {!owl && !teacher && m.g !== undefined && m.n && <GChip g={m.g} />}
           </View>
-          <Txt size={12} color={C.ink3} numberOfLines={1}>
+          <Txt w="semi" size={13.5} color={C.ink2} numberOfLines={1}>
             {what(m)}
           </Txt>
         </View>
         {fresh && <View style={s.new} accessibilityLabel="New" />}
       </View>
-      {(m.k === "stage" || m.k === "flame") && (
+      {win ? (
         <View style={s.win}>
-          <Txt w="heavy" size={20} color={C.goldInk}>
-            {m.k === "stage" ? `🏁 Stage ${m.x ?? ""}` : `🔥 ${m.x}`}
-          </Txt>
-          <Txt w="semi" size={13} color={C.goldInk} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {m.k === "stage" ? m.t : "நாட்கள்"}
-          </Txt>
+          <View style={s.winTop}>
+            <Txt w="heavy" size={18} color={C.goldInk} numberOfLines={1} style={{ flexShrink: 1 }}>
+              {m.k === "stage" ? `🏁 Stage ${m.x ?? ""}` : `🔥 ${m.x} நாட்கள்`}
+            </Txt>
+            <View style={s.winTag}>
+              <Txt w="heavy" size={11} color={C.goldInk} style={{ letterSpacing: 1 }}>
+                {m.k === "stage" ? "COMPLETED" : "IN A ROW"}
+              </Txt>
+            </View>
+          </View>
+          {m.k === "stage" && !!m.t && (
+            <Txt w="bold" size={14.5} color={C.goldInk} numberOfLines={2}>
+              {m.t}
+            </Txt>
+          )}
+          {body}
         </View>
-      )}
-      {m.spot ? (
+      ) : m.spot ? (
         <View style={{ gap: 6 }}>
-          {!!m.t && <Txt size={15}>{m.t}</Txt>}
+          {!!m.t && <Txt size={16.5}>{m.t}</Txt>}
           {m.sq && (m.sq.t || m.sq.ph) && (
             <View style={s.spot}>
               <Txt w="bold" size={13} color={C.ink2}>
                 ❓ கேள்வி
               </Txt>
-              {!!m.sq.t && <Txt size={14.5}>{m.sq.t}</Txt>}
+              {!!m.sq.t && <Txt size={15}>{m.sq.t}</Txt>}
               {m.sq.ph && <Pics ph={m.sq.ph} max={260} />}
             </View>
           )}
@@ -246,49 +276,43 @@ export const Card = memo(function Card({ m, fresh, done, onClap, onPlay, onMate,
             <Txt w="bold" size={13} color={C.ink2}>
               📝 ஒரு மாணவரின் விடை
             </Txt>
-            {!!m.sw && <Txt size={14.5}>{m.sw}</Txt>}
+            {!!m.sw && <Txt size={15}>{m.sw}</Txt>}
             {m.ph && <Pics ph={m.ph} max={260} />}
           </View>
         </View>
       ) : (
-        <>
-          {words !== null && words !== undefined && (
-            <Text allowFontScaling={false} style={s.words}>
-              {words}
-            </Text>
-          )}
-          {m.ph && <Pics ph={m.ph} max={280} />}
-        </>
+        body
       )}
+      {m.ph && !m.spot && <Pics ph={m.ph} max={290} />}
       {st && (
-        <Txt w="bold" size={13} color={st.tone === "ok" ? C.rightInk : st.tone === "no" ? C.wrongInk : st.tone === "wait" ? C.goldInk : C.ink2} style={s.state}>
+        <Txt w="bold" size={13.5} color={st.tone === "ok" ? C.rightInk : st.tone === "no" ? C.wrongInk : st.tone === "wait" ? C.goldInk : C.ink2} style={s.state}>
           {st.t}
         </Txt>
       )}
       <View style={s.foot}>
         {m.k === "count" || m.k === "ask" || m.qn ? null : m.mine ? (
           <View style={s.you} accessibilityLabel={`${m.c} cheered`}>
-            <Txt w="bold" size={12} color={C.goldInk}>
+            <Txt w="bold" size={12.5} color={C.goldInk}>
               உனக்கு
             </Txt>
-            <Txt w="heavy" size={14} color={C.goldInk}>
+            <Txt w="heavy" size={15} color={C.goldInk}>
               {m.c > 0 ? `${ask} ${m.c}` : MARK[m.k]}
             </Txt>
           </View>
         ) : (
-          <Pressable testID={`clap-${m.id}`} accessibilityRole="button" accessibilityLabel={`${ask} ${m.c}`} accessibilityState={{ selected: done }} onPress={() => onClap()} style={[s.clap, done && s.clapDone]}>
-            <Txt size={17}>{ask}</Txt>
+          <Pressable testID={`clap-${m.id}`} accessibilityRole="button" accessibilityLabel={`${ask} ${m.c}`} accessibilityState={{ selected: done }} onPress={() => onClap()} style={[s.pill, done && s.pillDone]}>
+            <Txt size={18}>{ask}</Txt>
             {m.c > 0 && (
-              <Txt w="heavy" size={14} color={done ? C.brand : C.ink2}>
+              <Txt w="heavy" size={15.5} color={done ? C.brand : C.ink2}>
                 {m.c}
               </Txt>
             )}
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Talk: ${talkN}`} onPress={() => (tick(), onOpen())} style={s.talk}>
-          <Icon name={locked ? "lock" : "chat"} size={17} color={C.ink2} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Talk: ${talkN}`} onPress={() => (tick(), onOpen())} style={s.pill}>
+          <Icon name={locked ? "lock" : "chat"} size={19} color={C.ink2} />
           {talkN > 0 && (
-            <Txt w="bold" size={13.5} color={C.ink2}>
+            <Txt w="heavy" size={15.5} color={C.ink2}>
               {talkN}
             </Txt>
           )}
@@ -296,51 +320,57 @@ export const Card = memo(function Card({ m, fresh, done, onClap, onPlay, onMate,
         {!locked && !!m.lp?.length && (
           <View style={s.faces}>
             {m.lp.slice(0, 3).map((p, i) => (
-              <View key={i} style={[s.faceWrap, { marginLeft: i ? -8 : 0 }]}>
-                <Face name={p.n} pic={p.pic} size={22} tch={p.tch} />
+              <View key={i} style={[s.faceWrap, { marginLeft: i ? -9 : 0 }]}>
+                <Face name={p.n} pic={p.pic} size={26} tch={p.tch} />
               </View>
             ))}
           </View>
         )}
-        {m.tc?.length ? (
-          <Txt size={11.5} color={C.ink2} numberOfLines={1} style={{ flexShrink: 1 }}>
-            👏 {m.tc.map((x) => `${x} ஆசிரியர்`).join(", ")}
-          </Txt>
-        ) : null}
         <View style={{ flex: 1 }} />
         {go && (
-          <Pressable accessibilityRole="button" accessibilityLabel={go} onPress={() => (tick(), m.k === "count" ? onPlay() : onOpen())} style={[s.go, m.k === "count" && s.goGold]}>
-            <Txt w="heavy" size={13} color={m.k === "count" ? C.goldInk : "#ffffff"}>
-              {go}
-            </Txt>
+          <Pressable accessibilityRole="button" accessibilityLabel={go} onPress={() => (tick(), m.k === "count" ? onPlay() : onOpen())} style={s.goWrap}>
+            <View style={[s.goEdge, m.k !== "count" && { backgroundColor: C.brand3 }]} />
+            <View style={[s.go, m.k !== "count" && { backgroundColor: C.brand }]}>
+              <Txt w="heavy" size={15.5} color={m.k === "count" ? C.goldInk : "#ffffff"} numberOfLines={1}>
+                {go}
+              </Txt>
+            </View>
           </Pressable>
         )}
       </View>
+      {!!m.tc?.length && (
+        <Txt size={12.5} color={C.ink2} numberOfLines={1}>
+          👏 {m.tc.map((x) => `${x} ஆசிரியர்`).join(", ")}
+        </Txt>
+      )}
     </Pressable>
   );
 });
 
 const s = StyleSheet.create({
-  card: { marginHorizontal: 10, marginTop: 10, padding: 12, borderRadius: 20, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line, gap: 8 },
+  card: { marginHorizontal: 14, marginTop: 14, padding: 16, borderRadius: 26, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#ebe9f5", gap: 10 },
   mine: { borderColor: C.gold, backgroundColor: "#fffdf5" },
   pin: { borderColor: C.brandMid },
-  head: { flexDirection: "row", alignItems: "center", gap: 10 },
-  owl: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
-  emo: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
-  mark: { position: "absolute", right: -4, bottom: -3, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
-  whoRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  new: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.brand },
-  win: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: C.goldSoft },
-  words: { fontFamily: FONT, fontWeight: W.body, fontSize: 15, lineHeight: 22, color: C.ink },
+  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  owl: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
+  mark: { position: "absolute", right: -4, bottom: -3, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
+  whoRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
+  new: { width: 11, height: 11, borderRadius: 6, backgroundColor: C.brand },
+  words: { fontFamily: FONT, fontWeight: W.body, fontSize: 17, lineHeight: 26, color: C.ink },
+  winWords: { fontSize: 16, lineHeight: 24 },
+  win: { padding: 14, borderRadius: 20, backgroundColor: "#fffaeb", borderWidth: 1.5, borderColor: "#f5dc95", gap: 6 },
+  winTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  winTag: { marginLeft: "auto", paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: C.goldSoft, borderWidth: 1, borderColor: "#f5dc95", justifyContent: "center" },
   spot: { padding: 10, borderRadius: 14, backgroundColor: C.bg, gap: 4 },
-  state: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: C.bg, overflow: "hidden" },
+  state: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: C.bg, overflow: "hidden" },
   foot: { flexDirection: "row", alignItems: "center", gap: 8 },
-  you: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 11, borderRadius: 17, backgroundColor: C.goldSoft },
-  clap: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
-  clapDone: { backgroundColor: C.brandSoft, borderColor: C.brandMid },
-  talk: { flexDirection: "row", alignItems: "center", gap: 4, height: 34, paddingHorizontal: 8 },
+  you: { flexDirection: "row", alignItems: "center", gap: 5, height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: C.goldSoft },
+  pill: { flexDirection: "row", alignItems: "center", gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: "#e7e5f1" },
+  pillDone: { backgroundColor: C.brandSoft, borderColor: C.brandMid },
   faces: { flexDirection: "row" },
-  faceWrap: { borderRadius: 12, borderWidth: 1.5, borderColor: "#ffffff" },
-  go: { height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: C.brand, justifyContent: "center" },
-  goGold: { backgroundColor: C.gold },
+  faceWrap: { borderRadius: 14, borderWidth: 1.5, borderColor: "#ffffff" },
+  goWrap: { height: 48, flexShrink: 1 },
+  goEdge: { position: "absolute", left: 0, right: 0, top: 4, height: 44, borderRadius: 22, backgroundColor: C.gold3d },
+  go: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" },
 });

@@ -84,6 +84,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
+| **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
+| The page's screens opened from a native page: a line, a profile (`openPage`), the top row (`pressTop`), the Us keeps (`usKeeps`); shown over Us while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `playFromUs`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
 | For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/us/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
 | Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/us/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
@@ -156,6 +158,38 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   shows `RewardMoment` over everything; Continue (or Back) puts the page's sound back as it was (`aristoraLoud`; by
   itself after 30 s) and reloads Home's data.
 
+- **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
+  page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab
+  (`src/family/us.tsx` `UsTab`) with every part, in that look:
+  - **The top row**: his face and the flame → Me; 💎 XP ever (`total`, as the web's top row) → the Race tab; 🪙 coins →
+    the Shop; the bell (its red count: the bell's fresh + `inboxNew`); the smile → feedback. Me, the Shop, the bell
+    and feedback are the page's own: `pressTop` presses the page's own top-row button quietly (`TOP_SEL`, pinned to
+    `app.tsx` `TopRow` by a test), after closing any screen, sheet or Me open in it.
+  - **The header**: ARISTORA • நாம், a big "Us" and **?** (the guide again), today's line ("🔥 இன்று N பேர் கற்றார்கள்"
+    or "இன்று முதலாவதாகக் கற்பவர் நீயா?"), the white owl **in sunglasses** (`Owl` `shades`; a tap: it cheers).
+  - **The body**: the guide (three cards, the first visit, `usGuide`); his welcome (whole once, then two lines and
+    மேலும் ›, `usWelcome`); 💡 what he learned (`LearnSheet`) and the gold **🙋 கேள்** (`DoubtSheet`); the chips All,
+    ❓ Questions, 🙋 Doubts, 💡 Learned, 🎉 Wins, 📣 Teachers (`usShows`: the web's own, its wins pinned by a test; the
+    selected chip dark); the cards (`Card.tsx`, restyled: white, the owl in a lavender circle with ✓, "kind • time",
+    a big line, a gold box for a Stage (🏁 Stage N, COMPLETED, its name) or days in a row (IN A ROW), outlined 👏 and
+    💬 pills, the faces of who wrote last, the gold button the line asks for); each chip's empty words; the end and
+    **▶ Continue** (his next Level: the Learn tab, the page's Continue, as Learn's own).
+  - **What opens in the page** (still the family app's): a card → the line with its talk (`openPage("us")`); a name →
+    the classmate's profile (`openPage("mate")`; his own name → Me). `Main.tsx` `fromUs`: `usWeb` on, the press (once
+    the page is ready; "Opening…" meanwhile); the page shows over Us while it is deeper than its tabs (a screen, a
+    sheet, or Me: `depth.me`), Us stays under it (its place in the list kept). Over Us the bar shows with Me only (Me
+    is a tab in the web app); Us again closes it. When the page is back at its tabs (`usShown` first: it did open), Us
+    reads its lines again (at most every 10 s: his answer, a comment) and Home's data (the bell read, a coin spent).
+    8 s with nothing opened: a toast, Us stays. **Us again on the bar**: the top of Us, or Me over it closes (the bar
+    now passes a tap on the tab he is on to `Main.tsx` `go`, which decides: Learn again also leaves the page's own
+    Learn for the map).
+  - **The keeps** are the web's names on the phone's own memory, per child: `us`, `usAt` (a read at most once a minute
+    when Us shows; a pull at once), `usLast`, `usSeen` (the dots), `usClapped`, `usWelcome`, `usGuide`. Once per child,
+    when the page is ready, its own keeps come over (`usKeeps` → `adoptUsKeeps`, merged, `usWebKeeps`): a student who
+    used the web Us doesn't see the guide again, and his 👏 stay lit (the server counts a 👏 once anyway: `us:clap`).
+  - Not carried over: the web's one-time "🆕 Thread" card of 12 Nov 2026 (`usNews3`). The web app's Us is unchanged.
+  - The run-through's Us part (`15a`–`15i`): the guide, the page, a 👏, Doubts, a line in the page and Back, the bell,
+    Me (with the bar), a Stage's card, the end, Us again (its top), Continue to a Level and back to Learn.
 - **The Us hub: built, then parked** (5 Dec 2026, about 01:30). He installed it, looked at ARISTORA's place and said
   "this is too much tabs ... same thing again and again for grades and the whole classroom ... they will get confused
   and overwhelmed ... Earlier one is good enough"; my answer (density yes: 12 rooms of 5 kinds, mostly empty; going
@@ -252,7 +286,7 @@ old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
 (`ui/TabBar.tsx`: Home, Learn, Us, Race, Thread; Us and Thread once Us is open; the Us hub of 4 Dec 2026 is parked,
-above), Home (`home/`), Learn's map
+above), **Us** (`us/UsPage.tsx`, 5 Dec 2026, his "Unified" design; a line opened is still the page's), Home (`home/`), Learn's map
 (`learn/`: Worlds, the winding road, START, soon, locks, the O/L map, the other syllabus, the prediction paper), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
 (`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
@@ -267,7 +301,7 @@ on the page (`scripts.ts` `startLevel`). The owner's Preview: the T page's link 
 quests and the chest (`HomePlus`, in place of the goal card), the PAYDAY card (→ the Shop), the flame shield, the
 birthday card, the pay card (online families in a trial), today's class card with its hours and "live now", a day hour
 by hour (`Timeline`), the greeting owl's line (`GreetOwl`). Its top row has the name, the flame and XP only: the face
-(→ Me), the coins (→ the Shop), the bell and Feedback are reached from the web tabs' own top row.
+(→ Me), the coins (→ the Shop), the bell and Feedback are reached from Us's top row and the web tabs' own.
 
 **Still the web app inside** (`web/Family.tsx`: app.aristora.org/f/ in one WebView). Every feature of each: the bullet
 named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of the same words):
@@ -279,7 +313,7 @@ named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of t
 | The reveal | `play.tsx` (`Result`) | the native reward plays over it; the web result screen still shows after |
 | Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
 | A classmate's profile | `mate.tsx`, `usage.tsx` | "A classmate's profile", "Online, studying, last seen and study time" |
-| Us | `us.tsx`, `usParts.ts`, `usPost.tsx`, `usStyle.ts` | "Us, the students' community": the owl's lines, shout-outs, teachers' posts and questions (answers hidden until his own), doubts (teachers / seniors / both), comments, 💡 posts, XP from comments, reports, the guide. Teachers act on it from the class app (`staff.tsx`, web) |
+| A line of Us opened (Us itself is native since 5 Dec 2026) | `usPost.tsx` (`ThreadScreen`), `usParts.ts`, `usStyle.ts` | "Us, the students' community": a line with its talk: comments, replies, reactions, his answer to a teacher's question (hidden until his own), a doubt's answers and help, a 💡 post's state, reports, the blur. Teachers act on it from the class app (`staff.tsx`, web) |
 | Thread | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online", the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
 | Me | `me.tsx`, `profile.tsx`, `profile.css`, `kids.tsx`, `cert.tsx`, `download.ts` | "Me = his profile", "The report", "His photo", "A new name", "His birthday", "A Stage's certificate", "Two children on one phone", "Light, and Dark only from Me": trophies, sound |
 | The prediction paper's PDF (paid online families) | `pdf.tsx`, `pdfStyle.ts`, `download.ts` | "Online students", "The O/L Prediction Paper 2026": the download with its progress, the file with his name |
@@ -426,11 +460,24 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Plugins add what you didn't ask for**: the audio plugin's defaults (foreground service, two permissions);
   `blockedPermissions` in `app.config.ts` removes the template's storage and overlay permissions. Read
   `android/app/src/main/AndroidManifest.xml` after `prebuild` when a plugin is added.
+- **A native page that shows the page's screens over itself** (`Main.tsx` `fromUs`): mark it, press, show the page only
+  while it is deeper than its tabs (a screen, a sheet, or Me: `depth.me`, which the tabs' `deep` leaves out), and count
+  "back at its tabs" as closed only after it did open (`usShown`): the press first closes what's open, and that "0"
+  comes first. Keep the native page under the page (not `display: none`) so its list keeps its place.
+- **The native pages keep their own memory** (MMKV), not the WebView's `localStorage`: carry the page's keeps over once
+  when a screen goes native (`usKeeps` → `adoptUsKeeps`), or every student meets its guide again.
+- **Faces asked for before the calls exist are dropped** (`pics.ts`: no source yet): ask with the calls ready
+  (`usePics(api ? keys : [])`).
+- **Maestro can't scroll a row sideways** on its own: tap only the chips on the screen (the run-through's Us part).
+- **Print a fingerprint short**: `npx expo-updates runtimeversion:resolve --platform android | head -c 80` (it prints
+  every source, 30 KB).
 - The Rive CLI's installer was refused in the chat's machine (an installer from the internet): ask him before trying
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
 
+- **Us native, his "Unified" design** (5 Dec 2026, about 03:00): `us/UsPage.tsx` in the bar's Us (above); a line, a
+  profile, Me, the Shop, the bell and feedback the page's, over it. A live update to build 31 (same fingerprint).
 - **The Us hub parked** (5 Dec 2026, about 01:30): his answer after trying it, "Go back to the old Us"; the bar and
   the web Us and Thread as before, the hub's code kept unused (above). A live update: the APK of build 31 keeps its
   new parts (camera, microphone, icons) for the next screens.

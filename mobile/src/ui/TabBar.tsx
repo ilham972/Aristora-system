@@ -42,7 +42,8 @@ export function TabBar({ tab, us, n, onTab }: Props) {
           wide={shown.length === 5 ? 1.9 : 2.1}
           count={t.id === "chat" ? n : 0}
           onPress={() => {
-            if (tab === t.id) return;
+            // The tab he is on: its screen decides (Us: back to its top, or Me over it closes; Learn: the map again).
+            if (tab === t.id) return onTab(t.id);
             feel.tap();
             sound("tap");
             onTab(t.id);

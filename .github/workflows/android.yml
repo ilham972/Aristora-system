@@ -156,7 +156,7 @@ jobs:
           # enough to stop a run on its own: it killed the e2e build of three runs in a row, always on
           # kotlin-gradle-plugins-bom. Two tries back to back meet the same rate limit, so they must wait.
           ok=
-          for wait in 0 45 90; do
+          for wait in 0 120 300; do
             [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
             if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
           done
@@ -285,9 +285,10 @@ jobs:
         working-directory: mobile/android
         run: |
           export EXPO_PUBLIC_BUILD="e2e ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
-          # Three tries, each waiting longer: the same 429 from Maven Central as the APK job above.
+          # Three tries, each waiting longer: the same 429 from Maven Central as the APK job above (5 Dec 2026: 45 and 90 s
+          # weren't enough while four builds ran at once; now 2 and 5 minutes).
           ok=
-          for wait in 0 45 90; do
+          for wait in 0 120 300; do
             [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
             if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
           done

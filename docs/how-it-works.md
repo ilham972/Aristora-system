@@ -2083,10 +2083,12 @@ learning app of our education institute"): one profile, his class times, what he
       `chat:block`). Photo addresses go only to who may see
       them (a Convex file address opens for anyone who has it). Only the family app may be framed, and only by its own
       address (`vercel.json`: `frame-ancestors 'self'` under `/f/`, `'none'` everywhere else).
-    - **In the Android app**: these same web screens (Us, Thread, the bell inside the page). A native hub (Us, Thread and
-      the bell with a rail) was built on 4 Dec 2026 and parked the next night, his answer "Go back to the old Us"
-      (docs/android.md, "The Us hub"). Its `aristora-open` listener in `app.tsx` (a line, a thread, a profile, a
-      Level's book, sent only by the app) is unused meanwhile: remove it if the first load needs the room.
+    - **In the Android app**: Us is native since 5 Dec 2026 (his "Unified" design; docs/android.md "Us, native"); a line
+      opened, a profile, Me, the bell and Thread are still these web screens inside. The app opens a line or a profile
+      through the page's `aristora-open` listener in `app.tsx` (sent only by the app; it also serves the parked hub's
+      thread and Level's book) and Me, the Shop, the bell and feedback by pressing the page's own top-row buttons: keep
+      `TopRow`'s classes and the feedback button's label (a test pins them). A native hub (Us, Thread and the bell with
+      a rail) was built on 4 Dec 2026 and parked the next night, his answer "Go back to the old Us".
     - **Alerts**: `alertStudent(…, url)` (`pushOut.url`): "/f/#us=id" for a shout-out, a teacher's 👏, a new question,
       a mark, a reply, a comment (since 8 Nov 2026 every line opens; the last in a gathered minute decides); the service
       worker tells an open app `{ k: "us", id }`, the app opens Us (and that line). A burst from Us says "3 புதியவை"

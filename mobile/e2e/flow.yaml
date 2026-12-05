@@ -1,6 +1,9 @@
 # The run-through on the emulator (the e2e copy of the app + e2e/server.mjs, which also serves a stand-in for the
 # family app's page at /f/). Each picture lands in the GitHub run's "android-shots" (never in the repo). The owl never
 # stops moving, so "waitForAnimationToEnd" with a timeout is a plain wait.
+# A run can die by itself: the emulator's Google Play services dying takes the app with it (logcat: "Killing …
+# org.aristora.app … depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc", 5 Dec 2026,
+# at sign-in, the code unchanged since a run that passed it). Push again.
 appId: org.aristora.app
 ---
 - launchApp:
@@ -204,6 +207,127 @@ appId: org.aristora.app
       id: "home-signout"
     timeout: 30000
 - takeScreenshot: shots/09b-back-home
+# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; a 👏; a chip (the chips past the screen's
+# edge are left alone: Maestro can't scroll a row); a line opens the page's post over Us and Back comes back; the top row
+# opens the page's own bell and Me (the bar stays with Me); Us again goes to the top; ▶ Continue plays his next Level.
+- tapOn:
+    id: "tab-us"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "us-guide"
+    timeout: 30000
+- takeScreenshot: shots/15a-us-guide
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- extendedWaitUntil:
+    visible:
+      id: "clap-fake_line_post_g8"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/15b-us-page
+- tapOn:
+    id: "clap-fake_line_post_g8"
+- takeScreenshot: shots/15c-us-clap
+- tapOn:
+    id: "us-chip-ask"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- takeScreenshot: shots/15d-us-doubts
+- tapOn:
+    id: "card-fake_line_ask"
+- extendedWaitUntil:
+    visible:
+      text: "Post screen: fake_line_ask"
+    timeout: 30000
+- takeScreenshot: shots/15e-us-post-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-bell"
+- extendedWaitUntil:
+    visible:
+      text: "Bell screen"
+    timeout: 30000
+- takeScreenshot: shots/15f-us-bell-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-me"
+- extendedWaitUntil:
+    visible:
+      text: "Me page"
+    timeout: 30000
+- assertVisible:
+    id: "tab-us"
+- takeScreenshot: shots/15g-us-me-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-chip-all"
+- scrollUntilVisible:
+    element:
+      id: "card-fake_line_stage"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15h-us-stage-card
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15i-us-end
+- tapOn:
+    id: "tab-us"
+- extendedWaitUntil:
+    visible:
+      id: "us-help"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "us-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Level screen"
+    timeout: 30000
+- pressKey: back
+- pressKey: back
+# Learn's map, where Part B left it (scrolled down to World 2).
+- extendedWaitUntil:
+    visible:
+      id: "learn"
+    timeout: 30000
+- assertVisible:
+    id: "tab-learn"
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "home-signout"
+    timeout: 30000
 # Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
 # "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
 - tapOn:
@@ -423,12 +547,12 @@ appId: org.aristora.app
     timeout: 2000
 - longPressOn:
     id: "home-owl"
-# Centred: at the bottom of the page the floating bar would take the tap.
+# Down to "Sign out", under the tools' card: the card's START then sits above the floating bar. (Centring START failed
+# whenever the page's end came first: Home's height changes with the week's data, 5 Dec 2026.)
 - scrollUntilVisible:
     element:
-      id: "home-reveal"
+      id: "home-signout"
     direction: DOWN
-    centerElement: true
     timeout: 60000
     waitToSettleTimeoutMs: 500
 - tapOn:

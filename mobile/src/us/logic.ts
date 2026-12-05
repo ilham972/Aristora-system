@@ -267,3 +267,39 @@ export function reacted(rx: Record<string, number> | undefined, my: string | und
   for (const k of Object.keys(out)) if (!out[k]) delete out[k];
   return next ? { rx: out, my: next } : { rx: out };
 }
+
+// ---------------------------------------------------------------- the Us page's chips (5 Dec 2026)
+
+/** What the Us page's chips show (the family app's us.tsx `shows`, the students' six): everything, the teachers'
+ * questions, the doubts, the 💡 posts, the wins, the teachers' lines. */
+export type UsShow = "all" | "q" | "ask" | "learn" | "win" | "tch";
+/** The wins (us.tsx WINS: pinned by a test). */
+export const US_WINS = new Set<UsItem["k"]>(["bday", "home1", "back", "stage", "flame", "up", "champs", "count", "upm", "gift", "goat"]);
+export const usShows: Record<UsShow, (m: UsItem) => boolean> = {
+  all: () => true,
+  q: (m) => !!m.qn,
+  ask: (m) => m.k === "ask",
+  learn: (m) => m.k === "learn",
+  win: (m) => US_WINS.has(m.k) || m.k === "shout",
+  tch: (m) => m.k === "post" || m.k === "shout",
+};
+export const US_CHIPS: [UsShow, string][] = [
+  ["all", "All"],
+  ["q", "❓ Questions"],
+  ["ask", "🙋 Doubts"],
+  ["learn", "💡 Learned"],
+  ["win", "🎉 Wins"],
+  ["tch", "📣 Teachers"],
+];
+/** A chip with nothing to show. */
+export const US_NONE: Record<UsShow, string> = {
+  all: "",
+  q: "இப்போது கேள்விகள் இல்லை.",
+  ask: "இப்போது சந்தேகங்கள் இல்லை.",
+  learn: "இன்னும் 💡 பதிவுகள் இல்லை. முதலாவது உன்னுடையதா?",
+  win: "இப்போது எதுவும் இல்லை.",
+  tch: "இப்போது எதுவும் இல்லை.",
+};
+
+/** A number on the top row: whole up to 9999, then "12k". */
+export const topNum = (n: number): string => (n < 10_000 ? String(n) : `${Math.floor(n / 1000)}k`);
