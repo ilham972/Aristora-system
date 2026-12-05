@@ -2863,7 +2863,7 @@ test("the race for everyone: this week, all time and the GOAT, not started yet, 
   expect(problems.slice(before)).toEqual([]);
 });
 
-test("Us: closed until the owner opens it; the owl's guide; his welcome; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏", async () => {
+test("Us: closed until the owner opens it; the owl's guide; no welcome note; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏", async () => {
   const before = problems.length;
   const backend = makeBackend(modules);
   const t = backend.t;
