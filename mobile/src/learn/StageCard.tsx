@@ -1,7 +1,8 @@
 // The card under a Stage's picture (5 Dec 2026, his ask after Brilliant's "small card below": "each unit what they did
 // last is showing here, so students can press from here also, that directly go to inside"): his Level now with the owl
 // on it and the one after it, then START, straight into that Level. A finished, locked, "soon", paid or paper-only
-// Stage says what is true and what to do, in the family app's own words (home.ts cardOf).
+// Stage says what is true and what to do, in the family app's own words (home.ts cardOf). A lesson right before his
+// Level now (home.ts cardLesson) comes first, as its own row: a tap plays it; START still skips it (lessons are optional).
 
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -9,8 +10,10 @@ import type { World } from "../lib/today";
 import { tick } from "../us/parts";
 import { Icon } from "../ui/Icon";
 import { Flame, Press, Txt } from "../ui/kit";
+import { LessonIcon } from "../ui/LessonIcon";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
+import type { StageLesson } from "../stage/layout";
 import type { Act, Card, Row } from "./home";
 
 type Props = {
@@ -19,6 +22,9 @@ type Props = {
   /** The owl's line while today's flame isn't lit (on a card with START). */
   flame: string | null;
   onAct: (w: World, a: Act) => void;
+  /** The lesson before his Level now (none: no row). */
+  lesson?: StageLesson | null;
+  onLesson?: (l: StageLesson) => void;
 };
 
 const BTN: Record<Act["k"], (a: Act) => { label: string; tone: "gold" | "white" | "violet" }> = {
@@ -31,12 +37,16 @@ const BTN: Record<Act["k"], (a: Act) => { label: string; tone: "gold" | "white" 
   redo: (a) => ({ label: `↻ Redo · ${(a as Extract<Act, { k: "redo" }>).redo}`, tone: "gold" }),
 };
 
-export function StageCard({ w, card, flame, onAct }: Props) {
+export function StageCard({ w, card, flame, onAct, lesson, onLesson }: Props) {
   const b = card.act ? BTN[card.act.k](card.act) : null;
+  // With a lesson first, the card keeps its height: the lesson, then his Level now (the one after it leaves).
+  const ls = card.kind === "play" && lesson && onLesson ? lesson : null;
+  const rows = ls ? card.rows.filter((r) => r.look === "now") : card.rows;
   return (
     <Animated.View key={w.unitId} entering={FadeIn.duration(180)} style={s.card} testID={`card-${w.unitId}`}>
-      {card.rows.map((r, k) => (
-        <LevelRow key={r.key} r={r} last={k === card.rows.length - 1} flame={r.look === "now" ? flame : null} />
+      {ls && <LessonRow l={ls} onPress={() => onLesson!(ls)} />}
+      {rows.map((r, k) => (
+        <LevelRow key={r.key} r={r} last={k === rows.length - 1} flame={r.look === "now" ? flame : null} />
       ))}
       {!!card.note && (
         <View style={[s.note, card.rows.length > 0 && { marginTop: 6 }]}>
@@ -74,6 +84,39 @@ export function StageCard({ w, card, flame, onAct }: Props) {
         />
       )}
     </Animated.View>
+  );
+}
+
+/** The lesson before his Level now: its sign on a gold puck (as on the road), its title, "if you like", a tap plays it. */
+function LessonRow({ l, onPress }: { l: StageLesson; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        tick();
+        onPress();
+      }}
+      style={[s.row, s.rowLine]}
+      accessibilityRole="button"
+      accessibilityLabel={`Lesson: ${l.t}`}
+      testID={`card-lesson-${l.id}`}
+    >
+      <View style={s.puckBox}>
+        <View style={[s.puck, { backgroundColor: C.gold, borderBottomColor: C.gold3d, alignItems: "center", justifyContent: "center" }]}>
+          <LessonIcon size={22} color="#ffffff" />
+        </View>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt w="heavy" size={16.5} color={C.ink} numberOfLines={1}>
+          {l.t}
+        </Txt>
+        <Txt w="semi" size={13} color={C.ink2} numberOfLines={2}>
+          {l.pre ? `TEST · ${l.pre === "hidden" ? "hidden" : "no voice yet"}` : "Lesson · விரும்பினால் முதலில் இதைச் செய்"}
+        </Txt>
+      </View>
+      <View style={s.lessonGo}>
+        <Icon name="next" size={18} color={C.gold3d} width={2.8} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -159,4 +202,5 @@ const s = StyleSheet.create({
   noteText: { flex: 1, lineHeight: 21 },
   flag: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: C.goldSoft },
   flameSub: { flexDirection: "row", alignItems: "center", gap: 4 },
+  lessonGo: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.goldSoft, alignItems: "center", justifyContent: "center" },
 });

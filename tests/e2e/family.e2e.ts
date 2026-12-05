@@ -727,6 +727,13 @@ test("the O/L map: the owner ticks Grade 11 for the O/L syllabus and gives today
   await shot(C, "fam25-ol-students");
   await C.locator(".settings-body > .plain-list li", { hasText: "Nila S" }).getByRole("button", { name: "Family" }).click();
   await until(async () => await C.locator(".fam-open", { hasText: "O/L map" }).locator("input").isChecked(), "her O/L tick on the Family sheet");
+  // The same sheet's Lesson tester tick (5 Dec 2026): the Android app signed in as her shows lessons before students.
+  await C.locator(".fam-open", { hasText: "Lesson tester" }).locator("input").click();
+  await until(async () => (await t.run(async (ctx) => await ctx.db.get(nila)))?.lessonTest === true, "Nila a lesson tester");
+  await noSideScroll(C);
+  await shot(C, "fam25b-family-sheet");
+  await C.locator(".fam-open", { hasText: "Lesson tester" }).locator("input").click();
+  await until(async () => (await t.run(async (ctx) => await ctx.db.get(nila)))?.lessonTest === undefined, "and off again");
 
   // Nila's phone: the O/L map, each paper part a World; today's topic is the one to do (Continue → its Level 1).
   const P = await open(backend, `${site.url}/f/`, size(360, 780));

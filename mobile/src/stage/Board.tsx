@@ -12,16 +12,17 @@ import type { World } from "../lib/today";
 import { PATHS } from "../ui/iconPaths";
 import { C } from "../ui/theme";
 import { boardMatrix, roadPath, visibleRows, type Cam, type Placed } from "./layout";
-import { PUCK, ROAD, puckOf, type Glyph } from "./look";
+import { LESSON_GLYPH, PUCK, ROAD, puckOf, type Glyph } from "./look";
 
 const FONT = require("../../assets/fonts/BalooThambi2-ExtraBold.ttf") as number;
 
-const ICON: Record<Exclude<Glyph, "num">, keyof typeof PATHS> = { check: "check", lock: "lock", clock: "clock", home: "home", play: "play", bulb: "bulb", star: "star" };
+const ICON: Record<Exclude<Glyph, "num" | "lesson">, keyof typeof PATHS> = { check: "check", lock: "lock", clock: "clock", home: "home", play: "play", star: "star" };
 const icons = new Map<string, SkPath | null>();
-const iconPath = (k: keyof typeof PATHS) => {
-  if (!icons.has(k)) icons.set(k, Skia.Path.MakeFromSVGString(PATHS[k]));
+const svgPath = (k: string, d: string) => {
+  if (!icons.has(k)) icons.set(k, Skia.Path.MakeFromSVGString(d));
   return icons.get(k) ?? null;
 };
+const iconPath = (k: keyof typeof PATHS) => svgPath(k, PATHS[k]);
 
 type Props = {
   w: World;
@@ -86,8 +87,10 @@ function Puck({ w, p, font }: { w: World; p: Placed; font: SkFont | null }) {
   const t = PUCK.t * (r / PUCK.r);
   const txt = p.k === "level" ? String(p.l.nm ?? p.l.d ?? p.l.n) : "";
   const tw = font && txt ? font.measureText(txt).width : 0;
-  const glyph = look.glyph === "num" ? null : iconPath(ICON[look.glyph]);
+  const glyph = look.glyph === "num" || look.glyph === "lesson" ? null : iconPath(ICON[look.glyph]);
   const k = (r * 0.95) / 24;
+  // A lesson: the owl's bubble (a line) with a play triangle in it (filled), a little bigger than the other signs.
+  const ls = look.glyph === "lesson" ? { bubble: svgPath("ls-bubble", LESSON_GLYPH.bubble), play: svgPath("ls-play", LESSON_GLYPH.play), k: (r * 1.12) / 24 } : null;
   return (
     <Group>
       <Oval x={p.x - r - 6} y={p.y - r + 14} width={(r + 6) * 2} height={r * 2 + t + 4} color="rgba(42,31,120,0.13)" />
@@ -97,6 +100,12 @@ function Puck({ w, p, font }: { w: World; p: Placed; font: SkFont | null }) {
       {look.ring && <Circle cx={p.x} cy={p.y} r={r + 9} style="stroke" strokeWidth={6} color={look.ring} />}
       {look.glyph === "num" && font && txt ? (
         <Text x={p.x - tw / 2} y={p.y + 11} text={txt} font={font} color={look.ink} />
+      ) : ls ? (
+        <Group transform={[{ translateX: p.x - (r * 1.12) / 2 }, { translateY: p.y - (r * 1.12) / 2 + r * 0.04 }, { scale: ls.k }]}>
+          {ls.bubble && <Path path={ls.bubble} style="stroke" strokeWidth={2.3} strokeCap="round" strokeJoin="round" color={look.ink} />}
+          {ls.play && <Path path={ls.play} style="fill" color={look.ink} />}
+          {ls.play && <Path path={ls.play} style="stroke" strokeWidth={1.4} strokeJoin="round" color={look.ink} />}
+        </Group>
       ) : glyph ? (
         <Group transform={[{ translateX: p.x - (r * 0.95) / 2 }, { translateY: p.y - (r * 0.95) / 2 }, { scale: k }]}>
           <Path path={glyph} style="stroke" strokeWidth={2.6} strokeCap="round" strokeJoin="round" color={look.ink} />

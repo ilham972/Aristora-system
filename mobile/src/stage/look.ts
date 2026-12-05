@@ -19,7 +19,18 @@ export const ROAD = {
   dash: "#ffffff",
 };
 
-export type Glyph = "num" | "check" | "lock" | "clock" | "home" | "play" | "bulb" | "star";
+export type Glyph = "num" | "check" | "lock" | "clock" | "home" | "play" | "lesson" | "star";
+
+/**
+ * A lesson's own sign (5 Dec 2026, his ask: "a play button, not a video play button, little bit different", like the
+ * different buttons on a learning app's path): a play triangle inside the owl's speech bubble (the owl talks him through
+ * it), so it never reads as a video's ▶ or a Level's number. 24 x 24, the line icons' grid; the bubble is drawn as a line,
+ * the triangle filled. The app's own (never the family app's icon set: no lesson exists on the web).
+ */
+export const LESSON_GLYPH = {
+  bubble: "M7 16.5h-.5A3.5 3.5 0 0 1 3 13V7.5A3.5 3.5 0 0 1 6.5 4h11A3.5 3.5 0 0 1 21 7.5V13a3.5 3.5 0 0 1-3.5 3.5h-6L7 20.5z",
+  play: "M10.2 7.3v5.9l4.9-2.95z",
+};
 
 export type PuckLook = {
   top: string;
@@ -39,9 +50,14 @@ export const liveLevel = (w: World, l: Lv) => l.s === "play" && w.book && w.open
 export function puckOf(w: World, p: Placed): PuckLook {
   const R = PUCK.r;
   if (p.k === "lesson") {
-    return p.l.done
-      ? { top: C.goldSoft, side: C.gold, ink: C.gold3d, glyph: "check", r: R * PUCK.small }
-      : { top: C.gold, side: C.gold3d, ink: "#ffffff", glyph: "bulb", r: R * PUCK.small };
+    // Done: a soft gold ✓. Before a Level he has reached (his Level now, one done or with the teacher): gold, the eye
+    // goes there first. Before a Level still to come: white with a gold edge (it opens all the same: never a lock).
+    if (p.l.done) return { top: C.goldSoft, side: C.gold, ink: C.gold3d, glyph: "check", r: R * PUCK.small };
+    const lv = w.levels.find((l) => l.n === p.n);
+    const ahead = !lv || lv.s === "later" || (!w.open && !liveLevel(w, lv));
+    return ahead
+      ? { top: "#ffffff", side: C.gold, ink: C.gold3d, glyph: "lesson", r: R * PUCK.small }
+      : { top: C.gold, side: C.gold3d, ink: "#ffffff", glyph: "lesson", r: R * PUCK.small };
   }
   if (p.k === "video") {
     const all = p.v.every((v) => v.done);

@@ -63,7 +63,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/learn/LearnHome.tsx`, `mobile/src/learn/home.ts`, `mobile/src/learn/Units.tsx`, `mobile/src/learn/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
 | The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/home/sheets.tsx` |
 | The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/learn/topics.ts`, `mobile/src/learn/art.ts`, `mobile/src/learn/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
-| **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks; the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` |
+| **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks and the lesson's sign (`LESSON_GLYPH`); the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` (`SCROLLS=`) |
+| **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/learn/home.ts` (`cardLesson`), `mobile/src/learn/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/learn/StageCard.tsx` (`LessonRow`) |
 | The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
 | The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/learn/map.ts` |
@@ -160,8 +161,13 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     half see-through; the dots under them (a window of 11). Everything moves on the UI thread; the card under them
     follows as soon as a page passes half way. A tap on the picture opens that Stage's map (its place on the screen
     goes with it: the picture flies into the map's header); a Stage still to come only says so (the card).
-  - **The card** (`learn/StageCard.tsx`, `cardOf`, Brilliant's "small card"): his Level now (the owl on its gold puck)
-    and the next (or "FINAL 🏆"), **START straight into that Level** (no map in between); a done Stage: its XP and
+  - **The card** (`learn/StageCard.tsx`, `cardOf`, Brilliant's "small card"): **the lesson before his Level now** when
+    there is one he hasn't finished (5 Dec 2026, `cardLesson`: its sign on a gold puck, its title, "Lesson ·
+    விரும்பினால் முதலில் இதைச் செய்"; a tap plays it, its START at the end opens the Level; then the row's place is the
+    next Level's again), his Level now (the owl on its gold puck)
+    and the next (or "FINAL 🏆"), **START straight into that Level** (no map in between: the lesson stays optional); the
+    card's lesson comes from the Stage's own stops (`familyLessons:stage`, kept as the map keeps them, asked again at
+    most every 2 minutes a Stage and after a lesson closes: `learn/cardLesson.ts`); a done Stage: its XP and
     percentage and 🏅 its certificate, or below the gate's 75 % the note and ↻ Redo; a shut Stage: why, and the Stage
     to finish first (a tap goes to its page); soon; pay (Rs 500); on paper only; waiting on his teacher (his Level's
     book when it was done at home). A flag for photos still to send or a teacher's answer (→ that Level's book). The
@@ -196,6 +202,17 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **A tap**: a Level → its sheet (`stage/LevelSheet.tsx`: its state, the lessons and videos before it, START, its
     book, photos to send, a teacher's answer); a lesson stop → the native lesson; a video stop → the page's player. The
     jump button brings his Level back when it is off the screen. The map scrolls down to his Level by itself.
+  - **A lesson's stop** (5 Dec 2026, his ask: "each button need to show the different icon ... a play button, not a
+    video play button, little bit different"): its own sign, a play triangle inside the owl's speech bubble
+    (`look.ts` `LESSON_GLYPH`: the bubble a line, the triangle filled; never one of the family app's icons, so
+    `mobile/tests/us.test.ts`'s icon check is untouched), on a small puck: **gold** before a Level he has reached (his
+    Level now, one done or with the teacher), **white with a gold edge** before a Level still to come or in a shut Stage
+    (it opens all the same: a lesson is never locked), a soft gold **✓** once finished. Its name "Lesson" with the same
+    sign (`ui/LessonIcon.tsx`), its title under it. Levels keep their numbers, a video its ▶ on a white puck. **Optional**
+    (his rule): nothing waits on a lesson; a Level's START never asks for it.
+  - **A lesson tester's stops** (Settings → Students → his Family sheet → Lesson tester): every lesson of the Stage, also
+    hidden or not voiced yet, each with a rose **TEST · hidden** / **TEST · no voice yet** tag under its name (the
+    server's `pre`); it plays like a student's (silent lines light at reading speed), and nothing he does there counts.
   - **Its reads** (`stage/data.ts`, kept per child and Stage, then fresh): `family:road` (chests, classmates' faces),
     `familyVideos:stage`, `familyLessons:stage`: the same as the page's Stage screen; read again when the page's screen
     over the map closes (`stamp`).
@@ -370,10 +387,12 @@ reward after every real Level (`reward/`, the page's `family:check` answer), the
 (`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
 (`lesson/`, 4 Dec 2026: a new feature, so native from the start and never in the web app, his rule "we are building
 this for the Aristora android app, not for the web app"; docs/how-it-works.md "A skill's lesson"). Its stop sits on
-the Stage's road, which is still the page: the page draws it only inside the app (`ReactNativeWebView`) and posts
-`{t: "lesson"}`; the app opens its own screen over everything (`Main.tsx`), then START presses the Level's own button
-on the page (`scripts.ts` `startLevel`). The owner's Preview: the T page's link `intent://lesson?p=…` opens the route
-`app/lesson.tsx` (the app's scheme `aristora`, in the APK since session 2: no new APK).
+the Stage's native 3D road (`stage/`, since 5 Dec 2026, with its own sign: above) and on Learn's card before his Level
+now; the app opens its own screen over everything (`Main.tsx` `openLesson`), then START · Level n opens that Level on the
+page (`scripts.ts` `stageThen`). (The page's own Stage still draws the stop inside the app, `ReactNativeWebView`, where
+the map once was the page's.) A lesson tester (`students.lessonTest`) sees hidden and silent lessons, marked TEST. The
+owner's Preview: the T page's link `intent://lesson?p=…` opens the route `app/lesson.tsx` (the app's scheme `aristora`,
+in the APK since session 2: no new APK).
 
 **Home is gone** (5 Dec 2026, his ask: Learn is the home page). Where the native Home's parts went: "Learn is Home"
 above. The web Home's parts the native Home never had are still not native: today's quests and the chest

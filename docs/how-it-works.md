@@ -3228,11 +3228,22 @@ learning app of our education institute"): one profile, his class times, what he
     every line is voiced.
   - **On the road** (inside the ARISTORA Android app only): the stop right before the Level where its skill first comes
     (`firstLevels`, where its video stop was): a lesson wins over a video (`familyLessons.stage` says which videos
-    leave). The Stage is still the family app's page inside the app: it draws the stop only when the page has
-    `ReactNativeWebView` (the app's WebView), never on the web or an iPhone (his rule: no web version). A tap posts
-    `{t: "lesson"}` to the app, which opens its own native lesson screen over everything (`Main.tsx`); the stops' lessons
-    are fetched ahead (`{t: "lessons"}`). At the end, **START · Level n** opens that Level on the page (a quiet press on
-    its own button, `startLevel`), and the page reads its stops again (the ✓, the "aristora-lessons" event).
+    leave). Since 5 Dec 2026 the Stage's map is the app's own 3D road (docs/android.md "A Stage's map"), where the stop
+    has its **own sign** (his ask: "a play button, not a video play button, little bit different"): a play triangle in
+    the owl's speech bubble, gold before a Level he has reached, white ahead, ✓ when finished; Levels keep their numbers
+    and a video its ▶. **Learn's card** shows the lesson before his Level now as its first row (not finished yet only).
+    **Optional** (his rule: "If they want, they can do or they can skip"): nothing waits on it, START goes straight to the
+    Level. A tap opens the native lesson screen over everything (`Main.tsx`); at the end, **START · Level n** opens that
+    Level on the page. Never on the web or an iPhone (his rule: no web version; the page's own Stage draws the stop only
+    with `ReactNativeWebView`).
+  - **The lesson tester** (5 Dec 2026, his ask: "I want to see the lessons in the Android app's map" while every lesson
+    is still hidden and unvoiced): Settings → Students → a student → Family → **Lesson tester** (owner or Students;
+    `families.setLessonTest`, `students.lessonTest`; never a demo or practice student). The phone signed in as him
+    sees every lesson on his road and his card before students do: hidden ones and Shown ones not voiced yet, each
+    marked **TEST · hidden** / **TEST · no voice yet** (`StageLesson.pre`); they play (a line with no clip is silent, its
+    words light at reading speed) and **nothing he does in a hidden lesson is recorded** (`seen` skips it: the T page's
+    opened / finished and its most-missed check stay students' only). The history: "lesson tester: his phone shows
+    lessons before students" / "lesson tester off".
   - **The lesson screen** (`mobile/src/lesson/Lesson.tsx`, the steps `flow.ts`): ✕ and the bar of how far he is; the
     owl (talks with the voice, thinks while he works, cheers when he is right, shakes its head when he is wrong) and its
     bubble (each word lit as said, the one being said on a lavender pill, ↻ says it again); the tool; Check / Next, our

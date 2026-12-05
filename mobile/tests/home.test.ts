@@ -1,7 +1,7 @@
 // Learn as Home (5 Dec 2026): what the World chips say, where Learn opens, each Stage's label and its card, from the
 // server's answer only (made-up Stages; the rules are the family app's).
 
-import { cardOf, chipOf, learnView, openIn, startOf, tagOf, worldDone } from "../src/learn/home";
+import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, tagOf, worldDone } from "../src/learn/home";
 import { worldGroups } from "../src/learn/map";
 import type { FamilyMe, World } from "../src/lib/today";
 
@@ -117,4 +117,21 @@ test("the owl's line on the card only while today's flame isn't lit", () => {
   const v = learnView(me([now], { streak: { days: 4, today: false } }), Date.now());
   expect(v.flame).toContain("5");
   expect(v.focus?.unitId).toBe("u2");
+});
+
+test("the card's lesson: the one right before his Level now, not done; none on a card without START", () => {
+  const ls = (over: object[] = []) => ({ at: [{ id: "l1", n: 1, t: "முதல்", steps: 5, done: true }, { id: "l2", n: 2, t: "இரண்டாம்", steps: 6, done: false }, ...over], hide: [] }) as never;
+  expect(cardLesson(now, ls())).toMatchObject({ id: "l2", n: 2 });
+  // Finished it: no row (START alone).
+  expect(cardLesson(now, { at: [{ id: "l2", n: 2, t: "x", steps: 6, done: true }], hide: [] } as never)).toBeNull();
+  // A lesson for a later Level only: no row.
+  expect(cardLesson(now, { at: [{ id: "l3", n: 3, t: "x", steps: 6, done: false }], hide: [] } as never)).toBeNull();
+  // No stops read yet, a done Stage, a shut one, one not on the phone, one to pay for: no row.
+  expect(cardLesson(now, null)).toBeNull();
+  expect(cardLesson(done, ls())).toBeNull();
+  expect(cardLesson({ ...now, open: false }, ls())).toBeNull();
+  expect(cardLesson({ ...now, phone: false }, ls())).toBeNull();
+  expect(cardLesson({ ...now, pay: true } as World, ls())).toBeNull();
+  // A tester's lesson students don't get yet shows the same way (the card marks it TEST).
+  expect(cardLesson(now, { at: [{ id: "l5", n: 2, t: "x", steps: 6, done: false, pre: "hidden" }], hide: [] } as never)).toMatchObject({ pre: "hidden" });
 });

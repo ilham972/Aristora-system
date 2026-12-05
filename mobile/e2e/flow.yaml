@@ -50,6 +50,25 @@ appId: org.aristora.app
 - takeScreenshot: shots/03-learn
 - assertNotVisible:
     id: "tab-home"
+# The card's lesson (5 Dec 2026): the lesson before his Level now is the card's first row (optional: START stays);
+# a tap plays it (the app's own screen), Back returns to Learn. The lesson screen never idles: short settle waits.
+- extendedWaitUntil:
+    visible:
+      id: "card-lesson-fake_lesson_1"
+    timeout: 30000
+- tapOn:
+    id: "card-lesson-fake_lesson_1"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "lesson"
+    timeout: 30000
+- takeScreenshot: shots/03b-lesson-from-card
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn-start"
+    timeout: 30000
 # The flame's sheet (Home's week and cheers moved here), then the class sheet.
 - tapOn:
     id: "learn-flame"

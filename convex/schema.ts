@@ -783,6 +783,13 @@ export default defineSchema({
      * and 11 only (Settings → Students → O/L map, 4 Nov 2026). Unset = his grade's map.
      */
     olMap: v.optional(v.boolean()),
+    /**
+     * A lesson tester (5 Dec 2026, his ask: "I want to see the lessons in the Android app's map"): the phone signed in
+     * as him sees every lesson on his road before students do: hidden ones, and silent ones whose lines aren't voiced
+     * yet, each marked TEST; playing them records nothing. For the owner and teachers who check lessons (Settings →
+     * Students → his Family sheet). Unset = only shown, fully voiced lessons, like every student.
+     */
+    lessonTest: v.optional(v.boolean()),
     /** His index number (1001, 1002…, never reused): he types it with his code in the family app. Not secret. */
     index: v.optional(v.number()),
     /**

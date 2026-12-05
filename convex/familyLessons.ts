@@ -4,11 +4,13 @@
 // inside the app, and it draws a lesson's stop only there (his rule: "we are building this for the Aristora android
 // app, not for the web app"). The rules: lib/lessons.ts; the script: lib/lessonCore.ts.
 // - `stage`: the road's lesson stops: before which Level (where the skill first comes, like its video), its title,
-//   done; and the videos it replaces (a lesson wins over a video). Only shown (`live`) lessons with every line voiced.
+//   done; and the videos it replaces (a lesson wins over a video). Only shown (`live`) lessons with every line voiced;
+//   a lesson tester (`students.lessonTest`, 5 Dec 2026) sees every lesson, each not yet for students marked `pre`.
 // - `lesson`: one lesson to play: the script (his English notes left out) and each line's clip (a link to the mp3 in
-//   file storage, its length, each word's times).
+//   file storage, its length, each word's times). A tester's hidden lesson too (a line without a clip plays silent).
 // - `seen`: what he did: opened it (`start`), the furthest step, each check's first time (tries, right at once, the
-//   usual mistake he made), finished (`end`). No XP and no marks (his rule: ask him first).
+//   usual mistake he made), finished (`end`). No XP and no marks (his rule: ask him first). Nothing for a hidden lesson
+//   (a tester's checks never count as students').
 // - `look`: the owner's Preview (lessons.look made its key): the same lesson, hidden or not voiced yet, nothing recorded.
 // The family phone only (familyViewer / familyActor), and the Preview's key. Never a key of a workbook or another student.
 
@@ -35,6 +37,11 @@ export type StageLesson = {
   steps: number;
   /** He finished it once. */
   done: boolean;
+  /**
+   * Only for a lesson tester, on a lesson students don't get yet: "hidden" (not Shown on the T page) or "silent" (Shown,
+   * some lines not voiced). The road marks it TEST.
+   */
+  pre?: "hidden" | "silent";
 };
 export type StageLessons = { at: StageLesson[]; hide: Id<"videos">[] };
 
@@ -85,12 +92,16 @@ async function shutFor(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units">): 
   return { all: !w || !!w.pay, levels: new Set((w?.levels ?? []).filter((l) => l.pay).map((l) => l.n)) };
 }
 
+/** He sees lessons before students do (Settings → Students → his Family sheet → Lesson tester). */
+const testerOf = (s: Doc<"students">) => !!s.lessonTest && !s.demo && !s.test;
+
 /** The lesson stops of one Stage's road, for him (inside the Android app). */
 export const stage = query({
   args: { token, unitId: v.id("units") },
   handler: async (ctx, args): Promise<StageLessons> => {
     const s = await familyViewer(ctx, args.token, ONLINE_OK);
-    const shown = (await unitLessons(ctx, args.unitId)).filter((r) => r.live);
+    const tester = testerOf(s);
+    const shown = (await unitLessons(ctx, args.unitId)).filter((r) => r.live || tester);
     if (!shown.length) return { at: [], hide: [] };
     const shut = await shutFor(ctx, s, args.unitId);
     if (shut.all) return { at: [], hide: [] };
@@ -110,9 +121,11 @@ export const stage = query({
       const skill = idOf.get(r.sk);
       const n = skill ? first.get(skill.id) : undefined;
       if (n === undefined || shut.levels.has(n)) continue;
-      if (!(await readyOf(ctx, r.script as Script))) continue;
+      const ready = await readyOf(ctx, r.script as Script);
+      if (!ready && !tester) continue;
       const script = r.script as Script;
-      at.push({ id: r._id, n, t: script.title ?? skill!.ta, steps: script.steps.length, done: !!views.get(r._id)?.done });
+      const pre = !r.live ? ("hidden" as const) : !ready ? ("silent" as const) : null;
+      at.push({ id: r._id, n, t: script.title ?? skill!.ta, steps: script.steps.length, done: !!views.get(r._id)?.done, ...(pre ? { pre } : {}) });
     }
     at.sort((a, b2) => a.n - b2.n);
     // A lesson wins over its skill's video (his plan): those videos leave the road inside the app.
@@ -164,13 +177,13 @@ async function playOf(ctx: QueryCtx, r: Doc<"lessons">, done: boolean, look: boo
   };
 }
 
-/** One lesson to play (a shown one). */
+/** One lesson to play (a shown one; a hidden one for a lesson tester). */
 export const lesson = query({
   args: { token, lessonId: v.id("lessons") },
   handler: async (ctx, args): Promise<LessonPlay | null> => {
     const s = await familyViewer(ctx, args.token, ONLINE_OK);
     const r = await ctx.db.get(args.lessonId);
-    if (!r || !r.live) return null;
+    if (!r || (!r.live && !testerOf(s))) return null;
     if ((await shutFor(ctx, s, r.unitId)).all) return null;
     const w = await viewOf(ctx, r._id, s._id);
     return await playOf(ctx, r, !!w?.done, false);
@@ -212,6 +225,8 @@ export const seen = mutation({
     const s = await familyActor(ctx, args.token, ONLINE_OK);
     const r = await ctx.db.get(args.lessonId);
     if (!r) return null;
+    // A hidden lesson reaches only testers: what they do there never counts as students' (the T page's numbers).
+    if (!r.live) return { done: false };
     const steps = (r.script as Script).steps.length;
     const step = Math.max(0, Math.min(steps - 1, Math.floor(args.step) || 0));
     const now = Date.now();

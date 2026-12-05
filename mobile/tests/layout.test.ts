@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { along, boardMatrix, HEAD, LV_STEP, PIVOT, placeStops, project, roadPath, scrollToCentre, stopsOf, SUB_STEP, visibleRows, type Cam } from "../src/stage/layout";
 import type { World } from "../src/lib/today";
+import { LESSON_GLYPH, puckOf } from "../src/stage/look";
+import { PATHS } from "../src/ui/iconPaths";
 
 type Lv = World["levels"][number];
 const lv = (n: number, s: Lv["s"]): Lv => ({ n, max: 20, s }) as Lv;
@@ -95,4 +97,23 @@ test("what the UI thread calls is a worklet (a plain function there closed the a
     expect(at).toBeGreaterThan(-1);
     expect(src.slice(at, src.indexOf("\n}", at))).toContain('"worklet"');
   }
+});
+
+test("a lesson's stop has its own sign (never the video's ▶): gold before a Level he reached, white ahead, ✓ when done", () => {
+  const w = stage([lv(1, "done"), lv(2, "play"), lv(3, "later")]);
+  const videos = { at: [{ n: 3, v: [video("v1")] }] };
+  const lessons = { at: [lesson("l1", 1), lesson("l2", 2), lesson("l3", 3), { ...lesson("l4", 3), done: true }], hide: [] };
+  const placed = placeStops(stopsOf(w, videos as never, lessons as never), 400).placed;
+  const look = (key: string) => puckOf(w, placed.find((p) => p.key === key)!);
+  expect(look("lsl1")).toMatchObject({ glyph: "lesson", top: "#ffc23d" });
+  expect(look("lsl2")).toMatchObject({ glyph: "lesson", top: "#ffc23d" });
+  expect(look("lsl3")).toMatchObject({ glyph: "lesson", top: "#ffffff" });
+  expect(look("lsl4")).toMatchObject({ glyph: "check" });
+  expect(look("vd3")).toMatchObject({ glyph: "play" });
+  // A shut Stage's lessons are "ahead" too (they still open: a lesson is never locked).
+  const shut = { ...w, open: false };
+  expect(puckOf(shut, placed.find((p) => p.key === "lsl2")!).top).toBe("#ffffff");
+  // The sign is the app's own drawing, not one of the family app's icons (no lesson on the web).
+  expect(Object.values(PATHS)).not.toContain(LESSON_GLYPH.bubble);
+  expect(LESSON_GLYPH.play).not.toBe(PATHS.play);
 });

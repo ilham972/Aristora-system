@@ -8,6 +8,7 @@ import type { FamilyMe, World } from "../lib/today";
 import { Sheet } from "../us/parts";
 import { Icon } from "../ui/Icon";
 import { Press, Txt } from "../ui/kit";
+import { LessonIcon } from "../ui/LessonIcon";
 import { C } from "../ui/theme";
 import { shutBy } from "../learn/map";
 import { STATE_WORDS } from "../learn/home";
@@ -68,7 +69,15 @@ export function LevelSheet({ me, w, p, before, onAct, onClose }: Props) {
         </View>
         {before.map((b) =>
           b.k === "lesson" ? (
-            <Press key={b.key} label={`💡 Lesson: ${b.l.t}`} tone="white" onPress={() => onAct({ k: "lesson", p: b })} style={{ marginTop: 10 }} testID={`sheet-lesson-${b.l.id}`} />
+            <Press
+              key={b.key}
+              label={`Lesson${b.l.done ? " ✓" : ""}: ${b.l.t}`}
+              icon={<LessonIcon size={22} />}
+              tone="white"
+              onPress={() => onAct({ k: "lesson", p: b })}
+              style={{ marginTop: 10 }}
+              testID={`sheet-lesson-${b.l.id}`}
+            />
           ) : b.k === "video" ? (
             <Press key={b.key} label={`▶ ${b.v.map((v) => v.t).join(", ")}`} tone="white" onPress={() => onAct({ k: "video", n: b.n })} style={{ marginTop: 10 }} testID={`sheet-video-${b.n}`} />
           ) : null,

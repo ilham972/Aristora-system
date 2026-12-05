@@ -232,6 +232,41 @@ describe("a skill's lesson on the server", () => {
     expect(await fam.query(api.familyLessons.lesson, { lessonId: id })).toBeNull();
   });
 
+  test("a lesson tester: his road shows every lesson before students (hidden, silent, marked), it plays, nothing counts; the owner or Students ticks him", async () => {
+    const fam = asPhone(raw, FAM);
+    const id = (await tell({ op: "lesson", unit: "G8-U01", script: script(k2) }))!.saved.id as Id<"lessons">;
+    // Not a tester: nothing on his road, and it doesn't play.
+    expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [], hide: [] });
+    expect(await fam.query(api.familyLessons.lesson, { lessonId: id })).toBeNull();
+    // Only the owner or a Students teacher ticks him (Books alone can't); a family phone never.
+    await expect(asPhone(raw, BOOKS).mutation(api.families.setLessonTest, { studentId: hana, on: true })).rejects.toThrow();
+    await expect(fam.mutation(api.families.setLessonTest, { studentId: hana, on: true })).rejects.toThrow();
+    await t.mutation(api.families.setLessonTest, { studentId: hana, on: true, by: "owner" });
+    expect((await t.query(api.families.phones, { studentId: hana })).lessonTest).toBe(true);
+    // Hidden and not voiced: on his road all the same, marked "hidden"; it plays (silent), as a student's lesson does.
+    expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [{ id, n: 2, t: "A made-up lesson", steps: 2, done: false, pre: "hidden" }], hide: [] });
+    const p = (await fam.query(api.familyLessons.lesson, { lessonId: id }))!;
+    expect(p).toMatchObject({ id, n: 2, clips: {}, done: false });
+    expect(p.look).toBeUndefined();
+    // What he does in a hidden lesson never counts as students'.
+    expect(await fam.mutation(api.familyLessons.seen, { lessonId: id, v: 1, step: 1, start: true, end: true })).toEqual({ done: false });
+    expect(await raw.run(async (ctx) => (await ctx.db.query("lessonViews").collect()).length)).toBe(0);
+    const row = await raw.run(async (ctx) => ctx.db.get(id));
+    expect([row?.seen, row?.ended]).toEqual([undefined, undefined]);
+    // Shown but lines still to voice: "silent"; every line voiced: a student's stop, no mark.
+    await t.mutation(api.lessons.setLive, { lessonId: id, live: true });
+    expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at[0].pre).toBe("silent");
+    await voiceAll(id);
+    expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at[0]).toEqual({ id, n: 2, t: "A made-up lesson", steps: 2, done: false });
+    // Hidden again and the tick off: his road is every student's again.
+    await t.mutation(api.lessons.setLive, { lessonId: id, live: false });
+    await t.mutation(api.families.setLessonTest, { studentId: hana, on: false, by: "owner" });
+    expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [], hide: [] });
+    expect(await fam.query(api.familyLessons.lesson, { lessonId: id })).toBeNull();
+    const h = await raw.run(async (ctx) => (await ctx.db.query("events").collect()).filter((e) => e.kind === "lesson-test").map((e) => e.value));
+    expect(h).toEqual(["on", "off"]);
+  });
+
   test("the owner's Preview: his phone's key opens it in the app for an hour, hidden and silent all the same; a family phone can't make one", async () => {
     const id = (await tell({ op: "lesson", unit: "G8-U01", script: script(k2) }))!.saved.id as Id<"lessons">;
     const key = "preview-key-0123456789abcdefghijklmnopqrstuvw";

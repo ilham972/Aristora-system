@@ -52,6 +52,7 @@ type Phones = {
   linkUntil: number | null;
   openAll: boolean;
   olMap: boolean;
+  lessonTest: boolean;
   index: number | null;
   code: string | null;
   locked: boolean;
@@ -207,6 +208,22 @@ export function FamilySheet(props: { v: View; onClose: () => void }) {
           <span>
             <b>O/L map</b>
             <small class="muted">His phone shows the O/L syllabus (Paper 1A, 1B, 2A, 2B) instead of Grade {s.grade}'s terms.</small>
+          </span>
+        </label>
+      )}
+      {!none && (
+        <label class="fam-open">
+          <input
+            type="checkbox"
+            checked={!!info?.lessonTest}
+            disabled={!info}
+            onChange={(e) =>
+              void act(() => mutate(api.families.setLessonTest, { studentId: s._id, on: (e.target as HTMLInputElement).checked, by: currentRole() }))
+            }
+          />
+          <span>
+            <b>Lesson tester</b>
+            <small class="muted">The Android app signed in as {first} shows every lesson on the road before students see it: hidden ones, and silent ones not voiced yet (marked TEST). Nothing he does there counts.</small>
           </span>
         </label>
       )}

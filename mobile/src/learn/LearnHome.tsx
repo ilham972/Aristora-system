@@ -27,7 +27,10 @@ import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
 import { TopRow, type TopKey } from "../ui/TopRow";
 import { demoBar, versionLine } from "../ui/UpdateBar";
-import { cardOf, chipOf, learnView, openIn, startOf, worldDone, type Act } from "./home";
+import type { LessonAsk } from "../web/Family";
+import type { StageLesson } from "../stage/layout";
+import { lessonAhead, useCardLessons } from "./cardLesson";
+import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, worldDone, type Act } from "./home";
 import { StageCard } from "./StageCard";
 import { Dots, Units, type Rect, type UnitsHandle } from "./Units";
 
@@ -41,9 +44,13 @@ type Props = HomeData & {
   onOpen: (w: World, from: Rect) => void;
   /** The card's button: START, the Level's book, pay, the certificate, Redo, the map (Main does each). */
   onAct: (w: World, a: Act) => void;
+  /** The lesson row on the card (before his Level now): Main opens the lesson over everything. */
+  onLesson: (a: LessonAsk) => void;
+  /** Goes up when a lesson or the page's screen over Learn closes: the card's lesson is asked again. */
+  stamp: number;
 };
 
-export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct }: Props) {
+export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -62,6 +69,17 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
   // The speed tools' numbers arrive after the first draws (useHome marks them): the strip shows them as they come.
   const [, redraw] = useState(0);
   useEffect(() => (tools ? onSpeed(() => redraw((n) => n + 1)) : undefined), [tools]);
+  // The Stage on screen (as below), for its card's lesson: the stops of its map, kept and asked again now and then.
+  const shown = (() => {
+    const gg = view?.groups[Math.min(gi, view.groups.length - 1)];
+    const st = gg?.stages ?? [];
+    return st[Math.min(idx, Math.max(0, st.length - 1))] ?? null;
+  })();
+  const stops = useCardLessons(kid.id, shown, stamp);
+  const lessonNow = shown ? cardLesson(shown, stops) : null;
+  useEffect(() => {
+    if (lessonNow) lessonAhead(kid.id, lessonNow.id as string);
+  }, [kid.id, lessonNow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!me || !view) {
     return (
@@ -110,6 +128,11 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
     }
     if (a.k === "start" || a.k === "map") keep(kid.id, "lastStage", st.unitId);
     onAct(st, a);
+  };
+  const playLesson = (st: World, l: StageLesson) => {
+    const lv = st.levels.find((x) => x.n === l.n);
+    keep(kid.id, "lastStage", st.unitId);
+    onLesson({ id: l.id as string, unitId: st.unitId, n: l.n, label: String(lv?.nm ?? lv?.d ?? l.n), live: true });
   };
   const open = (st: World, from: Rect) => {
     if (!st.book) {
@@ -166,7 +189,7 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
             <Units key={g.key} ref={units} me={me} stages={stages} focus={focus} width={width} start={i} onIndex={(k) => (feel.tap(), setIdx(k))} onOpen={open} />
             <Dots n={stages.length} at={i} />
             <View style={{ height: 10 }} />
-            <StageCard w={w} card={cardOf(me, w)} flame={view.flame} onAct={act} />
+            <StageCard w={w} card={cardOf(me, w)} flame={view.flame} onAct={act} lesson={lessonNow} onLesson={(l) => playLesson(w, l)} />
           </>
         ) : (
           <Txt w="semi" size={15} color={C.ink2} style={s.none}>

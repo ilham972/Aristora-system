@@ -2,12 +2,13 @@
 // board as stage/Board.tsx does, from the same layout and camera (stage/layout.ts, stage/look.ts), with simple stand-ins
 // for the upright things (names, the owl, the trophy), at a few scroll offsets.
 //   npm i --no-save canvaskit-wasm@0.41.0   (once; not one of the app's packages)
-//   npx tsx scripts/boardPreview.ts /tmp/board   (writes board-<scroll>.png; a made-up Stage, never a real one; LONG=1: 22 Levels)
+//   npx tsx scripts/boardPreview.ts /tmp/board   (writes board-<scroll>.png; a made-up Stage, never a real one; LONG=1: 22 Levels;
+//   SCROLLS=900,1400: those scroll offsets)
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { boardMatrix, placeStops, project, roadPath, stopsOf, type Cam } from "../src/stage/layout";
-import { PUCK, ROAD, puckOf, reachedOf } from "../src/stage/look";
+import { LESSON_GLYPH, PUCK, ROAD, puckOf, reachedOf } from "../src/stage/look";
 import { PATHS } from "../src/ui/iconPaths";
 import type { World } from "../src/lib/today";
 
@@ -32,7 +33,15 @@ const w: World = {
   allDone: false,
   levels: process.env.LONG ? Array.from({ length: 22 }, (_, i) => lv(i + 1, i < 3 ? "done" : i === 3 ? "play" : "later", i < 3 ? 17 : undefined)) : [lv(1, "done", 18), lv(2, "done", 20), lv(3, "check", 15), lv(4, "play"), lv(5, "later"), lv(6, "later"), lv(7, "later"), lv(8, "later")],
 };
-const lessons = { at: [{ id: "L1", n: 4, t: "மறை எண்கள்", steps: 6, done: false }], hide: [] } as never;
+// A lesson done (before Level 2), one before his Level now (gold), one before a Level still to come (white), a tester's.
+const lessons = {
+  at: [
+    { id: "L0", n: 2, t: "நேர் எண்கள்", steps: 5, done: true },
+    { id: "L1", n: 4, t: "மறை எண்கள்", steps: 6, done: false },
+    { id: "L2", n: 7, t: "பெருக்கல்", steps: 6, done: false, pre: "hidden" },
+  ],
+  hide: [],
+} as never;
 const videos = { at: [{ n: 6, v: [{ id: "V1", t: "கூட்டல்", sec: 200, w: 0, done: false }] }] } as never;
 
 async function main() {
@@ -74,7 +83,9 @@ async function main() {
     canvas.drawPath(p, paint(color, 2.6));
     canvas.restore();
   };
-  for (const scroll of [0, 260, 600, Math.max(0, TOP + height - H)]) {
+  // SCROLLS=900,1400: these offsets instead.
+  const scrolls = process.env.SCROLLS ? process.env.SCROLLS.split(",").map(Number) : [0, 260, 600, Math.max(0, TOP + height - H)];
+  for (const scroll of scrolls) {
     const surf = CK.MakeSurface(W * 2, H * 2);
     const c = surf.getCanvas();
     c.scale(2, 2);
@@ -109,8 +120,20 @@ async function main() {
         const ink = paint(look.ink);
         const ww = font.getGlyphWidths(font.getGlyphIDs(txt)).reduce((a: number, b: number) => a + b, 0);
         c.drawText(txt, p.x - ww / 2, p.y + 11, ink, font);
+      } else if (look.glyph === "lesson") {
+        // As Board.tsx: the bubble as a line, the play triangle filled.
+        const size = r * 1.12;
+        const k = size / 24;
+        c.save();
+        c.translate(p.x - size / 2, p.y - size / 2 + r * 0.04);
+        c.scale(k, k);
+        c.drawPath(CK.Path.MakeFromSVGString(LESSON_GLYPH.bubble), paint(look.ink, 2.3));
+        const fill = paint(look.ink);
+        c.drawPath(CK.Path.MakeFromSVGString(LESSON_GLYPH.play), fill);
+        c.drawPath(CK.Path.MakeFromSVGString(LESSON_GLYPH.play), paint(look.ink, 1.4));
+        c.restore();
       } else {
-        const name = ({ check: "check", lock: "lock", clock: "clock", home: "home", play: "play", bulb: "bulb", star: "star", num: "star" } as const)[look.glyph];
+        const name = ({ check: "check", lock: "lock", clock: "clock", home: "home", play: "play", star: "star", num: "star" } as const)[look.glyph];
         icon(name, p.x, p.y, r * 0.95, look.ink, c);
       }
     }

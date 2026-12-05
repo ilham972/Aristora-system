@@ -5,6 +5,7 @@
 // decides what is open or played: the server did.
 
 import type { FamilyMe, World } from "../lib/today";
+import type { StageLesson, StageLessons } from "../stage/layout";
 import { levelsDone, nextPlay } from "../lib/today";
 import { coachWords, focusOf, shutBy, withBooks, worldGroups, type WorldGroup } from "./map";
 
@@ -204,4 +205,14 @@ export function learnView(raw: FamilyMe, now: number) {
   const focus = focusOf(me, next);
   const coach = coachWords(me, focus, next?.n ?? null, now);
   return { me, groups, focus, flame: !me.streak.today && coach.flame ? coach.text : null };
+}
+
+/**
+ * The lesson on Learn's card (5 Dec 2026): the one right before his Level now (the card's START), not finished yet; none
+ * on a card without START (done, locked, soon, pay, paper). Optional, his rule: START still goes straight to the Level.
+ */
+export function cardLesson(w: World, ls: StageLessons | null): StageLesson | null {
+  const now = w.levels.find((l) => l.s === "play");
+  if (!ls || !now || !w.book || !w.open || !w.phone || w.pay || now.pay) return null;
+  return ls.at.find((x) => x.n === now.n && !x.done) ?? null;
 }

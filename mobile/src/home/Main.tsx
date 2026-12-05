@@ -423,6 +423,8 @@ export function Main({ kid }: { kid: Account }) {
           onClass={() => setSheet("class")}
           onOpen={(w, from) => setStage({ unitId: w.unitId, from })}
           onAct={act}
+          onLesson={(a) => void openLesson(a)}
+          stamp={stamp}
         />
       </View>
       {stageW && me && (

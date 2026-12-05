@@ -1195,6 +1195,8 @@ function describe(e: Doc<"events">): string {
       return v === "on" ? "every Stage opened in the family app" : "Stages open in order again (family app)";
     case "ol-map":
       return v === "on" ? "O/L map on in the family app" : "his grade's map again (family app)";
+    case "lesson-test":
+      return v === "on" ? "lesson tester: his phone shows lessons before students" : "lesson tester off";
     case "sex":
       return `marked ${v} (messages in Us)`;
     case "chat-group":

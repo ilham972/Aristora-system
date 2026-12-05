@@ -15,6 +15,7 @@ import { Face } from "../us/parts";
 import { usePics } from "../us/pics";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
+import { LessonIcon } from "../ui/LessonIcon";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
 import { along, boardMatrix, project, type Cam, type Placed } from "./layout";
@@ -83,13 +84,30 @@ export const StopMark = memo(function StopMark(props: { w: World; p: Placed; wid
         hitSlop={6}
       />
       <View style={[s.words, right ? { left: box / 2 + R + 12, alignItems: "flex-start" } : { right: box / 2 + R + 12, alignItems: "flex-end" }, { width: room, top: box / 2 - 21 }]} pointerEvents="box-none">
-        <Txt w="heavy" size={small ? 14 : 15.5} color={words.grey ? C.ink3 : C.ink} numberOfLines={1} style={{ textAlign: right ? "left" : "right" }}>
-          {words.name}
-        </Txt>
+        {p.k === "lesson" ? (
+          <View style={[s.lessonName, { flexDirection: right ? "row" : "row-reverse" }]}>
+            <LessonIcon size={17} color={p.l.done ? C.ink3 : C.gold3d} />
+            <Txt w="heavy" size={14} color={C.ink} numberOfLines={1}>
+              {words.name}
+            </Txt>
+          </View>
+        ) : (
+          <Txt w="heavy" size={small ? 14 : 15.5} color={words.grey ? C.ink3 : C.ink} numberOfLines={1} style={{ textAlign: right ? "left" : "right" }}>
+            {words.name}
+          </Txt>
+        )}
         {!!words.sub && (
           <Txt w="semi" size={12.5} color={words.grey ? C.ink3 : C.ink2} numberOfLines={2} style={{ textAlign: right ? "left" : "right", lineHeight: 16 }}>
             {words.sub}
           </Txt>
+        )}
+        {p.k === "lesson" && p.l.pre && (
+          // A lesson tester's stop that students don't get yet (Settings → Students → Family → Lesson tester).
+          <View style={s.testTag} testID={`lesson-test-${p.l.id}`}>
+            <Txt w="heavy" size={11} color={C.wrongInk} style={{ letterSpacing: 0.6 }}>
+              {p.l.pre === "hidden" ? "TEST · hidden" : "TEST · no voice yet"}
+            </Txt>
+          </View>
         )}
         {props.faces && <Faces g={props.faces} mine={live} right={right} onFace={props.onFace} />}
       </View>
@@ -107,7 +125,7 @@ export const StopMark = memo(function StopMark(props: { w: World; p: Placed; wid
 });
 
 function stopWords(w: World, p: Placed): { name: string; sub: string; grey: boolean; a11y: string } {
-  if (p.k === "lesson") return { name: "💡 Lesson", sub: p.l.t, grey: false, a11y: `Lesson before Level ${p.n}: ${p.l.t}${p.l.done ? ", done" : ""}` };
+  if (p.k === "lesson") return { name: p.l.done ? "Lesson ✓" : "Lesson", sub: p.l.t, grey: false, a11y: `Lesson before Level ${p.n}: ${p.l.t}${p.l.done ? ", done" : ""}${p.l.pre ? `, test: ${p.l.pre}` : ""}` };
   if (p.k === "video") {
     const sec = p.v.reduce((a, v) => a + v.sec, 0);
     const mmss = `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
@@ -268,6 +286,8 @@ export function OwlMark(props: { stops: { x: number; y: number }[]; from: number
 
 const s = StyleSheet.create({
   words: { position: "absolute" },
+  lessonName: { alignItems: "center", gap: 5 },
+  testTag: { marginTop: 3, paddingHorizontal: 7, height: 20, borderRadius: 10, backgroundColor: C.wrongSoft, justifyContent: "center" },
   start: {
     position: "absolute",
     alignSelf: "center",
