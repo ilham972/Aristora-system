@@ -547,12 +547,12 @@ appId: org.aristora.app
     timeout: 2000
 - longPressOn:
     id: "home-owl"
-# Centred: at the bottom of the page the floating bar would take the tap.
+# Down to "Sign out", under the tools' card: the card's START then sits above the floating bar. (Centring START failed
+# whenever the page's end came first: Home's height changes with the week's data, 5 Dec 2026.)
 - scrollUntilVisible:
     element:
-      id: "home-reveal"
+      id: "home-signout"
     direction: DOWN
-    centerElement: true
     timeout: 60000
     waitToSettleTimeoutMs: 500
 - tapOn:
