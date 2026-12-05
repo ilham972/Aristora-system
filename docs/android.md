@@ -166,14 +166,25 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     and feedback are the page's own: `pressTop` presses the page's own top-row button quietly (`TOP_SEL`, pinned to
     `app.tsx` `TopRow` by a test), after closing any screen, sheet or Me open in it.
   - **The header**: ARISTORA • நாம், a big "Us" and **?** (the guide again), today's line ("🔥 இன்று N பேர் கற்றார்கள்"
-    or "இன்று முதலாவதாகக் கற்பவர் நீயா?"), the white owl **in sunglasses** (`Owl` `shades`; a tap: it cheers).
-  - **The body**: the guide (three cards, the first visit, `usGuide`); his welcome (whole once, then two lines and
-    மேலும் ›, `usWelcome`); 💡 what he learned (`LearnSheet`) and the gold **🙋 கேள்** (`DoubtSheet`); the chips All,
-    ❓ Questions, 🙋 Doubts, 💡 Learned, 🎉 Wins, 📣 Teachers (`usShows`: the web's own, its wins pinned by a test; the
-    selected chip dark); the cards (`Card.tsx`, restyled: white, the owl in a lavender circle with ✓, "kind • time",
-    a big line, a gold box for a Stage (🏁 Stage N, COMPLETED, its name) or days in a row (IN A ROW), outlined 👏 and
-    💬 pills, the faces of who wrote last, the gold button the line asks for); each chip's empty words; the end and
-    **▶ Continue** (his next Level: the Learn tab, the page's Continue, as Learn's own).
+    or "இன்று முதலாவதாகக் கற்பவர் நீயா?"), the owl **in sunglasses** (`Owl` `shades`; a tap: it cheers).
+  - **His second look** (5 Dec 2026, 10:40, his screenshots of the two: "previous one is perfect ... build exactly
+    like previous", the All chip black "that's I like"; 10:43: "remove the footnote for everyone", "I don't like the
+    purple color ... I want exactly like this top"): **the top on the page's light colour** (no violet band; the top
+    row as white pills and circles with a soft shadow, dark words, the light owl in sunglasses on a soft glow), and
+    **everything below at the family app's measures** (`usStyle.ts`, in the same units: the list 16 from the edges).
+  - **No welcome note** for anyone (his "footnote"): `convex/us.ts` `feed` sends `welcome: ""` (the web, the teachers'
+    and every phone show none when it is empty); its box left Settings → Community; his words stay in the store
+    (`us.cfg`), `setCfg` still takes them.
+  - **The body**: the guide (three cards, the first visit, `usGuide`); 💡 what he learned (`LearnSheet`, the row 50
+    high with his face) and the gold **🙋 கேள்** (`DoubtSheet`, 56 × 50); the chips All, ❓ Questions, 🙋 Doubts, 💡
+    Learned, 🎉 Wins, 📣 Teachers (34 high; `usShows`: the web's own, its wins pinned by a test; the chosen chip black);
+    the cards (`Card.tsx`, us.tsx's Card to its measure: 42 faces, the owl's in the line's mood as the family app draws
+    it (`assets/us/owl-*.png`, made by `mobile/scripts/owl-faces.py` from the splash's owl, owl.tsx's marks and
+    family.css's colours: run it again if they change), 15 names, "kind · time" 12.5, the student's face (30) beside
+    the owl's words about him, a Stage's or flame's banner fading gold (flame orange) to white, the words 15, the foot
+    under a thin line: 👏 (38 high, done: violet), 💬 and its count, the faces of who wrote last, the teachers who
+    cheered, the gold button the line asks for; 20 round, 10 apart); each chip's empty words; the end and **▶
+    Continue** (200 wide; his next Level: the Learn tab, the page's Continue, as Learn's own).
   - **What opens in the page** (still the family app's): a card → the line with its talk (`openPage("us")`); a name →
     the classmate's profile (`openPage("mate")`; his own name → Me). `Main.tsx` `fromUs`: `usWeb` on, the press (once
     the page is ready; "Opening…" meanwhile); the page shows over Us while it is deeper than its tabs (a screen, a
@@ -184,7 +195,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     now passes a tap on the tab he is on to `Main.tsx` `go`, which decides: Learn again also leaves the page's own
     Learn for the map).
   - **The keeps** are the web's names on the phone's own memory, per child: `us`, `usAt` (a read at most once a minute
-    when Us shows; a pull at once), `usLast`, `usSeen` (the dots), `usClapped`, `usWelcome`, `usGuide`. Once per child,
+    when Us shows; a pull at once), `usLast`, `usSeen` (the dots), `usClapped`, `usGuide`. Once per child,
     when the page is ready, its own keeps come over (`usKeeps` → `adoptUsKeeps`, merged, `usWebKeeps`): a student who
     used the web Us doesn't see the guide again, and his 👏 stay lit (the server counts a 👏 once anyway: `us:clap`).
   - Not carried over: the web's one-time "🆕 Thread" card of 12 Nov 2026 (`usNews3`). The web app's Us is unchanged.
@@ -468,6 +479,12 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   when a screen goes native (`usKeeps` → `adoptUsKeeps`), or every student meets its guide again.
 - **Faces asked for before the calls exist are dropped** (`pics.ts`: no source yet): ask with the calls ready
   (`usePics(api ? keys : [])`).
+- **An asset the earlier APK carried and the installed one doesn't: a live update draws nothing for it** (5 Dec
+  2026: the Thread tab's icons, in build 30, not in build 31 (the hub had no Thread tab); the update that brought the
+  tab back showed an empty space). The phone's update records still name the old APK's copy, so it isn't downloaded.
+  New pictures (never in any APK) arrive fine. The cure: change the file's bytes (same pixels: re-save it), so its
+  hash is new. Before a live update, compare the assets it needs with those the installed APK's code used (`git grep
+  'require(".*\.png")'` at both commits).
 - **Maestro can't scroll a row sideways** on its own: tap only the chips on the screen (the run-through's Us part).
 - **Print a fingerprint short**: `npx expo-updates runtimeversion:resolve --platform android | head -c 80` (it prints
   every source, 30 KB).

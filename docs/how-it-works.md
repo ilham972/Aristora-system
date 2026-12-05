@@ -1975,8 +1975,8 @@ learning app of our education institute"): one profile, his class times, what he
       back to Home); five tabs (`.f-tabs.n5`). The header: ARISTORA · நாம், "🔥 இன்று N பேர் கற்றார்கள்" (students who
       learned today), the waving owl, **?** (the guide again). **The owl's guide** the first time (kept per child,
       `usGuide`): three cards (what Us is; one tap is enough: 🎂 wish, 👋 welcome, 👏 cheer; you will be here too, for
-      effort and not only winning), அடுத்து / தொடங்கு!. **The owner's welcome** whole the first time (and whenever he
-      changes it), then two lines with மேலும் › (`usWelcome`). **The lines** (cards since 8 Nov 2026: the talk, below),
+      effort and not only winning), அடுத்து / தொடங்கு!. (The owner's welcome note went on 5 Dec 2026, his ask: "remove
+      that for everyone": `us.feed` sends `welcome: ""`, and the tab shows no note when it is empty.) **The lines** (cards since 8 Nov 2026: the talk, below),
       pinned posts on top: each has the student's face (his photo only when OK'd and shown in the race) with
       the line's mark, Tamil words, the time, the teachers who cheered ("👏 Raj ஆசிரியர்"), and **one button that says
       what the moment asks for**: 🎂 a birthday, 👋 a first level from home and back in class, 🙏 a teacher's post, 👏
@@ -2023,7 +2023,7 @@ learning app of our education institute"): one profile, his class times, what he
       Correction's phone speaks them). Next, to ask: her photo on her lines, a private "your week".
     - **Settings → Community** (`src/usSettings.tsx`) is the owner's only: why Us and how it should feel (open the first
       time on this phone, `aristora.usWhy`), **Us on the phones** (closed until he opens it: the owl writes meanwhile),
-      his welcome (≤ 600, default `WELCOME_DEFAULT`), the owl's kinds (each can be turned off: hidden on the phones and
+      the owl's kinds (his welcome box went on 5 Dec 2026 with the note itself; `setCfg` still takes a welcome) (each can be turned off: hidden on the phones and
       in the Us tab). The history says "shout-out in Us", "posted in Us", "removed a line from Us", "opened Us on the
       students' phones".
     - **Posts and doubts** (7 Nov 2026, the same night; his voice note: "teachers will put the posters, like ... the

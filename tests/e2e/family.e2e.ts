@@ -2863,7 +2863,7 @@ test("the race for everyone: this week, all time and the GOAT, not started yet, 
   expect(problems.slice(before)).toEqual([]);
 });
 
-test("Us: closed until the owner opens it; the owl's guide; his welcome; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏", async () => {
+test("Us: closed until the owner opens it; the owl's guide; no welcome note; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏", async () => {
   const before = problems.length;
   const backend = makeBackend(modules);
   const t = backend.t;
@@ -2959,8 +2959,9 @@ test("Us: closed until the owner opens it; the owl's guide; his welcome; the owl
   await contains(P.locator(".f-us-guide h2"), "தொடு, திற, எழுது");
   await P.locator(".f-us-guide").getByRole("button", { name: "அடுத்து" }).click();
   await P.locator(".f-us-guide").getByRole("button", { name: "தொடங்கு!" }).click();
-  // The welcome, today's count, and the lines: the post, her own shout-out (no button: who cheered), Bilal's welcome.
-  await contains(P.locator(".f-us-welcome"), "ARISTORA");
+  // No welcome note (5 Dec 2026, his ask: gone for everyone); today's count, and the lines: the post, her own
+  // shout-out (no button: who cheered), Bilal's welcome.
+  expect(await P.locator(".f-us-welcome").count()).toBe(0);
   await contains(P.locator(".f-hero.us .f-hsub"), "இன்று 1 பேர்");
   await contains(P.locator(".f-uk.k-post"), "இன்றைய குறிப்பு");
   await contains(P.locator(".f-uk.k-shout.mine"), "விடாமுயற்சி");

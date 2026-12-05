@@ -1,5 +1,6 @@
-// Settings → Community (7 Nov 2026), the owner's: Us on the students' phones (closed until he opens it), his welcome at
-// the top of the tab, the owl's kinds, comments' XP (8 Nov 2026); and why Us exists and how it should feel (open the
+// Settings → Community (7 Nov 2026), the owner's: Us on the students' phones (closed until he opens it), the owl's
+// kinds, comments' XP (8 Nov 2026) (his welcome at the top of the tab went on 5 Dec 2026, his ask: "remove that for
+// everyone"); and why Us exists and how it should feel (open the
 // first time). Everything a
 // teacher does in Us (👏, shout-outs, posts, pin, remove) is in the class app's own Us tab since the same evening (his
 // voice note: "you build community in the setting, but this is for teachers ... the same UI UX"): src/usFrame.tsx.
@@ -8,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { PushWho } from "../convex/pushSubs";
 import type { UsBoard } from "../convex/us";
-import { OWL_KINDS, WELCOME_MAX, type UsKind } from "../convex/lib/us";
+import { OWL_KINDS, type UsKind } from "../convex/lib/us";
 import { mutate } from "./backend";
 import { ClaudeLink } from "./claudeLink";
 import { useQuery } from "./live";
@@ -81,7 +82,7 @@ function WhyCard(props: { owner: boolean }) {
       </ol>
       {props.owner && (
         <p class="muted">
-          You: open Us on the phones below when you are ready (read your welcome first), and tick the teachers who may post in Settings → People → Community.
+          You: open Us on the phones below when you are ready, and tick the teachers who may post in Settings → People → Community.
         </p>
       )}
     </details>
@@ -129,7 +130,6 @@ function HelpLimit() {
 
 function OwnerCard(props: { b: UsBoard }) {
   const cfg = props.b.cfg;
-  const [w, setW] = useState(cfg.welcome);
   const [busy, setBusy] = useState(false);
   const run = (args: { open?: boolean; welcome?: string; off?: UsKind[]; cxp?: boolean }, said: string) => {
     setBusy(true);
@@ -149,14 +149,6 @@ function OwnerCard(props: { b: UsBoard }) {
           {cfg.open ? "Close" : "Open"}
         </button>
       </div>
-      <label class="us-field">
-        <b>Your welcome</b>
-        <small class="muted">At the top of the tab, in your words (Tamil, English or both).</small>
-        <textarea rows={5} maxLength={WELCOME_MAX} value={w} onInput={(e) => setW((e.target as HTMLTextAreaElement).value)} />
-      </label>
-      <button type="button" class="btn ghost wide" disabled={busy || w.trim() === cfg.welcome} onClick={() => run({ welcome: w }, "Welcome saved.")}>
-        Save the welcome
-      </button>
       <div class="us-open">
         <span>
           <b>Comments give XP</b>

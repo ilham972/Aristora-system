@@ -10,7 +10,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { secretHash } from "../convex/lib/auth";
 import { KNOWN_WORKBOOKS, levelOutOf, outOf } from "../convex/lib/book";
 import type { KeyAnswer } from "../convex/lib/key";
-import { homeLevels, mostImproved, stageDone, WELCOME_DEFAULT } from "../convex/lib/us";
+import { homeLevels, mostImproved, stageDone } from "../convex/lib/us";
 import schema from "../convex/schema";
 import { readWorkbookHtml } from "../src/workbookFile";
 import U01_BOOK from "./fixtures/workbook-g8-u01.html?raw";
@@ -107,18 +107,19 @@ describe("Us on the server", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  test("closed until the owner opens it; the welcome is his words; a phone sees the tab once it is open", async () => {
+  test("closed until the owner opens it; no welcome note (5 Dec 2026, his ask); a phone sees the tab once it is open", async () => {
     const H = await joinAs(hana, FAM_H);
     expect((await H.query(api.family.me, {})).us).toBe(false);
     let f = await H.query(api.us.feed, {});
-    expect(f).toMatchObject({ open: false, welcome: WELCOME_DEFAULT, today: 0, items: [] });
+    expect(f).toMatchObject({ open: false, welcome: "", today: 0, items: [] });
     await addPerson(raw, { name: "Raj", token: CORRECTOR, tabs: ["correction"] });
     await expect(asPhone(raw, CORRECTOR).mutation(api.us.setCfg, { open: true })).rejects.toThrow(/owner/);
     await expect(t.mutation(api.us.setCfg, { welcome: "  " })).rejects.toThrow(/welcome/);
     await t.mutation(api.us.setCfg, { open: true, welcome: "வணக்கம் எல்லோருக்கும்!" });
     expect((await H.query(api.family.me, {})).us).toBe(true);
     f = await H.query(api.us.feed, {});
-    expect(f).toMatchObject({ open: true, welcome: "வணக்கம் எல்லோருக்கும்!" });
+    // His words are kept (Settings' store), but no phone shows a welcome note any more.
+    expect(f).toMatchObject({ open: true, welcome: "" });
     // Any teacher sees the teachers' page; only the owner and the Community tick may post.
     const b = await asPhone(raw, CORRECTOR).query(api.us.board, {});
     expect(b).toMatchObject({ post: false, owner: false, cfg: { open: true } });
