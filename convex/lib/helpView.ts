@@ -85,6 +85,8 @@ export type HelpHead = {
   /** Teachers: nobody answered for 12 hours; it is hers now (the thread's own teacher). */
   late?: true;
   own?: true;
+  /** He asked its teacher alone (5 Dec 2026): nobody is added, it never goes to another teacher. */
+  one?: true;
 };
 
 /** A student's answer to one question, part by part, from his last Check of that level at home (null: none kept). */
@@ -229,5 +231,6 @@ export async function helpHeadOf(
     qv: !!q,
     ...(me.k === "u" && asks.some((a) => isLate(a, now)) ? { late: true as const } : {}),
     ...(me.k === "u" && r.ht === me.uid ? { own: true as const } : {}),
+    ...(r.hs ? { one: true as const } : {}),
   };
 }

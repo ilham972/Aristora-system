@@ -2316,10 +2316,20 @@ learning app of our education institute"): one profile, his class times, what he
     - **Ask help in Us (5 Dec 2026**, a planning chat; his answers: "ARISTORA teachers first", "no fee, bonus for name",
       "who did the question can see that. For others, let's make as a blur ... give urge to finish their level"; and his
       correction: "I'm not telling to put ask help button inside the us page ... I am just saying to change the name, ask
-      help"). The pill is **🙋 உதவி கேள்** (was 🎧 Explain online), same places; the sheet (`AskSheet`) adds **3 யார்
-      பார்க்கலாம்?** (`.h-see`): everyone with my name (the default), everyone without my name, only the teachers →
-      `help.ask` `pub` / `hide` (kept on his row: `helpAsks.pub`, `hn`; a call without them = private, as before, so old
-      phones and old rows stay as they were). **A help post** = a thread with someone who chose everyone (`pubOf` in
+      help"). The pill is **🙋 உதவி கேள்** (was 🎧 Explain online), same places; the sheet (`AskSheet`) asks **2 யார்
+      பார்க்கலாம்?** (`.h-see`) before the teacher: everyone with my name (the default), everyone without my name, only
+      the teachers → `help.ask` `pub` / `hide` (kept on his row: `helpAsks.pub`, `hn`; a call without them = private, as
+      before, so old phones and old rows stay as they were); his question still waiting (a teacher asked for his photo),
+      the sheet starts on his own choice (`help.start` `mine.pub` / `hn` / `one`), never on everyone. **One teacher only**
+      (the 4th choice, the same evening, his words: "they can select specific teacher only, so that teacher only see that
+      question"): **3 எந்த ஆசிரியர் மட்டும்?** = any teacher, even when the question has a thread → `help.ask` `one`
+      (`ownThread`: his own room, `usRooms.hs` = him, key `h:<unit>:<q>:<student>:<teacher>`, `helpAsks.one`, `pub`
+      false). Nobody joins it (`addable` none, `addHim` refuses; + pale), it never goes to another teacher (`tpass`
+      refuses; Send to another teacher and Change pale, a 🔐 note), never "late" for the others (`isLate`: no 12-hour
+      pool, no count on their Us tab), on her list alone (`tlist`); another teacher can't open, read or act on it
+      (`hers`; `chat.ts` `access`); the owner may look, read only, as into any private chat (the 🛡️ line shows in it);
+      the threads link never lists it unless the owner is its teacher. His question still waiting there: another photo
+      goes into it and it stays his alone (a shared one never becomes his alone). **A help post** = a thread with someone who chose everyone (`pubOf` in
       `convex/lib/helpUs.ts`): besides its students and the teachers, a **senior** (a higher grade than the unit's,
       `realGrade`) and a **classmate past that Level** (`finished`: marked, handed in or on paper) open it as a **helper**
       (`chat.ts` `access`: `hl`, the asks he sees = the ones who chose everyone; the others' messages left out (`skip`),
@@ -2340,8 +2350,8 @@ learning app of our education institute"): one profile, his class times, what he
     - **The pill** (`HelpPill` in `book.tsx`, `.f-hpill`): on each question he lost marks on, after Check (the reveal
       and the Level's book); `family.book` sends `hp`: "can" (lost, not explained or taught, Us open, not a demo
       student) or his thread and how it stands (⏳ / ✓ / 📚; a tap opens it). The sheet (`AskSheet`, `help.start` /
-      `help.ask`): 1 a photo of his working (1–2, cropped; required), 2 the teacher (or "the thread's teacher explained
-      this to N already"); then his thread opens (`openRoom` → `setRoomHost` in `app.tsx`; Back returns to the book).
+      `help.ask`): 1 a photo of his working (1–2, cropped; required), 2 who sees it (above), 3 the teacher (or "the
+      thread's teacher explained this to N already"; one teacher only: always the list); then his thread opens (`openRoom` → `setRoomHost` in `app.tsx`; Back returns to the book).
     - **The thread** = a chat with a card on top (`HelpTop`, sent only on a full read: `head.help`): Q, Stage, Level,
       each student (marks, how it stands; ⋮ for a teacher), and **the question as printed, open, with each
       sub-question's answer right under it** (the same day, his words: "below the each of questions put the student's

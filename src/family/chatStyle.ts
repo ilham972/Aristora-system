@@ -76,6 +76,7 @@ const CSS = `
 .c-faces i{margin-left:5px;font:700 12.5px/1 var(--display);font-style:normal;color:#fff}
 .c-add{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.2);color:#fff}
 .c-add:active,.c-faces:active{transform:scale(.95)}
+.c-add:disabled,.h-pa:disabled{opacity:.45}
 .h-pl{list-style:none;margin:4px 0 0;padding:0}
 .h-pl li{display:flex;align-items:center;gap:10px;min-height:54px;border-bottom:1px solid var(--line)}
 .h-pl li:last-child{border-bottom:0}

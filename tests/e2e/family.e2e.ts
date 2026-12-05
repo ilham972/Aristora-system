@@ -4790,6 +4790,13 @@ test("Explain online: the pill on a wrong question after Check; her photo and a 
   expect(await sheet.getByRole("radio", { name: /எல்லோரும், என் பெயருடன்/ }).getAttribute("aria-checked")).toBe("true");
   await sheet.getByRole("radio", { name: /பெயர் இல்லாமல்/ }).click();
   await contains(sheet.locator(".h-told"), "பெயர் எழுதாதே");
+  // One teacher only (his 4th choice): the teacher step asks which one, and nobody else will know.
+  await sheet.getByRole("radio", { name: /ஒரு ஆசிரியர் மட்டும்/ }).click();
+  await contains(sheet.locator(".h-told"), "மற்ற ஆசிரியர்களுக்கும்");
+  await contains(sheet.locator(".h-step").nth(2), "எந்த ஆசிரியர் மட்டும்?");
+  expect(await sheet.getByRole("radio", { name: /Nila/ }).getAttribute("aria-checked")).toBe("true");
+  await noSideScroll(P);
+  await shot(P, "help02b-one-teacher");
   await sheet.getByRole("radio", { name: /எல்லோரும், என் பெயருடன்/ }).click();
   await noSideScroll(P);
   await shot(P, "help02-ask-sheet");

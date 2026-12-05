@@ -40,7 +40,8 @@ import { staffPics, takePhotos, tidy } from "./us";
 const token = v.optional(v.string());
 type Ask = Doc<"helpAsks">;
 /** An ask opened again: nothing understood, no photo asked yet. */
-const FRESH = { pw: undefined, su: undefined, tu: undefined, tub: undefined, sw: undefined } as const;
+/** What a question opening again starts without (one teacher only too: a teacher's call or + opens the question's own thread). */
+const FRESH = { pw: undefined, su: undefined, tu: undefined, tub: undefined, sw: undefined, one: undefined } as const;
 
 /** A teacher he can pick (everyone still in the class, the owner too: he teaches). */
 export type HelpTeacher = { id: string; n: string; pic?: string };
@@ -50,8 +51,11 @@ export type HelpStart = {
   teachers: HelpTeacher[];
   /** This question has a thread already: he joins it (its teacher, how many students came before him). */
   thread?: { id: string; tname: string; n: number };
-  /** His own row for it, if he sent it before (or a teacher asked for his photo). */
-  mine?: { id: string; st: Ask["st"]; ph: boolean };
+  /**
+   * His own row for it, if he sent it before (or a teacher asked for his photo), with who he let see it: everyone
+   * (`pub`), without his name (`hn`), or one teacher only (`one`).
+   */
+  mine?: { id: string; st: Ask["st"]; ph: boolean; pub?: true; hn?: true; one?: true };
   /** Questions he can still send today (null = no limit). */
   left: number | null;
 };
@@ -159,7 +163,7 @@ export const start = query({
     return {
       teachers: await teachersOf(ctx),
       ...(room && t ? { thread: { id: room._id, tname: t.name, n: (await asksIn(ctx, room._id)).filter((a) => a.sid !== s._id).length } } : {}),
-      ...(mine ? { mine: { id: mine.rid, st: mine.st, ph: mine.ph } } : {}),
+      ...(mine ? { mine: { id: mine.rid, st: mine.st, ph: mine.ph, ...(mine.pub ? { pub: true as const } : {}), ...(mine.hn ? { hn: true as const } : {}), ...(mine.one ? { one: true as const } : {}) } } : {}),
       left: limit ? Math.max(0, limit - (await sentToday(ctx, s._id, Date.now()))) : null,
     };
   },
@@ -209,6 +213,29 @@ async function threadFor(ctx: MutationCtx, unitId: Id<"units">, n: number, q: nu
 }
 
 /**
+ * His own thread with the one teacher he picked (5 Dec 2026, his 4th choice: "they can select specific teacher only, so
+ * that teacher only see that question"): one per student, question and teacher, so another teacher he picks later
+ * never reads the first one's words. Nobody joins it (`hs`).
+ */
+async function ownThread(ctx: MutationCtx, sid: Id<"students">, unitId: Id<"units">, n: number, q: number, tid: Id<"users">, now: number): Promise<Doc<"usRooms">> {
+  const key = helpKey(unitId, q, false, `${sid}:${tid}`);
+  const had = await ctx.db
+    .query("usRooms")
+    .withIndex("by_key", (x) => x.eq("key", key))
+    .first();
+  if (had) return had;
+  const id = await ctx.db.insert("usRooms", { k: "h", hu: unitId, hn: n, hq: q, ht: tid, hs: sid, key, la: now, n: 0, rv: 0, demo: false, at: now });
+  return (await ctx.db.get(id))!;
+}
+
+/** A thread he asked of one teacher only: hers alone (no other teacher acts on it; the owner may only look). */
+async function hers(ctx: QueryCtx, r: Doc<"usRooms">, u: Doc<"users">): Promise<void> {
+  if (!r.hs || r.ht === u._id) return;
+  const t = r.ht ? await ctx.db.get(r.ht) : null;
+  fail(`He asked only ${t?.name ?? "his teacher"}: this thread is theirs alone.`);
+}
+
+/**
  * He sends a wrong question in for an online explanation: a photo of his working (1 or 2), a teacher picked (or the
  * thread's own, when the question was sent in before: he joins it). Or his photo for a question a teacher asked for.
  */
@@ -220,13 +247,18 @@ export const ask = mutation({
     tid: v.optional(v.string()),
     ph: v.array(usPhoto),
     text: v.optional(v.string()),
-    /** Ask help (5 Dec 2026): everyone may see it in Us (`pub`), and / or his name hidden from students (`hide`). */
+    /**
+     * Ask help (5 Dec 2026): everyone may see it in Us (`pub`), and / or his name hidden from students (`hide`); or
+     * only the teacher he picks (`one`: his own thread with her, `tid` needed even when the question has a thread).
+     */
     pub: v.optional(v.boolean()),
     hide: v.optional(v.boolean()),
+    one: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<{ id: string }> => {
     // His choices, kept on his row (a call from before Ask help sends neither: only its students and the teachers).
-    const chose = { ...(args.pub !== undefined ? { pub: args.pub } : {}), ...(args.hide !== undefined ? { hn: args.hide } : {}) };
+    const one = args.one === true;
+    const chose = one ? { pub: false } : { ...(args.pub !== undefined ? { pub: args.pub } : {}), ...(args.hide !== undefined ? { hn: args.hide } : {}) };
     const s = await familyActor(ctx, args.token);
     if (s.demo || s.test) fail("Demo students can't reach the teachers.");
     if (!(await usCfg(ctx)).open) fail("Us isn't open yet: ask in class.");
@@ -241,7 +273,8 @@ export const ask = mutation({
       const r = await ctx.db.get(had.rid);
       if (!r) fail("This thread isn't here any more.");
       const ph = await takePhotos(ctx, args.ph, HELP_PHOTOS);
-      await ctx.db.patch(had._id, { ph: true, sw: now, ...chose });
+      // His own thread with one teacher stays his own; a shared one never becomes his alone (his words are there).
+      await ctx.db.patch(had._id, { ph: true, sw: now, ...(r.hs ? {} : chose) });
       await say(ctx, r, who, now, { ...(t ? { t } : {}), ph, ak: had._id });
       return { id: r._id };
     }
@@ -250,19 +283,20 @@ export const ask = mutation({
     if (!mine.ok) fail("இந்தக் கேள்விக்கு விளக்கம் தேவையில்லை: அது சரி, அல்லது ஏற்கனவே விளக்கப்பட்டது.");
     const limit = await helpLimit(ctx);
     if (limit && (await sentToday(ctx, s._id, now)) >= limit) fail(`இன்றைக்கு ${limit} கேள்விகள் அனுப்பினாய். மற்றவை நாளை, அல்லது வகுப்பில்.`);
-    const before = await threadOf(ctx, args.unitId, args.q);
+    // One teacher only: the one he picked, in his own thread. Else the question's thread (its teacher), or a new one.
+    const before = one ? null : await threadOf(ctx, args.unitId, args.q);
     const teacher = (before ? await activeTeacher(ctx, before.ht) : null) ?? (await activeTeacher(ctx, args.tid));
     if (!teacher) fail("ஒரு ஆசிரியரைத் தேர்ந்தெடு.");
     const ph = await takePhotos(ctx, args.ph, HELP_PHOTOS);
-    const r = await threadFor(ctx, args.unitId, mine.n, args.q, teacher._id, now);
+    const r = one ? await ownThread(ctx, s._id, args.unitId, mine.n, args.q, teacher._id, now) : await threadFor(ctx, args.unitId, mine.n, args.q, teacher._id, now);
     if (r.ht !== teacher._id) await ctx.db.patch(r._id, { ht: teacher._id });
     let aid: Id<"helpAsks">;
     if (had) {
       // Sent before and closed, and the question waits again (an explanation taken back in class): it opens again.
       aid = had._id;
-      await ctx.db.patch(had._id, { rid: r._id, st: "open", tid: teacher._id, ta: now, tw: undefined, ph: true, at: now, doneAt: undefined, by: undefined, from: "s", ...FRESH, ...chose });
+      await ctx.db.patch(had._id, { rid: r._id, st: "open", tid: teacher._id, ta: now, tw: undefined, ph: true, at: now, doneAt: undefined, by: undefined, from: "s", ...FRESH, ...chose, one: one || undefined });
     } else {
-      aid = await ctx.db.insert("helpAsks", { rid: r._id, sid: s._id, unitId: args.unitId, n: mine.n, q: args.q, tid: teacher._id, ta: now, st: "open", from: "s", ph: true, at: now, demo: false, ...chose });
+      aid = await ctx.db.insert("helpAsks", { rid: r._id, sid: s._id, unitId: args.unitId, n: mine.n, q: args.q, tid: teacher._id, ta: now, st: "open", from: "s", ph: true, at: now, demo: false, ...chose, ...(one ? { one: true } : {}) });
     }
     await say(ctx, r, who, now, { ...(t ? { t } : {}), ph, ak: aid });
     return { id: r._id };
@@ -494,6 +528,8 @@ export const tlist = query({
       seats.set(seat.rid, seat.rd);
     const lines: HelpLine[] = [];
     for (const a of rows) {
+      // Asked of one teacher only: on her list alone.
+      if (a.one && a.tid !== u._id) continue;
       const l = await lineOf(ctx, a, memo, names);
       const p = await studentPerson(ctx, a.sid);
       if (!l || !p) continue;
@@ -575,8 +611,10 @@ export function keyParts(raw: KeyAnswer | undefined, k: KeyQ | undefined): { p: 
 export const tquestion = query({
   args: { token, id: v.string() },
   handler: async (ctx, args): Promise<{ html: string | null; css: string | null; key: string | null; kp: { p: string; a: string }[] }> => {
-    await viewer(ctx, args.token, "any");
+    const u = await viewer(ctx, args.token, "any");
     const r = await roomOf(ctx, args.id);
+    // The owner may look into any thread (as into any private chat); acting on it stays hers.
+    if (u.role !== "owner") await hers(ctx, r, u);
     const key = await keyRow(ctx, r.hu!, "master");
     const raw = key?.answers.find((a) => a.q === r.hq);
     const book = await bookFor(ctx, r.hu!, "master");
@@ -615,6 +653,7 @@ export const tdone = mutation({
   handler: async (ctx, args): Promise<{ n: number; w: number }> => {
     const u = await actor(ctx, args.token, ["any"]);
     const r = await roomOf(ctx, args.id);
+    await hers(ctx, r, u);
     const now = Date.now();
     const open = (await asksIn(ctx, r._id)).filter((a) => a.st === "open" && (!args.aid || a._id === args.aid));
     let n = 0;
@@ -688,6 +727,7 @@ export const tphoto = mutation({
     const a = await askById(ctx, args.aid);
     if (a.st !== "open") fail("This question isn't waiting any more.");
     const r = await roomOf(ctx, a.rid);
+    await hers(ctx, r, u);
     const s = await ctx.db.get(a.sid);
     const now = Date.now();
     // `ph` false: waiting on a photo now (his typed words or an old photo in the card were not enough for her).
@@ -711,6 +751,7 @@ export const tskip = mutation({
     const u = await actor(ctx, args.token, ["any"]);
     const a = await askById(ctx, args.aid);
     if (a.st !== "open") return;
+    await hers(ctx, await roomOf(ctx, a.rid), u);
     const now = Date.now();
     await ctx.db.patch(a._id, { st: "skip", doneAt: now, by: u.name });
     await bumpRoom(ctx, a.rid);
@@ -727,6 +768,9 @@ export const tpass = mutation({
   handler: async (ctx, args) => {
     const u = await actor(ctx, args.token, ["any"]);
     const r = await roomOf(ctx, args.id);
+    await hers(ctx, r, u);
+    // He asked her alone: it never goes to another teacher (Not now, beside him, leaves it for the class).
+    if (r.hs) fail("He asked only you: this thread can't go to another teacher.");
     const to = await activeTeacher(ctx, args.to);
     if (!to) fail("That teacher isn't in the class.");
     if (r.ht === to._id) return;
@@ -741,8 +785,9 @@ export const tpass = mutation({
 export const thide = mutation({
   args: { token, aid: v.string(), name: v.boolean(), photo: v.boolean() },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["any"]);
+    const u = await actor(ctx, args.token, ["any"]);
     const a = await askById(ctx, args.aid);
+    await hers(ctx, await roomOf(ctx, a.rid), u);
     await ctx.db.patch(a._id, { hn: args.name || undefined, hp: args.photo || undefined });
     await bumpRoom(ctx, a.rid);
   },
@@ -825,6 +870,7 @@ export type HelpAddable = { sid: string; n: string; g?: number; pic?: string };
  * and hasn't had it explained, not waiting in it already. Never his marks: only that it is his question too.
  */
 async function addable(ctx: QueryCtx, r: Doc<"usRooms">, me?: Id<"students">): Promise<HelpAddable[]> {
+  if (r.hs) return [];
   const rows = await ctx.db
     .query("progress")
     .withIndex("by_unit_stage", (x) => x.eq("unitId", r.hu!).eq("stage", "master"))
@@ -851,8 +897,10 @@ async function hisThread(ctx: QueryCtx, s: Doc<"students">, r: Doc<"usRooms">): 
 export const taddable = query({
   args: { token, id: v.string() },
   handler: async (ctx, args): Promise<HelpAddable[]> => {
-    await viewer(ctx, args.token, "any");
-    return await addable(ctx, await roomOf(ctx, args.id));
+    const u = await viewer(ctx, args.token, "any");
+    const r = await roomOf(ctx, args.id);
+    await hers(ctx, r, u);
+    return await addable(ctx, r);
   },
 });
 
@@ -873,6 +921,7 @@ export const addableFor = query({
  */
 async function addHim(ctx: MutationCtx, r: Doc<"usRooms">, sid: string, by: { sid: Id<"students">; n: string; g?: number; pic?: string } | { by: Id<"users">; n: string }): Promise<{ n: string }> {
   if (!(await usCfg(ctx)).open) fail("Us isn't open on the students' phones yet (Settings → Community).");
+  if (r.hs) fail("இது ஒருவரின் தனி thread: யாரையும் சேர்க்க முடியாது.");
   const id = ctx.db.normalizeId("students", sid);
   const s = id ? await ctx.db.get(id) : null;
   if (!s || !inApp(s) || s.demo || s.test) fail("This student isn't in the class.");
@@ -901,7 +950,9 @@ export const tadd = mutation({
   args: { token, id: v.string(), sid: v.string() },
   handler: async (ctx, args) => {
     const u = await actor(ctx, args.token, ["any"]);
-    return await addHim(ctx, await roomOf(ctx, args.id), args.sid, { by: u._id, n: u.name });
+    const r = await roomOf(ctx, args.id);
+    await hers(ctx, r, u);
+    return await addHim(ctx, r, args.sid, { by: u._id, n: u.name });
   },
 });
 

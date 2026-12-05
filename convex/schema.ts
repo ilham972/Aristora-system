@@ -1609,11 +1609,15 @@ export default defineSchema({
      * An online explanation's thread (12 Nov 2026, `k` "h": convex/help.ts): one per question of a workbook (`hu` the
      * unit, `hn` its level, `hq` the question; `key` = "h:<unit>:<q>"), `ht` = the teacher it waits on now. Its students
      * are its helpAsks rows; every teacher may open it. Its messages are kept (`usChat.kp`).
+     * `hs` (5 Dec 2026, his 4th choice "only that teacher"): his own thread with the one teacher he picked (`key` =
+     * "h:<unit>:<q>:<student>:<teacher>"): nobody joins it, it never goes to another teacher, no other teacher or
+     * student sees it (the owner may look, as at any private chat).
      */
     hu: v.optional(v.id("units")),
     hn: v.optional(v.number()),
     hq: v.optional(v.number()),
     ht: v.optional(v.id("users")),
+    hs: v.optional(v.id("students")),
     name: v.optional(v.string()),
     emo: v.optional(v.string()),
     gg: v.optional(v.number()),
@@ -1744,6 +1748,8 @@ export default defineSchema({
      */
     pub: v.optional(v.boolean()),
     cb: v.optional(v.number()),
+    /** He chose one teacher only: his own thread (`usRooms.hs`); never "late" for the other teachers. */
+    one: v.optional(v.boolean()),
     by: v.optional(v.string()),
     at: v.number(),
     doneAt: v.optional(v.number()),

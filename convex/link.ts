@@ -267,7 +267,7 @@ export const ask = query({
     const { req } = o;
     // The threads link reads threads only; the books link never reads one (convex/linkThreads.ts).
     if (scopeOf(row) === "threads") {
-      if (req.op === "threads") return sealed(o, { ok: true, now, threads: await linkThreads(ctx, now) });
+      if (req.op === "threads") return sealed(o, { ok: true, now, threads: await linkThreads(ctx, now, row.uid) });
       if (req.op === "thread") return sealed(o, await linkThread(ctx, req.id, row.uid!, now, req.css === true));
       return sealed(o, { ok: false, error: "This is the threads link's code: it reads and answers threads only (Settings → Books has the books link)." });
     }

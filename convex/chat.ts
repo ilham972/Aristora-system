@@ -292,6 +292,11 @@ async function access(ctx: QueryCtx, me: Me, ref: string): Promise<Access> {
       // Level (words only, while one who chose everyone still waits).
       const asks = await asksIn(ctx, r._id);
       const mine = asks.find((x) => x.sid === me.s._id);
+      // His own thread with the one teacher he picked: his alone (read only once his question went elsewhere).
+      if (r.hs) {
+        if (r.hs !== me.s._id) fail("This thread isn't yours.");
+        if (!mine) return { r, write: false, photos: false, why: HELP_SHUT.done, look: false, asks };
+      }
       if (!mine) {
         const pub = pubOf(asks);
         const at = pub.length ? await helperRole(ctx, me.s, r) : null;
@@ -315,8 +320,17 @@ async function access(ctx: QueryCtx, me: Me, ref: string): Promise<Access> {
   }
   if (!r) return { r: null, gg, write: true, photos: true, look: false };
   if (r.k === "g") return { r, ...(gg !== undefined ? { gg } : {}), write: true, photos: true, look: false };
-  // An explanation's thread: every teacher (the one it waits on, one it is sent to, one who explained it in class).
-  if (r.k === "h") return { r, write: true, photos: true, look: false, asks: await asksIn(ctx, r._id) };
+  // An explanation's thread: every teacher (the one it waits on, one it is sent to, one who explained it in class). One
+  // asked of one teacher only: hers alone; the owner may look, as into any private chat.
+  if (r.k === "h") {
+    const asks = await asksIn(ctx, r._id);
+    if (r.hs && r.ht !== me.u._id) {
+      if (me.owner) return { r, write: false, photos: false, look: true, asks };
+      const t = r.ht ? await ctx.db.get(r.ht) : null;
+      fail(`He asked only ${t?.name ?? "his teacher"}: this thread is theirs alone.`);
+    }
+    return { r, write: true, photos: true, look: false, asks };
+  }
   const seat = await seatOf(ctx, r._id, me.key);
   const other = otherOf(r, me.key);
   if (!seat) {

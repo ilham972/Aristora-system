@@ -679,7 +679,7 @@ export function RoomScreen(props: { id: string; staff: boolean; me?: string; onB
               ))}
               {faces.length > 5 && <i>+{faces.length - 5}</i>}
             </button>
-            <button type="button" class="c-add" aria-label={props.staff ? "Add a student" : "நண்பரைச் சேர்"} onClick={() => crowd(true)}>
+            <button type="button" class="c-add" aria-label={props.staff ? "Add a student" : "நண்பரைச் சேர்"} disabled={!!head.help.one} onClick={() => crowd(true)}>
               <Icon name="plus" size={16} />
             </button>
             <span class="f-sp" />
@@ -710,7 +710,7 @@ export function RoomScreen(props: { id: string; staff: boolean; me?: string; onB
               after={parts.after}
             />
           )}
-          {head.k === "d" && !head.look && <p class="c-safe">🛡️ {props.staff ? "The owner can read private chats (the students are told)." : "ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்."}</p>}
+          {(head.k === "d" || head.help?.one) && !head.look && <p class="c-safe">🛡️ {props.staff ? "The owner can read private chats (the students are told)." : "ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்."}</p>}
           {more && (
             <button type="button" class="f-btn white c-more" onClick={() => void earlier()}>
               ↑ Earlier

@@ -1,6 +1,7 @@
 // Ask help in Us (5 Dec 2026, his answers): who sees a question asked for everyone (a senior, a classmate past that
 // Level; on that Level now = blurred), what a helper may write (words only), a name hidden from students but never
-// from teachers, the 2 coins for asking with his name, and Us's help cards. Fake answers only (the repo is public);
+// from teachers, the 2 coins for asking with his name, Us's help cards, and one teacher only (his own thread with the
+// teacher he picked: nobody else sees it, joins it or gets it). Fake answers only (the repo is public);
 // the book is the U01 skeleton, as in help.test.ts.
 
 import { convexTest } from "convex-test";
@@ -10,6 +11,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { secretHash } from "../convex/lib/auth";
 import { outOf } from "../convex/lib/book";
 import { finished, HELPER_A_DAY } from "../convex/lib/helpUs";
+import { linkThreads } from "../convex/linkThreads";
 import type { KeyAnswer } from "../convex/lib/key";
 import schema from "../convex/schema";
 import { readWorkbookHtml } from "../src/workbookFile";
@@ -19,6 +21,7 @@ import U01 from "./fixtures/workbook-g8-u01.html?raw";
 const BOOK = readWorkbookHtml(U01, "G8_U01_Workbook_source_v3.zip")[0];
 const tok = (n: string) => `${n}-phone-token-0123456789abcdefghijklmnopqrstuvwxyz`;
 const NILA = "nila-teacher-token-0123456789abcdefghijklmnopqrstu";
+const RAJ = "raj-teacher-token-0123456789abcdefghijklmnopqrstuv";
 const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
 
 function fakeKey(): KeyAnswer[] {
@@ -161,5 +164,57 @@ describe("Ask help in Us", () => {
     await ask("mira", { pub: true, hide: true });
     expect(await as("mira").mutation(api.help.understood, { id })).toEqual({ closed: false });
     expect(await wallet("mira")).toBeNull();
+  });
+
+  test("one teacher only: his own thread with the one he picked; nobody else sees it, joins it, gets it or takes it", async () => {
+    const raj = await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["evaluation"] });
+    const R = asPhone(raw, RAJ);
+    const N = asPhone(raw, NILA);
+    // Mira asked Q8 for the teachers (Nila's thread); Hana wants Raj alone: her own thread, never Mira's.
+    const shared = await ask("mira", { pub: false });
+    const id = (await as("hana").mutation(api.help.ask, { unitId: u01, q: 8, tid: raj, ph: [await photo()], one: true, pub: true })).id;
+    expect(id).not.toBe(shared);
+    expect(await row("hana")).toMatchObject({ rid: id, tid: raj, one: true, pub: false });
+    expect(await row("mira")).toMatchObject({ rid: shared, tid: nila });
+    // Students: Mira (the same question) and Sara (past that Level) never reach it; Us shows it to nobody else.
+    for (const n of ["mira", "sara", "kavi"]) {
+      await expect(as(n).query(api.chat.room, { id })).rejects.toThrow(/isn't yours/);
+      expect((await as(n).query(api.help.feed, {})).map((c) => c.id)).not.toContain(id);
+    }
+    await expect(as("sara").query(api.help.question, { id })).rejects.toThrow(/isn't yours/);
+    // Hana: her thread, with Raj; sending another photo keeps it hers.
+    const mine = await as("hana").query(api.chat.room, { id });
+    expect(mine.head.help).toMatchObject({ one: true, tname: "Raj" });
+    expect(mine.head.help!.asks.map((a) => a.n)).toEqual(["Hana K"]);
+    expect((await as("hana").query(api.help.start, { unitId: u01, q: 8 })).mine).toMatchObject({ id, st: "open", one: true });
+    await as("hana").mutation(api.help.ask, { unitId: u01, q: 8, ph: [await photo()], pub: true });
+    expect(await row("hana")).toMatchObject({ rid: id, one: true, pub: false });
+    // Nobody joins it.
+    expect(await as("hana").query(api.help.addableFor, { id })).toEqual([]);
+    await expect(as("hana").mutation(api.help.add, { id, sid: ids.mira })).rejects.toThrow(/தனி thread/);
+    // Raj: on his list, his to explain; it never goes to another teacher.
+    expect((await R.query(api.help.tlist, {})).lines.map((l) => l.id)).toEqual(expect.arrayContaining([id, shared]));
+    expect((await R.query(api.chat.troom, { id })).head).toMatchObject({ can: { write: true }, help: { one: true, own: true } });
+    await expect(R.mutation(api.help.tpass, { id, to: nila })).rejects.toThrow(/can't go to another teacher/);
+    expect(await R.query(api.help.taddable, { id })).toEqual([]);
+    await expect(R.mutation(api.help.tadd, { id, sid: ids.mira })).rejects.toThrow(/தனி thread/);
+    // Nila: not on her list, not even after 12 hours (nobody answered); she can't open it, act on it or read its question.
+    const nilaSees = async () => (await N.query(api.help.tlist, {})).lines.map((l) => l.id);
+    expect(await nilaSees()).toEqual([shared]);
+    expect(await N.query(api.chat.tunread, {})).toBe(1);
+    vi.setSystemTime(new Date("2026-12-06T08:00:00+05:30"));
+    expect(await nilaSees()).toEqual([shared]);
+    expect(await N.query(api.chat.tunread, {})).toBe(1);
+    expect(await R.query(api.chat.tunread, {})).toBe(2); // his own, and Mira's nobody answered for 12 hours
+    await expect(N.query(api.chat.troom, { id })).rejects.toThrow(/He asked only Raj/);
+    await expect(N.query(api.help.tquestion, { id })).rejects.toThrow(/He asked only Raj/);
+    await expect(N.mutation(api.help.tdone, { id })).rejects.toThrow(/He asked only Raj/);
+    await expect(N.mutation(api.help.tskip, { aid: (await row("hana"))._id })).rejects.toThrow(/He asked only Raj/);
+    await expect(N.mutation(api.chat.tsend, { id, text: "hello" })).rejects.toThrow(/He asked only Raj/);
+    // The owner may look (as into any private chat), never write; and his threads link never lists it.
+    expect((await t.query(api.chat.troom, { id })).head).toMatchObject({ look: true, can: { write: false } });
+    const owner = await raw.run(async (ctx) => (await ctx.db.query("users").collect()).find((u) => u.role === "owner")!._id);
+    expect((await raw.run(async (ctx) => await linkThreads(ctx, Date.now(), owner))).map((l) => l.id)).toEqual([shared]);
+    expect((await raw.run(async (ctx) => await linkThreads(ctx, Date.now(), raj))).map((l) => l.id).sort()).toEqual([id, shared].sort());
   });
 });
