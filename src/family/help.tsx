@@ -36,31 +36,62 @@ const STATE: Record<HelpAsk["st"], { ta: string; en: string; cls: string }> = {
 // ---------------------------------------------------------------- the pill's sheet
 
 /**
- * He sends a wrong question in: a photo of his working (his rule: the photo first), then the teacher. A question that
- * already has a thread: he joins it (its teacher explained it before). Told before he sends: the others who got it
- * wrong see his photo too.
+ * Ask help (5 Dec 2026, his answers): who sees his question. Everyone = a help post in Us (convex/lib/helpUs.ts); one
+ * teacher only (his 4th choice, the same evening: "they can select specific teacher only, so that teacher only see
+ * that question") = his own thread with the teacher he picks.
+ */
+type Who = "all" | "anon" | "t" | "one";
+const WHO: [Who, string, string][] = [
+  ["all", "எல்லோரும், என் பெயருடன்", "ஆசிரியர்கள், மூத்தவர்கள், இந்த Level முடித்த தோழர்கள் · +2 coins"],
+  ["anon", "எல்லோரும், பெயர் இல்லாமல்", "தோழர்கள் \"மாணவர்\" என்று மட்டும் பார்ப்பார்கள்"],
+  ["t", "ஆசிரியர்கள் மட்டும்", "Us இல் வராது"],
+  ["one", "ஒரு ஆசிரியர் மட்டும்", "நீ தேர்ந்தெடுப்பவர் மட்டும் பார்ப்பார்"],
+];
+const TOLD: Record<Who, string> = {
+  all: "👀 உன் கேள்வி Us இல் வரும்: இந்த Level முடித்த மற்ற மாணவர்களும் மூத்தவர்களும் உதவலாம். ✓ எனக்குப் புரிந்தது அழுத்தியதும் +2 coins.",
+  anon: "🙈 மற்ற மாணவர்களுக்கு உன் பெயரும் முகமும் தெரியாது: ஆசிரியர்கள் மட்டும் பார்ப்பார்கள். உன் தாளில் பெயர் எழுதாதே.",
+  t: "🔒 Us இல் வராது: ஆசிரியர்களும் இதே கேள்வியைக் கேட்ட மற்ற மாணவர்களும் மட்டும் பார்ப்பார்கள்.",
+  one: "🔐 Us இல் வராது: நீ தேர்ந்தெடுக்கும் ஆசிரியர் மட்டும் பார்த்து விளக்குவார். மற்ற ஆசிரியர்களுக்கும் மாணவர்களுக்கும் தெரியாது.",
+};
+/** What he chose when he sent it (his question still waits: a teacher asked for his photo, or he adds one). */
+const whoOf = (m: NonNullable<HelpStart["mine"]>): Who => (m.one ? "one" : m.pub ? (m.hn ? "anon" : "all") : "t");
+
+/**
+ * He sends a wrong question in: a photo of his working (his rule: the photo first), then who sees it (5 Dec 2026:
+ * everyone with his name, everyone without it, only the teachers, or one teacher only), then the teacher. A question
+ * that already has a thread: he joins it (its teacher explained it before), unless he wants one teacher only (any one he
+ * picks, in his own thread). His question still waiting: his choice stays (his own thread can't become a shared one).
  */
 export function AskSheet(props: { unitId: string; q: number; onClose: () => void; onDone: (id: string) => void }) {
   const [d, setD] = useState<HelpStart | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tid, setTid] = useState<string | null>(null);
+  const [who, setWho] = useState<Who>("all");
   const [busy, setBusy] = useState(false);
   const pk = usePicker(2, "உன் வழிமுறை மட்டும் பெட்டிக்குள்: மஞ்சள் புள்ளிகளை இழு.");
   useEffect(() => {
     query("help:start", { unitId: props.unitId, q: props.q }).then(
-      (x) => setD(x as HelpStart),
+      (x) => {
+        const st = x as HelpStart;
+        if (st.mine?.st === "open") setWho(whoOf(st.mine));
+        setD(st);
+      },
       (e) => setErr(problemWords(e)),
     );
   }, []);
   usePics((d?.teachers ?? []).map((t) => t.pic));
-  // Hers already (a teacher asked for his photo), or the question's own thread: no teacher to pick.
-  const fixed = d?.mine?.st === "open" || !!d?.thread;
+  // His question waits already (a teacher asked for his photo); in his own thread with one teacher.
+  const open = d?.mine?.st === "open";
+  const own = open && !!d?.mine?.one;
+  // Hers already, or the question's own thread (unless one teacher only): no teacher to pick.
+  const fixed = open || (!!d?.thread && who !== "one");
   const send = async () => {
     if (busy || !pk.list.length || (!fixed && !tid)) return;
     setBusy(true);
     try {
       const ph = await sendPicked(pk.list);
-      const r = (await mutation("help:ask", { unitId: props.unitId, q: props.q, ...(tid && !fixed ? { tid } : {}), ph })) as { id: string };
+      const chose = own ? {} : who === "one" ? { one: true } : { pub: who !== "t", hide: who === "anon" };
+      const r = (await mutation("help:ask", { unitId: props.unitId, q: props.q, ...(tid && !fixed ? { tid } : {}), ph, ...chose })) as { id: string };
       sound("send");
       buzz(8);
       pk.clear();
@@ -71,12 +102,12 @@ export function AskSheet(props: { unitId: string; q: number; onClose: () => void
     }
   };
   return (
-    <Sheet title={`🎧 Q${props.q} · Explain online`} onClose={props.onClose} class="h-ask">
+    <Sheet title={`🙋 Q${props.q} · உதவி கேள்`} onClose={props.onClose} class="h-ask">
       {err ? (
         <p class="f-note">{err}</p>
       ) : !d ? (
         <Waiting />
-      ) : d.left === 0 && !fixed ? (
+      ) : d.left === 0 && !open && !d.thread ? (
         <p class="f-note">இன்றைக்குப் போதுமான கேள்விகள் அனுப்பினாய். மற்றவை நாளை, அல்லது வகுப்பில்.</p>
       ) : (
         <>
@@ -92,12 +123,39 @@ export function AskSheet(props: { unitId: string; q: number; onClose: () => void
               </button>
             )}
           </div>
+          {!own && (
+            <>
+              <p class="h-step">
+                <b>2</b> யார் பார்க்கலாம்?
+              </p>
+              <ul class="h-see" role="radiogroup" aria-label="Who sees it">
+                {WHO.filter(([k]) => k !== "one" || !open).map(([k, b, sm]) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={who === k}
+                      class={who === k ? "on" : ""}
+                      onClick={() => {
+                        buzz();
+                        setWho(k);
+                      }}
+                    >
+                      <b>{b}</b>
+                      <small>{sm}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p class="h-told">{TOLD[who]}</p>
           <p class="h-step">
-            <b>2</b> {fixed ? "விளக்குபவர்" : "யார் விளக்க வேண்டும்?"}
+            <b>{own ? 2 : 3}</b> {who === "one" && !open ? "எந்த ஆசிரியர் மட்டும்?" : fixed ? "விளக்குபவர்" : "யார் விளக்க வேண்டும்?"}
           </p>
           {fixed ? (
             <p class="h-fixed">
-              {d.thread ? (
+              {d.thread && !own ? (
                 <>
                   <b>{d.thread.tname} ஆசிரியர்</b>
                   {d.thread.n > 0 && ` · இந்தக் கேள்வியை ஏற்கனவே ${d.thread.n} பேருக்கு விளக்கியுள்ளார்: அதையும் பார்ப்பாய்.`}
@@ -127,7 +185,6 @@ export function AskSheet(props: { unitId: string; q: number; onClose: () => void
               ))}
             </ul>
           )}
-          <p class="h-told">👀 இதே கேள்வியைத் தவறவிட்ட மற்ற மாணவர்களும் உன் படத்தையும் பெயரையும் இந்த thread இல் பார்ப்பார்கள்.</p>
           <button type="button" class="f-btn go h-go" disabled={busy || !pk.list.length || (!fixed && !tid)} onClick={() => void send()}>
             {busy ? "…" : "அனுப்பு"}
           </button>
@@ -647,7 +704,7 @@ export function HelpMenu(props: { id: string; help: HelpHead; onClose: () => voi
           <button
             type="button"
             class="h-mi"
-            disabled={!open.length}
+            disabled={!open.length || !!h.one}
             onClick={() =>
               query("help:tlist").then(
                 (x) => setPass((x as { teachers: HelpTeacher[] }).teachers),
@@ -657,6 +714,7 @@ export function HelpMenu(props: { id: string; help: HelpHead; onClose: () => voi
           >
             ➡️ Send to another teacher
           </button>
+          {h.one && <p class="h-note">🔐 He asked only you: nobody else sees this thread, and it can't go to another teacher.</p>}
           <p class="h-note">It closes for a student when he taps ✓ I understood and a teacher taps ✓ Understood. Asking for his photo, Not now, hiding a name or a photo: ⋮ beside each student.</p>
         </>
       )}
@@ -731,6 +789,7 @@ export function PeopleSheet(props: { id: string; help: HelpHead; staff: boolean;
             <button
               type="button"
               class="h-pa"
+              disabled={!!h.one}
               onClick={() =>
                 void query("help:tlist").then(
                   (x) => setTch((x as { teachers: HelpTeacher[] }).teachers.filter((t) => t.id !== h.tid)),
@@ -765,7 +824,8 @@ export function PeopleSheet(props: { id: string; help: HelpHead; staff: boolean;
           </li>
         ))}
       </ul>
-      <button type="button" class="f-btn white h-padd" onClick={adding}>
+      {h.one && <p class="h-note">{staff ? "🔐 He asked only you: nobody else sees this thread." : "🔐 இந்த thread இல் நீயும் உன் ஆசிரியரும் மட்டும்."}</p>}
+      <button type="button" class="f-btn white h-padd" disabled={!!h.one} onClick={adding}>
         <Icon name="plus" size={18} /> {staff ? "Add a student" : "நண்பரைச் சேர்"}
       </button>
     </Sheet>

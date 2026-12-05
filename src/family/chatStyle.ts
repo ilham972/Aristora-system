@@ -76,6 +76,7 @@ const CSS = `
 .c-faces i{margin-left:5px;font:700 12.5px/1 var(--display);font-style:normal;color:#fff}
 .c-add{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.2);color:#fff}
 .c-add:active,.c-faces:active{transform:scale(.95)}
+.c-add:disabled,.h-pa:disabled{opacity:.45}
 .h-pl{list-style:none;margin:4px 0 0;padding:0}
 .h-pl li{display:flex;align-items:center;gap:10px;min-height:54px;border-bottom:1px solid var(--line)}
 .h-pl li:last-child{border-bottom:0}
@@ -269,6 +270,10 @@ p.h-wait.late{color:var(--wrong-ink)}
 .h-tch button.on{background:var(--brand-soft);box-shadow:0 0 0 2.5px var(--brand)}
 .h-tch b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:800 14.5px/1.2 var(--display);color:var(--ink)}
 .h-fixed{margin:0;padding:10px 12px;border-radius:14px;background:var(--brand-soft);font-size:14px;line-height:1.5;color:var(--ink2)}
+.h-see{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.h-see button{display:grid;gap:1px;width:100%;padding:8px 12px;border-radius:14px;background:var(--bg);box-shadow:0 0 0 1.5px var(--line-2);text-align:left}
+.h-see button.on{background:var(--brand-soft);box-shadow:0 0 0 2.5px var(--brand)}
+.h-see b{font:800 14.5px/1.3 var(--display);color:var(--ink)}.h-see small{font-size:12.5px;line-height:1.35;color:var(--ink2)}
 .h-told{margin:14px 0 0;padding:10px 12px;border-radius:14px;background:var(--gold-soft);font-size:13px;line-height:1.5;color:var(--gold-ink)}
 .h-go{width:100%;margin-top:12px}
 .h-left{margin:8px 0 0;text-align:center;font-size:12.5px;color:var(--ink3)}

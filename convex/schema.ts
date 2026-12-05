@@ -1609,11 +1609,15 @@ export default defineSchema({
      * An online explanation's thread (12 Nov 2026, `k` "h": convex/help.ts): one per question of a workbook (`hu` the
      * unit, `hn` its level, `hq` the question; `key` = "h:<unit>:<q>"), `ht` = the teacher it waits on now. Its students
      * are its helpAsks rows; every teacher may open it. Its messages are kept (`usChat.kp`).
+     * `hs` (5 Dec 2026, his 4th choice "only that teacher"): his own thread with the one teacher he picked (`key` =
+     * "h:<unit>:<q>:<student>:<teacher>"): nobody joins it, it never goes to another teacher, no other teacher or
+     * student sees it (the owner may look, as at any private chat).
      */
     hu: v.optional(v.id("units")),
     hn: v.optional(v.number()),
     hq: v.optional(v.number()),
     ht: v.optional(v.id("users")),
+    hs: v.optional(v.id("students")),
     name: v.optional(v.string()),
     emo: v.optional(v.string()),
     gg: v.optional(v.number()),
@@ -1677,6 +1681,11 @@ export default defineSchema({
     ak: v.optional(v.id("helpAsks")),
     kp: v.optional(v.boolean()),
     /**
+     * 5 Dec 2026, Ask help in Us: written by a helper (a senior, or a classmate who finished that Level), not by one of
+     * the thread's students: words only, 20 a day (convex/lib/helpUs.ts).
+     */
+    hl: v.optional(v.boolean()),
+    /**
      * 21 Nov 2026, an explanation's thread: the printed sub-question it is about ("ii": convex/lib/helpParts.ts), shown
      * right under that sub-question; with `mt` = the students it is for (a teacher's tags: only they are rung).
      */
@@ -1731,6 +1740,16 @@ export default defineSchema({
     tub: v.optional(v.id("users")),
     hn: v.optional(v.boolean()),
     hp: v.optional(v.boolean()),
+    /**
+     * Ask help (5 Dec 2026, his answers): he chose "everyone", so the thread is a help post in Us for seniors and
+     * classmates who finished that Level (convex/lib/helpUs.ts). Missing = only its students and the teachers, as before.
+     * `hn` above is also his own choice now ("without my name"); `cb` = when his 2 coins for asking with his name were
+     * paid (at his ✓ I understood; once a question).
+     */
+    pub: v.optional(v.boolean()),
+    cb: v.optional(v.number()),
+    /** He chose one teacher only: his own thread (`usRooms.hs`); never "late" for the other teachers. */
+    one: v.optional(v.boolean()),
     by: v.optional(v.string()),
     at: v.number(),
     doneAt: v.optional(v.number()),
@@ -1947,7 +1966,8 @@ export default defineSchema({
     at: v.number(),
     n: v.number(),
     /** `win` (11 Nov 2026): his grade's weekly coins (`w` = the grade and the week). */
-    k: v.union(v.literal("pay"), v.literal("buy"), v.literal("back"), v.literal("win"), v.literal("chest")),
+    /** `help` (5 Dec 2026): his coins for asking for help with his name (convex/lib/helpUs.ts HELP_COINS). */
+    k: v.union(v.literal("pay"), v.literal("buy"), v.literal("back"), v.literal("win"), v.literal("chest"), v.literal("help")),
     w: v.optional(v.string()),
   })
     .index("by_sid", ["sid", "at"])

@@ -64,6 +64,7 @@ import type * as lib_free from "../lib/free.js";
 import type * as lib_gov from "../lib/gov.js";
 import type * as lib_help from "../lib/help.js";
 import type * as lib_helpParts from "../lib/helpParts.js";
+import type * as lib_helpUs from "../lib/helpUs.js";
 import type * as lib_helpView from "../lib/helpView.js";
 import type * as lib_homeWork from "../lib/homeWork.js";
 import type * as lib_key from "../lib/key.js";
@@ -199,6 +200,7 @@ declare const fullApi: ApiFromModules<{
   "lib/gov": typeof lib_gov;
   "lib/help": typeof lib_help;
   "lib/helpParts": typeof lib_helpParts;
+  "lib/helpUs": typeof lib_helpUs;
   "lib/helpView": typeof lib_helpView;
   "lib/homeWork": typeof lib_homeWork;
   "lib/key": typeof lib_key;

@@ -33,8 +33,11 @@ export const HELP_LIMIT_KEY = "help.perDay";
 /** The teachers' list: closed ones this many days back. */
 export const HELP_LIST_DAYS = 14;
 
-/** A question's thread key (one thread a question; demo students have their own). */
-export const helpKey = (unitId: string, q: number, demo: boolean) => `h:${unitId}:${q}${demo ? ":demo" : ""}`;
+/**
+ * A question's thread key (one thread a question; demo students have their own). `own` = "<student>:<teacher>": his
+ * own thread with the one teacher he picked (5 Dec 2026: nobody else joins it).
+ */
+export const helpKey = (unitId: string, q: number, demo: boolean, own?: string) => `h:${unitId}:${q}${own ? `:${own}` : ""}${demo ? ":demo" : ""}`;
 
 /** May this question be sent for an online explanation? He lost marks on it and nobody explained or taught it yet. */
 export function askable(r: MQ | undefined): boolean {
@@ -63,9 +66,9 @@ export function helpStage(a: Pick<Doc<"helpAsks">, "st" | "ta" | "tw" | "sw" | "
   return (a.sw ?? 0) > (a.tw ?? 0) ? { sg: "fol", rp: true } : { sg: "fol" };
 }
 
-/** An open one nobody answered for 12 hours. */
-export function isLate(a: Pick<Doc<"helpAsks">, "st" | "ta" | "tw">, now: number): boolean {
-  return a.st === "open" && now - a.ta > HELP_LATE_MS && unanswered(a);
+/** An open one nobody answered for 12 hours (then every teacher's: never one asked of one teacher only). */
+export function isLate(a: Pick<Doc<"helpAsks">, "st" | "ta" | "tw" | "one">, now: number): boolean {
+  return a.st === "open" && !a.one && now - a.ta > HELP_LATE_MS && unanswered(a);
 }
 
 export async function helpLimit(ctx: QueryCtx): Promise<number> {

@@ -14,7 +14,8 @@
 //   AI by itself never does (it waits on a teacher); `done` = his ✓ Understood with it: who said he understood is
 //   closed (explained), the rest close with their own ✓ tap. `seen` = the thread's message count when the chat read
 //   it: anyone wrote since, the reply is refused (read it again), so nobody is answered twice or out of date.
-// Never a mark, a key, a book or a student's row: only messages and the two ✓ of the thread.
+// Never a mark, a key, a book or a student's row: only messages and the two ✓ of the thread. A thread a student asked
+// of one teacher only (5 Dec 2026) is never on it, unless the owner is that teacher.
 
 import { inApp } from "./lib/member";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -104,7 +105,7 @@ async function askLine(ctx: QueryCtx, a: Ask, now: number): Promise<LinkAsk | nu
 }
 
 /** Every open thread (real students only), the ones waiting on a teacher first. */
-export async function linkThreads(ctx: QueryCtx, now: number): Promise<LinkThreadLine[]> {
+export async function linkThreads(ctx: QueryCtx, now: number, uid?: Id<"users">): Promise<LinkThreadLine[]> {
   const open = await ctx.db
     .query("helpAsks")
     .withIndex("by_st", (x) => x.eq("st", "open"))
@@ -117,6 +118,8 @@ export async function linkThreads(ctx: QueryCtx, now: number): Promise<LinkThrea
   for (const [rid, rows] of byRoom) {
     const r = await ctx.db.get(rid as Id<"usRooms">);
     if (!r || r.k !== "h" || r.demo || !r.hu || r.hq === undefined) continue;
+    // Asked of one teacher only (5 Dec 2026): never on the owner's link unless he is that teacher.
+    if (r.hs && r.ht !== uid) continue;
     const asks: LinkAsk[] = [];
     for (const a of rows.sort((x, y) => x.ta - y.ta)) {
       const l = await askLine(ctx, a, now);
@@ -151,7 +154,7 @@ type LinkMsg = { at: number; who: "s" | "t" | "ai"; n: string; t?: string; voice
 export async function linkThread(ctx: QueryCtx, id: unknown, uid: Id<"users">, now: number, css: boolean) {
   const rid = typeof id === "string" ? ctx.db.normalizeId("usRooms", id) : null;
   const r = rid ? await ctx.db.get(rid) : null;
-  if (!r || r.k !== "h" || r.demo || !r.hu || r.hq === undefined) return { ok: false as const, error: "No such thread." };
+  if (!r || r.k !== "h" || r.demo || !r.hu || r.hq === undefined || (r.hs && r.ht !== uid)) return { ok: false as const, error: "No such thread." };
   const head = await helpHeadOf(ctx, { k: "u", uid }, r, now);
   if (!head) return { ok: false as const, error: "No such thread." };
   const rows = await asksIn(ctx, r._id);
@@ -224,7 +227,7 @@ export async function linkReply(ctx: MutationCtx, uid: Id<"users"> | undefined, 
   if (t.length > LINK_REPLY_MAX) return { ok: false as const, error: `At most ${LINK_REPLY_MAX} letters: this is ${t.length}. Shorter (they never read long ones).` };
   const rid = typeof req.id === "string" ? ctx.db.normalizeId("usRooms", req.id) : null;
   const r = rid ? await ctx.db.get(rid) : null;
-  if (!r || r.k !== "h" || r.demo || !r.hu || r.hq === undefined) return { ok: false as const, error: "No such thread." };
+  if (!r || r.k !== "h" || r.demo || !r.hu || r.hq === undefined || (r.hs && r.ht !== u._id)) return { ok: false as const, error: "No such thread." };
   if (typeof req.seen === "number" && req.seen !== r.n) return { ok: false as const, error: `Q${r.hq}: someone wrote in this thread since you read it. Read it again.` };
   const open: Ask[] = [];
   for (const a of await asksIn(ctx, r._id)) {
