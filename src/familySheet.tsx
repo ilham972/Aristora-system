@@ -211,19 +211,22 @@ export function FamilySheet(props: { v: View; onClose: () => void }) {
           </span>
         </label>
       )}
-      {!none && (
+      {!s.test && (
         <label class="fam-open">
           <input
             type="checkbox"
-            checked={!!info?.lessonTest}
-            disabled={!info}
+            checked={!!info?.lessonTest || !!s.demo}
+            disabled={!info || !!s.demo}
             onChange={(e) =>
               void act(() => mutate(api.families.setLessonTest, { studentId: s._id, on: (e.target as HTMLInputElement).checked, by: currentRole() }))
             }
           />
           <span>
             <b>Lesson tester</b>
-            <small class="muted">The Android app signed in as {first} shows every lesson on the road before students see it: hidden ones, and silent ones not voiced yet (marked TEST). Nothing he does there counts.</small>
+            <small class="muted">
+              The Android app signed in as {first} shows every lesson on the road before students see it: hidden ones, and silent ones not voiced yet (marked TEST). Nothing he does there counts.
+              {s.demo ? " A demo student always does." : ""}
+            </small>
           </span>
         </label>
       )}

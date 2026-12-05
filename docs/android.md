@@ -64,6 +64,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/home/sheets.tsx` |
 | The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/learn/topics.ts`, `mobile/src/learn/art.ts`, `mobile/src/learn/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
 | **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks and the lesson's sign (`LESSON_GLYPH`); the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` (`SCROLLS=`) |
+| **A Level, native** (5 Dec 2026, part 1): the screen (✕, the 3D bar, his XP so far, the owl, the question, the pad, the verdict, the end); the bar; the pad; the printed question's WebView; its page as strings (made by `mobile/scripts/paperJs.ts`: the family app's font, its paper CSS read from `src/family/play.tsx`, `src/questionView.ts` bundled); the rules (pure, tested: which Levels the app plays, the bar's curve, the XP so far, the keys, his answer for the eye) | `mobile/src/level/Level.tsx`, `Bar3D.tsx`, `Pad.tsx`, `Paper.tsx`, `paperJs.ts` (generated), `paper/entry.ts`, `logic.ts`; `mobile/tests/level.test.ts` |
 | **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/learn/home.ts` (`cardLesson`), `mobile/src/learn/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/learn/StageCard.tsx` (`LessonRow`) |
 | The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
@@ -222,6 +223,27 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     `Video before Level <name>: …`, the gate's gold Redo, the certificate's button, the pay note. The page shows over
     the map (or over Learn, from the card) only once it is deeper than that Stage (a Level, a sheet); its Back returns,
     and the Stage screen under it is closed quietly. Nothing found in 7 s: "miss" (the page's own Learn shows).
+- **A Level, native** (5 Dec 2026, part 1 of his ask "after press the level button, you are responsible to build
+  everything as native"; his words on the bar: "each question we get 1 step, but that's not good. Psychologically ...
+  this needs to be unpredictable ... a 3D progress bar"). START (Learn's card, the map's sheet, a lesson's end) opens
+  `level/Level.tsx` over everything (`Main.tsx` `playLevel`): it asks `family:level`; a Level it can't play yet
+  (`logic.ts` `nativeReady`: Check once at the end, the exam clock, pay, a tute's ladder, a teacher's part, a tap answer,
+  a fraction drawn as cells, words, a teacher or gift question, a question half-checked on the page) opens on the page as
+  before (`onWeb` → `stageThen`), so nothing is lost. Top: ✕ (what he typed is kept per child and Level, `lv.<unit>.<n>`),
+  **the 3D bar** (`Bar3D.tsx`: no steps, no count; `barOf`: starts 6 % full, each Check moves it by its question's share
+  of the marks on a curve that moves early questions more, full exactly at the end; thick, lit, a shine along its top, a
+  glint after each Check; gold with "3 IN A ROW" from 3 right in a row) and the XP made here (`bankOf`). The owl, then
+  **the question as printed** (`Paper.tsx`: a WebView as tall as the question; `family:questions`, the book's CSS kept
+  per unit; drawn by the family app's own `drawQuestion` with its paper CSS and its font inline) with his answers **in
+  its blanks** (a tap picks a box; the family app's `paintSlots` rules for "fill"); when the book has no blank for each
+  box, his boxes sit under it (label, answer, unit). **The pad** (`Pad.tsx`: the family app's keys in their places, our
+  3D keys; → to his next box, CHECK on the last one). CHECK (`family:checkOne`; empty boxes warned once, as the page) →
+  the verdict sheet (blue right, gold half, rose wrong: the page's words, +XP, a bell climbing with each right one in a
+  row) → தொடர் → the next question. The last one → `family:check` (with the times he left the app: `AppState`, the
+  page's away count) → the native reward (`onChecked`). Not yet (later parts): the summary page of a finished Level with
+  Replay (his answers: "Half of what he lost, once", "No, fixed is fixed", "Fix mistakes + Practice all"), Mistakes on
+  every Stage, tap answers, one sub-question at a time, zoom, photos, the teacher question and Learn, the free-marks
+  gift, the exam clock.
 - **The reward on real Levels**: the same script wraps the page's `fetch`; when a POST whose body starts
   `{"path":"family:check",` succeeds, its JSON goes to the app (`t: "checked"`), the page's sound switch
   (`aristora.family.sound`) goes off and its result screen is skipped with a click on `.f-result:not(.done)`. `Main`
@@ -382,7 +404,8 @@ old APKs (aristora-android-app §2 rules 1–3).
 2026, his "Unified" design; a line opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
 flame and class sheets), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
-chests, faces, the owl, the trophy, its notes; a Level's sheet), the
+chests, faces, the owl, the trophy, its notes; a Level's sheet), **a Level** (`level/`, 5 Dec 2026, part 1: box answers
+with Check after every question; the rest still the page's), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
 (`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
 (`lesson/`, 4 Dec 2026: a new feature, so native from the start and never in the web app, his rule "we are building

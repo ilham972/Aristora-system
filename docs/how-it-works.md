@@ -3269,9 +3269,11 @@ learning app of our education institute"): one profile, his class times, what he
     Level. A tap opens the native lesson screen over everything (`Main.tsx`); at the end, **START · Level n** opens that
     Level on the page. Never on the web or an iPhone (his rule: no web version; the page's own Stage draws the stop only
     with `ReactNativeWebView`).
-  - **The lesson tester** (5 Dec 2026, his ask: "I want to see the lessons in the Android app's map" while every lesson
+  - **The lesson tester** (5 Dec 2026; demo students are testers by themselves, the same evening: his phone showed no
+    lesson; his ask: "I want to see the lessons in the Android app's map" while every lesson
     is still hidden and unvoiced): Settings → Students → a student → Family → **Lesson tester** (owner or Students;
-    `families.setLessonTest`, `students.lessonTest`; never a demo or practice student). The phone signed in as him
+    `families.setLessonTest`, `students.lessonTest`; a demo student is one without the tick; never a practice
+    student). The phone signed in as him
     sees every lesson on his road and his card before students do: hidden ones and Shown ones not voiced yet, each
     marked **TEST · hidden** / **TEST · no voice yet** (`StageLesson.pre`); they play (a line with no clip is silent, its
     words light at reading speed) and **nothing he does in a hidden lesson is recorded** (`seen` skips it: the T page's

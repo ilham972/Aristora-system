@@ -265,6 +265,11 @@ describe("a skill's lesson on the server", () => {
     expect(await fam.query(api.familyLessons.lesson, { lessonId: id })).toBeNull();
     const h = await raw.run(async (ctx) => (await ctx.db.query("events").collect()).filter((e) => e.kind === "lesson-test").map((e) => e.value));
     expect(h).toEqual(["on", "off"]);
+    // A demo student (the owner's own account) sees them without the tick; a practice student never.
+    await raw.run(async (ctx) => ctx.db.patch(hana, { demo: true }));
+    expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at).toEqual([{ id, n: 2, t: "A made-up lesson", steps: 2, done: false, pre: "hidden" }]);
+    await raw.run(async (ctx) => ctx.db.patch(hana, { test: true }));
+    await expect(t.mutation(api.families.setLessonTest, { studentId: hana, on: true })).rejects.toThrow(/practice/);
   });
 
   test("the owner's Preview: his phone's key opens it in the app for an hour, hidden and silent all the same; a family phone can't make one", async () => {

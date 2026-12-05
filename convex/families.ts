@@ -134,14 +134,14 @@ export const setOpenAll = mutation({
 /**
  * "Lesson tester" (5 Dec 2026): his phone's road shows every lesson before students see it: hidden ones, and silent
  * ones not voiced yet, marked TEST (familyLessons.stage). For the owner and teachers who check lessons in the Android
- * app; never a demo or test student.
+ * app. A demo student sees them without the tick; never a practice (simulation) student.
  */
 export const setLessonTest = mutation({
   args: { token, studentId: v.id("students"), on: v.boolean(), by: v.optional(v.string()) },
   handler: async (ctx, args) => {
     await actor(ctx, args.token, ["owner", "students"], args.by);
     const s = await getStudent(ctx, args.studentId);
-    if (s.demo || s.test) fail("A demo or practice student can't be a lesson tester.");
+    if (s.test) fail("A practice student can't be a lesson tester.");
     if (!!s.lessonTest === args.on) return true;
     await ctx.db.patch(s._id, { lessonTest: args.on || undefined });
     await log(ctx, null, Date.now(), { kind: "lesson-test", by: cleanBy(args.by), studentId: s._id, name: s.name, value: args.on ? "on" : "off" });

@@ -92,8 +92,12 @@ async function shutFor(ctx: QueryCtx, s: Doc<"students">, unitId: Id<"units">): 
   return { all: !w || !!w.pay, levels: new Set((w?.levels ?? []).filter((l) => l.pay).map((l) => l.n)) };
 }
 
-/** He sees lessons before students do (Settings → Students → his Family sheet → Lesson tester). */
-const testerOf = (s: Doc<"students">) => !!s.lessonTest && !s.demo && !s.test;
+/**
+ * He sees lessons before students do: ticked on his Family sheet (Settings → Students → Family → Lesson tester), or a
+ * demo student (the owner's own accounts, a world of their own: 5 Dec 2026, his phone showed no lesson), never the
+ * simulation's practice students.
+ */
+const testerOf = (s: Doc<"students">) => (!!s.lessonTest || !!s.demo) && !s.test;
 
 /** The lesson stops of one Stage's road, for him (inside the Android app). */
 export const stage = query({
