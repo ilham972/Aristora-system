@@ -374,7 +374,11 @@ async function wroteToday(ctx: QueryCtx, sid: Id<"students">, now: number): Prom
   return recent.length;
 }
 
-/** His Us tab: the welcome, how many of ARISTORA learned today, the newest lines for him. */
+/**
+ * His Us tab: how many of ARISTORA learned today, the newest lines for him. The welcome note went for everyone (5 Dec
+ * 2026, his words: "In the top we have footnote. Please remove that for everyone ... We don't need that"): `welcome` is
+ * always "" (the phones, old and new, show no note when it is empty); his words stay in Settings → Community's store.
+ */
 export const feed = query({
   args: { token },
   handler: async (ctx, args): Promise<UsFeed> => {
@@ -385,7 +389,7 @@ export const feed = query({
     const items: UsItem[] = [];
     const tp = staffPics(ctx);
     for (const m of rows) items.push(await lineFor(ctx, m, s._id, tp));
-    return { open: cfg.open, welcome: cfg.welcome, today: (await todayCount(ctx, Date.now())).today, items, you: s._id };
+    return { open: cfg.open, welcome: "", today: (await todayCount(ctx, Date.now())).today, items, you: s._id };
   },
 });
 

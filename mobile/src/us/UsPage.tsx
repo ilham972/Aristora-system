@@ -1,14 +1,18 @@
 // Us, native (5 Dec 2026). The hub (Us, Thread and the bell behind a rail) was "too much tabs ... students will
 // overwhelm"; he chose "Go back to the old Us", then sent the "Unified" design: "I want this UI in the community page".
-// The family app's Us tab (src/family/us.tsx UsTab), every part of it, drawn natively in that look:
-// - the top row: his face and the flame (Me), XP | coins (the race | the Shop), the bell, the smile (feedback);
-// - ARISTORA • நாம், a big "Us" with ? (the guide again), today's line, the owl in sunglasses (a tap: it cheers);
-// - the guide (three cards, the first visit), his welcome (whole once, then two lines and மேலும் ›);
-// - 💡 what he learned and the gold 🙋 கேள் (a doubt); the chips: All, Questions, Doubts, Learned, Wins, Teachers;
-// - the cards (Card.tsx), and at the end ▶ Continue: Us always ends in learning.
+// The family app's Us tab (src/family/us.tsx UsTab), every part of it, drawn natively. His second look (5 Dec 2026,
+// 10:40, his screenshots of the two: "previous one is perfect ... build exactly like previous", the All chip black;
+// 10:43: "remove the footnote for everyone", "I don't like the purple color ... I want exactly like this top"):
+// - the top, on the page's own light colour (no violet band), as his "Unified" design: his face and the flame (Me),
+//   XP | coins (the race | the Shop), the bell, the smile (feedback); ARISTORA • நாம், a big "Us" with ? (the guide
+//   again), today's line, the owl in sunglasses (a tap: it cheers);
+// - no welcome note (gone for everyone: convex/us.ts feed sends none);
+// - from there the family app's measures (usStyle.ts): the guide (three cards, the first visit), 💡 what he learned and
+//   the gold 🙋 கேள் (a doubt), the chips (All, Questions, Doubts, Learned, Wins, Teachers; the chosen one black), the
+//   cards (Card.tsx), and at the end ▶ Continue: Us always ends in learning.
 // A line opened with its talk, a classmate's profile, Me, the Shop, the bell and feedback are still the family app's own
 // screens, opened over this page (Main.tsx); their Back comes back here. The keeps are the web page's names (us,
-// usAt, usLast, usSeen, usClapped, usWelcome, usGuide), per child, on the phone's own memory.
+// usAt, usLast, usSeen, usClapped, usGuide), per child, on the phone's own memory.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -125,9 +129,6 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   const seenMap = useRef<Record<string, number>>(keep<Record<string, number>>(kid.id, "usSeen") ?? {});
   const [seenN, setSeenN] = useState(0);
   const seen = useCallback((id: string) => seenMap.current[id] ?? 0, []);
-  // His welcome is read once whole (kept: the words he read); after that two lines until a tap.
-  const [openW, setOpenW] = useState(false);
-  const [readW] = useState(() => keep<string>(kid.id, "usWelcome"));
 
   useEffect(() => {
     keep(kid.id, "usLast", Date.now());
@@ -144,9 +145,6 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
       alive = false;
     };
   }, [kid.id]);
-  useEffect(() => {
-    if (feed && !guide && feed.welcome) keep(kid.id, "usWelcome", feed.welcome);
-  }, [feed?.welcome, guide, kid.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // One read at a time (coming back and showing again can both ask).
   const reading = useRef(false);
@@ -242,26 +240,25 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   const coins = me?.coins?.n ?? 0;
   const bellN = (me?.bell ?? []).filter((b) => b.fresh).length + (me?.inboxNew ?? 0);
   const today = feed?.today ?? 0;
-  const short = !!feed && !guide && !openW && readW === feed.welcome;
 
   const head = (
     <View>
-      <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
+      <View style={[s.top, { paddingTop: insets.top + 10 }]}>
         <View style={s.topRow}>
-          <Pressable testID="us-me" accessibilityRole="button" accessibilityLabel={`${name}: your profile`} onPress={() => press("me")} hitSlop={4}>
-            <Face name={name} pic={me?.photo?.key} size={40} ring="rgba(255,255,255,0.85)" />
+          <Pressable testID="us-me" accessibilityRole="button" accessibilityLabel={`${name}: your profile`} onPress={() => press("me")} hitSlop={4} style={s.me}>
+            <Face name={name} pic={me?.photo?.key} size={40} />
           </Pressable>
           <View style={{ flex: 1 }} />
           <Pressable accessibilityRole="button" accessibilityLabel={`${days} days in a row`} onPress={() => press("me")} style={s.pill}>
             <Flame size={18} lit={!!me?.streak.today} />
-            <Txt w="heavy" size={15} color="#ffffff">
+            <Txt w="heavy" size={15}>
               {days}
             </Txt>
           </Pressable>
-          <View style={s.wallet}>
+          <View style={s.pill}>
             <Pressable testID="us-xp" accessibilityRole="button" accessibilityLabel={`${me?.total ?? 0} XP`} onPress={() => (tick(), onRace())} style={s.walletPart}>
               <Gem size={17} />
-              <Txt w="heavy" size={15} color="#ffffff">
+              <Txt w="heavy" size={15}>
                 {topNum(me?.total ?? 0)}
               </Txt>
             </Pressable>
@@ -270,7 +267,7 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
                 <View style={s.walletLine} />
                 <Pressable accessibilityRole="button" accessibilityLabel={`${coins} coins: the Shop`} onPress={() => press("shop")} style={s.walletPart}>
                   <Coin size={17} />
-                  <Txt w="heavy" size={15} color="#ffffff">
+                  <Txt w="heavy" size={15}>
                     {topNum(coins)}
                   </Txt>
                 </Pressable>
@@ -278,7 +275,7 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
             )}
           </View>
           <Pressable testID="us-bell" accessibilityRole="button" accessibilityLabel={`Alerts${bellN ? `: ${bellN} new` : ""}`} onPress={() => press("bell")} style={s.round}>
-            <Icon name="bell" size={20} color="#ffffff" />
+            <Icon name="bell" size={20} color={C.ink} />
             {bellN > 0 && (
               <View style={s.bellN}>
                 <Txt w="heavy" size={10.5} color="#ffffff">
@@ -288,16 +285,16 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
             )}
           </Pressable>
           <Pressable testID="us-feedback" accessibilityRole="button" accessibilityLabel="Feedback: tell ARISTORA" onPress={() => press("feedback")} style={s.round}>
-            <Icon name="smile" size={20} color="#ffffff" />
+            <Icon name="smile" size={20} color={C.ink} />
           </Pressable>
         </View>
         <View style={s.heroBody}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt w="heavy" size={12.5} color={C.brandMid} style={{ letterSpacing: 1.4 }}>
+            <Txt w="heavy" size={13} color={C.brand2} style={{ letterSpacing: 1.3 }}>
               ARISTORA • நாம்
             </Txt>
             <View style={s.titleRow}>
-              <Txt w="heavy" size={46} color="#ffffff" style={{ lineHeight: 58 }}>
+              <Txt w="heavy" size={44} style={{ lineHeight: 54 }}>
                 Us
               </Txt>
               <Pressable
@@ -312,26 +309,29 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
                 }}
                 style={s.help}
               >
-                <Txt w="heavy" size={17} color="#ffffff">
+                <Txt w="heavy" size={15} color={C.ink2}>
                   ?
                 </Txt>
               </Pressable>
             </View>
-            <Txt w="semi" size={14.5} color="#ffffff" numberOfLines={2}>
+            <Txt size={16} color={C.ink2} numberOfLines={2} style={{ lineHeight: 22 }}>
               {today > 0 ? `🔥 இன்று ${today} பேர் கற்றார்கள்` : "இன்று முதலாவதாகக் கற்பவர் நீயா?"}
             </Txt>
           </View>
-          <HeroOwl />
+          <View style={s.owlSpot}>
+            <View style={s.owlGlow} />
+            <HeroOwl />
+          </View>
         </View>
       </View>
 
       {guide ? (
         <Animated.View entering={FadeIn.duration(220)} style={s.guide} accessibilityLabel="How Us works" testID="us-guide">
           <Owl size={92} mood={GUIDE[step].mood} />
-          <Txt w="heavy" size={19} style={{ textAlign: "center" }}>
+          <Txt w="heavy" size={20} style={{ textAlign: "center", lineHeight: 25 }}>
             {GUIDE[step].h}
           </Txt>
-          <Txt size={14.5} color={C.ink2} style={{ textAlign: "center", lineHeight: 22 }}>
+          <Txt size={15.5} color={C.ink2} style={{ textAlign: "center", lineHeight: 24 }}>
             {GUIDE[step].p}
           </Txt>
           <View style={s.dots}>
@@ -343,84 +343,62 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
             label={step < GUIDE.length - 1 ? "அடுத்து" : "தொடங்கு!"}
             tone={step < GUIDE.length - 1 ? "violet" : "gold"}
             onPress={() => (step < GUIDE.length - 1 ? setStep(step + 1) : guideDone())}
-            style={{ alignSelf: "stretch" }}
+            style={{ alignSelf: "stretch", marginTop: 4 }}
             testID="us-guide-next"
           />
         </Animated.View>
-      ) : (
-        <>
-          {!!feed?.welcome && (
-            <Pressable
-              accessibilityRole={short ? "button" : undefined}
-              onPress={short ? () => (tick(), setOpenW(true)) : undefined}
-              style={s.welcome}
-              testID="us-welcome"
-            >
-              <Txt size={15} numberOfLines={short ? 2 : undefined} style={{ lineHeight: 23 }}>
-                {feed.welcome}
+      ) : feed ? (
+        <View style={s.bar}>
+          <View style={s.writeRow}>
+            <Pressable testID="us-learn" accessibilityRole="button" accessibilityLabel="Share what you learned" onPress={() => (tick(), setWrite("learn"))} style={s.say}>
+              <Face name={name} pic={me?.photo?.key} size={30} />
+              <Txt w="bold" size={14.5} color={C.ink2} numberOfLines={1} style={{ flex: 1 }}>
+                💡 இன்று என்ன கற்றாய்? பகிர்…
               </Txt>
-              {short && (
-                <Txt w="heavy" size={13.5} color={C.brand} style={{ alignSelf: "flex-end" }}>
-                  மேலும் ›
-                </Txt>
-              )}
             </Pressable>
-          )}
-          {feed && (
-            <>
-              <View style={s.writeRow}>
-                <Pressable testID="us-learn" accessibilityRole="button" accessibilityLabel="Share what you learned" onPress={() => (tick(), setWrite("learn"))} style={s.say}>
-                  <Face name={name} pic={me?.photo?.key} size={34} />
-                  <Txt w="bold" size={15} color={C.ink2} numberOfLines={1} style={{ flex: 1 }}>
-                    💡 இன்று என்ன கற்றாய்? பகிர்…
-                  </Txt>
-                </Pressable>
-                <Pressable testID="us-ask" accessibilityRole="button" accessibilityLabel="Ask a doubt" onPress={() => (tick(), setWrite("ask"))} style={s.askWrap}>
-                  <View style={s.askEdge} />
-                  <View style={s.ask}>
-                    <Txt size={19} style={{ lineHeight: 24 }}>
-                      🙋
-                    </Txt>
-                    <Txt w="heavy" size={11.5} color={C.goldInk} style={{ lineHeight: 14 }}>
-                      கேள்
-                    </Txt>
-                  </View>
-                </Pressable>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} accessibilityRole="tablist">
-                {US_CHIPS.map(([k, label]) => (
-                  <Pressable
-                    key={k}
-                    testID={`us-chip-${k}`}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: show === k }}
-                    onPress={() => {
-                      if (k === show) return;
-                      tick();
-                      setShow(k);
-                    }}
-                    style={[s.chip, show === k && s.chipOn]}
-                  >
-                    <Txt w="heavy" size={14} color={show === k ? "#ffffff" : C.ink}>
-                      {label}
-                    </Txt>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </>
-          )}
-          {!feed && (
-            <View style={s.wait}>
-              {err ? (
-                <Txt w="semi" size={15} color={C.ink2} style={{ textAlign: "center" }}>
-                  {err}
+            <Pressable testID="us-ask" accessibilityRole="button" accessibilityLabel="Ask a doubt" onPress={() => (tick(), setWrite("ask"))} style={s.askWrap}>
+              <View style={s.askEdge} />
+              <View style={s.ask}>
+                <Txt size={19} style={{ lineHeight: 23 }}>
+                  🙋
                 </Txt>
-              ) : (
-                <Owl size={86} />
-              )}
-            </View>
+                <Txt w="heavy" size={11} color={C.goldInk} style={{ lineHeight: 13 }}>
+                  கேள்
+                </Txt>
+              </View>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} accessibilityRole="tablist">
+            {US_CHIPS.map(([k, label]) => (
+              <Pressable
+                key={k}
+                testID={`us-chip-${k}`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: show === k }}
+                onPress={() => {
+                  if (k === show) return;
+                  tick();
+                  setShow(k);
+                }}
+                style={[s.chip, show === k && s.chipOn]}
+              >
+                <Txt w="heavy" size={13.5} color={show === k ? "#ffffff" : C.ink2}>
+                  {label}
+                </Txt>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : (
+        <View style={s.wait}>
+          {err ? (
+            <Txt w="semi" size={15} color={C.ink2} style={{ textAlign: "center" }}>
+              {err}
+            </Txt>
+          ) : (
+            <Owl size={86} />
           )}
-        </>
+        </View>
       )}
     </View>
   );
@@ -429,18 +407,18 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
     guide || !feed ? undefined : (
       <View>
         {show !== "all" && !items.length && (
-          <Txt w="semi" size={15} color={C.ink2} style={s.none}>
+          <Txt size={15} color={C.ink2} style={s.none}>
             {US_NONE[show]}
           </Txt>
         )}
         <View style={s.end} testID="us-end">
           <Owl size={64} mood={items.length ? "cheer" : "think"} still />
-          <Txt w="semi" size={14.5} color={C.ink2} style={{ textAlign: "center", lineHeight: 22 }}>
+          <Txt size={14.5} color={C.ink2} style={{ textAlign: "center", lineHeight: 22, maxWidth: 300 }}>
             {items.length
               ? "இன்றைய செய்திகள் இவ்வளவுதான். ஒரு Level செய்: நாளை நீயும் இங்கே வருவாய்!"
               : "இன்னும் எதுவும் இல்லை. முதல் Level செய்தால், ஆந்தை உன்னைப் பற்றி இங்கே சொல்லும்!"}
           </Txt>
-          <Press label="▶ Continue" tone="gold" onPress={onPlay} style={{ alignSelf: "stretch" }} testID="us-continue" />
+          <Press label="▶ Continue" tone="gold" onPress={onPlay} style={{ minWidth: 200 }} testID="us-continue" />
         </View>
       </View>
     );
@@ -453,12 +431,12 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
         keyExtractor={(m) => m.id}
         extraData={`${clapped.length}.${seenN}`}
         renderItem={({ item: m }) => (
-          <Card m={m} fresh={isFresh(m, seen, since)} done={clapped.includes(m.id)} onClap={() => clap(m)} onPlay={onPlay} onMate={mate} onOpen={() => open(m.id)} />
+          <Card m={m} fresh={!m.mine && isFresh(m, seen, since)} done={clapped.includes(m.id)} onClap={() => clap(m)} onPlay={onPlay} onMate={mate} onOpen={() => open(m.id)} />
         )}
         ListHeaderComponent={head}
         ListFooterComponent={foot}
         refreshControl={<RefreshControl refreshing={busy && !!feed} onRefresh={() => load(true)} colors={[C.brand]} progressViewOffset={insets.top} />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
         initialNumToRender={5}
         windowSize={7}
       />
@@ -485,36 +463,43 @@ function HeroOwl() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setMood("idle"), 1800);
   };
-  return <Owl size={108} tone="white" shades mood={mood} onPress={tap} testID="us-owl" />;
+  return <Owl size={100} tone="light" shades mood={mood} onPress={tap} testID="us-owl" />;
 }
 
+// The family app's measures (usStyle.ts, family.css), in the same units; a soft shadow where it has --shadow.
+const SHADOW = { elevation: 2, shadowColor: "#281e6e" } as const;
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  hero: { backgroundColor: C.brand, paddingHorizontal: 16, paddingBottom: 18, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  // The top: the page's own colour (his "Unified" design), no band.
+  top: { paddingBottom: 6 },
   topRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 4, height: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.16)" },
-  wallet: { flexDirection: "row", alignItems: "center", height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.16)" },
-  walletPart: { flexDirection: "row", alignItems: "center", gap: 4, height: 36, paddingHorizontal: 9 },
-  walletLine: { width: 1.5, height: 16, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.3)" },
-  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
-  bellN: { position: "absolute", top: -4, right: -5, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.wrong, borderWidth: 2, borderColor: C.brand, alignItems: "center", justifyContent: "center" },
-  heroBody: { flexDirection: "row", alignItems: "center", marginTop: 10, gap: 8 },
+  me: { borderRadius: 22, borderWidth: 2, borderColor: "#ffffff", ...SHADOW },
+  pill: { flexDirection: "row", alignItems: "center", gap: 4, height: 38, paddingHorizontal: 10, borderRadius: 19, backgroundColor: "#ffffff", ...SHADOW },
+  walletPart: { flexDirection: "row", alignItems: "center", gap: 4, height: 38, paddingHorizontal: 0 },
+  walletLine: { width: 1.5, height: 16, marginHorizontal: 8, borderRadius: 1, backgroundColor: C.line2 },
+  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
+  bellN: { position: "absolute", top: -4, right: -5, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.wrong, borderWidth: 2, borderColor: C.bg, alignItems: "center", justifyContent: "center" },
+  heroBody: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  help: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: "rgba(255,255,255,0.55)", alignItems: "center", justifyContent: "center" },
-  guide: { marginHorizontal: 14, marginTop: 14, alignItems: "center", gap: 12, padding: 20, borderRadius: 26, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#ebe9f5" },
-  dots: { flexDirection: "row", gap: 6 },
+  help: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
+  owlSpot: { width: 104, height: 112, alignItems: "center", justifyContent: "center" },
+  owlGlow: { position: "absolute", width: 96, height: 96, borderRadius: 48, backgroundColor: C.brandSoft, opacity: 0.9 },
+  guide: { marginTop: 14, alignItems: "center", gap: 8, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 16, borderRadius: 22, backgroundColor: "#ffffff", ...SHADOW },
+  dots: { flexDirection: "row", gap: 6, marginTop: 2, marginBottom: 4 },
   gdot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.line2 },
   gdotOn: { width: 22, backgroundColor: C.brand },
-  welcome: { marginHorizontal: 14, marginTop: 14, paddingVertical: 14, paddingLeft: 16, paddingRight: 14, borderRadius: 22, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#ebe9f5", borderLeftWidth: 5, borderLeftColor: C.brand, gap: 2 },
-  writeRow: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 14, marginTop: 14 },
-  say: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, height: 56, paddingLeft: 10, paddingRight: 14, borderRadius: 28, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: "#e7e5f1" },
-  askWrap: { width: 60, height: 60 },
-  askEdge: { position: "absolute", left: 0, right: 0, top: 4, height: 56, borderRadius: 18, backgroundColor: C.gold3d },
-  ask: { height: 56, borderRadius: 18, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" },
-  chips: { gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 2 },
-  chip: { height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: "#e7e5f1", justifyContent: "center" },
+  // us.tsx .f-us-bar: 12 below the top; the write row, then the chips 10 below.
+  bar: { marginTop: 12 },
+  writeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  say: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, height: 50, paddingLeft: 8, paddingRight: 14, borderRadius: 25, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.lav, ...SHADOW },
+  askWrap: { width: 56, height: 53 },
+  askEdge: { position: "absolute", left: 0, right: 0, top: 3, height: 50, borderRadius: 18, backgroundColor: C.gold3d },
+  ask: { height: 50, borderRadius: 18, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" },
+  chips: { gap: 6, paddingTop: 10, paddingBottom: 2 },
+  chip: { height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2, justifyContent: "center" },
+  // His choice (5 Dec 2026): the chosen chip black.
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   wait: { alignItems: "center", justifyContent: "center", paddingVertical: 40, paddingHorizontal: 24 },
-  none: { textAlign: "center", marginTop: 26, marginHorizontal: 24 },
-  end: { alignItems: "center", gap: 10, marginTop: 22, marginHorizontal: 18 },
+  none: { textAlign: "center", paddingVertical: 22, paddingHorizontal: 16 },
+  end: { alignItems: "center", gap: 8, marginTop: 22 },
 });
