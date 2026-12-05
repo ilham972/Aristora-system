@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, pressTop, prime, startLevel, usKeeps, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, pressTop, prime, stageThen, startLevel, usKeeps, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -18,7 +18,7 @@ import { C } from "../ui/theme";
 const Web = WebView<object>;
 type WebRef = InstanceType<typeof Web>;
 
-export { FAMILY_URL, type TopPress, type WebChildren, type WebKid, type WebTab };
+export { FAMILY_URL, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab };
 
 export type FamilyHandle = {
   /** Shows a tab (closing any screen open over the tabs first). */
@@ -31,6 +31,8 @@ export type FamilyHandle = {
   open(label: string): void;
   /** His next Level on the page (Learn's Continue). */
   play(): void;
+  /** A Stage on the page, then one of its own buttons (a Level's START, a video, Redo, the certificate, pay). */
+  stage(label: string, ta: string, d: StageDo): void;
   /** A lesson ended with START: that Level on the page's Stage (by its name on the road). */
   start(label: string): void;
   /** A lesson closed: the page reads its lesson stops again. */
@@ -106,6 +108,9 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     },
     play() {
       web.current?.injectJavaScript(playNow());
+    },
+    stage(label, ta, d) {
+      web.current?.injectJavaScript(stageThen(label, ta, d));
     },
     start(label) {
       web.current?.injectJavaScript(startLevel(label));

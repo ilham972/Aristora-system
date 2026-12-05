@@ -1,10 +1,12 @@
-// The app's main screen (Part A, 3 Dec 2026): the bottom bar over Home, Learn's map and Us (native) and the family app's
-// own screens for Race and Thread (one WebView, src/web/Family.tsx), until each is made native. The WebView is made
-// quietly two seconds after Home has drawn (so Learn opens at once), and stays for the rest of the visit. A screen a
-// native page opens that is still the family app's own (a Stage, a line of Us, a profile, Me, the Shop, the bell) is
-// the page, shown over it while it is open.
-// Back: inside the page first, then Home, then out of the app. A trial student (an online family that hasn't paid) has
-// the map only, as in the family app.
+// The app's main screen. Learn is Home (5 Dec 2026, his ask: "remove the home page ... make the learn page as the home
+// page"): the bottom bar is Learn · Us · Race · Thread; Learn (learn/LearnHome.tsx) and Us (us/UsPage.tsx) are native,
+// Race and Thread the family app's own screens (one WebView, web/Family.tsx), until each is made native. A Stage opens
+// natively over Learn (stage/StageMap.tsx: no bar). What is still the family app's own (a Level, its book, a video, the
+// certificate, the pay sheet, Me, the Shop, the bell, feedback) is the page, shown over the native page that asked for
+// it while it is open; its Back returns there. The WebView is made quietly two seconds after Learn draws (so Learn
+// opens at once) and stays for the visit.
+// Back: the lesson, the reward, the page's own Back, the Stage, Learn, out of the app. A trial student (an online
+// family that hasn't paid) has Learn only, as in the family app.
 
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -14,30 +16,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
 import { planOf, type Checked, type RewardPlan } from "../reward/plan";
 import { RewardMoment } from "../reward/RewardMoment";
-import { Learn } from "../learn/Learn";
+import { lvName, type Act } from "../learn/home";
+import { LearnHome } from "../learn/LearnHome";
 import { stageLabel } from "../learn/map";
-import { Family, type FamilyHandle, type LessonAsk, type TopPress, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
+import type { Rect } from "../learn/Units";
+import { StageMap, type StageAct, type StageHandle } from "../stage/StageMap";
+import { Family, type FamilyHandle, type LessonAsk, type StageDo, type TopPress, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
 import { forgetLessons, lessonFor } from "../lesson/data";
 import type { LessonPlay } from "../../../convex/familyLessons";
 import { LessonScreen } from "../lesson/Lesson";
 import { problemWords } from "../lib/net";
+import type { World } from "../lib/today";
 import { toast } from "../ui/Toast";
 import { Owl } from "../ui/Owl";
 import { BAR_SPACE, TabBar, type TabId } from "../ui/TabBar";
+import type { TopKey } from "../ui/TopRow";
 import { ToastHost } from "../ui/Toast";
 import { UPDATE_BAR_SPACE, UpdateBar, useLive } from "../ui/UpdateBar";
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
-import { keep } from "../lib/store";
+import { keep, prefs } from "../lib/store";
 import { adoptUsKeeps, UsPage, type UsPageHandle } from "../us/UsPage";
-import { Home } from "./Home";
+import { ClassSheet, FlameSheet } from "./sheets";
 import { useHome } from "./useHome";
 
-/** How long after Home appears the family app's page is made in the background. */
+/** How long after Learn appears the family app's page is made in the background. */
 const WARM_MS = 2000;
-/** A screen Us asked the page for that never opened: Us says so after this long (counted once the page is ready). */
+/** A screen a native page asked the page for that never opened: the native page says so after this long. */
 const PAGE_MISS_MS = 8000;
+const TOOLS = "speed.tools";
+
+/** What the page shows over Learn: a top-row screen (Me, the Shop, the bell, feedback), or a Stage's own (a Level...). */
+type Over = "top" | "stage";
 
 export function Main({ kid }: { kid: Account }) {
   const router = useRouter();
@@ -45,26 +56,36 @@ export function Main({ kid }: { kid: Account }) {
   const data = useHome(kid);
   const me = data.me;
   const lone = !!me?.online && !!me?.trial;
-  const [tab, setTab] = useState<TabId>(lone ? "learn" : "home");
+  const [tab, setTab] = useState<TabId>("learn");
   const [kids, setKids] = useState<WebChildren | null>(null);
   const [start, setStart] = useState<WebTab>("learn");
   const [ready, setReady] = useState(false);
   const [reward, setReward] = useState<RewardPlan | null>(null);
-  // A skill's lesson open over everything (4 Dec 2026): asked by its stop on the page's road.
+  // A skill's lesson open over everything (4 Dec 2026): asked by its stop on the road.
   const [lesson, setLesson] = useState<{ ask: LessonAsk; play: LessonPlay | null; token: string | null } | null>(null);
-  // How deep the page is (a Stage, a Level, a sheet over its tabs): over Learn's map, the page shows while it is deeper.
+  // How deep the page is (a Stage, a Level, a sheet over its tabs).
   const [depth, setDepth] = useState<WebDepth>({ f: 0, sheet: false });
-  // The page couldn't find what the map asked it to open: it shows its own Learn instead, until another tab.
+  // The page couldn't find what was asked: it shows its own screen instead, until another tab.
   const [pageLearn, setPageLearn] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [learnSeen, setLearnSeen] = useState(lone);
+  // A Stage open natively over Learn (its picture flew from `from`); `stamp` = the page's screen over it closed.
+  const [stage, setStage] = useState<{ unitId: string; from: Rect | null } | null>(null);
+  const [stamp, setStamp] = useState(0);
+  const stageRef = useRef<StageHandle>(null);
+  const [sheet, setSheet] = useState<"flame" | "class" | null>(null);
+  const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
+  // What the page shows over Learn (and whether it did open: its close brings Learn back).
+  const [learnWeb, setLearnWebNow] = useState<Over | null>(null);
+  const learnWebRef = useRef<Over | null>(null);
+  const learnShown = useRef(false);
   // Us (native since 5 Dec 2026): made on its first visit; `usWeb` = a screen of the page it opened is (or is about to
   // be) over it; `usShown` = that screen did open (its close brings Us back).
   const [usSeen, setUsSeen] = useState(false);
   const [usWeb, setUsWebNow] = useState(false);
   const usWebRef = useRef(false);
   const usShown = useRef(false);
-  const usMiss = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const miss = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const usRef = useRef<UsPageHandle>(null);
   const depthRef = useRef<WebDepth>({ f: 0, sheet: false });
   const fam = useRef<FamilyHandle>(null);
@@ -95,23 +116,27 @@ export function Main({ kid }: { kid: Account }) {
     return () => clearTimeout(t);
   }, [makeWeb]);
   useEffect(() => {
-    if (lone) {
-      setTab("learn");
-      void makeWeb("learn");
-    }
-  }, [lone, makeWeb]);
+    if (lone) setTab("learn");
+  }, [lone]);
 
   const deep = depth.f > 0 || depth.sheet;
   const overUs = tab === "us" && usWeb && (deep || !!depth.me);
+  const overLearn = tab === "learn" && learnWeb !== null && (learnWeb === "stage" ? depth.f >= 2 || depth.sheet : deep || !!depth.me);
   const setUsWeb = (v: boolean) => {
     usWebRef.current = v;
     setUsWebNow(v);
   };
+  const setLearnWeb = (v: Over | null) => {
+    learnWebRef.current = v;
+    setLearnWebNow(v);
+  };
   const go = (t: TabId) => {
-    // Learn again while a Stage is open over its map: back to the map.
-    if (t === tab && t === "learn" && (deep || pageLearn)) {
-      setPageLearn(false);
-      fam.current?.tab("learn");
+    // Learn again: Me (or a screen) over it closes; the page's own Learn (after a miss) leaves for the app's.
+    if (t === tab && t === "learn") {
+      if (pageLearn) {
+        setPageLearn(false);
+        fam.current?.tab("learn");
+      } else if (overLearn) fam.current?.back();
       return;
     }
     // Us again: the page's screen over it closes (Me), else the top of Us.
@@ -124,28 +149,36 @@ export function Main({ kid }: { kid: Account }) {
     if (t === tab) return;
     setTab(t);
     setPageLearn(false);
-    if (t === "learn") setLearnSeen(true);
     if (t === "us") {
       setUsSeen(true);
       // Me left open in the page from another tab's top row: Us shows Us.
       if (depth.me) fam.current?.back();
       return;
     }
-    if (t === "home") return;
+    if (t === "learn") {
+      if (depth.me || deep) fam.current?.back();
+      return;
+    }
     if (!kids) void makeWeb(t);
     else fam.current?.tab(t);
   };
-  // Away from Us: the screen it asked for is forgotten.
+  // Away from a native page: the screen it asked for is forgotten.
   useEffect(() => {
-    if (tab === "us") return;
-    usWebRef.current = false;
-    usShown.current = false;
-    setUsWebNow(false);
-    if (usMiss.current) clearTimeout(usMiss.current);
-    usMiss.current = null;
+    if (tab !== "us") {
+      usWebRef.current = false;
+      usShown.current = false;
+      setUsWebNow(false);
+    }
+    if (tab !== "learn") {
+      learnWebRef.current = null;
+      learnShown.current = false;
+      setLearnWebNow(null);
+    }
+    if (miss.current) clearTimeout(miss.current);
+    miss.current = null;
   }, [tab]);
 
-  /** Something to do in the page (open a Stage, his next Level): now, or as soon as the page is ready. */
+  /** Something to do in the page: now, or as soon as the page is ready. */
   const inPage = (f: (h: FamilyHandle) => void) => {
     if (kids && ready && fam.current) return f(fam.current);
     pending.current = f;
@@ -159,13 +192,21 @@ export function Main({ kid }: { kid: Account }) {
     setOpening(false);
     f(fam.current);
   }, [ready, kids]);
-  useEffect(() => {
-    if (lone) setLearnSeen(true);
-  }, [lone]);
   // The page's own Us keeps, once per child: the native Us carries on from them (the guide seen, his 👏).
   useEffect(() => {
     if (ready && fam.current && !keep<boolean>(kid.id, "usWebKeeps")) fam.current.usKeeps();
   }, [ready, kid.id]);
+
+  /** A screen asked for never opened: the native page stays, and says so. */
+  const watchMiss = (opened: () => boolean, off: () => void) => {
+    if (miss.current) clearTimeout(miss.current);
+    miss.current = setTimeout(() => {
+      miss.current = null;
+      if (opened()) return;
+      off();
+      toast("இப்போது திறக்க முடியவில்லை. மீண்டும் தொடு.");
+    }, PAGE_MISS_MS);
+  };
 
   /** Us opens one of the page's own screens over itself: a line with its talk, a profile, Me, the Shop, the bell, feedback. */
   const fromUs = (f: (h: FamilyHandle) => void) => {
@@ -173,52 +214,81 @@ export function Main({ kid }: { kid: Account }) {
     usShown.current = false;
     inPage((h) => {
       f(h);
-      if (usMiss.current) clearTimeout(usMiss.current);
-      usMiss.current = setTimeout(() => {
-        usMiss.current = null;
-        if (usShown.current || !usWebRef.current) return;
-        setUsWeb(false);
-        toast("இப்போது திறக்க முடியவில்லை. மீண்டும் தொடு.");
-      }, PAGE_MISS_MS);
+      watchMiss(
+        () => usShown.current || !usWebRef.current,
+        () => setUsWeb(false),
+      );
     });
   };
-  /** ▶ Continue from Us: his next Level, over Learn's map (as Learn's own Continue). */
+  /** Learn opens one of the page's own screens over itself (a top-row screen, or a Stage's own: a Level, a book...). */
+  const fromLearn = (kind: Over, f: (h: FamilyHandle) => void) => {
+    setLearnWeb(kind);
+    learnShown.current = false;
+    inPage((h) => {
+      f(h);
+      watchMiss(
+        () => learnShown.current || learnWebRef.current === null,
+        () => setLearnWeb(null),
+      );
+    });
+  };
+  /** A Stage's own button on the page (its Level's START, a video, Redo, the certificate, pay). */
+  const onStagePage = (w: World, d: StageDo) => fromLearn("stage", (h) => h.stage(stageLabel(w), w.ta, d));
+
+  /** ▶ Continue from Us: his next Level (the page's Learn Continue), shown over Learn. */
   const playFromUs = () => {
     setTab("learn");
-    setLearnSeen(true);
     setPageLearn(false);
-    inPage((h) => h.play());
+    fromLearn("stage", (h) => h.play());
   };
 
+  const reloadSoon = (gap: number) => {
+    if (Date.now() - loadedAt.current > gap) {
+      loadedAt.current = Date.now();
+      void data.load();
+    }
+  };
   const onDepth = (d: WebDepth) => {
-    const was = depth.f > 0 || depth.sheet;
     depthRef.current = d;
     setDepth(d);
     if (usWebRef.current) {
       if (d.f > 0 || d.sheet || d.me) {
         usShown.current = true;
-        if (usMiss.current) clearTimeout(usMiss.current);
-        usMiss.current = null;
       } else if (usShown.current) {
         // Back on Us: what the screen may have changed (his answer, a comment, the bell read, a coin spent).
         setUsWeb(false);
         usShown.current = false;
         usRef.current?.cameBack();
-        if (Date.now() - loadedAt.current > 10_000) {
-          loadedAt.current = Date.now();
-          void data.load();
-        }
+        reloadSoon(10_000);
         return;
       }
     }
-    // Back on the map from a Stage: what the page may have changed (a Level played, a photo sent), at most twice a minute.
-    if (was && d.f === 0 && !d.sheet && Date.now() - loadedAt.current > 30_000) {
-      loadedAt.current = Date.now();
-      void data.load();
+    const lw = learnWebRef.current;
+    if (lw) {
+      const open = lw === "stage" ? d.f >= 2 || d.sheet : d.f > 0 || d.sheet || !!d.me;
+      if (settle.current) clearTimeout(settle.current);
+      settle.current = null;
+      if (open) {
+        learnShown.current = true;
+      } else if (learnShown.current) {
+        // Back on Learn (or the Stage), once the page has settled (a video's START goes on to its Level): the page's own
+        // Stage screen under it is closed too, out of sight; what the screen changed (a Level played, a photo sent) is
+        // read again.
+        settle.current = setTimeout(() => {
+          settle.current = null;
+          const x = depthRef.current;
+          if (lw === "stage" ? x.f >= 2 || x.sheet : x.f > 0 || x.sheet || !!x.me) return;
+          setLearnWeb(null);
+          learnShown.current = false;
+          if (lw === "stage" && x.f === 1) fam.current?.back();
+          setStamp((n) => n + 1);
+          reloadSoon(5_000);
+        }, 350);
+      }
     }
   };
 
-  /** A Level checked in the page: the app's own reward, from the server's answer and what Home knew just before. */
+  /** A Level checked in the page: the app's own reward, from the server's answer and what Learn knew just before. */
   const onChecked = (c: { unitId: string; n: number; value: Checked }) => {
     const w = me?.worlds.find((x) => x.unitId === c.unitId);
     const l = w?.levels.find((x) => x.n === c.n);
@@ -250,13 +320,15 @@ export function Main({ kid }: { kid: Account }) {
       toast(problemWords(e));
     }
   };
-  const endLesson = (start: boolean) => {
+  const endLesson = (go: boolean) => {
     const a = lesson?.ask;
     setLesson(null);
     forgetLessons();
     fam.current?.lessonsChanged();
-    // START · Level n: that Level on the page, as if he had tapped it.
-    if (start && a) setTimeout(() => fam.current?.start(a.label), 60);
+    setStamp((n) => n + 1);
+    // START · Level n: that Level on the page, as if he had tapped it on its Stage.
+    const w = a ? me?.worlds.find((x) => x.unitId === a.unitId) : undefined;
+    if (go && a && w) setTimeout(() => onStagePage(w, { k: "level", label: a.label }), 60);
   };
   const lessonsAhead = (ids: string[]) => {
     void tokenOf(kid.id).then((token) => {
@@ -264,7 +336,38 @@ export function Main({ kid }: { kid: Account }) {
     });
   };
 
-  // Android's Back: the lesson, the reward, then the page (over Us too), then Home, then out.
+  /** The card's button on Learn, or a Stage's own (its sheet, its notes). */
+  const act = (w: World, a: Act | StageAct) => {
+    switch (a.k) {
+      case "start":
+        return onStagePage(w, { k: "level", label: a.label });
+      case "book":
+        return fromLearn("stage", (h) => h.openPage("book", w.unitId, a.n));
+      case "video": {
+        const l = w.levels.find((x) => x.n === a.n);
+        return onStagePage(w, { k: "video", label: l ? lvName(l) : String(a.n) });
+      }
+      case "pay":
+        return onStagePage(w, { k: "pay" });
+      case "cert":
+        return onStagePage(w, { k: "cert" });
+      case "redo":
+        return onStagePage(w, { k: "redo" });
+      case "map":
+        return setStage({ unitId: w.unitId, from: null });
+      case "stage":
+        return;
+    }
+  };
+  const top = (k: TopKey, from: "learn" | "us") => {
+    if (k === "flame") return setSheet("flame");
+    if (k === "xp") return go("race");
+    const press = (h: FamilyHandle) => h.press(k as TopPress);
+    if (from === "us") fromUs(press);
+    else fromLearn("top", press);
+  };
+
+  // Android's Back: the lesson, the reward, the page (over Learn, the Stage or Us), the Stage, Learn, then out.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -277,14 +380,18 @@ export function Main({ kid }: { kid: Account }) {
           return true;
         }
         if (web && fam.current?.back()) return true;
-        if (tab !== "home" && !lone) {
-          setTab("home");
+        if (stage) {
+          stageRef.current?.close();
+          return true;
+        }
+        if (tab !== "learn" && !lone) {
+          setTab("learn");
           return true;
         }
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn, lesson, usWeb]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson, usWeb, learnWeb, stage]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -297,29 +404,44 @@ export function Main({ kid }: { kid: Account }) {
     else if (now.id !== kid.id) router.replace("/");
   };
 
-  const nativeLearn = tab === "learn" && !deep && !pageLearn;
-  const web = (tab !== "home" && tab !== "us" && !nativeLearn) || overUs;
-  const bar = !lone && !(web && deep) && !lesson;
-  const offer = live.kind && !reward && !lesson && !(web && deep) ? live : null;
+  const stageW = stage ? (me?.worlds.find((x) => x.unitId === stage.unitId) ?? null) : null;
+  const pageTab = tab === "race" || tab === "chat";
+  const web = pageTab || overUs || overLearn || (tab === "learn" && pageLearn);
+  const bar = !lone && !lesson && !stageW && !(web && deep);
+  const offer = live.kind && !reward && !lesson && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
     <View style={s.page}>
-      <StatusBar style="light" />
-      <View style={[StyleSheet.absoluteFill, tab !== "home" && s.hidden]}>
-        <Home {...data} kid={kid} bar={!lone} onLearn={() => go("learn")} />
+      <StatusBar style={web ? "light" : "dark"} />
+      <View style={[StyleSheet.absoluteFill, tab !== "learn" && s.hidden]}>
+        <LearnHome
+          {...data}
+          kid={kid}
+          bar={!lone}
+          tools={tools}
+          onTop={(k) => top(k, "learn")}
+          onClass={() => setSheet("class")}
+          onOpen={(w, from) => setStage({ unitId: w.unitId, from })}
+          onAct={act}
+        />
       </View>
-      {learnSeen && (
-        <View style={[StyleSheet.absoluteFill, !nativeLearn && s.hidden]}>
-          <Learn
+      {stageW && me && (
+        // Over Learn while it is open (the page's screens go over it in their turn).
+        <View style={[StyleSheet.absoluteFill, tab !== "learn" && s.hidden]}>
+          <StageMap
+            ref={stageRef}
+            key={stageW.unitId}
+            kid={kid}
             me={me}
-            busy={data.busy}
-            load={() => {
-              loadedAt.current = Date.now();
-              return data.load();
-            }}
-            bar={!lone}
-            onStage={(w) => inPage((h) => h.open(stageLabel(w)))}
-            onPlay={() => inPage((h) => h.play())}
+            w={stageW}
+            from={stage?.from ?? null}
+            stamp={stamp}
+            onAct={act}
+            onLesson={(a) => void openLesson(a)}
+            onStage={(unitId) => setStage({ unitId, from: null })}
+            onTop={(k) => top(k, "learn")}
+            onCoins={() => reloadSoon(0)}
+            onClose={() => setStage(null)}
           />
         </View>
       )}
@@ -333,8 +455,7 @@ export function Main({ kid }: { kid: Account }) {
             visible={tab === "us" && !overUs}
             bar={!lone}
             onWeb={(k, id) => fromUs((h) => h.openPage(k, id))}
-            onTop={(k: TopPress) => fromUs((h) => h.press(k))}
-            onRace={() => go("race")}
+            onTop={(k) => top(k, "us")}
             onPlay={playFromUs}
           />
         </View>
@@ -369,6 +490,20 @@ export function Main({ kid }: { kid: Account }) {
       {bar && <TabBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
       {offer && <UpdateBar live={offer} bottom={above} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
+      {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "us" ? "us" : "learn")} />}
+      {sheet === "class" && (
+        <ClassSheet
+          cls={data.cls}
+          tools={tools}
+          onTools={() => {
+            const on = !tools;
+            prefs.set(TOOLS, on ? "on" : "off");
+            setTools(on);
+            feel.win();
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {reward && (
         <View style={StyleSheet.absoluteFill}>
           <RewardMoment plan={reward} onClose={endReward} />

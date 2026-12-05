@@ -1,7 +1,8 @@
-// The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Home ·
-// Learn · Us · Race · Thread (Us and Thread once the owner opened Us); Me is his face in each page's top row (12 Nov
-// 2026). The open tab grows into a violet pill with its name; its icon pops on a spring; Thread shows its count.
-// Every change runs on the UI thread.
+// The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Learn ·
+// Us · Race · Thread (Us and Thread once the owner opened Us); Learn is Home since 5 Dec 2026 (his ask: "remove the
+// home page"); Me is his face in each page's top row (12 Nov 2026). The open tab grows into a black pill with its name
+// (his black chips, 5 Dec 2026: "sometime you can use the black color also"); its icon pops on a spring; Thread shows
+// its count. Every change runs on the UI thread.
 
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -12,10 +13,9 @@ import { sound } from "../lib/sound";
 import { Txt } from "./kit";
 import { C } from "./theme";
 
-export type TabId = "home" | "learn" | "us" | "race" | "chat";
+export type TabId = "learn" | "us" | "race" | "chat";
 
 const TABS: { id: TabId; name: string; on: number; off: number }[] = [
-  { id: "home", name: "Home", on: require("../../assets/tabs/home-on.png"), off: require("../../assets/tabs/home-off.png") },
   { id: "learn", name: "Learn", on: require("../../assets/tabs/learn-on.png"), off: require("../../assets/tabs/learn-off.png") },
   { id: "us", name: "Us", on: require("../../assets/tabs/us-on.png"), off: require("../../assets/tabs/us-off.png") },
   { id: "race", name: "Race", on: require("../../assets/tabs/race-on.png"), off: require("../../assets/tabs/race-off.png") },
@@ -39,7 +39,7 @@ export function TabBar({ tab, us, n, onTab }: Props) {
           on={t.on}
           off={t.off}
           active={tab === t.id}
-          wide={shown.length === 5 ? 1.9 : 2.1}
+          wide={shown.length >= 4 ? 2.0 : 2.2}
           count={t.id === "chat" ? n : 0}
           onPress={() => {
             // The tab he is on: its screen decides (Us: back to its top, or Me over it closes; Learn: the map again).
@@ -117,7 +117,7 @@ const s = StyleSheet.create({
   },
   tabBox: { flexBasis: 0, minWidth: 0 },
   tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 25, overflow: "hidden" },
-  pill: { backgroundColor: C.brand, borderRadius: 25 },
+  pill: { backgroundColor: C.ink, borderRadius: 25 },
   icon: { width: 22, height: 22 },
   iconImg: { width: 22, height: 22 },
   count: {

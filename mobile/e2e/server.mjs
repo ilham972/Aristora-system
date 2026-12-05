@@ -60,10 +60,10 @@ function me() {
     trophies: [],
     ol: false,
     worlds: [
-      world(3, "எண்கள்", "Numbers", { levels: [lv(1, "done", 18), lv(2, "done", 20), lv(3, "done", 15)], allDone: true }),
+      world(3, "எண்கள்", "Numbers", { levels: [lv(1, "done", 18), lv(2, "done", 20), lv(3, "done", 15), lv(4, "done", 19)], allDone: true }),
       world(4, "திசைகொண்ட எண்கள்", "Directed numbers", {
         now: true,
-        levels: [lv(1, "done", 17), lv(2, "done", 19), lv(3, "play"), lv(4, "later"), lv(5, "later"), lv(6, "later")],
+        levels: [lv(1, "done", 17), lv(2, "done", 19), lv(3, "play"), lv(4, "later"), lv(5, "later"), lv(6, "later"), lv(7, "later")],
       }),
       world(5, "அட்சரகணிதக் கோவைகள்", "Algebraic expressions", { open: false, levels: [lv(1, "later"), lv(2, "later")] }),
       world(6, "சுட்டிகள்", "Indices", { term: 2, book: false, open: false, phone: false, q: false }),
@@ -201,6 +201,31 @@ function hub(kind, path, a) {
   return undefined;
 }
 
+// A Stage's own reads (Learn as Home, 5 Dec 2026): its chests and classmates (family:road), its video and lesson stops.
+let chestOpen = false;
+function stageReads(path, a) {
+  if (path === "family:road") {
+    if (a.unitId === "fake_unit_3") return { mates: [], chests: [chestOpen ? { n: 3, s: "open", c: 5 } : { n: 3, s: "ready" }], rc: 5 };
+    if (a.unitId === "fake_unit_4")
+      return {
+        mates: [
+          { n: 3, c: 2, f: [{ id: "fake_s3", n: "Mira" }, { id: "fake_s2", n: "Arun" }] },
+          { n: 5, c: 1, f: [{ id: "fake_s7", n: "Hari" }] },
+        ],
+        chests: [{ n: 3, s: "wait" }, { n: 6, s: "wait" }],
+        rc: 5,
+      };
+    return { mates: [], chests: [], rc: 0 };
+  }
+  if (path === "familyVideos:stage") return a.unitId === "fake_unit_4" ? { at: [{ n: 5, v: [{ id: "fake_video_1", t: "கழித்தல்", sec: 125, w: 40, done: false }] }] } : { at: [] };
+  if (path === "familyLessons:stage") return a.unitId === "fake_unit_4" ? { at: [{ id: "fake_lesson_1", n: 3, t: "மறை எண்களைக் கூட்டல்", steps: 6, done: false }], hide: [] } : { at: [], hide: [] };
+  if (path === "coins:roadChest") {
+    chestOpen = true;
+    return { c: 5, n: a.n };
+  }
+  return undefined;
+}
+
 function classes() {
   const now = Date.now();
   const monday = weekStart(now);
@@ -257,6 +282,8 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  const st = stageReads(path, a);
+  if (st !== undefined) return { status: "success", value: st };
   const h = hub(kind, path, a);
   if (h !== undefined) return h === null && path === "chat:room" ? fail("This chat isn't here.") : { status: "success", value: h };
   if (kind === "mutation" && path === "family:check") {
@@ -282,8 +309,8 @@ main{padding:16px}.f-tabs{position:fixed;bottom:0;left:0;right:0;display:flex;ba
 <button class="f-fbb" aria-label="Feedback: tell ARISTORA" onclick="sheet('Feedback sheet')">Smile</button></div></header><main class="f-main"><h1 id="page">Family page</h1><p id="bar">…</p><p id="tab">…</p>
 <button id="sub" onclick="history.pushState({f:1},'');document.getElementById('page').textContent='A Stage screen'">Open a Stage</button>
 <div class="f-hero"><button class="f-btn gold f-cont" onclick="deep(2, 'Level screen')">Level 3</button></div>
-<p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="deep(1, 'Stage screen: Stage 3')">3</button>
-<button class="f-node" aria-label="Stage 4: திசைகொண்ட எண்கள்" onclick="deep(1, 'Stage screen: Stage 4')">4</button></p>
+<p><button class="f-node" aria-label="Stage 3: எண்கள்" onclick="stage(3, 'எண்கள்')">3</button>
+<button class="f-node" aria-label="Stage 4: திசைகொண்ட எண்கள்" onclick="stage(4, 'திசைகொண்ட எண்கள்')">4</button></p><div id="stage"></div>
 <p><button id="check" onclick="checkLevel()">Check a Level</button></p><p id="sound">…</p><div id="res"></div>
 <p><button id="lessonbtn" onclick="lesson()">Open a lesson</button>
 <button class="f-lv" aria-label="Level 3: START" onclick="deep(1, 'Level 3 from the lesson')">Level 3</button></p></main>
@@ -296,13 +323,32 @@ var me = list.filter(function (a) { return a.id === cur; })[0];
 document.getElementById("who").textContent = me ? "Signed in: " + me.name + (me.token ? " (key in)" : "") : "Nobody signed in";
 var last = "";
 function show(t) { last = t; document.getElementById("page").textContent = t + " page"; }
-window.onpopstate = function () { show(last); };
+window.onpopstate = function () {
+  var st = history.state || {};
+  if (!st.f) document.getElementById("stage").innerHTML = "";
+  show(last);
+};
 var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
 show(first.charAt(0).toUpperCase() + first.slice(1).replace("Chat", "Thread"));
 document.querySelectorAll(".f-tabs button").forEach(function (b) { b.onclick = function () { show(b.getAttribute("aria-label")); }; });
 function deep(n, t) {
   for (var i = 0; i < n; i++) history.pushState({ f: i + 1 }, "");
   document.getElementById("page").textContent = t;
+}
+// A Stage screen (the real page's StageScreen, in the shapes the app finds: its title, a Level's START, a video stop,
+// the gate's Redo, the certificate). The app opens it out of sight, then presses one of them.
+function stage(no, ta) {
+  history.pushState({ f: 1 }, "");
+  document.getElementById("page").textContent = "Stage screen: Stage " + no;
+  var live = no === 4 ? 3 : 0;
+  document.getElementById("stage").innerHTML = '<div class="f-stage"><h1 class="f-title">' + ta + '</h1>' +
+    (live ? '<button class="f-lv" aria-label="Level ' + live + ': START" onclick="level(' + live + ')">Level ' + live + '</button>' : '') +
+    (no === 4 ? '<button class="f-vd" aria-label="Video before Level 5: கழித்தல் (2:05)" onclick="sheet(\\'Video sheet\\')">Video</button>' : '') +
+    (no === 3 ? '<div class="f-stage-cert"><button class="f-btn gold" onclick="sheet(\\'Certificate sheet\\')">Certificate</button></div>' : '') + '</div>';
+}
+function level(n) {
+  history.pushState({ f: 2 }, "");
+  document.getElementById("page").textContent = "Level screen: Level " + n;
 }
 // The top row (the native Us page presses these): Me is a step on the history, feedback a sheet.
 function meOpen() {

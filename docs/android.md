@@ -2,7 +2,7 @@
 
 The technical memory of the ARISTORA Android app, updated in the same commit as each change (the plan, his decisions
 and the session list are in the skill **aristora-android-app**). Started 3 Dec 2026, session 1: the speed test; live
-updates and the permanent key on 4 Dec 2026.
+updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026.
 
 ## What it is
 
@@ -58,12 +58,15 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Configuration (package, name, icon, splash, font, permissions, plugins) | `mobile/app.config.ts` |
 | The frame (no headers, the native splash held until the first layout) | `mobile/src/app/_layout.tsx` |
 | Sign in (index + code, `family:signIn`) | `mobile/src/home/SignIn.tsx` |
-| The main screen: the bar, Home, the family app's page, Back, the reward over it | `mobile/src/home/Main.tsx` (route `src/app/index.tsx`) |
-| Home's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
-| Home (the header, gift cards, today's goal + CONTINUE, cheers, the week, last classes; the speed tools on a long press of the owl) | `mobile/src/home/Home.tsx` |
+| The main screen: the bar, Learn, a Stage's map, the family app's page, Back, the reward and a lesson over it | `mobile/src/home/Main.tsx` (route `src/app/index.tsx`) |
+| Learn's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
+| **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/learn/LearnHome.tsx`, `mobile/src/learn/home.ts`, `mobile/src/learn/Units.tsx`, `mobile/src/learn/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
+| The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/home/sheets.tsx` |
+| The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/learn/topics.ts`, `mobile/src/learn/art.ts`, `mobile/src/learn/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
+| **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks; the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` |
 | The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
-| Learn (native map) and its drawing rules | `mobile/src/learn/Learn.tsx`, `mobile/src/learn/map.ts`, icons `mobile/assets/map/` (`mobile/scripts/mapIcons.py`) |
+| The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/learn/map.ts` |
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
 | Today's class words, the next Level, Sri Lanka's day and time (pure, tested) | `mobile/src/lib/today.ts` |
 | The reward moment: the component, its script from the server's answer (pure, tested), its pieces, the demo | `mobile/src/reward/RewardMoment.tsx`, `mobile/src/reward/plan.ts`, `mobile/src/reward/parts.tsx`, `mobile/src/reward/Reveal.tsx` (route `/reveal`) |
@@ -78,7 +81,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Sounds, the buzz | `mobile/src/lib/sound.ts`, `mobile/src/lib/feel.ts` |
 | The font (four weights from the family app's own) | `mobile/assets/fonts/`, made by `mobile/scripts/fonts.py` |
 | The icon, the splash owl | `mobile/assets/*.png`, made by `mobile/scripts/icons.ts`; flame and gem `mobile/assets/icons/` |
-| Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting) |
+| Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting, Learn's cards, the topics, the 3D camera, the page's scripts) |
 | A skill's lesson: the screen, its steps, the pattern machine and its figures, the owl's words and the pad, the voice, the server's calls, the copy of the server's core; the Preview route | `mobile/src/lesson/Lesson.tsx`, `flow.ts`, `Pattern.tsx`, `figures.ts`, `Talk.tsx`, `voice.ts`, `data.ts`, `core.ts` (= `convex/lib/lessonCore.ts`); `mobile/src/app/lesson.tsx` |
 | The emulator run-through | `mobile/e2e/flow.yaml` (Maestro), `mobile/e2e/server.mjs` (fake Convex), `mobile/e2e/run.sh`; a made-up lesson `mobile/e2e/lesson.json` (Part C) |
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
@@ -124,7 +127,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 
 - **The family app's screens inside** (Part A, 3 Dec 2026; aristora-android-app §2 rule 4): Us, Race and Thread (and
   a Stage, a Level, every sheet) are app.aristora.org/f/ in ONE WebView (`web/Family.tsx`, its scripts in
-  `web/scripts.ts`, tested), made quietly 2 s after Home draws and kept for the visit. The family app is not changed.
+  `web/scripts.ts`, tested), made quietly 2 s after Learn draws and kept for the visit. The family app is not changed.
   The WebView opens on a small page of the family app's own address (`prime`: `loadDataWithBaseURL`, so the same
   storage), which writes the children and their keys (`aristora.family.accounts`, `.current`, a child's `.tab`; other
   children's leftovers removed), then `location.replace`s to the family app: its scripts always find them (the library's
@@ -139,18 +142,69 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 - **The page's depth**: `history.pushState` / `replaceState` are wrapped and `popstate` heard; the page tells the app its
   `history.state.f` (a screen over its tabs: Stage 1, Level 2) and whether a sheet is open. Over Learn's map the page
   shows while it is deeper than its tabs; while the page shows deeper, the app's bar hides (the page's own bottom
-  buttons: the Level's Check and pad, a sheet's). Back: the reward, the page's own Back (only while it shows and is deeper
-  than its tabs, or on its Me: `history.back()` in the page), Home, out.
-  Learn's tab again while a Stage is open = back to the map.
-- **Learn, native** (Part B, 3 Dec 2026): `learn/Learn.tsx` draws `family:me` as the family app's map does
-  (`learn/map.ts`, tested: `worldGroups`, the states done / now / open / lock / soon, the gate, the owl's words, the
-  road's curve), with the family app's words. Per World one Skia canvas (the road, its purple drawn up to where he is,
-  the dashed middle, the rings); the Stages are views (pop in, sink under the thumb), START bobs, a gold pulse, the owl
-  beside his Stage, the trophy at the end; icons are PNGs (`scripts/mapIcons.py`). A tap: soon or locked → the app's
-  toast (`ui/Toast.tsx`); otherwise the page opens it (`openStage`: Learn in the page, then a quiet click on the button
-  whose `aria-label` is `Stage <no>: <ta>`, the family app's own: its Stage screen, pay sheet and gate). The Level
-  button = a quiet click on the page's Learn Continue (`.f-hero .f-cont`). Not found after 6 s → the page's own Learn
-  shows (`miss`). Back on the map from a Stage reloads `family:me` (at most twice a minute).
+  buttons: the Level's Check and pad, a sheet's). Back: a lesson, the reward, the page's own Back (only while it shows
+  and is deeper than its tabs, or on its Me: `history.back()` in the page), a Stage's map, Learn, out. Learn's tab
+  again while the page shows over Learn closes it.
+- **Learn is Home** (5 Dec 2026, his voice note with 8 of Brilliant's screenshots: "remove the home page ... make the
+  learn page as the home page", the units "with illustration ... each unit is different", the terms as a filter
+  defaulting to "what is lastly they did", "the small card below ... so they don't have to press again inside the map",
+  no purple bar, nothing bouncing). The bar is **Learn · Us · Race · Thread**. `learn/LearnHome.tsx`, top to bottom:
+  - **The top row** (`ui/TopRow.tsx`, the same as Us's): his face → Me, the flame → the flame's sheet, 💎 XP → Race,
+    🪙 → the Shop, the bell, the smile → feedback (Me, the Shop, the bell and feedback are the page's, `pressTop`).
+  - **A gift** he won or bought (the old Home's card).
+  - **The World chips** (a grade's terms "World 1 · 2 · 3", the O/L map's "1A 1B 2A 2B", "Prediction", the other
+    syllabus): the chosen one black, a gold ✓ when every Stage with a workbook is done (`chipOf`, `worldDone`).
+  - **His World's Stages, one picture a page** (`learn/Units.tsx`): a horizontal list that pages; each page's picture
+    moves slower than its page (the next one peeks in at the edge, smaller), its name, English name and label
+    ("STAGE 4 · NOW", "· DONE ✓", "· 3/7", "· SOON", "· 🔒": `tagOf`) fade as it leaves; a shut Stage's picture is
+    half see-through; the dots under them (a window of 11). Everything moves on the UI thread; the card under them
+    follows as soon as a page passes half way. A tap on the picture opens that Stage's map (its place on the screen
+    goes with it: the picture flies into the map's header); a Stage still to come only says so (the card).
+  - **The card** (`learn/StageCard.tsx`, `cardOf`, Brilliant's "small card"): his Level now (the owl on its gold puck)
+    and the next (or "FINAL 🏆"), **START straight into that Level** (no map in between); a done Stage: its XP and
+    percentage and 🏅 its certificate, or below the gate's 75 % the note and ↻ Redo; a shut Stage: why, and the Stage
+    to finish first (a tap goes to its page); soon; pay (Rs 500); on paper only; waiting on his teacher (his Level's
+    book when it was done at home). A flag for photos still to send or a teacher's answer (→ that Level's book). The
+    owl's line about today's flame shows in the Level's row while today's flame isn't lit.
+  - **Today's class** in one line (`todayLine`; live: a red dot) → **the class sheet** (`home/sheets.tsx`: the week
+    with his class days, the hours, the last classes; a long press on its owl = the speed tools on/off).
+  - The speed tools' card (when on) and the version line (a long press: the update bar on the run-throughs' copy).
+  - **Where it opens** (`startOf`, his rule): the Stage he last played or opened (kept per child, `lastStage`, set by
+    START and by opening a map) while it is unfinished; else his next Level's Stage (the family app's Continue); else
+    the first. A chip opens its World on his Stage there, else its first open unfinished one (`openIn`); going back to
+    a World returns to the Stage he left there.
+  - **Where Home's parts went** (his rule "don't miss any feature"): the greeting and his name → the top row's face;
+    the flame, the week strip, the best run and cheers → the flame's sheet; today's goal and CONTINUE → the card's
+    START; today's class, the class days and the last classes → the class line and its sheet; gift cards → Learn's
+    gift; the speed tools → the class owl's long press; the version line → Learn's end; sign out and the children →
+    Me (the page's, as before). Nothing of the web Home was dropped that the old native Home had.
+- **A Stage's map, native and 3D** (5 Dec 2026, his ask: "when we scroll ... I can see the 3D map ... don't change our
+  design system"). `stage/StageMap.tsx`, full screen over Learn (no bar): ‹ Back, his Stage's picture (flown in from
+  Learn), "WORLD 1 · STAGE 4", its name, the Levels / done / XP, its notes (soon, pay, the gate with Redo, shut by
+  another Stage, paper only), then **the road**:
+  - **The board** (`stage/Board.tsx`): one Skia canvas behind the scroll view draws the road (its bed, the purple part
+    he has walked, the white dashes), the pucks (a disc standing on its own side: the number, ✓, a star for full
+    marks, a lock, ▶ for a video, 💡 for a lesson) and the trophy's shadow, all through one perspective matrix
+    (`boardMatrix`: the board turns 40° away from him about a line 56 % down the screen, seen from 1500 points): the
+    road far up the screen is small, the road near him big, and as he scrolls it comes toward him. A fog of the
+    page's colour hides where the road goes away. Only the rows near the screen are drawn (`visibleRows`).
+  - **The upright things** (`stage/Marks.tsx`): the names beside each stop, START bobbing on his Level, the photo and
+    teacher tags, classmates' faces on their Levels (a tap: who), the chests between Levels (shake when ready; a tap
+    opens it: `coins:roadChest`, the coins fly up), the trophy (grey until done), **the owl** walking along the road
+    from where it stood last time (`owlAt.<unit>`) to his Level now. Each is an ordinary view moved and scaled on the
+    UI thread by where the board puts its point (`project`), so they stand up on the tilted road.
+  - **A tap**: a Level → its sheet (`stage/LevelSheet.tsx`: its state, the lessons and videos before it, START, its
+    book, photos to send, a teacher's answer); a lesson stop → the native lesson; a video stop → the page's player. The
+    jump button brings his Level back when it is off the screen. The map scrolls down to his Level by itself.
+  - **Its reads** (`stage/data.ts`, kept per child and Stage, then fresh): `family:road` (chests, classmates' faces),
+    `familyVideos:stage`, `familyLessons:stage`: the same as the page's Stage screen; read again when the page's screen
+    over the map closes (`stamp`).
+  - **What is still the page's** (a Level, its book, a video, the certificate, Redo, pay): `scripts.ts` `stageThen`
+    opens that Stage on the page out of sight (its Learn map's own button, `Stage <no>: <ta>`), waits for its screen
+    (`history.state.f` 1, its title), then presses the button the family app puts there: `Level <name>: START`,
+    `Video before Level <name>: …`, the gate's gold Redo, the certificate's button, the pay note. The page shows over
+    the map (or over Learn, from the card) only once it is deeper than that Stage (a Level, a sheet); its Back returns,
+    and the Stage screen under it is closed quietly. Nothing found in 7 s: "miss" (the page's own Learn shows).
 - **The reward on real Levels**: the same script wraps the page's `fetch`; when a POST whose body starts
   `{"path":"family:check",` succeeds, its JSON goes to the app (`t: "checked"`), the page's sound switch
   (`aristora.family.sound`) goes off and its result screen is skipped with a click on `.f-result:not(.done)`. `Main`
@@ -296,9 +350,11 @@ until an iPhone build of this same code. The server stays one: the same function
 old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
-(`ui/TabBar.tsx`: Home, Learn, Us, Race, Thread; Us and Thread once Us is open; the Us hub of 4 Dec 2026 is parked,
-above), **Us** (`us/UsPage.tsx`, 5 Dec 2026, his "Unified" design; a line opened is still the page's), Home (`home/`), Learn's map
-(`learn/`: Worlds, the winding road, START, soon, locks, the O/L map, the other syllabus, the prediction paper), the
+(`ui/TabBar.tsx`: Learn, Us, Race, Thread; the Us hub of 4 Dec 2026 is parked, above), **Us** (`us/UsPage.tsx`, 5 Dec
+2026, his "Unified" design; a line opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
+the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
+flame and class sheets), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
+chests, faces, the owl, the trophy, its notes; a Level's sheet), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
 (`lib/sound.ts`, `lib/feel.ts`), the update bar and the version line (`ui/UpdateBar.tsx`), and **a skill's lesson**
 (`lesson/`, 4 Dec 2026: a new feature, so native from the start and never in the web app, his rule "we are building
@@ -308,18 +364,17 @@ the Stage's road, which is still the page: the page draws it only inside the app
 on the page (`scripts.ts` `startLevel`). The owner's Preview: the T page's link `intent://lesson?p=…` opens the route
 `app/lesson.tsx` (the app's scheme `aristora`, in the APK since session 2: no new APK).
 
-**Home is native but smaller than the web Home** (`src/family/home.tsx`, `quests.tsx`, `board.tsx`). Missing: today's
-quests and the chest (`HomePlus`, in place of the goal card), the PAYDAY card (→ the Shop), the flame shield, the
-birthday card, the pay card (online families in a trial), today's class card with its hours and "live now", a day hour
-by hour (`Timeline`), the greeting owl's line (`GreetOwl`). Its top row has the name, the flame and XP only: the face
-(→ Me), the coins (→ the Shop), the bell and Feedback are reached from Us's top row and the web tabs' own.
+**Home is gone** (5 Dec 2026, his ask: Learn is the home page). Where the native Home's parts went: "Learn is Home"
+above. The web Home's parts the native Home never had are still not native: today's quests and the chest
+(`HomePlus`), the PAYDAY card (→ the Shop), the flame shield, the birthday card, the pay card (online families in a
+trial), a day hour by hour (`Timeline`), the greeting owl's line (`GreetOwl`).
 
 **Still the web app inside** (`web/Family.tsx`: app.aristora.org/f/ in one WebView). Every feature of each: the bullet
 named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of the same words):
 
 | Screen | Web files (`src/family/`) | What it holds (read every feature before rebuilding it) |
 | --- | --- | --- |
-| A Stage | `map.tsx` (`StageScreen`), `road.tsx` | "A Stage", "today's quests …" row: its Levels on a road, START, ⌂, XP, road chests every 3rd Level, FINAL, the owl walking, classmates' faces, the skill's videos on the road, the photo and gate notes at the bottom, the unit gate (75 %), trial locks |
+| A Stage's buttons that open the page's own screens (the map itself is native since 5 Dec 2026) | `map.tsx` (`StageScreen`), `road.tsx` | a Level's START (the Level), a video stop (the player), the gate's Redo, the certificate, the pay note: the app opens the Stage on the page out of sight and presses them (`stageThen`); keep their `aria-label`s and classes as they are |
 | A Level | `play.tsx`, `kinds.tsx`, `level.ts`, `levelStyle.ts`, `next.tsx`, `away.ts`, `photo.tsx`, `crop.tsx`, `frame.ts`, `photos.ts`, `book.tsx` | "A Level" (rebuilt 14 Nov), "Answer kinds", "What he writes is typed", "Screenshots and AI answers", "Corrected at home", "His crop first", "Camera or Gallery", "Questions that come back", "Free marks", a tute's ladder: Check after every question and sub-question, the answer sheet, the bar of steps, the owl beside him, a long question's steps, every answer kind, the printed question full screen, no paste, leaving the app counted, ↻ questions, the free-marks gift, the teacher question + Learn steps, photos owed (camera or gallery, his crop), the level's book with solutions, her answers and voice notes, the trial lock |
 | The reveal | `play.tsx` (`Result`) | the native reward plays over it; the web result screen still shows after |
 | Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
@@ -387,16 +442,39 @@ update.
 `e2e` job: the app built with `ARISTORA_E2E=1` (x86_64, plain http allowed), `EXPO_PUBLIC_CONVEX_URL=http://10.0.2.2:3210`
 and `EXPO_PUBLIC_FAMILY_URL=http://10.0.2.2:3210/f/` (the fake server's stand-in for the family app's page: the same
 five tab buttons, who is signed in, whether its own bar is hidden, a "Check a Level" button sending the family app's own
-request, its result screen and sound switch)
+request, its result screen and sound switch; its Learn map's Stage buttons and a Stage screen in the family app's
+shapes: its title, `Level 3: START`, a video stop, the certificate)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
-5678 only), `family:me`, `family:classes`, `family:hello` about a made-up student (never a real one: the repo is
+5678 only), `family:me`, `family:classes`, `family:hello`, a Stage's reads (`family:road` with chests and faces,
+`familyVideos:stage`, `familyLessons:stage`, `coins:roadChest`) about a made-up student (never a real one: the repo is
 public). An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
-2.10.0 (`flow.yaml`: a wrong code, the right one, Home, the owl, the version line and the update bar (shown by a long
-press: updates are off in this copy), the reward start to end, a perfect run, a cold open from kept data), Android's own cold-start times (`am start -W`, three opens), the app's log. Everything lands in the
+2.10.0 (`flow.yaml`, since 5 Dec 2026: a wrong code, the right one, Learn on his Stage, the flame's and the class
+sheets, the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
+cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and
+the reward start to end, a Stage's 3D map (his Level's sheet → the Level, scrolled, the video stop, the end), a lesson
+from its stop on the road (Part C) then its START, a done Stage's chest and certificate, Thread, Us (`15a`–`15i`), the
+Preview link, the speed tools from the class owl, a cold open from kept data), Android's own cold-start times (`am
+start -W`, three opens), the app's log. Everything lands in the
 run's `android-shots` artifact; the job fails only if the flow fails. The owl never stops moving, so
 `waitForAnimationToEnd` with a timeout is a plain wait.
 
 ## Gotchas
+
+- **A Stage's 3D road is one Skia canvas plus ordinary views**: the board (road, pucks) is drawn through a 4 × 4
+  perspective matrix (`boardMatrix`, Skia's row-major Matrix4: a `Group` `matrix` of 16 numbers); the upright things are
+  views placed by `project` on the UI thread from the same scroll value, so both move in the same frame. Never drive
+  them from React state per frame: the scroll handler only tells React which window of rows to mount (`winSV`) and
+  whether the jump button shows (`jumpSV`), when they change. `scripts/boardPreview.ts` draws the same board with
+  CanvasKit to check a change without a phone.
+- **A press the app makes on a Stage's own button happens only on the Stage screen that press opened** (`stageThen`'s
+  `opened`): while the page is still stepping back from a Level, the last Stage's screen (with the same title) is
+  still there, and a press on it would be lost when the page steps back past it.
+- **The app's tests read a server file** (`tests/topics.test.ts` runs every unit of `convex/lib/syllabus.ts`): Jest's
+  `modulePaths` (`mobile/package.json`) lets a file outside `mobile/` find mobile's Babel runtime.
+- **The family app's Stage screen is the app's interface now**: its Learn map's `aria-label` "Stage <no>: <ta>", the
+  Stage screen's `.f-stage .f-title`, a Level's "Level <name>: START", a video's "Video before Level <name>:", `.f-gate
+  .f-btn.gold`, `.f-stage-cert .f-btn`, `.f-stopnote` (`scripts.ts`, `src/family/map.tsx`). Changing any of them on the
+  web breaks START from the app's card and map: change both, with the stand-in page in `e2e/server.mjs`.
 
 - **The fingerprint must not depend on the build machine**: the APK's build (Gradle runs
   `expo-updates/utils/build/createUpdatesResources.js`) and the update's publish (`eas update` runs

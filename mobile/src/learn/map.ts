@@ -1,6 +1,6 @@
-// Learn's map as the family app draws it (src/family/map.tsx), in pure functions the tests can check: the Worlds (each
-// school term, each O/L paper part, the Prediction Paper, the other syllabus's books), each Stage's state, where it sits
-// on the road, the owl's line. Everything here is drawing from the server's answer (family:me): what is open, played or
+// Learn's Worlds and Stages as the family app has them (src/family/map.tsx), in pure functions the tests can check: the
+// Worlds (each school term, each O/L paper part, the Prediction Paper, the other syllabus's books), each Stage's state,
+// the owl's line. (Learn is Home since 5 Dec 2026: learn/home.ts; a Stage's road: stage/layout.ts.) Everything here is drawing from the server's answer (family:me): what is open, played or
 // finished is the server's; nothing here decides it.
 
 import type { FamilyMe, World } from "../lib/today";
@@ -79,44 +79,6 @@ export function tapOf(me: FamilyMe, w: World, st: NodeState): StageTap {
   if (w.pay) return { k: "pay" };
   if (st === "lock" && !shutBy(me, w)) return { k: "lock" };
   return { k: "open" };
-}
-
-/** The road: where the i-th Stage of World g sits (x 0–100 % of the width, y in points), swinging left and right. */
-export const STAGE_STEP = 132;
-export const STAGE_HEAD = 56;
-export const stagePos = (i: number, g: number) => ({ x: 50 + 25 * Math.sin(i * 1.6 + g * 1.7), y: STAGE_HEAD + i * STAGE_STEP });
-
-/** A World's road: its stops (the Stages, then the trophy), its height, how far the purple reaches (a stop's index). */
-export function roadOf(g: WorldGroup, focus: World | null) {
-  const n = g.stages.length;
-  const stops = g.stages.map((_, i) => stagePos(i, g.no));
-  const cup = { x: stagePos(n, g.no).x, y: (stops[n - 1]?.y ?? STAGE_HEAD) + STAGE_STEP - 10 };
-  const states = g.stages.map((w) => stateOf(w, focus));
-  const books = g.stages.filter((w) => w.book).length;
-  const finished = g.stages.filter((w) => w.book && w.allDone).length;
-  const won = books > 0 && finished === books;
-  let reached = states.indexOf("now");
-  if (reached < 0) {
-    states.forEach((s, i) => {
-      if (s === "done") reached = i;
-    });
-    if (won) reached = n;
-  }
-  return { stops: [...stops, cup], height: cup.y + 64, states, books, finished, won, reached };
-}
-
-/** The road's line through its stops: the family app's curve (map.tsx roadThrough), x scaled to the width. */
-export function roadPath(stops: { x: number; y: number }[], width: number): string {
-  if (stops.length === 0) return "";
-  const X = (x: number) => ((x * width) / 100).toFixed(1);
-  let d = `M${X(stops[0].x)} ${stops[0].y}`;
-  for (let i = 1; i < stops.length; i++) {
-    const a = stops[i - 1];
-    const b = stops[i];
-    const k = (b.y - a.y) * 0.55;
-    d += ` C${X(a.x)} ${a.y + k} ${X(b.x)} ${b.y - k} ${X(b.x)} ${b.y}`;
-  }
-  return d;
 }
 
 /** The owl's line over the map (map.tsx coachWords): today's flame first, then how close the Stage is. */

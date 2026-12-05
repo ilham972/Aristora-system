@@ -27,18 +27,17 @@ import { feel } from "../lib/feel";
 import { problemWords } from "../lib/net";
 import { sound } from "../lib/sound";
 import { keep } from "../lib/store";
-import { Icon } from "../ui/Icon";
-import { Flame, Gem, Press, Txt } from "../ui/kit";
+import { Press, Txt } from "../ui/kit";
+import { TopRow, type TopKey } from "../ui/TopRow";
 import { Owl, type Mood } from "../ui/Owl";
 import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { WebUsKeeps } from "../web/Family";
-import type { TopPress } from "../web/scripts";
 import { usApi, type UsApi } from "./api";
 import { Card } from "./Card";
-import { isFresh, topNum, US_CHIPS, US_NONE, usShows, type UsShow } from "./logic";
-import { Coin, Face, tick } from "./parts";
+import { isFresh, US_CHIPS, US_NONE, usShows, type UsShow } from "./logic";
+import { Face, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { DoubtSheet, LearnSheet } from "./Write";
 
@@ -105,15 +104,13 @@ type Props = {
   bar: boolean;
   /** A line with its talk, a classmate's profile: the family app's own screens. */
   onWeb: (k: "us" | "mate", id: string) => void;
-  /** The top row: Me, the Shop, the bell, feedback (the family app's own). */
-  onTop: (k: TopPress) => void;
-  /** The gem: the race. */
-  onRace: () => void;
+  /** The top row (ui/TopRow.tsx): Me, the Shop, the bell, feedback (the family app's own); the flame's sheet; the race. */
+  onTop: (k: TopKey) => void;
   /** ▶ Continue: his next Level. */
   onPlay: () => void;
 };
 
-export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me, visible, bar, onWeb, onTop, onRace, onPlay }, ref) {
+export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me, visible, bar, onWeb, onTop, onPlay }, ref) {
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<UsItem>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
@@ -231,64 +228,13 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
     setStep(0);
     sound("level");
   };
-  const press = (k: TopPress) => {
-    tick();
-    onTop(k);
-  };
-
   const name = me?.name ?? kid.name;
-  const days = me?.streak.days ?? 0;
-  const coins = me?.coins?.n ?? 0;
-  const bellN = (me?.bell ?? []).filter((b) => b.fresh).length + (me?.inboxNew ?? 0);
   const today = feed?.today ?? 0;
 
   const head = (
     <View>
       <View style={[s.top, { paddingTop: insets.top + 10 }]}>
-        <View style={s.topRow}>
-          <Pressable testID="us-me" accessibilityRole="button" accessibilityLabel={`${name}: your profile`} onPress={() => press("me")} hitSlop={4} style={s.me}>
-            <Face name={name} pic={me?.photo?.key} size={40} />
-          </Pressable>
-          <View style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel={`${days} days in a row`} onPress={() => press("me")} style={s.pill}>
-            <Flame size={18} lit={!!me?.streak.today} />
-            <Txt w="heavy" size={15}>
-              {days}
-            </Txt>
-          </Pressable>
-          <View style={s.pill}>
-            <Pressable testID="us-xp" accessibilityRole="button" accessibilityLabel={`${me?.total ?? 0} XP`} onPress={() => (tick(), onRace())} style={s.walletPart}>
-              <Gem size={17} />
-              <Txt w="heavy" size={15}>
-                {topNum(me?.total ?? 0)}
-              </Txt>
-            </Pressable>
-            {me?.coins && (
-              <>
-                <View style={s.walletLine} />
-                <Pressable accessibilityRole="button" accessibilityLabel={`${coins} coins: the Shop`} onPress={() => press("shop")} style={s.walletPart}>
-                  <Coin size={17} />
-                  <Txt w="heavy" size={15}>
-                    {topNum(coins)}
-                  </Txt>
-                </Pressable>
-              </>
-            )}
-          </View>
-          <Pressable testID="us-bell" accessibilityRole="button" accessibilityLabel={`Alerts${bellN ? `: ${bellN} new` : ""}`} onPress={() => press("bell")} style={s.round}>
-            <Icon name="bell" size={20} color={C.ink} />
-            {bellN > 0 && (
-              <View style={s.bellN}>
-                <Txt w="heavy" size={10.5} color="#ffffff">
-                  {bellN > 9 ? "9+" : bellN}
-                </Txt>
-              </View>
-            )}
-          </Pressable>
-          <Pressable testID="us-feedback" accessibilityRole="button" accessibilityLabel="Feedback: tell ARISTORA" onPress={() => press("feedback")} style={s.round}>
-            <Icon name="smile" size={20} color={C.ink} />
-          </Pressable>
-        </View>
+        <TopRow me={me} name={name} ids="us" onPress={onTop} />
         <View style={s.heroBody}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt w="heavy" size={13} color={C.brand2} style={{ letterSpacing: 1.3 }}>
@@ -489,13 +435,6 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
   // The top: the page's own colour (his "Unified" design), no band.
   top: { paddingBottom: 6 },
-  topRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  me: { borderRadius: 22, borderWidth: 2, borderColor: "#ffffff", ...SHADOW },
-  pill: { flexDirection: "row", alignItems: "center", gap: 4, height: 38, paddingHorizontal: 10, borderRadius: 19, backgroundColor: "#ffffff", ...SHADOW },
-  walletPart: { flexDirection: "row", alignItems: "center", gap: 4, height: 38, paddingHorizontal: 0 },
-  walletLine: { width: 1.5, height: 16, marginHorizontal: 8, borderRadius: 1, backgroundColor: C.line2 },
-  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
-  bellN: { position: "absolute", top: -4, right: -5, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: C.wrong, borderWidth: 2, borderColor: C.bg, alignItems: "center", justifyContent: "center" },
   heroBody: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   help: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },

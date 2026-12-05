@@ -185,6 +185,58 @@ export function openStage(label: string): string {
 true;`;
 }
 
+/**
+ * Learn as Home (5 Dec 2026): the app's own Stage page and card ask the page for what is still its own. The page opens
+ * that Stage (its Learn map's button, as `openStage`), then presses one of the Stage screen's own buttons, found by
+ * what the family app puts on them (src/family/map.tsx StageScreen): a Level's START (`Level <name>: START`), a video
+ * stop (`Video before Level <name>:`), the gate's ↻ Redo, the certificate, the pay note. Not there in 4 s: "miss".
+ */
+export type StageDo = { k: "level"; label: string } | { k: "video"; label: string } | { k: "redo" } | { k: "cert" } | { k: "pay" };
+export function stageThen(stage: string, ta: string, d: StageDo): string {
+  const D = JSON.stringify({ ...d, ta }).replace(/</g, "\\u003c");
+  return `(function () {
+  var L = ${JSON.stringify(stage).replace(/</g, "\\u003c")}, D = ${D};
+  if (!window.aristoraLearn) return;
+  function find() {
+    var all, i, a;
+    if (D.k === "level" || D.k === "video") {
+      all = document.querySelectorAll(D.k === "level" ? ".f-lv" : ".f-vd:not(.ls)");
+      var head = D.k === "level" ? "Level " + D.label + ":" : "Video before Level " + D.label + ":";
+      for (i = 0; i < all.length; i++) {
+        a = all[i].getAttribute("aria-label") || "";
+        if (a.indexOf(head) === 0 && (D.k === "video" || a.indexOf("START") > 0)) return all[i];
+      }
+      return null;
+    }
+    if (D.k === "redo") return document.querySelector(".f-gate .f-btn.gold");
+    if (D.k === "cert") return document.querySelector(".f-stage-cert .f-btn");
+    return document.querySelector(".f-stopnote");
+  }
+  // Set when aristoraLearn presses the Stage's button: the screens left open from before are closed by then, so a press
+  // below is always on the Stage screen this call opened (never on an old one while the page is still stepping back).
+  var opened = false;
+  window.aristoraLearn(function () {
+    var all = document.querySelectorAll(".f-node");
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute("aria-label") === L) { opened = true; return all[i]; }
+    return null;
+  });
+  var q = window.aristoraQuietly || function (f) { f(); };
+  var tries = 0;
+  function here() {
+    var t = document.querySelector(".f-stage .f-title");
+    return !!t && (t.textContent || "").trim() === D.ta;
+  }
+  setTimeout(function press() {
+    var st = history.state || {};
+    var el = opened && st.f === 1 && !st.sheet && here() ? find() : null;
+    if (el) return q(function () { el.click(); });
+    if (tries++ < 70) return setTimeout(press, 100);
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('{"t":"miss"}');
+  }, 250);
+})();
+true;`;
+}
+
 /** His next Level in the page: a press on Learn's own Continue (src/family/map.tsx LearnTab: the gold Level button). */
 export function playNow(): string {
   return `(function () {

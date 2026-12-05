@@ -316,8 +316,9 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           # The app now runs a WebView beside itself (its own process): at the profile's RAM the emulator killed Google's
-          # services, and the app with them (it uses their font provider).
-          ram-size: 4096M
+          # services, and the app with them (it uses their font provider). 4 GB still lost them now and then (5 Dec
+          # 2026, with Learn's pictures and the 3D map): 6 GB, and run.sh tries the flow once more when that happens.
+          ram-size: 6144M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2400
           script: bash mobile/e2e/run.sh

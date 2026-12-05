@@ -1,6 +1,6 @@
 // Learn's map draws what the family app draws (src/family/map.tsx), from the server's answer only.
 
-import { coachWords, focusOf, roadOf, roadPath, stateOf, tapOf, worldGroups } from "../src/learn/map";
+import { coachWords, focusOf, stateOf, tapOf, worldGroups } from "../src/learn/map";
 import { nextPlay, type FamilyMe, type World } from "../src/lib/today";
 
 const lv = (n: number, s: World["levels"][number]["s"]) => ({ n, max: 20, s });
@@ -43,16 +43,6 @@ test("each Stage's state and what a tap does", () => {
   // Shut by the gate of the Stage before it: the family app's Stage screen says why and how to open it.
   const gated = me([w(1, { allDone: true, gate: { pct: 60 } as World["gate"] }), w(2, { open: false })]);
   expect(tapOf(gated, gated.worlds[1], "lock").k).toBe("open");
-});
-
-test("the road: purple up to his Stage, or past every finished one; a won World's road goes to the trophy", () => {
-  const g = worldGroups(me([w(1, { allDone: true }), w(2, { now: true, levels: [lv(1, "play")] }), w(3, { open: false })]))[0];
-  const r = roadOf(g, g.stages[1]);
-  expect(r.reached).toBe(1);
-  expect(r.stops).toHaveLength(4);
-  const won = worldGroups(me([w(1, { allDone: true }), w(2, { allDone: true })]))[0];
-  expect(roadOf(won, null)).toMatchObject({ won: true, reached: 2 });
-  expect(roadPath(r.stops, 300)).toMatch(/^M[\d.]+ 56 C/);
 });
 
 test("the owl's line: today's flame first, then the Levels left", () => {

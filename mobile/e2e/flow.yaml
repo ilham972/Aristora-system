@@ -3,7 +3,9 @@
 # stops moving, so "waitForAnimationToEnd" with a timeout is a plain wait.
 # A run can die by itself: the emulator's Google Play services dying takes the app with it (logcat: "Killing …
 # org.aristora.app … depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc", 5 Dec 2026,
-# at sign-in, the code unchanged since a run that passed it). Push again.
+# at sign-in, the code unchanged since a run that passed it): run.sh then runs the flow once more by itself.
+# Learn is Home (5 Dec 2026): the run starts on Learn's Stage cards, opens a Stage's 3D map, plays a Level from the card
+# and from the map, a lesson from its stop, a video, a chest; then the bar's other tabs, Us, the Preview, the speed tools.
 appId: org.aristora.app
 ---
 - launchApp:
@@ -34,26 +36,39 @@ appId: org.aristora.app
 - hideKeyboard
 - tapOn:
     id: "signin-go"
+# Learn opens on his Stage now (Stage 4), its card with his Level and START.
 - extendedWaitUntil:
     visible:
-      id: "home-name"
+      id: "unit-title-fake_unit_4"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "learn-start"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 1500
-- takeScreenshot: shots/03-home
+- takeScreenshot: shots/03-learn
+- assertNotVisible:
+    id: "tab-home"
+# The flame's sheet (Home's week and cheers moved here), then the class sheet.
 - tapOn:
-    id: "home-owl"
-- takeScreenshot: shots/04-owl-cheer
+    id: "learn-flame"
+- extendedWaitUntil:
+    visible:
+      id: "flame-sheet"
+    timeout: 30000
+- takeScreenshot: shots/04a-flame-sheet
+- pressKey: back
+- extendedWaitUntil:
+    notVisible:
+      id: "flame-sheet"
+    timeout: 30000
+# Live updates (4 Dec 2026): the version line at Learn's end; this copy has updates off (no bar, never a call to Expo).
+# At Learn's end today's class line is well above the floating bar (found at the screen's edge, the tap went to the
+# bar's Us: 5 Dec 2026).
 - scrollUntilVisible:
     element:
-      id: "home-signout"
-    direction: DOWN
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-# Live updates (4 Dec 2026): the version line; this copy has updates off (no bar, never a call to Expo).
-- scrollUntilVisible:
-    element:
-      id: "home-version"
+      id: "learn-version"
     direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
@@ -61,10 +76,21 @@ appId: org.aristora.app
     text: "ARISTORA · build e2e .*"
 - assertNotVisible:
     id: "update-bar"
-- takeScreenshot: shots/05-home-bottom
-# The bar as a phone shows it when an update is ready (this copy: on a long press of the version line).
+- takeScreenshot: shots/05-learn-bottom
+- tapOn:
+    id: "learn-class"
+- extendedWaitUntil:
+    visible:
+      id: "class-sheet"
+    timeout: 30000
+- takeScreenshot: shots/04b-class-sheet
+- pressKey: back
+- extendedWaitUntil:
+    notVisible:
+      id: "class-sheet"
+    timeout: 30000
 - longPressOn:
-    id: "home-version"
+    id: "learn-version"
 - extendedWaitUntil:
     visible:
       id: "update-bar"
@@ -78,7 +104,6 @@ appId: org.aristora.app
     notVisible:
       id: "update-bar"
     timeout: 30000
-- takeScreenshot: shots/05b-update-bar-tapped
 # Part A: the family app's own screens inside, from the native bar.
 - tapOn:
     id: "tab-race"
@@ -91,42 +116,86 @@ appId: org.aristora.app
 - assertVisible:
     text: "Own bar: none"
 - takeScreenshot: shots/06-race
-# Part B: Learn is the app's own map; a Stage opens the family app's own Stage screen; Back comes back to the map.
 - tapOn:
     id: "tab-learn"
     waitToSettleTimeoutMs: 1500
+- scrollUntilVisible:
+    element:
+      id: "unit-title-fake_unit_4"
+    direction: UP
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+# The Stage cards: the next one is locked (its card says why), the one before is done (its certificate). A swipe across
+# most of the picture (40 % down the screen, never from the screen's edges: Android's Back gesture): a short slow one
+# from the middle springs back to the same Stage, as a paging list should (5 Dec 2026).
+- swipe:
+    start: 85%, 40%
+    end: 12%, 40%
+    duration: 600
 - extendedWaitUntil:
     visible:
-      id: "stage-fake_unit_4"
+      id: "unit-title-fake_unit_5"
     timeout: 30000
 - waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: shots/07a-learn-map
+    timeout: 1500
+- takeScreenshot: shots/07a-card-locked
+- swipe:
+    start: 12%, 40%
+    end: 85%, 40%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "unit-title-fake_unit_4"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1000
+- swipe:
+    start: 12%, 40%
+    end: 85%, 40%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "card-act-cert"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/07b-card-done
+# World 2 from its chip: a "soon" Stage first.
 - tapOn:
-    id: "stage-fake_unit_3"
+    id: "world-t2"
+- extendedWaitUntil:
+    visible:
+      id: "unit-title-fake_unit_6"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/07c-world-2
+- tapOn:
+    id: "world-t1"
+- extendedWaitUntil:
+    visible:
+      id: "unit-title-fake_unit_3"
+    timeout: 30000
+- swipe:
+    start: 85%, 40%
+    end: 12%, 40%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "learn-start"
+    timeout: 30000
+# START on the card: straight into his Level (the page opens its Stage out of sight, then its Level), its Check, the
+# app's own reward over it; Back comes back to Learn.
+- tapOn:
+    id: "learn-start"
     waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
-      text: "Stage screen: Stage 3"
+      text: "Level screen: Level 3"
     timeout: 30000
 - assertNotVisible:
-    id: "tab-home"
-- takeScreenshot: shots/07c-stage-in-page
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "stage-fake_unit_4"
-    timeout: 30000
-- assertVisible:
-    id: "tab-home"
-# A real Level from the map's Continue: the page's Level, its Check, and the app's own reward over it.
-- tapOn:
-    id: "learn-continue"
-    waitToSettleTimeoutMs: 1500
-- extendedWaitUntil:
-    visible:
-      text: "Level screen"
-    timeout: 30000
+    id: "tab-learn"
+- takeScreenshot: shots/08-level-from-card
 - tapOn:
     text: "Check a Level"
 - extendedWaitUntil:
@@ -151,198 +220,96 @@ appId: org.aristora.app
     timeout: 30000
 - takeScreenshot: shots/08c-after-reward
 - pressKey: back
-- pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "learn-continue"
-    timeout: 30000
-- assertVisible:
-    id: "tab-home"
-# A locked Stage opens nothing (its word shows for 3 s: too short for this slow emulator's next step to see).
-# Long timeouts for scrolling: on this emulator each look at the screen takes seconds.
-- scrollUntilVisible:
-    element:
-      id: "stage-fake_unit_5"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- tapOn:
-    id: "stage-fake_unit_5"
-    waitToSettleTimeoutMs: 1500
-- assertVisible:
-    id: "stage-fake_unit_5"
-- assertVisible:
-    id: "tab-home"
-- takeScreenshot: shots/07b-learn-locked
-# The second World ("soon" Stage 6).
-- scrollUntilVisible:
-    element:
-      id: "stage-fake_unit_6"
-    direction: DOWN
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/07d-learn-world-2
-- tapOn:
-    id: "tab-thread"
-- extendedWaitUntil:
-    visible:
-      text: "Thread page"
-    timeout: 30000
-- tapOn:
-    text: "Open a Stage"
-- extendedWaitUntil:
-    visible:
-      text: "A Stage screen"
-    timeout: 30000
-- takeScreenshot: shots/09a-thread-screen
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      text: "Thread page"
-    timeout: 30000
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "home-signout"
-    timeout: 30000
-- takeScreenshot: shots/09b-back-home
-# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; a 👏; a chip (the chips past the screen's
-# edge are left alone: Maestro can't scroll a row); a line opens the page's post over Us and Back comes back; the top row
-# opens the page's own bell and Me (the bar stays with Me); Us again goes to the top; ▶ Continue plays his next Level.
-- tapOn:
-    id: "tab-us"
-    waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible:
-      id: "us-guide"
-    timeout: 30000
-- takeScreenshot: shots/15a-us-guide
-- tapOn:
-    id: "us-guide-next"
-- tapOn:
-    id: "us-guide-next"
-- tapOn:
-    id: "us-guide-next"
-- extendedWaitUntil:
-    visible:
-      id: "clap-fake_line_post_g8"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: shots/15b-us-page
-- tapOn:
-    id: "clap-fake_line_post_g8"
-- takeScreenshot: shots/15c-us-clap
-- tapOn:
-    id: "us-chip-ask"
-- extendedWaitUntil:
-    visible:
-      id: "card-fake_line_ask"
-    timeout: 30000
-- takeScreenshot: shots/15d-us-doubts
-- tapOn:
-    id: "card-fake_line_ask"
-- extendedWaitUntil:
-    visible:
-      text: "Post screen: fake_line_ask"
-    timeout: 30000
-- takeScreenshot: shots/15e-us-post-in-page
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "card-fake_line_ask"
-    timeout: 30000
-- tapOn:
-    id: "us-bell"
-- extendedWaitUntil:
-    visible:
-      text: "Bell screen"
-    timeout: 30000
-- takeScreenshot: shots/15f-us-bell-in-page
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "card-fake_line_ask"
-    timeout: 30000
-- tapOn:
-    id: "us-me"
-- extendedWaitUntil:
-    visible:
-      text: "Me page"
-    timeout: 30000
-- assertVisible:
-    id: "tab-us"
-- takeScreenshot: shots/15g-us-me-in-page
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "card-fake_line_ask"
-    timeout: 30000
-- tapOn:
-    id: "us-chip-all"
-- scrollUntilVisible:
-    element:
-      id: "card-fake_line_stage"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15h-us-stage-card
-- scrollUntilVisible:
-    element:
-      id: "us-continue"
-    direction: DOWN
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15i-us-end
-- tapOn:
-    id: "tab-us"
-- extendedWaitUntil:
-    visible:
-      id: "us-help"
-    timeout: 30000
-- scrollUntilVisible:
-    element:
-      id: "us-continue"
-    direction: DOWN
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-# To the list's very end, where Continue sits above the floating bar (found at the screen's edge, the tap went to the
-# bar's Us: back to Us's top, 5 Dec 2026).
-- scroll
-- scroll
-- tapOn:
-    id: "us-continue"
-- extendedWaitUntil:
-    visible:
-      text: "Level screen"
-    timeout: 30000
-- pressKey: back
-- pressKey: back
-# Learn's map, where Part B left it (scrolled down to World 2).
-- extendedWaitUntil:
-    visible:
-      id: "learn"
+      id: "learn-start"
     timeout: 30000
 - assertVisible:
     id: "tab-learn"
+# The Stage's map, native and 3D: its picture flies up, the road, the owl at his Level, START.
+- tapOn:
+    id: "unit-fake_unit_4"
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible:
+      id: "stage-map"
+    timeout: 30000
+- assertNotVisible:
+    id: "tab-learn"
+- waitForAnimationToEnd:
+    timeout: 2500
+- takeScreenshot: shots/16a-stage-map
+- extendedWaitUntil:
+    visible:
+      id: "lv-3"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: shots/16b-stage-his-level
+- tapOn:
+    id: "lv-3"
+- extendedWaitUntil:
+    visible:
+      id: "level-sheet"
+    timeout: 30000
+- takeScreenshot: shots/16c-level-sheet
+- tapOn:
+    id: "sheet-act"
+- extendedWaitUntil:
+    visible:
+      text: "Level screen: Level 3"
+    timeout: 30000
+- takeScreenshot: shots/16d-level-from-map
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "home-signout"
+      id: "stage-map"
     timeout: 30000
-# Part C (4 Dec 2026): a skill's lesson, the app's own screen, opened by its stop on the page's road (the stand-in page:
-# "Open a lesson"): the made-up lesson of e2e/lesson.json, its first line a real mp3, the others silent.
-- tapOn:
-    id: "tab-race"
+- assertVisible:
+    id: "lv-3"
+# Down the road: the 3D board as it scrolls, the video stop (the page's player).
+- scroll
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/16e-stage-scrolled
+- scrollUntilVisible:
+    element:
+      id: "video-stop-5"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
     waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/16f-stage-video-stop
+- tapOn:
+    id: "video-stop-5"
+    waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
     visible:
-      text: "Race page"
+      text: "Video sheet"
     timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "stage-map"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "lv-7"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/16g-stage-end
+# Part C (4 Dec 2026): a skill's lesson, the app's own screen, from its stop on the road (the made-up lesson of
+# e2e/lesson.json, its first line a real mp3, the others silent).
+- scrollUntilVisible:
+    element:
+      id: "lesson-stop-fake_lesson_1"
+    direction: UP
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - tapOn:
-    text: "Open a lesson"
+    id: "lesson-stop-fake_lesson_1"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
@@ -504,23 +471,208 @@ appId: org.aristora.app
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/13k-lesson-end
-# START · Level 3: the page's own Level 3 opens; the page reads its lesson stops again.
+# START · Level 3: the page's own Level 3 opens (its Stage out of sight first); the page reads its lesson stops again.
 - tapOn:
     id: "lesson-start"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
-      text: "Level 3 from the lesson"
+      text: "Level screen: Level 3"
     timeout: 30000
-- assertVisible:
-    text: "Lesson stops read again"
 - takeScreenshot: shots/13l-level-after-lesson
-- pressKey: back
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "tab-home"
+      id: "stage-map"
     timeout: 30000
+# Back to Learn; the done Stage's road: its chest opens (coins), its trophy, its certificate.
+- tapOn:
+    id: "stage-back"
+- extendedWaitUntil:
+    visible:
+      id: "learn-start"
+    timeout: 30000
+- swipe:
+    start: 12%, 40%
+    end: 85%, 40%
+    duration: 600
+- extendedWaitUntil:
+    visible:
+      id: "card-act-cert"
+    timeout: 30000
+- tapOn:
+    id: "unit-fake_unit_3"
+    waitToSettleTimeoutMs: 1500
+- extendedWaitUntil:
+    visible:
+      id: "stage-map"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "chest-3"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "chest-3"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/17a-chest-open
+- scrollUntilVisible:
+    element:
+      id: "stage-cert"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/17b-stage-done-end
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-act-cert"
+    timeout: 30000
+- tapOn:
+    id: "tab-thread"
+- extendedWaitUntil:
+    visible:
+      text: "Thread page"
+    timeout: 30000
+- tapOn:
+    text: "Open a Stage"
+- extendedWaitUntil:
+    visible:
+      text: "A Stage screen"
+    timeout: 30000
+- takeScreenshot: shots/09a-thread-screen
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: "Thread page"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn"
+    timeout: 30000
+- takeScreenshot: shots/09b-back-to-learn
+# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; a 👏; a chip (the chips past the screen's
+# edge are left alone: Maestro can't scroll a row); a line opens the page's post over Us and Back comes back; the top row
+# opens the page's own bell and Me (the bar stays with Me); Us again goes to the top; ▶ Continue plays his next Level.
+- tapOn:
+    id: "tab-us"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "us-guide"
+    timeout: 30000
+- takeScreenshot: shots/15a-us-guide
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- tapOn:
+    id: "us-guide-next"
+- extendedWaitUntil:
+    visible:
+      id: "clap-fake_line_post_g8"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/15b-us-page
+- tapOn:
+    id: "clap-fake_line_post_g8"
+- takeScreenshot: shots/15c-us-clap
+- tapOn:
+    id: "us-chip-ask"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- takeScreenshot: shots/15d-us-doubts
+- tapOn:
+    id: "card-fake_line_ask"
+- extendedWaitUntil:
+    visible:
+      text: "Post screen: fake_line_ask"
+    timeout: 30000
+- takeScreenshot: shots/15e-us-post-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-bell"
+- extendedWaitUntil:
+    visible:
+      text: "Bell screen"
+    timeout: 30000
+- takeScreenshot: shots/15f-us-bell-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-me"
+- extendedWaitUntil:
+    visible:
+      text: "Me page"
+    timeout: 30000
+- assertVisible:
+    id: "tab-us"
+- takeScreenshot: shots/15g-us-me-in-page
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_ask"
+    timeout: 30000
+- tapOn:
+    id: "us-chip-all"
+- scrollUntilVisible:
+    element:
+      id: "card-fake_line_stage"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15h-us-stage-card
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15i-us-end
+- tapOn:
+    id: "tab-us"
+- extendedWaitUntil:
+    visible:
+      id: "us-help"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "us-continue"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+# To the list's very end, where Continue sits above the floating bar (found at the screen's edge, the tap went to the
+# bar's Us: back to Us's top, 5 Dec 2026).
+- scroll
+- scroll
+- tapOn:
+    id: "us-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Level screen"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn"
+    timeout: 30000
+- assertVisible:
+    id: "tab-learn"
 # The owner's Preview: the T page's link opens the lesson in the app (its key from the fake server), then Close.
 - openLink: "aristora://lesson?p=e2e-look-key-0123456789abcdefghijklmnop"
 - extendedWaitUntil:
@@ -537,25 +689,29 @@ appId: org.aristora.app
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
-      id: "tab-home"
+      id: "learn"
     timeout: 30000
-# The speed test's tools: a long press on the owl, once the scroll has come to rest (5 Dec 2026: a press during the
-# scroll's last move never opened them, and the run failed at the tools' START).
+# The speed test's tools: a long press on the class sheet's owl, then the tools' card at Learn's end.
 - scrollUntilVisible:
     element:
-      id: "home-owl"
-    direction: UP
+      id: "learn-version"
+    direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "learn-class"
+- extendedWaitUntil:
+    visible:
+      id: "class-owl"
+    timeout: 30000
 - waitForAnimationToEnd:
-    timeout: 2000
+    timeout: 1500
 - longPressOn:
-    id: "home-owl"
-# Down to "Sign out", under the tools' card: the card's START then sits above the floating bar. (Centring START failed
-# whenever the page's end came first: Home's height changes with the week's data, 5 Dec 2026.)
+    id: "class-owl"
+- pressKey: back
 - scrollUntilVisible:
     element:
-      id: "home-signout"
+      id: "learn-version"
     direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
@@ -578,12 +734,12 @@ appId: org.aristora.app
     direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/11-home-after-reward
+- takeScreenshot: shots/11-learn-after-reward
 - stopApp
 - launchApp:
     clearState: false
 - extendedWaitUntil:
     visible:
-      id: "home-name"
+      id: "unit-title-fake_unit_4"
     timeout: 30000
-- takeScreenshot: shots/12-home-cold-open
+- takeScreenshot: shots/12-learn-cold-open
