@@ -1,6 +1,9 @@
 # The run-through on the emulator (the e2e copy of the app + e2e/server.mjs, which also serves a stand-in for the
 # family app's page at /f/). Each picture lands in the GitHub run's "android-shots" (never in the repo). The owl never
 # stops moving, so "waitForAnimationToEnd" with a timeout is a plain wait.
+# A run can die by itself: the emulator's Google Play services dying takes the app with it (logcat: "Killing …
+# org.aristora.app … depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc", 5 Dec 2026,
+# at sign-in, the code unchanged since a run that passed it). Push again.
 appId: org.aristora.app
 ---
 - launchApp:
