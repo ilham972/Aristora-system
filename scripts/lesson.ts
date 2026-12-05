@@ -12,6 +12,9 @@
 //                                                                 ffmpeg), its word times matched to its words, sent in
 //                                                                 a few saves; then what is still missing
 //   npx tsx scripts/lesson.ts lines <lesson.json>                 the numbered lines (English + Tamil) to send him
+//   npx tsx scripts/lesson.ts list <G9-U01> [dir]                 every lesson the app has for the unit: its skill,
+//                                                                 version, Shown / Hidden, lines still to voice, opened /
+//                                                                 finished (and each saved script into dir, to compare)
 // The voice is made in ilham972/aristora-videos (scripts/lesson_voice.py writes its jobs from need.json).
 
 import { execFileSync } from "node:child_process";
@@ -72,6 +75,19 @@ async function need(unit: string, out: string) {
   const lines = n.lessons.reduce((a, l) => a + l.lines.length, 0);
   const chars = n.lessons.reduce((a, l) => a + l.lines.reduce((b, x) => b + x.voiced.length, 0), 0);
   console.log(`${out}: ${lines} lines to voice in ${n.lessons.length} lessons (${chars} characters, voice ${n.voice})`);
+}
+
+/** Every lesson the app has for a unit, as a line each (the truth a chat starts from: 5 Dec 2026). */
+async function list(unit: string, dir?: string) {
+  const got = await exchange([{ name: "lessons", fn: "ask", req: { op: "lessons", unit } }]);
+  const r = got.lessons;
+  if (!r?.ok) throw new Error(r?.error ?? "The app didn't answer.");
+  const ls = r.lessons as { skill: string; v: number; live: boolean; seen: number; ended: number; script: { lines: unknown[] }; need: unknown[] }[];
+  if (!ls.length) console.log(`${unit}: no lessons in the app yet.`);
+  for (const l of ls) {
+    console.log(`${l.skill} v${l.v} · ${l.live ? "Shown" : "Hidden"} · ${l.need.length ? `${l.need.length} of ${l.script.lines.length} lines to voice` : "every line voiced"} · opened ${l.seen}, finished ${l.ended}`);
+    if (dir) writeFileSync(`${dir}/${l.skill}.app.json`, `${JSON.stringify(l.script, null, 1)}\n`);
+  }
 }
 
 /** The aligner's word times for every spoken word (a word it skipped gets the time between its neighbours). */
@@ -178,10 +194,11 @@ async function main() {
   if (cmd === "check" && a[0]) await check(a[0], a[1]);
   else if (cmd === "ship" && a[0]) await ship(a[0]);
   else if (cmd === "need" && a[0] && a[1]) await need(a[0], a[1]);
+  else if (cmd === "list" && a[0]) await list(a[0], a[1]);
   else if (cmd === "send" && a.length === 3) await send(a[0], a[1], a[2]);
   else if (cmd === "lines" && a[0]) lines(a[0]);
   else {
-    console.log("check <lesson.json> [skills.json] | ship <lesson.json> | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json>");
+    console.log("check <lesson.json> [skills.json] | ship <lesson.json> | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json> | list <G9-U01> [dir]");
     process.exit(2);
   }
 }

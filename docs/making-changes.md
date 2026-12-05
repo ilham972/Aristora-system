@@ -392,9 +392,13 @@ node $TSX scripts/skills.ts push $B G8-U05         # check → saved in the app 
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 
 A lesson is a script saved in the app (docs/how-it-works.md "A skill's lesson"); his content, so its source lives in
-the app and in the private aristora-videos repo (`lessons/drafts/`), never in this public repo (test lessons are made
-up: `mobile/e2e/lesson.json`). With the link code in `ARISTORA_LINK_FILE` (never in the repo):
+the app and in the private aristora-videos repo (`lessons/src/` one file a lesson, `lessons/drafts/` what ships),
+never in this public repo (test lessons are made up: `mobile/e2e/lesson.json`). **The whole recipe, the lesson skill
+itself, is aristora-videos `lessons/SKILL.md`** (5 Dec 2026: one copy for all his Claude accounts, improved by every
+chat); the steps below are this repo's side. With the link code in `ARISTORA_LINK_FILE` (never in the repo):
 
+0. **What the app has**: `npx tsx scripts/lesson.ts list G9-U01 [dir]` (every lesson: version, Shown / Hidden, lines
+   to voice, opened / finished; each saved script into dir).
 1. **Read the unit's skills and keys**: `npx tsx scripts/skills.ts pull <dir> G9-U01` (skills.json has each `k`).
 2. **Write the script** (lib/lessonCore.ts `Script`): his lines first, as the videos do (numbered, English + his
    Tamil from aristora-videos `rules/TAMIL_LEARNED.md`, maths in `{digits|his spoken words}` groups, fresh numbers,
@@ -403,7 +407,9 @@ up: `mobile/e2e/lesson.json`). With the link code in `ARISTORA_LINK_FILE` (never
 3. **Check** (THE check the app runs): `npx tsx scripts/lesson.ts check lesson.json <dir>/G9-U01/skills.json`;
    `lines lesson.json` prints the numbered lines (shown, said) to send him.
 4. **Save**: `npx tsx scripts/lesson.ts ship lesson.json` (a new lesson is Hidden; it prints the lines to voice). He
-   previews it on his Android phone: Settings → Books → T → the skill → Lesson → Preview (silent until voiced).
+   previews it on his Android phone: Settings → Books → T → the skill → Lesson → Preview (silent until voiced), or on
+   its road and Learn's card as a **lesson tester** (Settings → Students → the student he signs in as → Family →
+   Lesson tester: hidden and silent lessons marked TEST, nothing counted).
 5. **Voice, after his OK on the Tamil** (his clone, aristora-videos ENGINE.md 4b): `npx tsx scripts/lesson.ts need
    G9-U01 need.json`, then there `python3 scripts/lesson_voice.py voice need.json` (check the month's characters first),
    push, wait, pull; `check <job>` (speaker check + forced alignment), push, wait, pull; then here `npx tsx
