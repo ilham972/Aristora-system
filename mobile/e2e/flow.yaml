@@ -4,8 +4,9 @@
 # A run can die by itself: the emulator's Google Play services dying takes the app with it (logcat: "Killing …
 # org.aristora.app … depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc", 5 Dec 2026,
 # at sign-in, the code unchanged since a run that passed it): run.sh then runs the flow once more by itself.
-# Learn is Home (5 Dec 2026): the run starts on Learn's Stage cards, opens a Stage's 3D map, plays a Level from the card
-# and from the map, a lesson from its stop, a video, a chest; then the bar's other tabs, Us, the Preview, the speed tools.
+# Learn is Home (5 Dec 2026): the run starts on Learn's Stage cards (the card's lesson before his Level: 03b), opens a
+# Stage's 3D map, plays a Level from the card and from the map, a lesson from its stop, a video, a chest; then the bar's
+# other tabs, Us, the Preview, the speed tools.
 appId: org.aristora.app
 ---
 - launchApp:
