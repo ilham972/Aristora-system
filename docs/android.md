@@ -88,6 +88,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
+| **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the For-you line, his grade's group as the first card, the people button (the page's Thread tab: Members, messages), the Help chip (doubts + help posts; என் கேள்விகள்), the bar Learn · Us · Race | `mobile/src/us/HelpCard.tsx`, `UsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`, `forYou`, `STAGE_TA`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `ui/TabBar.tsx`, `home/Main.tsx` (`onStage`, `onPeople`) |
 | **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
 | The page's screens opened from a native page: a line, a profile (`openPage`), the top row (`pressTop`), the Us keeps (`usKeeps`); shown over Us while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `playFromUs`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
@@ -270,6 +271,20 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     when the page is ready, its own keeps come over (`usKeeps` → `adoptUsKeeps`, merged, `usWebKeeps`): a student who
     used the web Us doesn't see the guide again, and his 👏 stay lit (the server counts a 👏 once anyway: `us:clap`).
   - Not carried over: the web's one-time "🆕 Thread" card of 12 Nov 2026 (`usNews3`). The web app's Us is unchanged.
+  - **Ask help in Us** (5 Dec 2026, night; his plan "the one Us", the canvas https://claude.ai/artifact/XQyFAoLuHtRdQKtqU34qD1;
+    his rule the same night: "don't change anything in page design and theme ... you are going to adding the extra
+    features"): every new part is drawn with the page's own measures (`Card.tsx` `cardLook`, the chips' own styles).
+    Under the hero: **the For-you line** (`forYou`: his newest question a teacher answered that waits on him; the card
+    with the gold edge, "திற" opens the thread in the page) and **his grade's group** (`chat:rooms`, the group whose `gg`
+    is his grade: its last message, its count; opens the group in the page). The title row's **people button**
+    (`us-people`, its count = unread private messages) opens the page's own Thread tab (Members, messages: board 5 of
+    the canvas is not built, his answer); Back there comes back to Us. **Help posts** (`help:feed`, `HelpCard.tsx`) sit
+    among the lines by their last word (`usRows`); in All only the ones for him (`helpInAll`: a senior's wait under
+    Help); a blurred one (his Level now) shows only bars and "▶ Level N முடித்தால் திறக்கும்" (its Stage on Learn). The
+    chip Doubts is **Help** here (doubts and help posts; the web keeps "🙋 Doubts"), with **என் கேள்விகள் | எல்லாம்**
+    (`MineRow`: where each of his stands). A card opens the page's thread (`openPage("chat")`); நானும் opens that
+    Level's book, where his own Ask help is. **The bar: Learn · Us · Race** (Thread left; Us counts his answered
+    questions and private messages, `me.chat.h + d`). Keeps: `usHelp`, `usLines`, `usGroup`.
   - The run-through's Us part (`15a`–`15i`): the guide, the page, a 👏, Doubts, a line in the page and Back, the bell,
     Me (with the bar), a Stage's card, the end, Us again (its top), Continue to a Level and back to Learn.
 - **The Us hub: built, then parked** (5 Dec 2026, about 01:30). He installed it, looked at ARISTORA's place and said
@@ -378,7 +393,7 @@ until an iPhone build of this same code. The server stays one: the same function
 old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
-(`ui/TabBar.tsx`: Learn, Us, Race, Thread; the Us hub of 4 Dec 2026 is parked, above), **Us** (`us/UsPage.tsx`, 5 Dec
+(`ui/TabBar.tsx`: Learn, Us, Race since 5 Dec 2026 night (Thread went into Us: help posts, the people button); the Us hub of 4 Dec 2026 is parked, above), **Us** (`us/UsPage.tsx`, 5 Dec
 2026, his "Unified" design; a line opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
 flame and class sheets), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
@@ -410,7 +425,7 @@ named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of t
 | Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
 | A classmate's profile | `mate.tsx`, `usage.tsx` | "A classmate's profile", "Online, studying, last seen and study time" |
 | A line of Us opened (Us itself is native since 5 Dec 2026) | `usPost.tsx` (`ThreadScreen`), `usParts.ts`, `usStyle.ts` | "Us, the students' community": a line with its talk: comments, replies, reactions, his answer to a teacher's question (hidden until his own), a doubt's answers and help, a 💡 post's state, reports, the blur. Teachers act on it from the class app (`staff.tsx`, web) |
-| Thread | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online", the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
+| Thread (since 5 Dec 2026 opened from Us: a help card, the group card, the people button; no tab of its own) | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online" (Ask help), the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
 | Me | `me.tsx`, `profile.tsx`, `profile.css`, `kids.tsx`, `cert.tsx`, `download.ts` | "Me = his profile", "The report", "His photo", "A new name", "His birthday", "A Stage's certificate", "Two children on one phone", "Light, and Dark only from Me": trophies, sound |
 | The prediction paper's PDF (paid online families) | `pdf.tsx`, `pdfStyle.ts`, `download.ts` | "Online students", "The O/L Prediction Paper 2026": the download with its progress, the file with his name |
 | The bell | `bell.tsx`, `bellSheet.tsx`, `alerts.tsx` | "The bell's page", "Alerts that reach", "The bell and phone alerts" |
@@ -603,6 +618,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Sessions
 
+- **Ask help in Us** (5 Dec 2026, night): the server's help posts (`help:feed`), the Ask help sheet's choices (web),
+  and the native Us's new parts in its own design; the bar Learn · Us · Race. A live update (no new native library).
+  The run-through: `09a`/`09b` (the people button and back to Us), `15d2` (என் கேள்விகள்), `15h2` (a help card).
 - **Us native, his "Unified" design** (5 Dec 2026, about 03:00): `us/UsPage.tsx` in the bar's Us (above); a line, a
   profile, Me, the Shop, the bell and feedback the page's, over it. A live update to build 31 (same fingerprint).
 - **The Us hub parked** (5 Dec 2026, about 01:30): his answer after trying it, "Go back to the old Us"; the bar and

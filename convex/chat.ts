@@ -52,6 +52,7 @@ import {
 } from "./lib/chat";
 import { asksIn, HELP_KEEP_MS, isLate, unanswered, VOICE_BYTES, VOICE_MAX_S, VOICE_STUDENT_DAY, VOICE_STUDENT_S } from "./lib/help";
 import { PART_MAX } from "./lib/helpParts";
+import { HELPER_A_DAY, helperRole, pubOf } from "./lib/helpUs";
 import { helpHeadOf, type HelpHead } from "./lib/helpView";
 import { alertStudent } from "./lib/push";
 import { RACE_GRADES } from "./lib/race";
@@ -144,6 +145,8 @@ export type ChatHead = {
   blk?: boolean;
   /** The owner reading someone else's private chat. */
   look?: boolean;
+  /** Ask help (5 Dec 2026): he opened a help post as a helper (words only: no 🎤, no 📷). */
+  hl?: true;
   rv: number;
 };
 
@@ -243,7 +246,23 @@ async function gradeRoom(ctx: MutationCtx, gg: number, demo: boolean, now: numbe
   return (await ctx.db.get(id))!;
 }
 
-type Access = { r: Doc<"usRooms"> | null; gg?: number; write: boolean; photos: boolean; why?: string; look: boolean; other?: string; asks?: Doc<"helpAsks">[] };
+type Access = {
+  r: Doc<"usRooms"> | null;
+  gg?: number;
+  write: boolean;
+  photos: boolean;
+  why?: string;
+  look: boolean;
+  other?: string;
+  asks?: Doc<"helpAsks">[];
+  /** A helper at a help post (convex/lib/helpUs.ts): he sees only the students who chose everyone. */
+  hl?: true;
+  /** The thread's students a helper doesn't see (they chose only the teachers): their messages are left out. */
+  skip?: Set<string>;
+};
+
+/** A helper who got the question wrong too: he joins with Ask help, as one of its students. */
+const HELP_METOO = "🙋 உனக்கும் இது தவறு: Level இல் இந்தக் கேள்வியின் 'உதவி கேள்' ஐ அழுத்திச் சேர்.";
 
 /** Why he can't write in an explanation's thread any more (his own question in it is closed). */
 const HELP_SHUT: Record<Exclude<Doc<"helpAsks">["st"], "open">, string> = {
@@ -268,10 +287,20 @@ async function access(ctx: QueryCtx, me: Me, ref: string): Promise<Access> {
       return { r, ...(gg !== undefined ? { gg } : {}), write: !r.ro, photos: !r.ro, ...(r.ro ? { why: "ஆசிரியர்கள் மட்டும் இங்கே எழுதுவார்கள்." } : {}), look: false };
     }
     if (r.k === "h") {
-      // An explanation's thread: only a student who sent this question in (he writes while his own is open).
+      // An explanation's thread: a student who sent this question in (he writes while his own is open); since 5 Dec
+      // 2026 also a helper at a help post (someone in it chose everyone): a senior, or a classmate who finished that
+      // Level (words only, while one who chose everyone still waits).
       const asks = await asksIn(ctx, r._id);
       const mine = asks.find((x) => x.sid === me.s._id);
-      if (!mine) fail("This thread isn't yours.");
+      if (!mine) {
+        const pub = pubOf(asks);
+        const at = pub.length ? await helperRole(ctx, me.s, r) : null;
+        if (!at) fail("This thread isn't yours.");
+        if (at.role === "blur") fail(`Level ${r.hn} ஐ முடித்தால் இதைப் பார்க்கலாம்.`);
+        const why = at.role === "metoo" ? HELP_METOO : pub.some((x) => x.st === "open") ? undefined : HELP_SHUT.done;
+        const skip = new Set(asks.filter((x) => x.pub !== true).map((x) => x.sid as string));
+        return { r, write: !why, photos: false, ...(why ? { why } : {}), look: false, asks: pub, hl: true, skip };
+      }
       const why = mine.st === "open" ? undefined : HELP_SHUT[mine.st];
       return { r, write: !why, photos: !why, ...(why ? { why } : {}), look: false, asks };
     }
@@ -605,10 +634,17 @@ async function roomOf(ctx: QueryCtx, me: Me, ref: string, since: number | undefi
     return { head, msgs: [], more: false, full: true };
   }
   const tp = staffPics(ctx);
-  const mask = maskOf(me, a.asks);
+  // A helper: the students who chose only the teachers are never named to him (not even in a teacher's tags), and
+  // their own messages are left out.
+  let mask = maskOf(me, a.asks);
+  if (a.skip?.size) {
+    mask = new Map(mask ?? []);
+    for (const sid of a.skip) mask.set(sid, { n: true, p: true });
+  }
+  if (a.hl) head.hl = true;
   const outOf = async (rows: Doc<"usChat">[]) => {
     const out: ChatMsg[] = [];
-    for (const c of rows) if (!hidden(c, me)) out.push(await msgOf(ctx, c, me, tp, mask));
+    for (const c of rows) if (!hidden(c, me) && !(c.sid && a.skip?.has(c.sid))) out.push(await msgOf(ctx, c, me, tp, mask));
     return out;
   };
   if (before !== undefined) {
@@ -659,7 +695,7 @@ async function chatMsg(ctx: QueryCtx, me: Me, cid: string): Promise<{ c: Doc<"us
   const c = id ? await ctx.db.get(id) : null;
   if (!c || c.demo !== me.demo) fail("This message isn't here any more.");
   const a = await access(ctx, me, c.rid);
-  if (hidden(c, me)) fail("This message isn't here any more.");
+  if (hidden(c, me) || (c.sid && a.skip?.has(c.sid))) fail("This message isn't here any more.");
   return { c, a };
 }
 
@@ -671,6 +707,15 @@ async function writtenToday(ctx: QueryCtx, sid: Id<"students">, now: number): Pr
     .withIndex("by_sid", (q) => q.eq("sid", sid).gte("at", from))
     .take(CHAT_A_DAY + 1);
   return rows.length;
+}
+
+/** Today's words of a helper at help posts (HELPER_A_DAY). */
+async function helpedToday(ctx: QueryCtx, sid: Id<"students">, now: number): Promise<number> {
+  const rows = await ctx.db
+    .query("usChat")
+    .withIndex("by_sid", (q) => q.eq("sid", sid).gte("at", slDayStart(now)))
+    .take(CHAT_A_DAY + 1);
+  return rows.filter((c) => c.hl).length;
 }
 
 /** The students a message tags: members of this room he can see, each once, never himself. */
@@ -765,6 +810,11 @@ async function sendIt(
   if (args.ph?.length && !a.photos) fail(student ? "இந்த chat இல் படங்கள் இல்லை: எழுதி அனுப்பு." : "No photos here.");
   const now = Date.now();
   if (me.k === "s" && (await writtenToday(ctx, me.s._id, now)) >= CHAT_A_DAY) fail("இன்றைக்குப் போதுமான messages: நாளை தொடர்வோம்!");
+  // A helper at a help post (5 Dec 2026): words only, 20 a day.
+  if (a.hl && me.k === "s") {
+    if (args.au || args.ph?.length) fail("உதவுபவர்கள் எழுதி மட்டும் உதவலாம்.");
+    if ((await helpedToday(ctx, me.s._id, now)) >= HELPER_A_DAY) fail(`இன்றைக்கு ${HELPER_A_DAY} உதவிகள் போதும்: நாளை தொடர்வோம்!`);
+  }
   const r = a.r ?? (await gradeRoom(ctx, a.gg!, me.demo, now));
   const acc = { ...a, r };
   let re: Doc<"usChat"> | null = null;
@@ -792,6 +842,7 @@ async function sendIt(
     ...(mt.length ? { mt } : {}),
     ...(au ? { au } : {}),
     ...(r.k === "h" ? { kp: true } : {}),
+    ...(a.hl ? { hl: true } : {}),
     ...(pt ? { pt } : {}),
     at: now,
     demo: me.demo,
@@ -827,8 +878,11 @@ async function sendIt(
     const his = a.asks?.find((x) => x.sid === me.s._id && x.st === "open");
     if (his) await ctx.db.patch(his._id, { sw: now });
   }
-  // His question in a thread the AI explained (14 Nov 2026): the AI answers it there (convex/ai.ts `heard`).
-  if (r.k === "h" && me.k === "s" && t) await heard(ctx, me.s._id, r, t, pt || undefined);
+  // A helper's words ring the students who chose everyone and still wait (5 Dec 2026: help is what they wait for).
+  if (r.k === "h" && a.hl) for (const x of a.asks ?? []) if (x.st === "open") await ring(sKey(x.sid), `🙋 ${me.n} (Q${r.hq}${pt ? ` ${pt}` : ""}): ${said}`);
+  // His question in a thread the AI explained (14 Nov 2026): the AI answers it there (convex/ai.ts `heard`). Never a
+  // helper's words: the AI answers the thread's own students.
+  if (r.k === "h" && me.k === "s" && t && !a.hl) await heard(ctx, me.s._id, r, t, pt || undefined);
   if (re?.sid) await ring(sKey(re.sid), `↩️ ${me.n} (${r.name ?? "chat"}): ${said}`);
   for (const x of mt) await ring(sKey(x.s), `@ ${me.n} (${r.name ?? "chat"}): ${said}`);
   // A teacher's message in a group rings every student in it (12 Nov 2026, the founder: "whatever the chat we put,

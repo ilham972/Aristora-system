@@ -3603,7 +3603,7 @@ test("Us groups and chats: his grade's group with a reply, a tag and a reaction;
   await P.getByRole("button", { name: "Sign in" }).click();
   await until(async () => (await P.locator(".f-tabs .f-tab").count()) === 5, "the Us tab");
   await tabTo(P, /^Thread$/);
-  await contains(P.locator(".c-tempty"), "Explain online");
+  await contains(P.locator(".c-tempty"), "உதவி கேள்");
   expect(await P.locator(".c-gpill").count()).toBe(0);
   await shot(P, "fam99-thread-empty");
   await P.locator(".c-seg").getByRole("tab", { name: /Members/ }).click();
@@ -4770,7 +4770,7 @@ test("Explain online: the pill on a wrong question after Check; her photo and a 
 
   // The pill on Q8 (the only one with marks lost: its (i)): her photo first, then the teacher; Send waits for both.
   const q8 = P.locator(".f-bq", { has: P.locator(".f-rq", { hasText: "Q8" }) });
-  await contains(q8.locator(".f-hpill"), "Explain online");
+  await contains(q8.locator(".f-hpill"), "உதவி கேள்");
   expect(await P.locator(".f-hpill").count()).toBe(1);
   await noSideScroll(P);
   await shot(P, "help01-pill");
@@ -4785,7 +4785,12 @@ test("Explain online: the pill on a wrong question after Check; her photo and a 
   await visible(sheet.locator(".f-thumb"));
   expect(await go.isDisabled()).toBe(true); // no teacher yet
   await sheet.getByRole("radio", { name: /Nila/ }).click();
-  await contains(sheet.locator(".h-told"), "மற்ற மாணவர்களும்");
+  await contains(sheet.locator(".h-told"), "Us இல் வரும்");
+  // Ask help (5 Dec 2026): who sees it, everyone with her name first; without it, the note says the paper keeps no name.
+  expect(await sheet.getByRole("radio", { name: /எல்லோரும், என் பெயருடன்/ }).getAttribute("aria-checked")).toBe("true");
+  await sheet.getByRole("radio", { name: /பெயர் இல்லாமல்/ }).click();
+  await contains(sheet.locator(".h-told"), "பெயர் எழுதாதே");
+  await sheet.getByRole("radio", { name: /எல்லோரும், என் பெயருடன்/ }).click();
   await noSideScroll(P);
   await shot(P, "help02-ask-sheet");
   await go.click();

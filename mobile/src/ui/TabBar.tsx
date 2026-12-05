@@ -1,8 +1,9 @@
 // The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Learn ·
-// Us · Race · Thread (Us and Thread once the owner opened Us); Learn is Home since 5 Dec 2026 (his ask: "remove the
-// home page"); Me is his face in each page's top row (12 Nov 2026). The open tab grows into a black pill with its name
-// (his black chips, 5 Dec 2026: "sometime you can use the black color also"); its icon pops on a spring; Thread shows
-// its count. Every change runs on the UI thread.
+// Us · Race (Us once the owner opened Us); Learn is Home since 5 Dec 2026 (his ask: "remove the home page"); Thread
+// went into Us the same night (Ask help in Us: its help posts, and the people button for Members and messages); Me is
+// his face in each page's top row (12 Nov 2026). The open tab grows into a black pill with its name (his black chips,
+// 5 Dec 2026: "sometime you can use the black color also"); its icon pops on a spring; Us shows what waits on him (his
+// questions answered, private messages). Every change runs on the UI thread.
 
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -19,7 +20,6 @@ const TABS: { id: TabId; name: string; on: number; off: number }[] = [
   { id: "learn", name: "Learn", on: require("../../assets/tabs/learn-on.png"), off: require("../../assets/tabs/learn-off.png") },
   { id: "us", name: "Us", on: require("../../assets/tabs/us-on.png"), off: require("../../assets/tabs/us-off.png") },
   { id: "race", name: "Race", on: require("../../assets/tabs/race-on.png"), off: require("../../assets/tabs/race-off.png") },
-  { id: "chat", name: "Thread", on: require("../../assets/tabs/chat-on.png"), off: require("../../assets/tabs/chat-off.png") },
 ];
 
 /** The bar's height above the phone's own bottom edge (the pages leave this much room). */
@@ -29,7 +29,7 @@ type Props = { tab: TabId; us: boolean; n: number; onTab: (t: TabId) => void };
 
 export function TabBar({ tab, us, n, onTab }: Props) {
   const insets = useSafeAreaInsets();
-  const shown = TABS.filter((t) => (t.id !== "us" && t.id !== "chat") || us);
+  const shown = TABS.filter((t) => t.id !== "us" || us);
   return (
     <View style={[s.bar, { bottom: insets.bottom + 10 }]} accessibilityRole="tablist" testID="tabbar">
       {shown.map((t) => (
@@ -40,7 +40,7 @@ export function TabBar({ tab, us, n, onTab }: Props) {
           off={t.off}
           active={tab === t.id}
           wide={shown.length >= 4 ? 2.0 : 2.2}
-          count={t.id === "chat" ? n : 0}
+          count={t.id === "us" ? n : 0}
           onPress={() => {
             // The tab he is on: its screen decides (Us: back to its top, or Me over it closes; Learn: the map again).
             if (tab === t.id) return onTab(t.id);

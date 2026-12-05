@@ -1,0 +1,165 @@
+// Ask help in Us (5 Dec 2026, his answers): who sees a question asked for everyone (a senior, a classmate past that
+// Level; on that Level now = blurred), what a helper may write (words only), a name hidden from students but never
+// from teachers, the 2 coins for asking with his name, and Us's help cards. Fake answers only (the repo is public);
+// the book is the U01 skeleton, as in help.test.ts.
+
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { secretHash } from "../convex/lib/auth";
+import { outOf } from "../convex/lib/book";
+import { finished, HELPER_A_DAY } from "../convex/lib/helpUs";
+import type { KeyAnswer } from "../convex/lib/key";
+import schema from "../convex/schema";
+import { readWorkbookHtml } from "../src/workbookFile";
+import { addPerson, asOwner, asPhone } from "./helpers";
+import U01 from "./fixtures/workbook-g8-u01.html?raw";
+
+const BOOK = readWorkbookHtml(U01, "G8_U01_Workbook_source_v3.zip")[0];
+const tok = (n: string) => `${n}-phone-token-0123456789abcdefghijklmnopqrstuvwxyz`;
+const NILA = "nila-teacher-token-0123456789abcdefghijklmnopqrstu";
+const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
+
+function fakeKey(): KeyAnswer[] {
+  const out: KeyAnswer[] = [];
+  for (let q = 1; q <= 52; q++) out.push({ q, a: q % 10 === 0 ? "சிறப்புப் பெயர்" : String(q * 3) });
+  out[7] = { q: 8, parts: [{ p: "i", a: "24", m: 1 }, { p: "ii", a: "work = **48**", m: 1 }] };
+  for (let q = 53; q <= 73; q++) out.push({ q, parts: [{ p: "i", a: `**${q}**`, m: outOf(BOOK.data, q)! }] });
+  return out;
+}
+/** Level 1 with Q8's (i) wrong; and the same with Q8 right. */
+const WRONG8 = [1, 2, 3, 4, 5, 6, 7, 9].map((q) => ({ q, a: [String(q * 3)] })).concat([{ q: 8, a: ["42", "48"] }]);
+const RIGHT8 = [1, 2, 3, 4, 5, 6, 7, 9].map((q) => ({ q, a: [String(q * 3)] })).concat([{ q: 8, a: ["24", "48"] }]);
+
+test("a Level he is past: marked, handed in, or done on paper", () => {
+  expect([finished({ fixed: 1 }), finished({ done: 1 }), finished({ pre: 1 }), finished({}), finished(undefined)]).toEqual([true, true, true, false, false]);
+});
+
+describe("Ask help in Us", () => {
+  let raw: ReturnType<typeof fresh>;
+  let t: Awaited<ReturnType<typeof asOwner>>;
+  let u01: Id<"units">;
+  let nila: Id<"users">;
+  const ids: Record<string, Id<"students">> = {};
+  const as = (n: string) => asPhone(raw, tok(n));
+  const file = async (type: string, bytes = 60 * 1024) => await raw.run(async (ctx) => await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })));
+  const photo = async () => ({ s: await file("image/jpeg", 20_000), b: await file("image/jpeg"), w: 800, h: 600 });
+  const ask = async (n: string, x: { pub?: boolean; hide?: boolean } = {}) => (await as(n).mutation(api.help.ask, { unitId: u01, q: 8, tid: nila, ph: [await photo()], ...x })).id;
+  const row = async (n: string) =>
+    (await raw.run(async (ctx) => await ctx.db.query("helpAsks").withIndex("by_sid", (x) => x.eq("sid", ids[n]).eq("unitId", u01).eq("q", 8)).first()))!;
+  const wallet = async (n: string) => await raw.run(async (ctx) => await ctx.db.query("wallets").withIndex("by_sid", (x) => x.eq("sid", ids[n])).first());
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T19:00:00+05:30"));
+    raw = fresh();
+    t = await asOwner(raw);
+    await t.mutation(api.setup.ensure, {});
+    await t.mutation(api.us.setCfg, { open: true });
+    u01 = await raw.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
+    await t.mutation(api.catalog.saveWorkbook, {
+      unitId: u01,
+      parts: BOOK.data.parts.map((p) => ({ id: p.id, to: p.to, ...(p.each ? { each: p.each } : {}) })),
+      levels: BOOK.data.levels.map((l) => ({ to: l.to, max: l.max })),
+      marks: BOOK.data.marks ?? {},
+      replace: true,
+      key: fakeKey(),
+    });
+    // Hana and Mira asked (Q8 wrong); Sara got Q8 right; Ravi hasn't done Level 1 yet; Kavi is in Grade 9; Tara in Grade 7.
+    for (const [n, name, grade] of [
+      ["hana", "Hana K", 8],
+      ["mira", "Mira J", 8],
+      ["sara", "Sara P", 8],
+      ["ravi", "Ravi M", 8],
+      ["kavi", "Kavi R", 9],
+      ["tara", "Tara S", 7],
+    ] as const) {
+      ids[n] = await t.mutation(api.students.add, { name, grade, term: 1, stage: "master", ...(grade === 8 ? { unitId: u01 } : {}) });
+      await t.mutation(api.families.makeLink, { studentId: ids[n], codeHash: secretHash("family-link", `${n}-help-us-link-0123`) });
+      await raw.mutation(api.family.join, { code: `${n}-help-us-link-0123`, token: tok(n), label: "Android" });
+    }
+    nila = await addPerson(raw, { name: "Nila", token: NILA, tabs: ["evaluation"] });
+    for (const n of ["hana", "mira"]) await as(n).mutation(api.family.check, { unitId: u01, n: 1, typed: WRONG8 });
+    await as("sara").mutation(api.family.check, { unitId: u01, n: 1, typed: RIGHT8 });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test("his choices are kept; a call from before Ask help stays private (only its students and the teachers)", async () => {
+    await ask("hana");
+    expect(await row("hana")).not.toHaveProperty("pub");
+    await expect(as("sara").query(api.chat.room, { id: (await row("hana")).rid })).rejects.toThrow(/isn't yours/);
+    expect(await as("sara").query(api.help.feed, {})).toEqual([]);
+    await ask("mira", { pub: true, hide: true });
+    expect(await row("mira")).toMatchObject({ pub: true, hn: true });
+  });
+
+  test("who sees a help post: a classmate past that Level, a senior; on that Level now = blurred; younger and private = nothing", async () => {
+    const id = await ask("hana", { pub: true });
+    // Sara got it right: she helps.
+    const sara = await as("sara").query(api.help.feed, {});
+    expect(sara).toMatchObject([{ id, q: 8, n: 1, no: 1, k: 1, me: "help", who: [{ n: "Hana K", g: 8 }] }]);
+    expect(sara[0].sr).toBeUndefined();
+    // Mira got it wrong too and hasn't asked: "me too" (she joins with Ask help).
+    expect(await as("mira").query(api.help.feed, {})).toMatchObject([{ id, me: "metoo" }]);
+    // Ravi is on Level 1 now: blurred (no names, no words).
+    const ravi = await as("ravi").query(api.help.feed, {});
+    expect(ravi).toEqual([{ id, unitId: u01, no: 1, unit: expect.any(String), n: 1, q: 8, la: expect.any(Number), k: 1, me: "blur" }]);
+    await expect(as("ravi").query(api.chat.room, { id })).rejects.toThrow(/Level 1 ஐ முடித்தால்/);
+    // Kavi (Grade 9) helps as a senior; Tara (Grade 7) sees nothing.
+    expect(await as("kavi").query(api.help.feed, {})).toMatchObject([{ id, me: "help", sr: true }]);
+    expect(await as("tara").query(api.help.feed, {})).toEqual([]);
+    await expect(as("tara").query(api.chat.room, { id })).rejects.toThrow(/isn't yours/);
+    // Hana sees her own, with where it stands.
+    expect(await as("hana").query(api.help.feed, {})).toMatchObject([{ id, me: "mine", sg: "pend", who: [{ n: "Hana K", mine: true }] }]);
+  });
+
+  test("a helper writes words only, 20 a day; the students who chose only the teachers are never shown to him", async () => {
+    const id = await ask("hana", { pub: true });
+    // Mira joins the same thread for the teachers only: Sara never sees her, her name or her words.
+    await ask("mira", { pub: false });
+    await as("mira").mutation(api.chat.send, { id, text: "என் விடை 42" });
+    const room = await as("sara").query(api.chat.room, { id });
+    expect(room.head).toMatchObject({ k: "h", hl: true, can: { write: true, photos: false } });
+    expect(room.head.help!.asks.map((a) => a.n)).toEqual(["Hana K"]);
+    expect(room.msgs.some((m) => m.t === "என் விடை 42")).toBe(false);
+    expect(JSON.stringify(room)).not.toContain("Mira");
+    // Words: yes, and Hana is rung; a photo or a voice note: no.
+    await as("sara").mutation(api.chat.send, { id, text: "(i) 24: 8 × 3" });
+    const seen = await as("hana").query(api.chat.room, { id });
+    expect(seen.msgs.find((m) => m.t === "(i) 24: 8 × 3")).toMatchObject({ n: "Sara P" });
+    await expect(as("sara").mutation(api.chat.send, { id, ph: [await photo()] })).rejects.toThrow(/படங்கள் இல்லை/);
+    await expect(as("sara").mutation(api.chat.send, { id, au: { f: await file("audio/mp4", 20_000), d: 10 } })).rejects.toThrow(/எழுதி மட்டும்/);
+    // The help a day.
+    for (let i = 1; i < HELPER_A_DAY; i++) await as("sara").mutation(api.chat.send, { id, text: `உதவி ${i}` });
+    await expect(as("sara").mutation(api.chat.send, { id, text: "one more" })).rejects.toThrow(/உதவிகள் போதும்/);
+    // Mira (wrong too) reads it but joins with Ask help, never as a helper.
+    const mira = await as("mira").query(api.chat.room, { id });
+    expect(mira.head.hl).toBeUndefined(); // she is one of its students (for the teachers only)
+  });
+
+  test("a name hidden: no name, face or id for students, all of it for teachers", async () => {
+    const id = await ask("hana", { pub: true, hide: true });
+    const sara = await as("sara").query(api.help.feed, {});
+    expect(sara[0].who).toEqual([{ hid: true, g: 8, at: expect.any(Number) }]);
+    const room = await as("sara").query(api.chat.room, { id });
+    expect(room.head.help!.asks[0]).toMatchObject({ n: "மாணவர்" });
+    expect(room.head.help!.asks[0].sid).toBeUndefined();
+    expect(JSON.stringify(room)).not.toContain("Hana");
+    const teacher = await asPhone(raw, NILA).query(api.chat.troom, { id });
+    expect(teacher.head.help!.asks[0]).toMatchObject({ n: "Hana K", hn: true });
+  });
+
+  test("2 coins for asking with his name, once, at his ✓ I understood; none when hidden or for the teachers only", async () => {
+    const id = await ask("hana", { pub: true });
+    expect(await as("hana").mutation(api.help.understood, { id })).toEqual({ closed: false, coins: 2 });
+    expect(await wallet("hana")).toMatchObject({ n: 2, paid: 2 });
+    expect(await as("hana").mutation(api.help.understood, { id })).toEqual({ closed: false });
+    expect(await wallet("hana")).toMatchObject({ n: 2 });
+    const log = await raw.run(async (ctx) => await ctx.db.query("coinLog").withIndex("by_sid", (x) => x.eq("sid", ids.hana)).collect());
+    expect(log).toMatchObject([{ n: 2, k: "help" }]);
+    await ask("mira", { pub: true, hide: true });
+    expect(await as("mira").mutation(api.help.understood, { id })).toEqual({ closed: false });
+    expect(await wallet("mira")).toBeNull();
+  });
+});

@@ -508,3 +508,6 @@ const s = StyleSheet.create({
   goEdge: { position: "absolute", left: 0, right: 0, top: 3, height: 36, borderRadius: 18, backgroundColor: C.gold3d },
   go: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" },
 });
+
+/** The card's own measures (us.tsx .f-uk): new cards on this page (5 Dec 2026, Ask help) draw with these, never their own look. */
+export const cardLook = s;

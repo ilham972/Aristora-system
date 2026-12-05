@@ -25,6 +25,8 @@ import { DAY_MS, slDayStart } from "./lib/day";
 import { unitNumber } from "./lib/family";
 import { mutation } from "./lib/fn";
 import { askable, askOf, asksIn, bumpRoom, HELP_LIMIT_KEY, HELP_LIST_DAYS, HELP_PHOTOS, helpKey, helpLimit, helpStage, type HelpStage, isLate, unanswered } from "./lib/help";
+import { CARD_MSGS, CARD_WHO, FEED_CARDS, FEED_ROOMS, HELP_COINS, helperRole, type HelpMemo, type HelpRole, pubOf } from "./lib/helpUs";
+import { walletFor } from "./coins";
 import { phoneKeyFor } from "./lib/homeWork";
 import type { KeyAnswer } from "./lib/key";
 import { copyState, type MState } from "./lib/master";
@@ -211,8 +213,20 @@ async function threadFor(ctx: MutationCtx, unitId: Id<"units">, n: number, q: nu
  * thread's own, when the question was sent in before: he joins it). Or his photo for a question a teacher asked for.
  */
 export const ask = mutation({
-  args: { token, unitId: v.id("units"), q: v.number(), tid: v.optional(v.string()), ph: v.array(usPhoto), text: v.optional(v.string()) },
+  args: {
+    token,
+    unitId: v.id("units"),
+    q: v.number(),
+    tid: v.optional(v.string()),
+    ph: v.array(usPhoto),
+    text: v.optional(v.string()),
+    /** Ask help (5 Dec 2026): everyone may see it in Us (`pub`), and / or his name hidden from students (`hide`). */
+    pub: v.optional(v.boolean()),
+    hide: v.optional(v.boolean()),
+  },
   handler: async (ctx, args): Promise<{ id: string }> => {
+    // His choices, kept on his row (a call from before Ask help sends neither: only its students and the teachers).
+    const chose = { ...(args.pub !== undefined ? { pub: args.pub } : {}), ...(args.hide !== undefined ? { hn: args.hide } : {}) };
     const s = await familyActor(ctx, args.token);
     if (s.demo || s.test) fail("Demo students can't reach the teachers.");
     if (!(await usCfg(ctx)).open) fail("Us isn't open yet: ask in class.");
@@ -227,7 +241,7 @@ export const ask = mutation({
       const r = await ctx.db.get(had.rid);
       if (!r) fail("This thread isn't here any more.");
       const ph = await takePhotos(ctx, args.ph, HELP_PHOTOS);
-      await ctx.db.patch(had._id, { ph: true, sw: now });
+      await ctx.db.patch(had._id, { ph: true, sw: now, ...chose });
       await say(ctx, r, who, now, { ...(t ? { t } : {}), ph, ak: had._id });
       return { id: r._id };
     }
@@ -246,9 +260,9 @@ export const ask = mutation({
     if (had) {
       // Sent before and closed, and the question waits again (an explanation taken back in class): it opens again.
       aid = had._id;
-      await ctx.db.patch(had._id, { rid: r._id, st: "open", tid: teacher._id, ta: now, tw: undefined, ph: true, at: now, doneAt: undefined, by: undefined, from: "s", ...FRESH });
+      await ctx.db.patch(had._id, { rid: r._id, st: "open", tid: teacher._id, ta: now, tw: undefined, ph: true, at: now, doneAt: undefined, by: undefined, from: "s", ...FRESH, ...chose });
     } else {
-      aid = await ctx.db.insert("helpAsks", { rid: r._id, sid: s._id, unitId: args.unitId, n: mine.n, q: args.q, tid: teacher._id, ta: now, st: "open", from: "s", ph: true, at: now, demo: false });
+      aid = await ctx.db.insert("helpAsks", { rid: r._id, sid: s._id, unitId: args.unitId, n: mine.n, q: args.q, tid: teacher._id, ta: now, st: "open", from: "s", ph: true, at: now, demo: false, ...chose });
     }
     await say(ctx, r, who, now, { ...(t ? { t } : {}), ph, ak: aid });
     return { id: r._id };
@@ -321,6 +335,132 @@ export const mine = query({
       out.push({ ...l, ...(r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0) ? { fresh: true as const } : {}), ...(k > 1 ? { k } : {}) });
     }
     return out.sort((a, b) => Number(b.st === "open") - Number(a.st === "open") || b.la - a.la);
+  },
+});
+
+/** A student at a help post, on its card in Us (5 Dec 2026). A hidden name: no name, face or id, only his grade. */
+export type HelpWho = { n?: string; g?: number; pic?: string; hid?: true; mine?: true; t?: string; at: number };
+
+/**
+ * A help post in Us (5 Dec 2026, his plan "the one Us"): one card per question, its students as branches on a line,
+ * the last teacher's word, and his place at it. A blurred one (his Level now) says only where it is and how many asked.
+ */
+export type HelpCard = {
+  id: string;
+  unitId: string;
+  no: number;
+  unit: string;
+  n: number;
+  q: number;
+  la: number;
+  /** How many students it has (everyone who asked, whoever may see their names). */
+  k: number;
+  /** His place: his own question; he helps; he got it wrong too; on that Level now (blurred). */
+  me: "mine" | HelpRole;
+  /** He helps as a senior (a higher grade): only under Help, never in All. */
+  sr?: true;
+  who?: HelpWho[];
+  /** Students beyond the ones named. */
+  more?: number;
+  /** The last teacher's word: her name, a voice note's seconds or her words, the sub-question. */
+  ans?: { n: string; pic?: string; au?: number; t?: string; pt?: string };
+  /** Its messages. */
+  msgs?: number;
+  /** His own: where it stands, and something new in it for him. */
+  sg?: HelpStage;
+  rp?: true;
+  fresh?: true;
+};
+
+/**
+ * Us's help posts for this student (5 Dec 2026): his own threads, and the help posts (someone in it chose everyone) he
+ * may see: finished that Level (he helps, or got it wrong too), a senior, or on that Level now (blurred). Newest first.
+ */
+export const feed = query({
+  args: { token },
+  handler: async (ctx, args): Promise<HelpCard[]> => {
+    const s = await familyViewer(ctx, args.token);
+    if (s.demo || s.test) return [];
+    const who = sKey(s._id);
+    const own = await ctx.db
+      .query("helpAsks")
+      .withIndex("by_sid", (x) => x.eq("sid", s._id))
+      .collect();
+    const recent = await ctx.db
+      .query("usRooms")
+      .withIndex("by_kind", (x) => x.eq("demo", false).eq("k", "h"))
+      .order("desc")
+      .take(FEED_ROOMS);
+    const rooms = new Map<string, Doc<"usRooms">>(recent.map((r) => [r._id, r]));
+    for (const a of own) {
+      if (rooms.has(a.rid)) continue;
+      const r = await ctx.db.get(a.rid);
+      if (r) rooms.set(r._id, r);
+    }
+    const memo: HelpMemo = new Map();
+    const units = new Map<string, { no: number; unit: string }>();
+    const tp = staffPics(ctx);
+    // First which ones he sees (cheap: their students and his own book of that Stage), then the newest few read their
+    // last messages.
+    const shown: { r: Doc<"usRooms">; asks: Ask[]; mine?: Ask; pub: Ask[]; at: { role: HelpRole; sr?: true } | null }[] = [];
+    for (const r of rooms.values()) {
+      if (r.k !== "h" || !r.hu || r.hn === undefined || r.hq === undefined) continue;
+      const asks = await asksIn(ctx, r._id);
+      const mine = asks.find((a) => a.sid === s._id);
+      const pub = pubOf(asks);
+      const at = mine ? null : pub.length ? await helperRole(ctx, s, r, memo) : null;
+      if (mine || at) shown.push({ r, asks, ...(mine ? { mine } : {}), pub, at });
+    }
+    shown.sort((a, b) => b.r.la - a.r.la);
+    const out: HelpCard[] = [];
+    for (const { r, asks, mine, pub, at } of shown.slice(0, FEED_CARDS)) {
+      const base = { id: r._id as string, unitId: r.hu as string, ...(await unitWords(ctx, r.hu!, units)), n: r.hn!, q: r.hq!, la: r.la, k: asks.length };
+      if (at?.role === "blur") {
+        out.push({ ...base, me: "blur" });
+        continue;
+      }
+      // Its students: his thread-mates as the thread shows them; a helper, only the ones who chose everyone.
+      const seen = (mine ? asks : pub).slice().sort((x, y) => y.at - x.at);
+      const recentMsgs = await ctx.db
+        .query("usChat")
+        .withIndex("by_room", (x) => x.eq("rid", r._id))
+        .order("desc")
+        .take(CARD_MSGS);
+      const list: HelpWho[] = [];
+      for (const a of seen.slice(0, CARD_WHO)) {
+        const me = a.sid === s._id;
+        const p = await studentPerson(ctx, a.sid);
+        const first = recentMsgs.find((c) => c.ak === a._id && c.t);
+        const hid = !me && !!a.hn;
+        list.push({
+          ...(hid ? { hid: true as const } : { n: p?.n ?? "—", ...(p?.pic ? { pic: p.pic } : {}) }),
+          ...(p?.g !== undefined ? { g: p.g } : {}),
+          ...(me ? { mine: true as const } : {}),
+          ...(first?.t ? { t: first.t.slice(0, 60) } : {}),
+          at: a.at,
+        });
+      }
+      const t = recentMsgs.find((c) => c.by);
+      const tpic = t?.by ? await tp(t.by) : undefined;
+      const card: HelpCard = {
+        ...base,
+        me: mine ? "mine" : at!.role,
+        ...(at?.sr ? { sr: true as const } : {}),
+        who: list,
+        ...(seen.length > CARD_WHO ? { more: seen.length - CARD_WHO } : {}),
+        ...(t ? { ans: { n: t.n, ...(tpic ? { pic: tpic } : {}), ...(t.au ? { au: t.au.d } : {}), ...(t.t ? { t: t.t.slice(0, 80) } : {}), ...(t.pt ? { pt: t.pt } : {}) } } : {}),
+        msgs: r.n,
+      };
+      if (mine) {
+        const seat = await ctx.db
+          .query("usSeats")
+          .withIndex("by_room", (x) => x.eq("rid", r._id).eq("who", who))
+          .first();
+        Object.assign(card, helpStage(mine), r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0) ? { fresh: true as const } : {});
+      }
+      out.push(card);
+    }
+    return out;
   },
 });
 
@@ -403,7 +543,11 @@ export const question = query({
   handler: async (ctx, args): Promise<{ html: string | null; css: string | null }> => {
     const s = await familyViewer(ctx, args.token);
     const r = await roomOf(ctx, args.id);
-    if (!(await askOf(ctx, s._id, r.hu!, r.hq!))) fail("This thread isn't yours.");
+    if (!(await askOf(ctx, s._id, r.hu!, r.hq!))) {
+      // A helper at a help post (5 Dec 2026): a senior or a classmate past that Level (convex/lib/helpUs.ts).
+      const at = pubOf(await asksIn(ctx, r._id)).length ? await helperRole(ctx, s, r) : null;
+      if (!at || at.role === "blur") fail("This thread isn't yours.");
+    }
     return await printed(ctx, r);
   },
 });
@@ -501,26 +645,35 @@ export const tdone = mutation({
  */
 export const understood = mutation({
   args: { token, id: v.string() },
-  handler: async (ctx, args): Promise<{ closed: boolean }> => {
+  handler: async (ctx, args): Promise<{ closed: boolean; coins?: number }> => {
     const s = await familyActor(ctx, args.token);
     const r = await roomOf(ctx, args.id);
     const a = await askOf(ctx, s._id, r.hu!, r.hq!);
     if (!a) fail("This thread isn't yours.");
     if (a.st !== "open") return { closed: true };
     const now = Date.now();
+    let coins = 0;
     if (!a.su) {
       await ctx.db.patch(a._id, { su: now });
       const me = await studentPerson(ctx, s._id);
       await say(ctx, r, { sid: s._id, n: me?.n ?? s.name, ...(me?.g !== undefined ? { g: me.g } : {}), ...(me?.pic ? { pic: me.pic } : {}) }, now, { t: "✓ எனக்குப் புரிந்தது" });
+      // Ask help (5 Dec 2026): he asked everyone with his name, so the 2 coins come now (once a question).
+      if (a.pub && !a.hn && !a.cb && !s.demo && !s.test) {
+        const w = await walletFor(ctx, s._id, now);
+        await ctx.db.patch(w._id, { n: w.n + HELP_COINS, paid: w.paid + HELP_COINS });
+        await ctx.db.insert("coinLog", { sid: s._id, at: now, n: HELP_COINS, k: "help", w: `🙋 Q${r.hq} · உதவி கேட்டாய்` });
+        await ctx.db.patch(a._id, { cb: now });
+        coins = HELP_COINS;
+      }
     }
     const t = a.tu ? ((a.tub ? await ctx.db.get(a.tub) : null) ?? (await ctx.db.get(a.tid))) : null;
     if (t) {
       await explained(ctx, { ...a, su: now }, t, r, now);
       await bumpRoom(ctx, r._id);
-      return { closed: true };
+      return { closed: true, ...(coins ? { coins } : {}) };
     }
     await bumpRoom(ctx, r._id);
-    return { closed: false };
+    return { closed: false, ...(coins ? { coins } : {}) };
   },
 });
 

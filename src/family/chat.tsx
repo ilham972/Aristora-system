@@ -177,7 +177,7 @@ export function ChatTab(props: {
               <div class="c-tempty">
                 <Owl mood="wave" class="mid" still />
                 <b>{props.staff ? "No online explanations yet." : "இன்னும் thread இல்லை"}</b>
-                {!props.staff && <p>Check செய்த பின், தவறிய கேள்வியில் 🎧 Explain online ஐத் தொடு. ஆசிரியரின் விளக்கம் இங்கே வரும்.</p>}
+                {!props.staff && <p>Check செய்த பின், தவறிய கேள்வியில் 🙋 உதவி கேள் ஐத் தொடு. ஆசிரியரின் விளக்கம் இங்கே வரும்.</p>}
               </div>
             }
           />
@@ -745,7 +745,7 @@ export function RoomScreen(props: { id: string; staff: boolean; me?: string; onB
               onAt={head.k === "g" ? askMembers : undefined}
               onSend={send}
               fast
-              voice={head.k === "h" ? voice : undefined}
+              voice={head.k === "h" && !head.hl ? voice : undefined}
               pickRef={photo}
             />
           ) : (

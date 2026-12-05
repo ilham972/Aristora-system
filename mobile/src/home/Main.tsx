@@ -384,6 +384,11 @@ export function Main({ kid }: { kid: Account }) {
           stageRef.current?.close();
           return true;
         }
+        // Members and messages (the page's Thread tab, opened from Us's people button since 5 Dec 2026): back to Us.
+        if (tab === "chat") {
+          setTab("us");
+          return true;
+        }
         if (tab !== "learn" && !lone) {
           setTab("learn");
           return true;
@@ -456,7 +461,13 @@ export function Main({ kid }: { kid: Account }) {
             me={me}
             visible={tab === "us" && !overUs}
             bar={!lone}
-            onWeb={(k, id) => fromUs((h) => h.openPage(k, id))}
+            onWeb={(k, id, n) => fromUs((h) => h.openPage(k, id, n))}
+            onStage={(unitId) => {
+              // A blurred help post: its Stage on Learn, to finish that Level (5 Dec 2026).
+              setTab("learn");
+              setStage({ unitId, from: null });
+            }}
+            onPeople={() => go("chat")}
             onTop={(k) => top(k, "us")}
             onPlay={playFromUs}
           />
@@ -489,7 +500,7 @@ export function Main({ kid }: { kid: Account }) {
           </Txt>
         </View>
       )}
-      {bar && <TabBar tab={tab} us={!!me?.us} n={me?.chat ? me.chat.g + me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
+      {bar && <TabBar tab={tab === "chat" ? "us" : tab} us={!!me?.us} n={me?.chat ? me.chat.d + (me.chat.h ?? 0) : 0} onTab={go} />}
       {offer && <UpdateBar live={offer} bottom={above} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
       {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "us" ? "us" : "learn")} />}

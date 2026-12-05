@@ -2313,6 +2313,29 @@ learning app of our education institute"): one profile, his class times, what he
     - Cut with his yes: friends added to a thread (they would see his wrong answer; doubts already do friend help), an
       "urgent" message (every student would type it; the list is oldest first), a "please close" warning (it closes by
       itself).
+    - **Ask help in Us (5 Dec 2026**, a planning chat; his answers: "ARISTORA teachers first", "no fee, bonus for name",
+      "who did the question can see that. For others, let's make as a blur ... give urge to finish their level"; and his
+      correction: "I'm not telling to put ask help button inside the us page ... I am just saying to change the name, ask
+      help"). The pill is **🙋 உதவி கேள்** (was 🎧 Explain online), same places; the sheet (`AskSheet`) adds **3 யார்
+      பார்க்கலாம்?** (`.h-see`): everyone with my name (the default), everyone without my name, only the teachers →
+      `help.ask` `pub` / `hide` (kept on his row: `helpAsks.pub`, `hn`; a call without them = private, as before, so old
+      phones and old rows stay as they were). **A help post** = a thread with someone who chose everyone (`pubOf` in
+      `convex/lib/helpUs.ts`): besides its students and the teachers, a **senior** (a higher grade than the unit's,
+      `realGrade`) and a **classmate past that Level** (`finished`: marked, handed in or on paper) open it as a **helper**
+      (`chat.ts` `access`: `hl`, the asks he sees = the ones who chose everyone; the others' messages left out (`skip`),
+      their names masked even in a teacher's tags); a classmate who got it wrong too reads it and is told to join with
+      Ask help (`HELP_METOO`, no write); on that Level now (his next one: `helperRole`, no book read) = refused ("Level N ஐ
+      முடித்தால்…"), the card blurred in the app. A helper writes **words only** (no 📷, no 🎤: `head.hl` hides the web's
+      🎤), **20 a day** (`HELPER_A_DAY`, `usChat.hl`), while one who chose everyone still waits; his words ring those
+      students; the AI never answers a helper (`heard` only for its students); `help.question` serves him the printed
+      question. A hidden name: "மாணவர்", no face or id for students; teachers see all (`hn` on their card). **2 coins**
+      for asking everyone with his name, once a question, at his ✓ எனக்குப் புரிந்தது (`help.understood` → `coins`,
+      `walletFor`, `coinLog` `k` "help", `helpAsks.cb`); XP never moves (his Shop rule). **Us's help posts**
+      (`help.feed`, the Android app's Us): his own (`me` "mine", where it stands, `fresh`), the ones he helps with
+      ("help"; a senior's `sr`), wrong too ("metoo"), his Level now ("blur": only where it is and how many, never a name or
+      a word); the newest `FEED_ROOMS` 60 help rooms read (`usRooms` `by_kind`), the newest `FEED_CARDS` 24 shown, each
+      card its last `CARD_MSGS` 10 messages (its students' first words, the teacher's last word), `CARD_WHO` 3 named.
+      The web family app's Us is unchanged (his rule: the web stays as it is); its Thread page lists help posts as before.
     The screens:
     - **The pill** (`HelpPill` in `book.tsx`, `.f-hpill`): on each question he lost marks on, after Check (the reveal
       and the Level's book); `family.book` sends `hp`: "can" (lost, not explained or taught, Us open, not a demo

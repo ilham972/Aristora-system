@@ -5,7 +5,7 @@
 
 import type { ChatLine, ChatMsg } from "../../../convex/chat";
 import type { BellItem, FamilyMe } from "../../../convex/family";
-import type { HelpLine } from "../../../convex/help";
+import type { HelpCard, HelpLine } from "../../../convex/help";
 import type { UsItem } from "../../../convex/lib/us";
 import type { UsInboxItem } from "../../../convex/lib/usTalk";
 
@@ -286,7 +286,8 @@ export const usShows: Record<UsShow, (m: UsItem) => boolean> = {
 export const US_CHIPS: [UsShow, string][] = [
   ["all", "All"],
   ["q", "❓ Questions"],
-  ["ask", "🙋 Doubts"],
+  // Help (5 Dec 2026, Ask help in Us): doubts and help posts together; the family app keeps "🙋 Doubts".
+  ["ask", "🙋 Help"],
   ["learn", "💡 Learned"],
   ["win", "🎉 Wins"],
   ["tch", "📣 Teachers"],
@@ -295,7 +296,7 @@ export const US_CHIPS: [UsShow, string][] = [
 export const US_NONE: Record<UsShow, string> = {
   all: "",
   q: "இப்போது கேள்விகள் இல்லை.",
-  ask: "இப்போது சந்தேகங்கள் இல்லை.",
+  ask: "இப்போது உதவிக் கேள்விகள் இல்லை.",
   learn: "இன்னும் 💡 பதிவுகள் இல்லை. முதலாவது உன்னுடையதா?",
   win: "இப்போது எதுவும் இல்லை.",
   tch: "இப்போது எதுவும் இல்லை.",
@@ -303,3 +304,50 @@ export const US_NONE: Record<UsShow, string> = {
 
 /** A number on the top row: whole up to 9999, then "12k". */
 export const topNum = (n: number): string => (n < 10_000 ? String(n) : `${Math.floor(n / 1000)}k`);
+
+// ---- Ask help in Us (5 Dec 2026, his plan "the one Us"; the server's help posts: convex/help.ts feed) ----
+
+/**
+ * A help card in All (his worry: "very density ... students will get overwhelmed"): his own, one he can help with
+ * (finished that Level), one he got wrong too, his Level now (blurred, to pull him to finish it). A senior's help
+ * posts wait under Help.
+ */
+export const helpInAll = (c: Pick<HelpCard, "me" | "sr">): boolean => c.me !== "help" || !c.sr;
+
+/** A row of the page: a line of Us, a help card, or (Help → my questions) one of his threads. */
+export type UsRow = { k: "us"; m: UsItem } | { k: "help"; c: HelpCard } | { k: "line"; l: HelpLine };
+export const rowKey = (r: UsRow): string => (r.k === "us" ? r.m.id : r.k === "help" ? `h:${r.c.id}` : `l:${r.l.aid}`);
+
+/** When a line of Us came alive: its last word, else its time. */
+const aliveAt = (m: UsItem) => m.la ?? m.at;
+
+/**
+ * The page's rows for a chip: Us's lines in their own order (pinned ones first, untouched), the help cards (newest
+ * first) slotted in by their last word. All: the ones for him (helpInAll); Help: every one, with the doubts.
+ */
+export function usRows(items: UsItem[], cards: HelpCard[], show: UsShow): UsRow[] {
+  const lines = items.filter(usShows[show]);
+  const help = show === "all" ? cards.filter(helpInAll) : show === "ask" ? cards : [];
+  const out: UsRow[] = [];
+  let i = 0;
+  for (const m of lines) {
+    while (i < help.length && !m.pin && help[i].la > aliveAt(m)) out.push({ k: "help", c: help[i++] });
+    out.push({ k: "us", m });
+  }
+  while (i < help.length) out.push({ k: "help", c: help[i++] });
+  return out;
+}
+
+/** The For-you line: his newest question a teacher answered that now waits on him (none: no line). */
+export function forYou(lines: HelpLine[]): HelpLine | null {
+  return lines.filter((l) => l.st === "open" && l.sg === "fol" && !l.rp).sort((a, b) => b.la - a.la)[0] ?? null;
+}
+
+/** Where his own question stands, in his words. */
+export const STAGE_TA: Record<HelpLine["sg"], { t: string; c: "wrong" | "gold" | "right" | "ink3" }> = {
+  pend: { t: "ஆசிரியருக்காகக் காத்திருக்கிறது", c: "wrong" },
+  fol: { t: "பதில் வந்தது: புரிந்ததா?", c: "gold" },
+  und: { t: "நீ புரிந்தது என்றாய்: ஆசிரியரின் ✓ வரும்", c: "right" },
+  closed: { t: "✓ விளக்கப்பட்டது", c: "ink3" },
+};
+

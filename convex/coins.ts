@@ -416,7 +416,7 @@ export const SHIELDS_MAX = 1;
  * His wallet; a new one for a student who has none yet (a chest before his first pay day): the XP from before this week
  * counts as paid out, so his first Monday still pays only his last week (firstPay's rule), never everything before.
  */
-async function walletFor(ctx: MutationCtx, sid: Id<"students">, now: number): Promise<Doc<"wallets">> {
+export async function walletFor(ctx: MutationCtx, sid: Id<"students">, now: number): Promise<Doc<"wallets">> {
   const w = await walletOf(ctx, sid);
   if (w) return w;
   const xp = payXpBefore(await xpRows(ctx, sid), slWeekStart(now));

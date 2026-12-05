@@ -217,7 +217,7 @@ function HelpPill(props: { hp: NonNullable<BookQ["hp"]>; unitId: string; n: numb
   };
   return (
     <button type="button" class={`f-hpill${hp === "can" ? "" : ` ${hp.st}`}`} disabled={busy} onClick={() => (hp === "can" ? ask() : openRoom(hp.id, back))}>
-      🎧 {hp === "can" ? "Explain online" : HELP_ST[hp.st]}
+      🙋 {hp === "can" ? "உதவி கேள்" : HELP_ST[hp.st]}
     </button>
   );
 }
