@@ -256,7 +256,7 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
   const wingFill = tone === "white" ? "#e4dfff" : C.owlWing;
 
   const canvas = (
-    <Canvas style={[{ width, height: size }, onPress ? null : style]} testID={onPress ? undefined : testID}>
+    <Canvas style={[{ width, height: size }, onPress || onLongPress ? null : style]} testID={onPress || onLongPress ? undefined : testID}>
       <Group transform={root}>
         {/* Gold sparks around it (cheer). */}
         <Group opacity={sparkGlow}>
@@ -316,7 +316,8 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
       </Group>
     </Canvas>
   );
-  if (!onPress) return canvas;
+  // A tap or a long press (the class sheet's owl: the speed tools) makes it a button.
+  if (!onPress && !onLongPress) return canvas;
   return (
     <Pressable
       onPress={onPress}

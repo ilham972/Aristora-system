@@ -301,13 +301,16 @@ appId: org.aristora.app
 - takeScreenshot: shots/16g-stage-end
 # Part C (4 Dec 2026): a skill's lesson, the app's own screen, from its stop on the road (the made-up lesson of
 # e2e/lesson.json, its first line a real mp3, the others silent).
-- scrollUntilVisible:
-    element:
+# Back to his Level with the jump button (scrolling up to centre a stop takes Maestro over a minute on this emulator:
+# it found the stop and kept scrolling, 5 Dec 2026); the lesson's stop sits just above it.
+- tapOn:
+    id: "stage-jump"
+- extendedWaitUntil:
+    visible:
       id: "lesson-stop-fake_lesson_1"
-    direction: UP
-    centerElement: true
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1500
 - tapOn:
     id: "lesson-stop-fake_lesson_1"
     waitToSettleTimeoutMs: 500
@@ -511,8 +514,7 @@ appId: org.aristora.app
     element:
       id: "chest-3"
     direction: DOWN
-    centerElement: true
-    timeout: 60000
+    timeout: 120000
     waitToSettleTimeoutMs: 500
 - tapOn:
     id: "chest-3"
