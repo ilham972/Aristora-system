@@ -6,25 +6,32 @@
 //   APK installs over the last one.
 // - Live updates (4 Dec 2026, docs/android.md "Live updates"): the project on his Expo account; every APK listens to
 //   the "production" channel; an update reaches only the APKs whose native side it fits (the fingerprint). Nothing
-//   here may depend on the build machine's environment except the run-throughs' copy: the APK's build and the
-//   update's publish must work out the same fingerprint.
+//   here may depend on the build machine's environment except the run-throughs' copy and the Preview copy (below):
+//   the APK's build and the update's publish must work out the same fingerprint.
+// - ARISTORA_PREVIEW=1 builds the founder's Preview copy (5 Dec 2026, his yes: "build the Preview app"): installed
+//   beside the real app (its own package and name), it listens to the "ci" channel, where every push of a ci-android
+//   branch is published, so he sees a change minutes after it is pushed. ARISTORA_RUNTIME = the real app's fingerprint
+//   (from the build machine's plan): the Preview copy takes the same updates. Neither is ever set for the real app, the
+//   plan or a publish, so their fingerprint is unchanged.
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const e2e = process.env.ARISTORA_E2E === "1";
+const preview = process.env.ARISTORA_PREVIEW === "1";
+const previewRuntime = process.env.ARISTORA_RUNTIME;
 const versionCode = Number(process.env.ARISTORA_VERSION_CODE ?? 1);
 
 /** His Expo project @ilhamceylons-team/aristora (not a secret: every APK carries it). */
 const PROJECT_ID = "1b756488-e217-4fc0-8e9d-af17bf01aa49";
-/** The channel every APK listens to; the build machine publishes main's updates there. */
-const CHANNEL = "production";
+/** The channel every APK listens to; the build machine publishes main's updates there (the Preview copy: "ci"). */
+const CHANNEL = preview ? "ci" : "production";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: "ARISTORA",
+  name: preview ? "ARISTORA Preview" : "ARISTORA",
   slug: "aristora",
   owner: "ilhamceylons-team",
   version: "0.1.0",
-  runtimeVersion: { policy: "fingerprint" },
+  runtimeVersion: preview && previewRuntime ? previewRuntime : { policy: "fingerprint" },
   updates: {
     // The run-throughs' copy never asks Expo for updates (it talks to a fake server only).
     enabled: !e2e,
@@ -40,11 +47,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: { eas: { projectId: PROJECT_ID } },
   orientation: "portrait",
   icon: "./assets/icon.png",
-  scheme: "aristora",
+  scheme: preview ? "aristora-preview" : "aristora",
   userInterfaceStyle: "light",
   backgroundColor: "#f6f5fd",
   android: {
-    package: "org.aristora.app",
+    package: preview ? "org.aristora.app.preview" : "org.aristora.app",
     versionCode,
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-fg.png",

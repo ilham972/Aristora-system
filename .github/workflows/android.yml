@@ -120,8 +120,9 @@ jobs:
 
   apk:
     needs: [check, plan]
-    # On main only when the native side changed: otherwise the change reaches phones as a live update.
-    if: github.ref_name != 'main' || needs.plan.outputs.native == 'true'
+    # On main only when the native side changed: otherwise the change reaches phones as a live update. Not on a
+    # ci-android-preview branch (it builds the Preview copy only).
+    if: (github.ref_name == 'main' && needs.plan.outputs.native == 'true') || (github.ref_name != 'main' && !startsWith(github.ref_name, 'ci-android-preview'))
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -195,6 +196,79 @@ jobs:
           # The speed test's download had the throwaway key: it must not be installed again.
           gh release delete android-speed-test --cleanup-tag --yes || true
 
+  # The founder's Preview copy (5 Dec 2026, his yes): ARISTORA Preview, beside the real app, listening to the "ci"
+  # channel (every ci-android push's update), with the real app's fingerprint as its runtime so it takes the same
+  # updates. Built on a ci-android-preview branch, and on main whenever the native side changes (a new real APK means
+  # a new Preview APK too). The download: releases/download/android-preview/ARISTORA-Preview.apk.
+  preview:
+    needs: [check, plan]
+    if: startsWith(github.ref_name, 'ci-android-preview') || (github.ref_name == 'main' && needs.plan.outputs.native == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      ARISTORA_VERSION_CODE: ${{ github.run_number }}
+      ARISTORA_PREVIEW: "1"
+      ARISTORA_RUNTIME: ${{ needs.plan.outputs.runtime }}
+      RUNTIME: ${{ needs.plan.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npm i -g "$EAS_CLI" --no-audit --no-fund
+      - name: Native project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the Preview APK
+        working-directory: mobile/android
+        run: |
+          export EXPO_PUBLIC_BUILD="preview ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
+          ok=
+          for wait in 0 120 300; do
+            [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
+            if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+          done
+          [ -n "$ok" ]
+      - name: Sign with the permanent key
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          mkdir -p mobile/out
+          EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign \
+            mobile/android/app/build/outputs/apk/release/app-release.apk mobile/out/ARISTORA-Preview.apk
+          ls -la mobile/out
+      # Its package, its channel and its runtime: the real app's fingerprint, so the ci channel's updates reach it.
+      - name: The Preview APK's runtime and channel
+        run: |
+          m=$(unzip -p mobile/out/ARISTORA-Preview.apk assets/app.manifest)
+          echo "$m" | head -c 300; echo
+          echo "$m" | grep -q "$RUNTIME" || { echo "The Preview APK's runtime is not $RUNTIME: the ci channel's updates would never reach it"; exit 1; }
+          unzip -l mobile/out/ARISTORA-Preview.apk | grep -q "AndroidManifest.xml"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-preview-apk
+          path: mobile/out/ARISTORA-Preview.apk
+          retention-days: 14
+      - name: Publish the Preview download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          size=$(du -m mobile/out/ARISTORA-Preview.apk | cut -f1)
+          notes="ARISTORA Preview: the founder's copy beside the real app. It takes every change pushed to a ci-android branch minutes after the push (the ci channel); the real ARISTORA takes only what goes to main. Build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}, ${size} MB, runtime ${RUNTIME}."
+          gh release delete android-preview --cleanup-tag --yes || true
+          gh release create android-preview mobile/out/ARISTORA-Preview.apk --latest=false --prerelease --title "ARISTORA Preview (the founder's copy)" --notes "$notes" --target "$GITHUB_SHA"
+
   update:
     needs: [check, plan]
     # On main only when the native side is the APK's (every installed APK takes it) and the app's own code changed.
@@ -255,8 +329,11 @@ jobs:
 
   e2e:
     needs: check
-    # Not on main: main gets only a tree whose run-through passed on a ci-android branch (and its releases never wait).
-    if: github.ref_name != 'main'
+    # Not on main (its releases never wait), not on a ci-android-preview branch (it builds the Preview copy only). While
+    # the founder is the only one with the Android app, main takes a change after `check` (his call, 5 Dec 2026: the
+    # run-through had made each change wait about 50 minutes); the run-through still runs on a ci-android branch beside
+    # it and every failure is fixed. Before students install, it gates main again.
+    if: github.ref_name != 'main' && !startsWith(github.ref_name, 'ci-android-preview')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
