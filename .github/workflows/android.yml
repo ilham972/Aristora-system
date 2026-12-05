@@ -157,7 +157,14 @@ jobs:
           # enough to stop a run on its own: it killed the e2e build of three runs in a row, always on
           # kotlin-gradle-plugins-bom. Two tries back to back meet the same rate limit, so they must wait.
           ok=
-          for wait in 0 120 300; do
+          # First from the Gradle cache only (--offline: no call to Maven Central, whose 429s stopped whole runs on 5 Dec
+          # 2026 while several builds ran at once); then online, three tries, each waiting longer.
+          for wait in offline 0 120 300; do
+            if [ "$wait" = offline ]; then
+              if ./gradlew assembleRelease --offline --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+              echo "Not everything is in the cache: online."
+              continue
+            fi
             [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
             if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
           done
@@ -246,7 +253,14 @@ jobs:
         run: |
           export EXPO_PUBLIC_BUILD="preview ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
           ok=
-          for wait in 0 120 300; do
+          # First from the Gradle cache only (--offline: no call to Maven Central, whose 429s stopped whole runs on 5 Dec
+          # 2026 while several builds ran at once); then online, three tries, each waiting longer.
+          for wait in offline 0 120 300; do
+            if [ "$wait" = offline ]; then
+              if ./gradlew assembleRelease --offline --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+              echo "Not everything is in the cache: online."
+              continue
+            fi
             [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
             if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
           done
@@ -369,7 +383,14 @@ jobs:
           # Three tries, each waiting longer: the same 429 from Maven Central as the APK job above (5 Dec 2026: 45 and 90 s
           # weren't enough while four builds ran at once; now 2 and 5 minutes).
           ok=
-          for wait in 0 120 300; do
+          # First from the Gradle cache only (--offline: no call to Maven Central, whose 429s stopped whole runs on 5 Dec
+          # 2026 while several builds ran at once); then online, three tries, each waiting longer.
+          for wait in offline 0 120 300; do
+            if [ "$wait" = offline ]; then
+              if ./gradlew assembleRelease --offline --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+              echo "Not everything is in the cache: online."
+              continue
+            fi
             [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
             if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
           done
