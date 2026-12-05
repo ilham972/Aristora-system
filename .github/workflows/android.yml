@@ -230,6 +230,17 @@ jobs:
       - name: Native project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
+      # Its package, its channel and its runtime (the real app's fingerprint, so the ci channel's updates reach it), as
+      # the build will compile them: checked before the 20-minute build (the runtime is a string resource, not in
+      # assets/app.manifest).
+      - name: The Preview's package, runtime and channel
+        working-directory: mobile/android
+        run: |
+          grep -q "applicationId 'org.aristora.app.preview'" app/build.gradle
+          grep -q "<string name=\"expo_runtime_version\" translatable=\"false\">$RUNTIME</string>" app/src/main/res/values/strings.xml
+          grep -q 'expo-channel-name&quot;:&quot;ci&quot;' app/src/main/AndroidManifest.xml
+          grep -q '<string name="app_name">ARISTORA Preview</string>' app/src/main/res/values/strings.xml
+          echo "org.aristora.app.preview · runtime $RUNTIME · channel ci" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build the Preview APK
         working-directory: mobile/android
         run: |
@@ -248,13 +259,6 @@ jobs:
           EAS_CLI_DIR="$(npm root -g)/eas-cli" node mobile/scripts/expo-key.cjs sign \
             mobile/android/app/build/outputs/apk/release/app-release.apk mobile/out/ARISTORA-Preview.apk
           ls -la mobile/out
-      # Its package, its channel and its runtime: the real app's fingerprint, so the ci channel's updates reach it.
-      - name: The Preview APK's runtime and channel
-        run: |
-          m=$(unzip -p mobile/out/ARISTORA-Preview.apk assets/app.manifest)
-          echo "$m" | head -c 300; echo
-          echo "$m" | grep -q "$RUNTIME" || { echo "The Preview APK's runtime is not $RUNTIME: the ci channel's updates would never reach it"; exit 1; }
-          unzip -l mobile/out/ARISTORA-Preview.apk | grep -q "AndroidManifest.xml"
       - uses: actions/upload-artifact@v4
         with:
           name: android-preview-apk
