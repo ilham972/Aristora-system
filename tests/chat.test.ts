@@ -176,6 +176,9 @@ describe("chats on Us", () => {
     const all = (await ph.Arun.query(api.chat.rooms, {})).groups[1];
     expect(all).toMatchObject({ name: "Everyone", gg: 0, lt: "எல்லா grade க்கும் வணக்கம்!", un: 1 });
     expect(all.id).not.toBe("g:0");
+    // Its news counted apart too (e, of g: the Android app's Chats leaves this group out, 6 Dec 2026).
+    expect((await ph.Arun.query(api.family.me, {})).chat).toEqual({ g: 1, d: 0, e: 1 });
+    expect((await ph.Devi.query(api.family.me, {})).chat).toEqual({ g: 0, d: 0 });
     expect((await ph.Kumar.query(api.chat.room, { id: all.id })).msgs[0]).toMatchObject({ n: "Devi S", g: 10 });
     await ph.Kumar.mutation(api.chat.send, { id: all.id, text: "வணக்கம் 👋" });
     expect((await ph.Arun.query(api.chat.room, { id: all.id })).head.members).toBe(7);

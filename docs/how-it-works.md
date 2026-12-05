@@ -2341,7 +2341,7 @@ learning app of our education institute"): one profile, his class times, what he
       question. A hidden name: "மாணவர்", no face or id for students; teachers see all (`hn` on their card). **2 coins**
       for asking everyone with his name, once a question, at his ✓ எனக்குப் புரிந்தது (`help.understood` → `coins`,
       `walletFor`, `coinLog` `k` "help", `helpAsks.cb`); XP never moves (his Shop rule). **Us's help posts**
-      (`help.feed`, for the Android app's Us: its native cards come with the native Chats build, 6 Dec 2026): his own (`me` "mine", where it stands, `fresh`), the ones he helps with
+      (`help.feed`, the Android app's Us: docs/android.md; its Chats tab lists his own threads beside his chats, 6 Dec 2026): his own (`me` "mine", where it stands, `fresh`), the ones he helps with
       ("help"; a senior's `sr`), wrong too ("metoo"), his Level now ("blur": only where it is and how many, never a name or
       a word); the newest `FEED_ROOMS` 60 help rooms read (`usRooms` `by_kind`), the newest `FEED_CARDS` 24 shown, each
       card its last `CARD_MSGS` 10 messages (its students' first words, the teacher's last word), `CARD_WHO` 3 named.

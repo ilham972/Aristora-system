@@ -2,7 +2,7 @@
 // app.aristora.org/f/: src/family/chat.tsx, us.tsx, help.tsx, bellSheet.tsx). Nothing here decides anything.
 
 import type { ChatLine, ChatPeople, ChatRoom } from "../../../convex/chat";
-import type { HelpLine } from "../../../convex/help";
+import type { HelpCard, HelpLine } from "../../../convex/help";
 import type { UsFeed } from "../../../convex/us";
 import { mutation, NetError, query } from "../lib/net";
 
@@ -34,6 +34,8 @@ export function usApi(token: string) {
     learn: (text: string, ph: Sent[]) => mutation<unknown>("us:learn", { token, ...(text ? { text } : {}), ...(ph.length ? { ph } : {}) }),
     // His threads (convex/help.ts).
     threads: () => query<HelpLine[]>("help:mine", { token }),
+    // Us's help posts (5 Dec 2026, Ask help: convex/help.ts feed).
+    help: () => query<HelpCard[]>("help:feed", { token }),
     // Faces (his classmates' and teachers' photos: data addresses) and a photo's upload.
     photos: (keys: string[]) => query<Record<string, string>>("family:photos", { token, keys }),
     upload: (uri: string) => upload(token, uri),

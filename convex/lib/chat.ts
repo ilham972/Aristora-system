@@ -147,14 +147,19 @@ export async function seatsOf(ctx: QueryCtx, who: string): Promise<Map<string, D
  * How many of his chats have something new (the Us tab's dot, the Groups and Chats counts): a group or a private chat
  * whose last message is someone else's, after he last read it. Reads his seats and the groups, never a message.
  */
-export async function chatNew(ctx: QueryCtx, s: Doc<"students">): Promise<{ g: number; d: number; h?: number }> {
+export async function chatNew(ctx: QueryCtx, s: Doc<"students">): Promise<{ g: number; d: number; h?: number; e?: number }> {
   const who = sKey(s._id);
   const seats = await seatsOf(ctx, who);
   let g = 0;
   let d = 0;
+  // Of g, the Everyone group (the Android app's Chats leaves it out, 6 Dec 2026: his "we don't need everyone group").
+  let e = 0;
   for (const r of await groupsOf(ctx, s)) {
     const seat = seats.get(r._id);
-    if (r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0)) g++;
+    if (r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0)) {
+      g++;
+      if (r.gg === EVERYONE_GG) e++;
+    }
   }
   for (const seat of seats.values()) {
     if (!seat.d) continue;
@@ -163,7 +168,7 @@ export async function chatNew(ctx: QueryCtx, s: Doc<"students">): Promise<{ g: n
   }
   // His online explanations (12 Nov 2026): their own count since the Thread tab (h, only when some are new).
   const h = await helpNew(ctx, s._id, seats);
-  return { g, d, ...(h ? { h } : {}) };
+  return { g, d, ...(h ? { h } : {}), ...(e ? { e } : {}) };
 }
 
 // ---------------------------------------------------------------- messages going

@@ -6,15 +6,20 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatLine } from "../../convex/chat";
 import type { BellItem } from "../../convex/family";
-import type { HelpLine } from "../../convex/help";
+import type { HelpCard, HelpLine } from "../../convex/help";
 import type { UsItem } from "../../convex/lib/us";
 import type { UsInboxItem } from "../../convex/lib/usTalk";
 import {
   ago,
   agoShort,
+  chatsCount,
+  chatsNew,
+  chatsRows,
   continues,
   dayWords,
+  forYou,
   groupPlace,
+  helpInAll,
   hubCounts,
   isFresh,
   openStage,
@@ -34,6 +39,7 @@ import {
   US_NONE,
   US_WINS,
   usBadge,
+  usRows,
   usShows,
   youRows,
 } from "../src/us/logic";
@@ -232,8 +238,10 @@ test("the Us page's chips show what the family app's chips show", () => {
   const wins = /const WINS = new Set<UsItem\["k"\]>\(\[([^\]]+)\]\)/.exec(web)?.[1];
   expect(wins).toBeTruthy();
   expect([...US_WINS].sort()).toEqual(wins!.split(",").map((x) => x.trim().replace(/"/g, "")).sort());
-  for (const [k, label] of US_CHIPS) expect(web).toContain(`["${k}", "${label}"]`);
-  for (const k of ["q", "ask", "learn"] as const) expect(web).toContain(US_NONE[k]);
+  // Help (5 Dec 2026, Ask help in Us): the app's doubts chip carries the help posts too; the family app keeps Doubts.
+  for (const [k, label] of US_CHIPS) expect(web).toContain(k === "ask" ? `["ask", "🙋 Doubts"]` : `["${k}", "${label}"]`);
+  expect(US_CHIPS.find(([k]) => k === "ask")?.[1]).toBe("🙋 Help");
+  for (const k of ["q", "learn"] as const) expect(web).toContain(US_NONE[k]);
   const lines = [
     item({ id: "a", k: "stage" }),
     item({ id: "b", k: "post", qn: true }),
@@ -295,4 +303,44 @@ test("the page's own Us keeps for the child on screen go to the app once (the we
   const win = { localStorage: { getItem: (k: string) => store[k] ?? null }, ReactNativeWebView: { postMessage: (x: string) => sent.push(JSON.parse(x)) } };
   new Function("window", usKeeps("kid_a"))(win);
   expect(sent).toEqual([{ t: "usKeeps", id: "kid_a", usGuide: true, usClapped: ["l1", "l2"] }]);
+});
+
+test("Ask help in Us: in All only the help posts for him, slotted in by their last word; Help has them all; the For-you line", () => {
+  const card = (id: string, la: number, me: HelpCard["me"], sr?: true): HelpCard => ({ id, unitId: "u", no: 1, unit: "", n: 2, q: 8, la, k: 1, me, ...(sr ? { sr } : {}) });
+  expect([helpInAll({ me: "mine" }), helpInAll({ me: "help" }), helpInAll({ me: "help", sr: true }), helpInAll({ me: "metoo" }), helpInAll({ me: "blur" })]).toEqual([true, true, false, true, true]);
+  const pin = item({ id: "p", k: "post", pin: true, at: at("08:00") });
+  const lines = [pin, item({ id: "a", k: "stage", at: at("12:00") }), item({ id: "b", k: "ask", at: at("09:00"), la: at("11:00") }), item({ id: "c", k: "stage", at: at("07:00") })];
+  const cards = [card("h1", at("13:00"), "help"), card("h2", at("10:00"), "help", true), card("h3", at("08:30"), "blur")];
+  const keys = (show: Parameters<typeof usRows>[2]) => usRows(lines, cards, show).map((r) => (r.k === "us" ? r.m.id : r.k === "help" ? r.c.id : "?"));
+  // Pinned first, untouched; a senior's post only under Help; the doubt keeps its place by its last word.
+  expect(keys("all")).toEqual(["p", "h1", "a", "b", "h3", "c"]);
+  expect(keys("ask")).toEqual(["h1", "b", "h2", "h3"]);
+  expect(keys("learn")).toEqual([]);
+  const line = (aid: string, la: number, x: Partial<HelpLine>): HelpLine => ({ aid, id: `r${aid}`, unitId: "u", no: 1, unit: "", n: 2, q: 8, st: "open", at: la, tid: "t", tname: "Nila", ph: true, from: "s", la, sg: "pend", ...x });
+  expect(forYou([line("1", 1, { sg: "pend" }), line("2", 2, { sg: "fol", rp: true }), line("3", 3, { sg: "und" })])).toBeNull();
+  expect(forYou([line("1", 1, { sg: "fol" }), line("2", 5, { sg: "fol" }), line("3", 9, { sg: "fol", st: "done" })])?.aid).toBe("2");
+});
+
+test("Chats, the 4th tab: every chat of his on one list, newest first, never the Everyone group; the chips, the search, the count", () => {
+  const room = (id: string, la: number, x: Partial<ChatLine> = {}): ChatLine => ({ id, k: "g", name: id, la, un: 0, ...x });
+  const rooms = {
+    groups: [room("Grade 8", at("10:00"), { gg: 8, un: 2 }), room("Everyone", at("12:30"), { gg: 0, un: 5 }), room("Quiz club", 0)],
+    dms: [room("Nila", at("11:00"), { k: "d", tch: true, un: 1 }), room("Arun K", at("09:00"), { k: "d", g: 8 })],
+  };
+  const line = (aid: string, id: string, la: number, x: Partial<HelpLine> = {}): HelpLine => ({ aid, id, unitId: "u", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 5, st: "open", at: la, tid: "t", tname: "Nila", ph: true, from: "s", la, sg: "pend", ...x });
+  // Two asks in one thread are one row; a thread that waits on him is new.
+  const lines = [line("a1", "r1", at("12:00"), { sg: "fol" }), line("a2", "r1", at("12:00"), { sg: "fol" }), line("a3", "r2", at("08:00"), { q: 8, sg: "closed", st: "done" })];
+  const names = (show: Parameters<typeof chatsRows>[2], find = "") => chatsRows(rooms, lines, show, find).map((r) => (r.k === "c" ? r.c.name : `Q${r.l.q}`));
+  expect(names("all")).toEqual(["Q5", "Nila", "Grade 8", "Arun K", "Q8", "Quiz club"]);
+  expect(names("un")).toEqual(["Q5", "Nila", "Grade 8"]);
+  expect(names("help")).toEqual(["Q5", "Q8"]);
+  expect(names("g")).toEqual(["Grade 8", "Quiz club"]);
+  // A name finds the chats and the threads with that teacher; a question, its number; the unit, its threads.
+  expect(names("all", " nil")).toEqual(["Q5", "Nila", "Q8"]);
+  expect(names("all", "q8")).toEqual(["Q8"]);
+  expect(names("all", "எண்கள்")).toEqual(["Q5", "Q8"]);
+  expect(chatsRows(null, [], "all")).toEqual([]);
+  expect([chatsNew({ k: "h", l: line("x", "y", 1, { fresh: true }) }), chatsNew({ k: "h", l: line("x", "y", 1, { sg: "fol", rp: true }) })]).toEqual([true, false]);
+  // The tab's red number: groups (the Everyone group's news left out), private chats, threads.
+  expect([chatsCount(undefined), chatsCount({ g: 2, d: 1 }), chatsCount({ g: 2, d: 1, h: 3, e: 1 }), chatsCount({ g: 1, d: 0, e: 1 })]).toEqual([0, 3, 5, 0]);
 });

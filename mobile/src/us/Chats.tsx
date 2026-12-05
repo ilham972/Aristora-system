@@ -2,6 +2,7 @@
 // chats, newest first, with the last message; then Members: everyone in ARISTORA, teachers first, then each grade, a
 // search and grade chips, 💬 only where his rule allows (decided on the server: a boy with boys, a girl with girls, any
 // grade; anyone with a teacher), a name = his profile. His groups live in his grade's place and in ARISTORA's.
+// Since 6 Dec 2026 the Chats tab (ChatsPage.tsx) uses ChatRow, and Members on its + page.
 
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -57,7 +58,8 @@ export function ChatRow({ r, onOpen, quiet = false }: { r: ChatLine; onOpen: () 
   );
 }
 
-export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: ChatLine[] | null; people: ChatPeople | null; onRoom: (id: string) => void; onMate: (sid: string) => void }) {
+/** Members: the rule, a search, the chips, teachers then each grade; 💬 where his rule allows, a name = his profile. */
+export function Members({ api, people, onRoom, onMate }: { api: UsApi; people: ChatPeople | null; onRoom: (id: string) => void; onMate: (sid: string) => void }) {
   const [find, setFind] = useState("");
   const [g, setG] = useState<number | "t" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: C
   const fits = (p: ChatPerson) => !f || p.n.toLowerCase().includes(f);
   const tch = (people?.tch ?? []).filter((p) => (g === null || g === "t") && fits(p));
   const st = g === "t" ? [] : (people?.st ?? []).filter((p) => (g === null || g === p.g) && fits(p));
-  usePics([...(dms ?? []).map((r) => r.pic), ...[...tch, ...st].slice(0, 60).map((p) => p.pic)]);
+  usePics([...tch, ...st].slice(0, 60).map((p) => p.pic));
   const open = async (p: ChatPerson) => {
     if (busy) return;
     setBusy(p.w);
@@ -94,7 +96,7 @@ export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: C
         )}
       </Pressable>
       {p.m && !p.me ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Message ${p.n}`} disabled={busy === p.w} onPress={() => void open(p)} style={s.dm}>
+        <Pressable testID={`dm-${p.w}`} accessibilityRole="button" accessibilityLabel={`Message ${p.n}`} disabled={busy === p.w} onPress={() => void open(p)} style={s.dm}>
           {busy === p.w ? (
             <Txt w="heavy" size={14} color={C.brand}>
               …
@@ -107,27 +109,7 @@ export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: C
     </View>
   );
   return (
-    <ScrollView style={s.page} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" testID="place-chats">
-      <Txt w="heavy" size={12.5} color={C.ink2} style={s.h}>
-        MESSAGES
-      </Txt>
-      {!dms ? null : dms.length === 0 ? (
-        <Txt size={13.5} color={C.ink2} style={s.hint}>
-          இன்னும் chat இல்லை: கீழே ஒரு பெயருக்கு அருகில் 💬 ஐத் தொடு.
-        </Txt>
-      ) : (
-        <View style={s.card}>
-          {dms.map((r) => (
-            <ChatRow key={r.id} r={r} onOpen={() => onRoom(r.id)} />
-          ))}
-        </View>
-      )}
-      <Txt size={12.5} color={C.ink2} style={s.safe}>
-        🛡️ ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்; தொலைபேசி எண்கள், links வேண்டாம்.
-      </Txt>
-      <Txt w="heavy" size={12.5} color={C.ink2} style={s.h}>
-        MEMBERS {people ? `· ${people.tch.length + people.st.length}` : ""}
-      </Txt>
+    <>
       {people && (
         <Txt size={13} color={C.ink} style={s.rule}>
           {people.sex === "b"
@@ -170,9 +152,41 @@ export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: C
           ))}
         </View>
       )}
+    </>
+  );
+}
+
+export function Chats({ api, dms, people, onRoom, onMate }: { api: UsApi; dms: ChatLine[] | null; people: ChatPeople | null; onRoom: (id: string) => void; onMate: (sid: string) => void }) {
+  usePics((dms ?? []).map((r) => r.pic));
+  return (
+    <ScrollView style={s.page} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled" testID="place-chats">
+      <Txt w="heavy" size={12.5} color={C.ink2} style={s.h}>
+        MESSAGES
+      </Txt>
+      {!dms ? null : dms.length === 0 ? (
+        <Txt size={13.5} color={C.ink2} style={s.hint}>
+          இன்னும் chat இல்லை: கீழே ஒரு பெயருக்கு அருகில் 💬 ஐத் தொடு.
+        </Txt>
+      ) : (
+        <View style={s.card}>
+          {dms.map((r) => (
+            <ChatRow key={r.id} r={r} onOpen={() => onRoom(r.id)} />
+          ))}
+        </View>
+      )}
+      <Txt size={12.5} color={C.ink2} style={s.safe}>
+        {SAFE}
+      </Txt>
+      <Txt w="heavy" size={12.5} color={C.ink2} style={s.h}>
+        MEMBERS {people ? `· ${people.tch.length + people.st.length}` : ""}
+      </Txt>
+      <Members api={api} people={people} onRoom={onRoom} onMate={onMate} />
     </ScrollView>
   );
 }
+
+/** The line under the chats (the family app's own words). */
+export const SAFE = "🛡️ ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்; தொலைபேசி எண்கள், links வேண்டாம்.";
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },

@@ -5,7 +5,7 @@
 
 import type { ChatLine, ChatMsg } from "../../../convex/chat";
 import type { BellItem, FamilyMe } from "../../../convex/family";
-import type { HelpLine } from "../../../convex/help";
+import type { HelpCard, HelpLine } from "../../../convex/help";
 import type { UsItem } from "../../../convex/lib/us";
 import type { UsInboxItem } from "../../../convex/lib/usTalk";
 
@@ -286,7 +286,8 @@ export const usShows: Record<UsShow, (m: UsItem) => boolean> = {
 export const US_CHIPS: [UsShow, string][] = [
   ["all", "All"],
   ["q", "❓ Questions"],
-  ["ask", "🙋 Doubts"],
+  // Help (5 Dec 2026, Ask help in Us): doubts and help posts together; the family app keeps "🙋 Doubts".
+  ["ask", "🙋 Help"],
   ["learn", "💡 Learned"],
   ["win", "🎉 Wins"],
   ["tch", "📣 Teachers"],
@@ -295,7 +296,7 @@ export const US_CHIPS: [UsShow, string][] = [
 export const US_NONE: Record<UsShow, string> = {
   all: "",
   q: "இப்போது கேள்விகள் இல்லை.",
-  ask: "இப்போது சந்தேகங்கள் இல்லை.",
+  ask: "இப்போது உதவிக் கேள்விகள் இல்லை.",
   learn: "இன்னும் 💡 பதிவுகள் இல்லை. முதலாவது உன்னுடையதா?",
   win: "இப்போது எதுவும் இல்லை.",
   tch: "இப்போது எதுவும் இல்லை.",
@@ -303,3 +304,103 @@ export const US_NONE: Record<UsShow, string> = {
 
 /** A number on the top row: whole up to 9999, then "12k". */
 export const topNum = (n: number): string => (n < 10_000 ? String(n) : `${Math.floor(n / 1000)}k`);
+
+// ---- Ask help in Us (5 Dec 2026, his plan "the one Us"; the server's help posts: convex/help.ts feed) ----
+
+/**
+ * A help card in All (his worry: "very density ... students will get overwhelmed"): his own, one he can help with
+ * (finished that Level), one he got wrong too, his Level now (blurred, to pull him to finish it). A senior's help
+ * posts wait under Help.
+ */
+export const helpInAll = (c: Pick<HelpCard, "me" | "sr">): boolean => c.me !== "help" || !c.sr;
+
+/** A row of the page: a line of Us, a help card, or (Help → my questions) one of his threads. */
+export type UsRow = { k: "us"; m: UsItem } | { k: "help"; c: HelpCard } | { k: "line"; l: HelpLine };
+export const rowKey = (r: UsRow): string => (r.k === "us" ? r.m.id : r.k === "help" ? `h:${r.c.id}` : `l:${r.l.aid}`);
+
+/** When a line of Us came alive: its last word, else its time. */
+const aliveAt = (m: UsItem) => m.la ?? m.at;
+
+/**
+ * The page's rows for a chip: Us's lines in their own order (pinned ones first, untouched), the help cards (newest
+ * first) slotted in by their last word. All: the ones for him (helpInAll); Help: every one, with the doubts.
+ */
+export function usRows(items: UsItem[], cards: HelpCard[], show: UsShow): UsRow[] {
+  const lines = items.filter(usShows[show]);
+  const help = show === "all" ? cards.filter(helpInAll) : show === "ask" ? cards : [];
+  const out: UsRow[] = [];
+  let i = 0;
+  for (const m of lines) {
+    while (i < help.length && !m.pin && help[i].la > aliveAt(m)) out.push({ k: "help", c: help[i++] });
+    out.push({ k: "us", m });
+  }
+  while (i < help.length) out.push({ k: "help", c: help[i++] });
+  return out;
+}
+
+/** The For-you line: his newest question a teacher answered that now waits on him (none: no line). */
+export function forYou(lines: HelpLine[]): HelpLine | null {
+  return lines.filter((l) => l.st === "open" && l.sg === "fol" && !l.rp).sort((a, b) => b.la - a.la)[0] ?? null;
+}
+
+/** Where his own question stands, in his words. */
+export const STAGE_TA: Record<HelpLine["sg"], { t: string; c: "wrong" | "gold" | "right" | "ink3" }> = {
+  pend: { t: "ஆசிரியருக்காகக் காத்திருக்கிறது", c: "wrong" },
+  fol: { t: "பதில் வந்தது: புரிந்ததா?", c: "gold" },
+  und: { t: "நீ புரிந்தது என்றாய்: ஆசிரியரின் ✓ வரும்", c: "right" },
+  closed: { t: "✓ விளக்கப்பட்டது", c: "ink3" },
+};
+
+// ---- Chats, the 4th tab (6 Dec 2026, his WhatsApp screenshot: "the last thread page become the chat page that's looks
+// like a whatsapp ... the plus icon ... we can search any members") ----
+
+/** The Everyone group's number (convex/lib/chat.ts EVERYONE_GG): not on his list (his "we don't need everyone group"). */
+const EVERYONE = 0;
+
+export type ChatsShow = "all" | "un" | "help" | "g";
+/** The chips (the chosen one black, as Us's). */
+export const CHATS_CHIPS: [ChatsShow, string][] = [
+  ["all", "All"],
+  ["un", "Unread"],
+  ["help", "🙋 Help"],
+  ["g", "Groups"],
+];
+export const CHATS_NONE: Record<ChatsShow, string> = {
+  all: "இன்னும் chat இல்லை. + ஐத் தொட்டு ஒருவருக்கு எழுது 👋",
+  un: "எல்லாம் படித்தாயிற்று ✓",
+  help: "இன்னும் நீ உதவி கேட்கவில்லை. Level இல் தவறிய கேள்வியில் 🙋 உதவி கேள் ஐத் தொடு.",
+  g: "இன்னும் குழு இல்லை.",
+};
+
+/** A row of his Chats: a group or a private chat, or one of his questions' threads. */
+export type ChatsRow = { k: "c"; c: ChatLine } | { k: "h"; l: HelpLine };
+export const chatsKey = (r: ChatsRow): string => (r.k === "c" ? `c:${r.c.id}` : `h:${r.l.id}`);
+/** A thread's name on the list: its question and the unit's name. */
+export const threadName = (l: Pick<HelpLine, "q" | "unit">): string => `Q${l.q}${l.unit ? ` · ${l.unit}` : ""}`;
+/** Something new for him: unread messages, or a thread that waits on him (or came alive since he looked). */
+export const chatsNew = (r: ChatsRow): boolean => (r.k === "c" ? r.c.un > 0 : !!r.l.fresh || waitsOnHim(r.l));
+
+/**
+ * Every chat of his on one list, newest first: his groups (never Everyone), his private chats, his questions' threads
+ * (one row a thread); then the chip and the search (a name, a question number, a unit).
+ */
+export function chatsRows(rooms: { groups: ChatLine[]; dms: ChatLine[] } | null, lines: HelpLine[], show: ChatsShow, find = ""): ChatsRow[] {
+  const seen = new Set<string>();
+  const all: ChatsRow[] = [
+    ...(rooms?.groups ?? []).filter((c) => c.gg !== EVERYONE).map((c) => ({ k: "c" as const, c })),
+    ...(rooms?.dms ?? []).map((c) => ({ k: "c" as const, c })),
+    ...lines.filter((l) => (seen.has(l.id) ? false : (seen.add(l.id), true))).map((l) => ({ k: "h" as const, l })),
+  ];
+  const f = find.trim().toLowerCase();
+  const fits = (r: ChatsRow) => {
+    if (!f) return true;
+    if (r.k === "c") return r.c.name.toLowerCase().includes(f);
+    return `${threadName(r.l)} stage ${r.l.no} level ${r.l.n} ${r.l.tname}`.toLowerCase().includes(f);
+  };
+  const chip = (r: ChatsRow) => (show === "all" ? true : show === "un" ? chatsNew(r) : show === "help" ? r.k === "h" : r.k === "c" && r.c.k === "g");
+  const at = (r: ChatsRow) => (r.k === "c" ? r.c.la : r.l.la);
+  return all.filter((r) => chip(r) && fits(r)).sort((a, b) => at(b) - at(a));
+}
+
+/** The Chats tab's red number: what is new on his list (the Everyone group's news left out). */
+export const chatsCount = (c: { g: number; d: number; h?: number; e?: number } | undefined): number => (c ? Math.max(0, c.g - (c.e ?? 0)) + c.d + (c.h ?? 0) : 0);

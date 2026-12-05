@@ -144,6 +144,13 @@ const THREADS = [
   { aid: "fa2", id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, st: "open", at: T0 - 2 * 3_600_000, tid: "fake_t2", tname: "Raj", ph: true, from: "s", la: T0 - 2 * 3_600_000, sg: "pend", k: 3 },
   { aid: "fa3", id: "fake_thread_3", unitId: "fake_unit_3", no: 3, unit: "எண்கள்", n: 1, q: 2, st: "done", at: T0 - 50 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 40 * 3_600_000, sg: "closed" },
 ];
+// Ask help in Us (5 Dec 2026): Us's help posts (convex/help.ts feed): one he helps with, one blurred (his Level now),
+// his own. Older than the first post and the doubt line, so the steps before them still find those first.
+const HELP = [
+  { id: "fake_thread_9", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 1, q: 3, la: T0 - 130 * 60_000, k: 3, me: "help", who: [{ n: "Mira J", g: 8, t: "(ii) ஏன் -3?", at: T0 - 2 * 3_600_000 }, { hid: true, g: 8, at: T0 - 3_600_000 }, { n: "Arun K", g: 8, at: T0 - 40 * 60_000 }], ans: { n: "Nila", au: 48, pt: "ii" }, msgs: 6 },
+  { id: "fake_thread_8", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 3, q: 14, la: T0 - 140 * 60_000, k: 2, me: "blur" },
+  { id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, la: T0 - 150 * 60_000, k: 3, me: "mine", who: [{ n: "Kumar S.", g: 8, mine: true, at: T0 - 2 * 3_600_000 }, { n: "Hari M", g: 8, at: T0 - 3 * 3_600_000 }], msgs: 2, sg: "pend" },
+];
 const PEOPLE = {
   tch: [
     { w: "u:fake_t1", n: "Nila", tch: true, m: true },
@@ -196,6 +203,7 @@ function hub(kind, path, a) {
   }
   if (path === "us:seen" || path === "us:doubt" || path === "us:learn") return null;
   if (path === "help:mine") return THREADS;
+  if (path === "help:feed") return HELP;
   if (path === "family:photos") return {};
   if (path === "family:photoUrl") return `http://10.0.2.2:${PORT}/upload`;
   return undefined;

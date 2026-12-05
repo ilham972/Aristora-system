@@ -13,6 +13,11 @@
 // A line opened with its talk, a classmate's profile, Me, the Shop, the bell and feedback are still the family app's own
 // screens, opened over this page (Main.tsx); their Back comes back here. The keeps are the web page's names (us,
 // usAt, usLast, usSeen, usClapped, usGuide), per child, on the phone's own memory.
+// Ask help in Us (5 Dec 2026, his plan "the one Us"; his rule: "don't change anything in page design and theme ... you
+// are going to adding the extra features"): the For-you line when a teacher answered him, help posts as cards among the
+// lines (HelpCard.tsx; in All only the ones for him: logic.ts helpInAll), the Help chip (doubts and help posts; and his
+// own questions). His groups, private chats and people are the Chats tab's (6 Dec 2026, his "4 tabs ... 4th one going
+// to be like whatsapp": ChatsPage.tsx), so Us stays light. The keeps: usHelp, usLines.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -20,6 +25,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FamilyMe } from "../../../convex/family";
+import type { HelpCard as HelpCardT, HelpLine } from "../../../convex/help";
 import type { UsItem } from "../../../convex/lib/us";
 import type { UsFeed } from "../../../convex/us";
 import { tokenOf, type Account } from "../lib/accounts";
@@ -35,8 +41,9 @@ import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { WebUsKeeps } from "../web/Family";
 import { usApi, type UsApi } from "./api";
-import { Card } from "./Card";
-import { isFresh, US_CHIPS, US_NONE, usShows, type UsShow } from "./logic";
+import { Card, cardLook } from "./Card";
+import { HelpCard } from "./HelpCard";
+import { agoShort, forYou, isFresh, rowKey, STAGE_TA, US_CHIPS, US_NONE, usRows, type UsRow, type UsShow } from "./logic";
 import { Face, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { DoubtSheet, LearnSheet } from "./Write";
@@ -102,22 +109,28 @@ type Props = {
   visible: boolean;
   /** The bottom bar is under the page. */
   bar: boolean;
-  /** A line with its talk, a classmate's profile: the family app's own screens. */
-  onWeb: (k: "us" | "mate", id: string) => void;
+  /** A line with its talk, a classmate's profile, a help post (its thread), a Level's book: the family app's own screens. */
+  onWeb: (k: "us" | "mate" | "chat" | "book", id: string, n?: number) => void;
+  /** A blurred help post: its Stage, to finish that Level. */
+  onStage: (unitId: string) => void;
   /** The top row (ui/TopRow.tsx): Me, the Shop, the bell, feedback (the family app's own); the flame's sheet; the race. */
   onTop: (k: TopKey) => void;
   /** ▶ Continue: his next Level. */
   onPlay: () => void;
 };
 
-export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me, visible, bar, onWeb, onTop, onPlay }, ref) {
+export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay }, ref) {
   const insets = useSafeAreaInsets();
-  const list = useRef<FlatList<UsItem>>(null);
+  const list = useRef<FlatList<UsRow>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
   const [feed, setFeed] = useState<UsFeed | null>(() => keep<UsFeed>(kid.id, "us"));
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState<UsShow>("all");
+  // Ask help in Us: the help posts, his own questions (the Help chip's and the For-you line's).
+  const [help, setHelp] = useState<HelpCardT[]>(() => keep<HelpCardT[]>(kid.id, "usHelp") ?? []);
+  const [lines, setLines] = useState<HelpLine[]>(() => keep<HelpLine[]>(kid.id, "usLines") ?? []);
+  const [mineOn, setMineOn] = useState(false);
   const [clapped, setClapped] = useState<string[]>(() => keep<string[]>(kid.id, "usClapped") ?? []);
   const [write, setWrite] = useState<"ask" | "learn" | null>(null);
   const [guide, setGuide] = useState(() => !keep<boolean>(kid.id, "usGuide"));
@@ -152,6 +165,17 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
       if (!force && Date.now() - (keep<number>(kid.id, "usAt") ?? 0) < gap) return;
       reading.current = true;
       setBusy(true);
+      // The help posts and his questions beside it (each its own: one that fails leaves the other).
+      void Promise.all([api.help().catch(() => null), api.threads().catch(() => null)]).then(([hp, ln]) => {
+        if (hp) {
+          keep(kid.id, "usHelp", hp);
+          setHelp(hp);
+        }
+        if (ln) {
+          keep(kid.id, "usLines", ln);
+          setLines(ln);
+        }
+      });
       api.feed().then(
         (x) => {
           reading.current = false;
@@ -186,9 +210,19 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   }));
 
   const all = feed?.items ?? [];
-  const items = guide ? [] : all.filter(usShows[show]);
+  const rows: UsRow[] = guide ? [] : show === "ask" && mineOn ? lines.map((l) => ({ k: "line", l })) : usRows(all, help, show);
+  const fy = guide ? null : forYou(lines);
   // The faces, once the calls are ready (asked before that, they would wait for the next read).
-  usePics(api ? [me?.photo?.key, ...items.flatMap((m) => [m.pic, m.bp, ...(m.ppl ?? []).map((p) => p.pic), ...(m.lp ?? []).map((p) => p.pic)])].slice(0, 50) : []);
+  usePics(
+    api
+      ? [
+          me?.photo?.key,
+          ...rows.flatMap((r) =>
+            r.k === "us" ? [r.m.pic, r.m.bp, ...(r.m.ppl ?? []).map((p) => p.pic), ...(r.m.lp ?? []).map((p) => p.pic)] : r.k === "help" ? [...(r.c.who ?? []).map((w) => w.pic), r.c.ans?.pic] : [],
+          ),
+        ].slice(0, 50)
+      : [],
+  );
 
   const mate = (id: string) => {
     if (id === feed?.you) onTop("me");
@@ -311,6 +345,19 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
         </Animated.View>
       ) : feed ? (
         <View style={s.bar}>
+          {fy && (
+            <Pressable testID="us-foryou" accessibilityRole="button" onPress={() => (tick(), onWeb("chat", fy.id))} style={[cardLook.card, cardLook.mine, s.forYou]}>
+              <Face name={fy.tname} size={30} tch />
+              <Txt w="bold" size={14} numberOfLines={2} style={{ flex: 1, lineHeight: 19 }}>
+                {`${fy.tname} ஆசிரியர் உன் Q${fy.q} ஐ விளக்கினார். புரிந்ததா?`}
+              </Txt>
+              <View style={s.forYouGo}>
+                <Txt w="heavy" size={13.5} color="#ffffff">
+                  திற
+                </Txt>
+              </View>
+            </Pressable>
+          )}
           <View style={s.writeRow}>
             <Pressable testID="us-learn" accessibilityRole="button" accessibilityLabel="Share what you learned" onPress={() => (tick(), setWrite("learn"))} style={s.say}>
               <Face name={name} pic={me?.photo?.key} size={30} />
@@ -350,6 +397,29 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
               </Pressable>
             ))}
           </ScrollView>
+          {show === "ask" && (
+            <View style={s.chips}>
+              {(
+                [
+                  [true, `என் கேள்விகள்${lines.length ? ` · ${lines.length}` : ""}`],
+                  [false, "எல்லாம்"],
+                ] as const
+              ).map(([on, label]) => (
+                <Pressable
+                  key={label}
+                  testID={on ? "us-help-mine" : "us-help-all"}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mineOn === on }}
+                  onPress={() => (tick(), setMineOn(on))}
+                  style={[s.chip, mineOn === on && s.chipOn]}
+                >
+                  <Txt w="heavy" size={13.5} color={mineOn === on ? "#ffffff" : C.ink2}>
+                    {label}
+                  </Txt>
+                </Pressable>
+              ))}
+            </View>
+          )}
         </View>
       ) : (
         <View style={s.wait}>
@@ -368,15 +438,15 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   const foot =
     guide || !feed ? undefined : (
       <View>
-        {show !== "all" && !items.length && (
+        {show !== "all" && !rows.length && (
           <Txt size={15} color={C.ink2} style={s.none}>
-            {US_NONE[show]}
+            {show === "ask" && mineOn ? "இன்னும் நீ உதவி கேட்கவில்லை. Level இல் தவறிய கேள்வியில் 🙋 உதவி கேள் ஐத் தொடு." : US_NONE[show]}
           </Txt>
         )}
         <View style={s.end} testID="us-end">
-          <Owl size={64} mood={items.length ? "cheer" : "think"} still />
+          <Owl size={64} mood={rows.length ? "cheer" : "think"} still />
           <Txt size={14.5} color={C.ink2} style={{ textAlign: "center", lineHeight: 22, maxWidth: 300 }}>
-            {items.length
+            {rows.length
               ? "இன்றைய செய்திகள் இவ்வளவுதான். ஒரு Level செய்: நாளை நீயும் இங்கே வருவாய்!"
               : "இன்னும் எதுவும் இல்லை. முதல் Level செய்தால், ஆந்தை உன்னைப் பற்றி இங்கே சொல்லும்!"}
           </Txt>
@@ -389,12 +459,18 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
     <View style={s.page} testID="us-page">
       <FlatList
         ref={list}
-        data={items}
-        keyExtractor={(m) => m.id}
+        data={rows}
+        keyExtractor={rowKey}
         extraData={`${clapped.length}.${seenN}`}
-        renderItem={({ item: m }) => (
-          <Card m={m} fresh={!m.mine && isFresh(m, seen, since)} done={clapped.includes(m.id)} onClap={() => clap(m)} onPlay={onPlay} onMate={mate} onOpen={() => open(m.id)} />
-        )}
+        renderItem={({ item: r }) =>
+          r.k === "us" ? (
+            <Card m={r.m} fresh={!r.m.mine && isFresh(r.m, seen, since)} done={clapped.includes(r.m.id)} onClap={() => clap(r.m)} onPlay={onPlay} onMate={mate} onOpen={() => open(r.m.id)} />
+          ) : r.k === "help" ? (
+            <HelpCard c={r.c} onOpen={() => onWeb("chat", r.c.id)} onJoin={() => onWeb("book", r.c.unitId, r.c.n)} onLevel={() => onStage(r.c.unitId)} />
+          ) : (
+            <MineRow l={r.l} onOpen={() => onWeb("chat", r.l.id)} />
+          )
+        }
         ListHeaderComponent={head}
         ListFooterComponent={foot}
         refreshControl={<RefreshControl refreshing={busy && !!feed} onRefresh={() => load(true)} colors={[C.brand]} progressViewOffset={insets.top} />}
@@ -407,6 +483,29 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
     </View>
   );
 });
+
+/** One of his own questions (Help → என் கேள்விகள்): where it stands, its dot, Q · Stage · Level; a tap opens it. */
+function MineRow({ l, onOpen }: { l: HelpLine; onOpen: () => void }) {
+  const st = STAGE_TA[l.sg];
+  const tone = { wrong: C.wrong, gold: C.gold, right: C.right, ink3: C.line2 }[st.c];
+  return (
+    <Pressable testID={`us-mine-${l.aid}`} accessibilityRole="button" onPress={() => (tick(), onOpen())} style={[cardLook.card, s.mineRow, l.sg === "fol" && !l.rp && cardLook.mine]}>
+      <View style={[s.mineDot, { backgroundColor: tone }]} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt w="heavy" size={15} numberOfLines={1}>
+          {`Q${l.q} · Stage ${l.no} · Level ${l.n}`}
+        </Txt>
+        <Txt w="semi" size={13} color={C.ink2} numberOfLines={1}>
+          {`${st.t}${l.k ? ` · ${l.k} பேர்` : ""} · ${agoShort(l.la)}`}
+        </Txt>
+      </View>
+      {l.fresh && <View style={cardLook.newDot} accessibilityLabel="New" />}
+      <Txt w="heavy" size={20} color={C.ink3}>
+        ›
+      </Txt>
+    </Pressable>
+  );
+}
 
 /** The owl in sunglasses: a tap and it cheers (its own state: the list under it doesn't draw again). */
 function HeroOwl() {
@@ -456,5 +555,10 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   wait: { alignItems: "center", justifyContent: "center", paddingVertical: 40, paddingHorizontal: 24 },
   none: { textAlign: "center", paddingVertical: 22, paddingHorizontal: 16 },
+  // Ask help in Us: the For-you line, his own questions (the card's look).
+  forYou: { marginTop: 0, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 10 },
+  forYouGo: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.brand, justifyContent: "center" },
+  mineRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingBottom: 10 },
+  mineDot: { width: 11, height: 11, borderRadius: 6 },
   end: { alignItems: "center", gap: 8, marginTop: 22 },
 });

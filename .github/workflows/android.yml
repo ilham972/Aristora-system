@@ -353,7 +353,9 @@ jobs:
     # it and every failure is fixed. Before students install, it gates main again.
     if: github.ref_name != 'main' && !startsWith(github.ref_name, 'ci-android-preview')
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    # The run-through alone took about 50 minutes on 5 Dec 2026 and the next one, a little longer, was cut off at 75
+    # while passing (each tap waits on a slow emulator): room for it, and for the steps each build adds.
+    timeout-minutes: 120
     env:
       ARISTORA_E2E: "1"
       EXPO_PUBLIC_CONVEX_URL: "http://10.0.2.2:3210"
