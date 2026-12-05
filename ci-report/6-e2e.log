@@ -1,0 +1,16 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+ [2m[90m↓[39m[22m tests/e2e/class.e2e.ts [2m([22m[2m38 tests[22m[2m | [22m[33m38 skipped[39m[2m)[22m
+ [32m✓[39m tests/e2e/family.e2e.ts [2m([22m[2m38 tests[22m[2m | [22m[33m35 skipped[39m[2m)[22m[33m 70249[2mms[22m[39m
+   [33m[2m✓[22m[39m Us groups and chats: his grade's group with a reply, a tag and a reaction; two boys message, a girl can't; Members; a teacher's chat and her number; a group she makes; the owner reads every chat[33m 20459[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: the pill on a wrong question after Check; her photo and a teacher; the thread with what she typed; the teacher's voice note and Understood on both sides; the next student joins; a name hidden; Consultation's icon[33m 41644[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: a typed "show that" shows his words under each sub-question (never "photo deleted"); no photo asked by itself; her 📷 and ✓ Understood on his row[33m 7082[2mms[22m[39m
+ [2m[90m↓[39m[22m tests/e2e/online.e2e.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/e2e/familyOpen.e2e.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (4)[39m
+[2m      Tests [22m [1m[32m3 passed[39m[22m[2m | [22m[33m76 skipped[39m[90m (79)[39m
+[2m   Start at [22m 23:11:23
+[2m   Duration [22m 73.37s[2m (tests 96%, import 2%, transform 2%)[22m
+
