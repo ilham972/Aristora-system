@@ -204,20 +204,53 @@ appId: org.aristora.app
     visible:
       id: "learn-start"
     timeout: 30000
-# START on the card: straight into his Level (the page opens its Stage out of sight, then its Level), its Check, the
-# app's own reward over it; Back comes back to Learn.
+# START on the card: the app's own Level (5 Dec 2026, part 1): the question as printed with his answer in its blank, the
+# native pad, CHECK after each question (blue right, rose wrong), the 3D bar; the reward at the end. The fake server gives
+# the app's Level the first time it is asked (the map's START below gets the page's). Short settle waits: the owl moves.
 - tapOn:
     id: "learn-start"
     waitToSettleTimeoutMs: 1500
 - extendedWaitUntil:
     visible:
-      text: "Level screen: Level 3"
+      id: "level-pad"
     timeout: 30000
 - assertNotVisible:
     id: "tab-learn"
-- takeScreenshot: shots/08-level-from-card
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/08-level-native
 - tapOn:
-    text: "Check a Level"
+    id: "key-2"
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "level-go"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "level-verdict"
+    timeout: 30000
+- takeScreenshot: shots/08n-level-right
+- tapOn:
+    id: "level-next"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "level-pad"
+    timeout: 30000
+- tapOn:
+    id: "key-6"
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "level-go"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "level-verdict"
+    timeout: 30000
+- takeScreenshot: shots/08o-level-wrong
+- tapOn:
+    id: "level-next"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: "reveal-continue"
@@ -232,18 +265,9 @@ appId: org.aristora.app
     id: "reveal-continue"
 - extendedWaitUntil:
     visible:
-      text: "Page result skipped"
-    timeout: 30000
-- extendedWaitUntil:
-    visible:
-      text: "Page sound: on"
-    timeout: 30000
-- takeScreenshot: shots/08c-after-reward
-- pressKey: back
-- extendedWaitUntil:
-    visible:
       id: "learn-start"
     timeout: 30000
+- takeScreenshot: shots/08c-after-reward
 - assertVisible:
     id: "tab-learn"
 # The Stage's map, native and 3D: its picture flies up, the road, the owl at his Level, START.
@@ -280,6 +304,24 @@ appId: org.aristora.app
       text: "Level screen: Level 3"
     timeout: 30000
 - takeScreenshot: shots/16d-level-from-map
+# The page's own Level (the fake server's form after the first time): its Check, and the app's reward over it.
+- tapOn:
+    text: "Check a Level"
+- extendedWaitUntil:
+    visible:
+      id: "reveal-continue"
+    timeout: 30000
+- tapOn:
+    id: "reveal-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Page result skipped"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      text: "Page sound: on"
+    timeout: 30000
+- takeScreenshot: shots/16d2-after-page-reward
 - pressKey: back
 - extendedWaitUntil:
     visible:

@@ -25,6 +25,7 @@ import { Family, type FamilyHandle, type LessonAsk, type StageDo, type TopPress,
 import { forgetLessons, lessonFor } from "../lesson/data";
 import type { LessonPlay } from "../../../convex/familyLessons";
 import { LessonScreen } from "../lesson/Lesson";
+import { LevelScreen } from "../level/Level";
 import { problemWords } from "../lib/net";
 import type { World } from "../lib/today";
 import { toast } from "../ui/Toast";
@@ -63,6 +64,8 @@ export function Main({ kid }: { kid: Account }) {
   const [reward, setReward] = useState<RewardPlan | null>(null);
   // A skill's lesson open over everything (4 Dec 2026): asked by its stop on the road.
   const [lesson, setLesson] = useState<{ ask: LessonAsk; play: LessonPlay | null; token: string | null } | null>(null);
+  // A Level played natively (5 Dec 2026, part 1: docs/android.md "A Level, native"); one the app can't play yet opens on the page.
+  const [level, setLevel] = useState<{ w: World; n: number; label: string } | null>(null);
   // How deep the page is (a Stage, a Level, a sheet over its tabs).
   const [depth, setDepth] = useState<WebDepth>({ f: 0, sheet: false });
   // The page couldn't find what was asked: it shows its own screen instead, until another tab.
@@ -290,6 +293,7 @@ export function Main({ kid }: { kid: Account }) {
 
   /** A Level checked in the page: the app's own reward, from the server's answer and what Learn knew just before. */
   const onChecked = (c: { unitId: string; n: number; value: Checked }) => {
+    setLevel(null);
     const w = me?.worlds.find((x) => x.unitId === c.unitId);
     const l = w?.levels.find((x) => x.n === c.n);
     const title = w ? `Stage ${w.no} · Level ${l?.nm ?? l?.d ?? c.n}` : `Level ${c.n}`;
@@ -328,7 +332,7 @@ export function Main({ kid }: { kid: Account }) {
     setStamp((n) => n + 1);
     // START · Level n: that Level on the page, as if he had tapped it on its Stage.
     const w = a ? me?.worlds.find((x) => x.unitId === a.unitId) : undefined;
-    if (go && a && w) setTimeout(() => onStagePage(w, { k: "level", label: a.label }), 60);
+    if (go && a && w) setTimeout(() => playLevel(w, a.label, a.n), 60);
   };
   const lessonsAhead = (ids: string[]) => {
     void tokenOf(kid.id).then((token) => {
@@ -336,11 +340,18 @@ export function Main({ kid }: { kid: Account }) {
     });
   };
 
+  /** START on a Level (Learn's card, the map's sheet, a lesson's end): the app's own Level, else the page's. */
+  const playLevel = (w: World, label: string, n?: number) => {
+    const l = (n !== undefined ? w.levels.find((x) => x.n === n) : undefined) ?? w.levels.find((x) => String(x.nm ?? x.d ?? x.n) === label) ?? w.levels.find((x) => x.s === "play");
+    if (!l) return onStagePage(w, { k: "level", label });
+    setLevel({ w, n: l.n, label: String(l.nm ?? l.d ?? l.n) });
+  };
+
   /** The card's button on Learn, or a Stage's own (its sheet, its notes). */
   const act = (w: World, a: Act | StageAct) => {
     switch (a.k) {
       case "start":
-        return onStagePage(w, { k: "level", label: a.label });
+        return playLevel(w, a.label, "n" in a ? a.n : undefined);
       case "book":
         return fromLearn("stage", (h) => h.openPage("book", w.unitId, a.n));
       case "video": {
@@ -375,6 +386,11 @@ export function Main({ kid }: { kid: Account }) {
           endLesson(false);
           return true;
         }
+        if (level) {
+          setLevel(null);
+          void data.load();
+          return true;
+        }
         if (reward) {
           endReward();
           return true;
@@ -391,7 +407,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn, lesson, usWeb, learnWeb, stage]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -407,8 +423,8 @@ export function Main({ kid }: { kid: Account }) {
   const stageW = stage ? (me?.worlds.find((x) => x.unitId === stage.unitId) ?? null) : null;
   const pageTab = tab === "race" || tab === "chat";
   const web = pageTab || overUs || overLearn || (tab === "learn" && pageLearn);
-  const bar = !lone && !lesson && !stageW && !(web && deep);
-  const offer = live.kind && !reward && !lesson && !stageW && !(web && deep) ? live : null;
+  const bar = !lone && !lesson && !level && !stageW && !(web && deep);
+  const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
     <View style={s.page}>
@@ -504,6 +520,25 @@ export function Main({ kid }: { kid: Account }) {
             feel.win();
           }}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {level && kid && (
+        <LevelScreen
+          key={`${level.w.unitId}.${level.n}`}
+          kid={kid}
+          w={level.w}
+          n={level.n}
+          label={level.label}
+          onChecked={onChecked}
+          onWeb={() => {
+            const l = level;
+            setLevel(null);
+            onStagePage(l.w, { k: "level", label: l.label });
+          }}
+          onClose={() => {
+            setLevel(null);
+            void data.load();
+          }}
         />
       )}
       {reward && (

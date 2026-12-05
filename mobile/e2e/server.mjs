@@ -201,6 +201,32 @@ function hub(kind, path, a) {
   return undefined;
 }
 
+// A Level, native (5 Dec 2026, part 1): Stage 4's Level 3 as the app plays it, two made-up questions with a blank each.
+// The first family:level gives the app's own Level (START on the card); every later one the page's form (checked once
+// at the end), so the run also goes through the page's Level and its reward (the map's START, a lesson's START).
+let levelAsked = 0;
+const WANT = { 21: "2", 22: "-6" };
+function levelReads(kind, path, a) {
+  if (kind === "query" && path === "family:level" && a.unitId === "fake_unit_4" && a.n === 3) {
+    levelAsked++;
+    const qs = [21, 22].map((q) => ({ q, max: 2, part: "", parts: [{ p: "", m: 2, boxes: [{ k: "num" }] }] }));
+    return { unitId: "fake_unit_4", no: 4, ta: "திசைகொண்ட எண்கள்", n: 3, max: 4, qs, ...(levelAsked === 1 ? { each: true } : {}) };
+  }
+  if (kind === "query" && path === "family:questions" && a.unitId === "fake_unit_4" && a.n === 3)
+    return {
+      css: ".qq p{margin:0}",
+      qs: [
+        { q: 21, html: '<div class="qq"><p>(−3) + 5 = <span data-fill></span></p></div>' },
+        { q: 22, html: '<div class="qq"><p>(−4) − 2 = <span data-fill></span></p></div>' },
+      ],
+    };
+  if (kind === "mutation" && path === "family:checkOne" && a.unitId === "fake_unit_4") {
+    const right = (a.a?.[0] ?? "") === WANT[a.q];
+    return { q: a.q, a: a.a, ok: [[right]], got: right ? 2 : 0, phoneGot: right ? 2 : 0, max: 2 };
+  }
+  return undefined;
+}
+
 // A Stage's own reads (Learn as Home, 5 Dec 2026): its chests and classmates (family:road), its video and lesson stops.
 let chestOpen = false;
 function stageReads(path, a) {
@@ -282,6 +308,8 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  const lv = levelReads(kind, path, a);
+  if (lv !== undefined) return { status: "success", value: lv };
   const st = stageReads(path, a);
   if (st !== undefined) return { status: "success", value: st };
   const h = hub(kind, path, a);
