@@ -463,7 +463,8 @@ function HeroOwl() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setMood("idle"), 1800);
   };
-  return <Owl size={100} tone="light" shades mood={mood} onPress={tap} testID="us-owl" />;
+  // White on a soft lavender glow, as his design's top.
+  return <Owl size={100} tone="white" shades mood={mood} onPress={tap} testID="us-owl" />;
 }
 
 // The family app's measures (usStyle.ts, family.css), in the same units; a soft shadow where it has --shadow.
@@ -483,7 +484,7 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   help: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
   owlSpot: { width: 104, height: 112, alignItems: "center", justifyContent: "center" },
-  owlGlow: { position: "absolute", width: 96, height: 96, borderRadius: 48, backgroundColor: C.brandSoft, opacity: 0.9 },
+  owlGlow: { position: "absolute", width: 100, height: 100, borderRadius: 50, backgroundColor: C.lav, opacity: 0.75 },
   guide: { marginTop: 14, alignItems: "center", gap: 8, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 16, borderRadius: 22, backgroundColor: "#ffffff", ...SHADOW },
   dots: { flexDirection: "row", gap: 6, marginTop: 2, marginBottom: 4 },
   gdot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.line2 },
