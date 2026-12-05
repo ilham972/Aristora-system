@@ -3,7 +3,8 @@
 // Run with the link code in ARISTORA_LINK_FILE (never in the repo), like scripts/workbook.ts:
 //   npx tsx scripts/lesson.ts check <lesson.json> [skills.json]   THE check, before anything leaves the chat (the unit's
 //                                                                 skills from skills.json of `skills.ts pull`, or the app)
-//   npx tsx scripts/lesson.ts ship <lesson.json>                  checked, then saved (all or nothing; a new one hidden)
+//   npx tsx scripts/lesson.ts ship <lesson.json> [--show|--hide]  checked, then saved (all or nothing; a new one hidden;
+//                                                                 --show = students see it now, silent until voiced)
 //   npx tsx scripts/lesson.ts need <G9-U01> <need.json>           the lines still to voice in the unit's lessons (their
 //                                                                 hash, the words with tags): the voice job's input
 //   npx tsx scripts/lesson.ts send <need.json> <voice dir> <align dir>
@@ -53,9 +54,10 @@ export async function check(file: string, skillsFile?: string): Promise<Script> 
   return s;
 }
 
-async function ship(file: string) {
+/** Checked, then saved; `live` (--show / --hide) sets Shown or Hidden, else it stays as it was (a new one: Hidden). */
+async function ship(file: string, live?: boolean) {
   const s = await check(file);
-  const got = await exchange([{ name: "lesson", fn: "tell", req: { op: "lesson", unit: s.unit, script: s } }]);
+  const got = await exchange([{ name: "lesson", fn: "tell", req: { op: "lesson", unit: s.unit, script: s, ...(live === undefined ? {} : { live }) } }]);
   const r = got.lesson;
   if (!r?.ok) throw new Error(`Not saved: ${r?.error ?? "no answer"}`);
   const x = r.saved;
@@ -192,13 +194,13 @@ function lines(file: string) {
 async function main() {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "check" && a[0]) await check(a[0], a[1]);
-  else if (cmd === "ship" && a[0]) await ship(a[0]);
+  else if (cmd === "ship" && a[0]) await ship(a[0], a[1] === "--show" ? true : a[1] === "--hide" ? false : undefined);
   else if (cmd === "need" && a[0] && a[1]) await need(a[0], a[1]);
   else if (cmd === "list" && a[0]) await list(a[0], a[1]);
   else if (cmd === "send" && a.length === 3) await send(a[0], a[1], a[2]);
   else if (cmd === "lines" && a[0]) lines(a[0]);
   else {
-    console.log("check <lesson.json> [skills.json] | ship <lesson.json> | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json> | list <G9-U01> [dir]");
+    console.log("check <lesson.json> [skills.json] | ship <lesson.json> [--show|--hide] | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json> | list <G9-U01> [dir]");
     process.exit(2);
   }
 }

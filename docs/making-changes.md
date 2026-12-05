@@ -406,7 +406,8 @@ chat); the steps below are this repo's side. With the link code in `ARISTORA_LIN
    builder that finds each move's word by the word itself keeps the `at` numbers right.
 3. **Check** (THE check the app runs): `npx tsx scripts/lesson.ts check lesson.json <dir>/G9-U01/skills.json`;
    `lines lesson.json` prints the numbered lines (shown, said) to send him.
-4. **Save**: `npx tsx scripts/lesson.ts ship lesson.json` (a new lesson is Hidden; it prints the lines to voice). He
+4. **Save**: `npx tsx scripts/lesson.ts ship lesson.json [--show|--hide]` (a new lesson is Hidden unless `--show`:
+   students see a Shown lesson at once, silent until voiced, his call of 6 Dec 2026; it prints the lines to voice). He
    previews it on his Android phone: Settings → Books → T → the skill → Lesson → Preview (silent until voiced), or on
    its road and Learn's card as a **lesson tester** (Settings → Students → the student he signs in as → Family →
    Lesson tester: hidden and silent lessons marked TEST, nothing counted).
@@ -415,7 +416,8 @@ chat); the steps below are this repo's side. With the link code in `ARISTORA_LIN
    push, wait, pull; `check <job>` (speaker check + forced alignment), push, wait, pull; then here `npx tsx
    scripts/lesson.ts send need.json <videos>/voice/out/<job> <videos>/voice/out/align-<job>/<job>`. It sends only the
    lines the app says still need a clip; a changed line has a new hash, so only it is voiced again.
-6. **Show it**: he taps Shown on the Lesson card. Students see it on the road once every line is voiced.
+6. **Show it**: he taps Shown on the Lesson card (or the chat ships it `--show`). Students see it on the road at once
+   (silent lines light at reading speed); a voiced one also takes its skill's video's place.
 
 **A spoken line never names a Level number or a question count** (4 Dec 2026, found on the G9-U01 pilot). The app
 decides which Level a lesson's stop sits before (`firstLevels`), and the road, the stop's words and the END button

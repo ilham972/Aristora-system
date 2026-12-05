@@ -147,7 +147,11 @@ describe("a skill's lesson on the server", () => {
     const s1 = await tell({ op: "lesson", unit: "G8-U01", script: script(k2) });
     expect(s1).toMatchObject({ ok: true, saved: { unit: "G8-U01", sk: k2, skill: "G8-U01-S2", v: 1, live: false, steps: 2, checks: 1, lines: 4, need: ["l01", "l02", "r01", "w01"] } });
     const s2 = await tell({ op: "lesson", unitId: u01, script: script(k2) });
-    expect(s2?.saved).toMatchObject({ id: s1!.saved.id, v: 2 });
+    expect(s2?.saved).toMatchObject({ id: s1!.saved.id, v: 2, live: false });
+    // Shown through the chat when he asks (6 Dec 2026); a later save that doesn't say keeps it Shown.
+    expect((await tell({ op: "lesson", unitId: u01, script: script(k2), live: true }))?.saved).toMatchObject({ v: 3, live: true });
+    expect((await tell({ op: "lesson", unitId: u01, script: script(k2) }))?.saved).toMatchObject({ v: 4, live: true });
+    expect((await tell({ op: "lesson", unitId: u01, script: script(k2), live: false }))?.saved).toMatchObject({ v: 5, live: false });
     const all = await ask({ op: "lessons", unit: "G8-U01" });
     expect(all).toMatchObject({ ok: true, voice: LESSON_VOICE, unit: { key: "G8-U01" }, skills: [{ id: "G8-U01-S1", k: k1 }, { id: "G8-U01-S2", k: k2 }] });
     expect(all!.lessons).toHaveLength(1);
@@ -155,7 +159,7 @@ describe("a skill's lesson on the server", () => {
     expect(all!.lessons[0].need[0]).toMatchObject({ h: lineHash(LESSON_VOICE, parseLine(script(k2).lines[0].ta).voiced), words: 6 });
     // The history says what came in.
     const h = await raw.run(async (ctx) => (await ctx.db.query("events").collect()).filter((e) => e.kind === "lesson-save").map((e) => e.value));
-    expect(h.at(-1)).toMatch(/G8-U01-S2 lesson v2, 2 steps, 4 lines, 4 to voice/);
+    expect(h.at(-1)).toMatch(/G8-U01-S2 lesson v5, 2 steps, 4 lines, 4 to voice/);
   });
 
   test("voiced: each clip checked against its line; a changed line alone needs voicing again; the same words reuse a clip", async () => {
@@ -196,14 +200,15 @@ describe("a skill's lesson on the server", () => {
     expect((await books.query(api.lessons.list, { unitId: u01 })).lessons).toEqual([]);
   });
 
-  test("the road: only a shown lesson with every line voiced, before the Level its skill first comes; its video leaves the road", async () => {
+  test("the road: a shown lesson, before the Level its skill first comes (silent until voiced); a voiced one takes its video's place", async () => {
     const fam = asPhone(raw, FAM);
     const id = (await tell({ op: "lesson", unit: "G8-U01", script: script(k2) }))!.saved.id as Id<"lessons">;
     const vid = await raw.run(async (ctx) => ctx.db.insert("videos", { unitId: u01, sk: k2, kind: "skill", order: 1, host: { p: "mux" }, state: "ready", live: true, by: "t", at: 1, updatedAt: 1 }));
     expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [], hide: [] });
     await t.mutation(api.lessons.setLive, { lessonId: id, live: true });
-    // Shown, but not voiced yet: still not on the road.
-    expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [], hide: [] });
+    // Shown, not voiced yet (his call, 6 Dec 2026): on the road, silent; the skill's voiced video stays beside it.
+    expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [{ id, n: 2, t: "A made-up lesson", steps: 2, done: false }], hide: [] });
+    expect((await fam.query(api.familyLessons.lesson, { lessonId: id }))!.clips).toEqual({});
     await voiceAll(id);
     expect(await fam.query(api.familyLessons.stage, { unitId: u01 })).toEqual({ at: [{ id, n: 2, t: "A made-up lesson", steps: 2, done: false }], hide: [vid] });
     // Playing it: the script without his English notes, a clip for every line, the Level it comes before.
@@ -253,9 +258,9 @@ describe("a skill's lesson on the server", () => {
     expect(await raw.run(async (ctx) => (await ctx.db.query("lessonViews").collect()).length)).toBe(0);
     const row = await raw.run(async (ctx) => ctx.db.get(id));
     expect([row?.seen, row?.ended]).toEqual([undefined, undefined]);
-    // Shown but lines still to voice: "silent"; every line voiced: a student's stop, no mark.
+    // Shown (voiced or not): a student's stop, no mark.
     await t.mutation(api.lessons.setLive, { lessonId: id, live: true });
-    expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at[0].pre).toBe("silent");
+    expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at[0].pre).toBeUndefined();
     await voiceAll(id);
     expect((await fam.query(api.familyLessons.stage, { unitId: u01 })).at[0]).toEqual({ id, n: 2, t: "A made-up lesson", steps: 2, done: false });
     // Hidden again and the tick off: his road is every student's again.

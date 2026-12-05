@@ -3257,8 +3257,10 @@ learning app of our education institute"): one profile, his class times, what he
     a line in file storage (`lessonVoices`), found by the line's hash (the voice and exactly the words it reads:
     `lineHash`), so only a changed line needs voicing and the same words anywhere share one clip. Each spoken word's
     start and end (`w`, from the forced alignment of his own words) light the words on the screen. A line with no clip
-    plays **silent**: its words light at reading speed (the Preview before the voice). Students get a lesson only when
-    every line is voiced.
+    plays **silent**: its words light at reading speed. Since 6 Dec 2026 (his call: "if there is no sound that's okay,
+    I will get that after ElevenLabs credit ... now please show the lesson") **a Shown lesson reaches students at
+    once**, silent until voiced (before: only once every line was voiced); only a voiced lesson takes its skill's video's
+    place on the road.
   - **On the road** (inside the ARISTORA Android app only): the stop right before the Level where its skill first comes
     (`firstLevels`, where its video stop was): a lesson wins over a video (`familyLessons.stage` says which videos
     leave). Since 5 Dec 2026 the Stage's map is the app's own 3D road (docs/android.md "A Stage's map"), where the stop
@@ -3274,9 +3276,10 @@ learning app of our education institute"): one profile, his class times, what he
     is still hidden and unvoiced): Settings → Students → a student → Family → **Lesson tester** (owner or Students;
     `families.setLessonTest`, `students.lessonTest`; a demo student is one without the tick; never a practice
     student). The phone signed in as him
-    sees every lesson on his road and his card before students do: hidden ones and Shown ones not voiced yet, each
-    marked **TEST · hidden** / **TEST · no voice yet** (`StageLesson.pre`); they play (a line with no clip is silent, its
-    words light at reading speed) and **nothing he does in a hidden lesson is recorded** (`seen` skips it: the T page's
+    sees every lesson on his road and his card before students do: the hidden ones too, each marked **TEST · hidden**
+    (`StageLesson.pre`; "TEST · no voice yet" only from 5 to 6 Dec 2026, while a Shown lesson still waited for its
+    voice); they play (a line with no clip is silent, its words light at reading speed) and **nothing he does in a
+    hidden lesson is recorded** (`seen` skips it: the T page's
     opened / finished and its most-missed check stay students' only). The history: "lesson tester: his phone shows
     lessons before students" / "lesson tester off".
   - **The lesson screen** (`mobile/src/lesson/Lesson.tsx`, the steps `flow.ts`): ✕ and the bar of how far he is; the

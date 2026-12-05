@@ -4,8 +4,10 @@
 // inside the app, and it draws a lesson's stop only there (his rule: "we are building this for the Aristora android
 // app, not for the web app"). The rules: lib/lessons.ts; the script: lib/lessonCore.ts.
 // - `stage`: the road's lesson stops: before which Level (where the skill first comes, like its video), its title,
-//   done; and the videos it replaces (a lesson wins over a video). Only shown (`live`) lessons with every line voiced;
-//   a lesson tester (`students.lessonTest`, 5 Dec 2026) sees every lesson, each not yet for students marked `pre`.
+//   done; and the videos it replaces (a voiced lesson wins over a video). Every shown (`live`) lesson, voiced or not
+//   (6 Dec 2026, his call: "if there is no sound that's okay ... now please show the lesson": a line with no clip
+//   plays silent, its words lit at reading speed); a lesson tester (`students.lessonTest`, a demo student) also sees
+//   the hidden ones, marked `pre`.
 // - `lesson`: one lesson to play: the script (his English notes left out) and each line's clip (a link to the mp3 in
 //   file storage, its length, each word's times). A tester's hidden lesson too (a line without a clip plays silent).
 // - `seen`: what he did: opened it (`start`), the furthest step, each check's first time (tries, right at once, the
@@ -38,8 +40,8 @@ export type StageLesson = {
   /** He finished it once. */
   done: boolean;
   /**
-   * Only for a lesson tester, on a lesson students don't get yet: "hidden" (not Shown on the T page) or "silent" (Shown,
-   * some lines not voiced). The road marks it TEST.
+   * Only for a lesson tester, on a lesson students don't get yet: "hidden" (not Shown on the T page). The road marks it
+   * TEST. ("silent" was sent from 5 to 6 Dec 2026, when a Shown lesson still waited for its voice: no longer.)
    */
   pre?: "hidden" | "silent";
 };
@@ -121,19 +123,19 @@ export const stage = query({
       views.set(w.lessonId, w);
     }
     const at: StageLesson[] = [];
+    const voiced = new Set<string>();
     for (const r of shown) {
       const skill = idOf.get(r.sk);
       const n = skill ? first.get(skill.id) : undefined;
       if (n === undefined || shut.levels.has(n)) continue;
-      const ready = await readyOf(ctx, r.script as Script);
-      if (!ready && !tester) continue;
       const script = r.script as Script;
-      const pre = !r.live ? ("hidden" as const) : !ready ? ("silent" as const) : null;
-      at.push({ id: r._id, n, t: script.title ?? skill!.ta, steps: script.steps.length, done: !!views.get(r._id)?.done, ...(pre ? { pre } : {}) });
+      if (await readyOf(ctx, script)) voiced.add(r.sk);
+      at.push({ id: r._id, n, t: script.title ?? skill!.ta, steps: script.steps.length, done: !!views.get(r._id)?.done, ...(!r.live ? { pre: "hidden" as const } : {}) });
     }
     at.sort((a, b2) => a.n - b2.n);
-    // A lesson wins over its skill's video (his plan): those videos leave the road inside the app.
-    const keys = new Set(shown.filter((r) => at.some((x) => x.id === r._id)).map((r) => r.sk));
+    // A voiced lesson wins over its skill's video (his plan): those videos leave the road inside the app. A silent one
+    // leaves the video where it is (a voiced video beats a silent lesson).
+    const keys = new Set(shown.filter((r) => voiced.has(r.sk) && at.some((x) => x.id === r._id)).map((r) => r.sk));
     const hide = keys.size
       ? (
           await ctx.db

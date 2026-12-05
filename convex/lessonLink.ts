@@ -91,12 +91,14 @@ export async function lessonSave(ctx: MutationCtx, by: string, req: Asked, now: 
   if (elsewhere.length) return { ok: false, error: `Key ${script.sk} already has a lesson on another unit.` };
   const v = (old?.v ?? 0) + 1;
   const clean: Script = JSON.parse(JSON.stringify(script)) as Script;
+  // Shown or Hidden as he asked through the chat (6 Dec 2026, his "now please show the lesson"); unsaid: as it was (new: Hidden).
+  const live = typeof req.live === "boolean" ? req.live : (old?.live ?? false);
   let id: Id<"lessons">;
   if (old) {
-    await ctx.db.patch(old._id, { script: clean, skill: skill.id, v, by, updatedAt: now });
+    await ctx.db.patch(old._id, { script: clean, skill: skill.id, v, live, by, updatedAt: now });
     id = old._id;
   } else {
-    id = await ctx.db.insert("lessons", { unitId: unit._id, sk: script.sk, skill: skill.id, script: clean, v, live: false, by, at: now, updatedAt: now });
+    id = await ctx.db.insert("lessons", { unitId: unit._id, sk: script.sk, skill: skill.id, script: clean, v, live, by, at: now, updatedAt: now });
   }
   const hs = hashesOf(clean);
   const got = await voicesOf(ctx, hs.values());
@@ -104,8 +106,9 @@ export async function lessonSave(ctx: MutationCtx, by: string, req: Asked, now: 
   const c = lessonCounts(clean);
   const session = await currentSession(ctx, now);
   await log(ctx, session, now, { kind: "lesson-save", by: "claude", unit: unit.key, value: `Claude link (${by}): ${skill.id} lesson v${v}, ${c.steps} steps, ${c.lines} lines${need.length ? `, ${need.length} to voice` : ""}` });
+  if (live !== (old?.live ?? false)) await log(ctx, session, now, { kind: "lesson-live", by: "claude", unit: unit.key, value: `${skill.id}: ${live ? "shown" : "hidden"}` });
   await touch(ctx, session, now);
-  return { ok: true, saved: { id, unit: unit.key, sk: script.sk, skill: skill.id, v, live: old?.live ?? false, ...c, need } };
+  return { ok: true, saved: { id, unit: unit.key, sk: script.sk, skill: skill.id, v, live, ...c, need } };
 }
 
 type ClipIn = { line?: unknown; h?: unknown; b64?: unknown; sec?: unknown; w?: unknown };

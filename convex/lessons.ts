@@ -50,7 +50,7 @@ export type LessonRow = {
   steps: number;
   checks: number;
   lines: LessonLine[];
-  /** Lines with a clip, of all. Ready = every line voiced (only a ready lesson reaches the students' road). */
+  /** Lines with a clip, of all. Ready = every line voiced (a Shown lesson reaches the road either way: silent lines light at reading speed). */
   voiced: number;
   ready: boolean;
   seen: number;
@@ -190,7 +190,7 @@ async function mine(ctx: QueryCtx, id: Id<"lessons">): Promise<Doc<"lessons">> {
   return r;
 }
 
-/** Students see it, or not (a lesson with lines still to voice can be Shown: it reaches the road once all are voiced). */
+/** Students see it, or not (since 6 Dec 2026 a Shown lesson reaches the road at once: lines without a clip play silent). */
 export const setLive = mutation({
   args: { token, lessonId: v.id("lessons"), live: v.boolean(), by: v.optional(v.string()) },
   handler: async (ctx, args) => {

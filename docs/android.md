@@ -211,9 +211,10 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     (it opens all the same: a lesson is never locked), a soft gold **✓** once finished. Its name "Lesson" with the same
     sign (`ui/LessonIcon.tsx`), its title under it. Levels keep their numbers, a video its ▶ on a white puck. **Optional**
     (his rule): nothing waits on a lesson; a Level's START never asks for it.
-  - **A lesson tester's stops** (Settings → Students → his Family sheet → Lesson tester): every lesson of the Stage, also
-    hidden or not voiced yet, each with a rose **TEST · hidden** / **TEST · no voice yet** tag under its name (the
-    server's `pre`); it plays like a student's (silent lines light at reading speed), and nothing he does there counts.
+  - **A lesson tester's stops** (Settings → Students → his Family sheet → Lesson tester; a demo student always): every
+    lesson of the Stage, the hidden ones too, with a rose **TEST · hidden** tag under the name (the server's `pre`); it
+    plays like a student's (silent lines light at reading speed), and nothing he does there counts. Since 6 Dec 2026 a
+    Shown lesson is every student's at once, silent until voiced (his call); "TEST · no voice yet" is no longer sent.
   - **Its reads** (`stage/data.ts`, kept per child and Stage, then fresh): `family:road` (chests, classmates' faces),
     `familyVideos:stage`, `familyLessons:stage`: the same as the page's Stage screen; read again when the page's screen
     over the map closes (`stamp`).
