@@ -308,6 +308,10 @@ appId: org.aristora.app
     direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
+# To the list's very end, where Continue sits above the floating bar (found at the screen's edge, the tap went to the
+# bar's Us: back to Us's top, 5 Dec 2026).
+- scroll
+- scroll
 - tapOn:
     id: "us-continue"
 - extendedWaitUntil:

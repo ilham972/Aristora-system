@@ -17,6 +17,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FamilyMe } from "../../../convex/family";
 import type { UsItem } from "../../../convex/lib/us";
@@ -319,7 +320,22 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
             </Txt>
           </View>
           <View style={s.owlSpot}>
-            <View style={s.owlGlow} />
+            {/* A soft lavender glow behind it and its shadow on the ground, as his design's top. */}
+            <Svg style={StyleSheet.absoluteFill}>
+              <Defs>
+                <RadialGradient id="glow" cx="50%" cy="46%" r="50%">
+                  <Stop offset="0" stopColor={C.lav} stopOpacity={1} />
+                  <Stop offset="0.62" stopColor={C.lav} stopOpacity={0.7} />
+                  <Stop offset="1" stopColor={C.lav} stopOpacity={0} />
+                </RadialGradient>
+                <RadialGradient id="shade" cx="50%" cy="50%" r="50%">
+                  <Stop offset="0" stopColor="#281e6e" stopOpacity={0.16} />
+                  <Stop offset="1" stopColor="#281e6e" stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Circle cx={52} cy={50} r={52} fill="url(#glow)" />
+              <Ellipse cx={52} cy={108} rx={34} ry={6} fill="url(#shade)" />
+            </Svg>
             <HeroOwl />
           </View>
         </View>
@@ -483,8 +499,7 @@ const s = StyleSheet.create({
   heroBody: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   help: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
-  owlSpot: { width: 104, height: 112, alignItems: "center", justifyContent: "center" },
-  owlGlow: { position: "absolute", width: 100, height: 100, borderRadius: 50, backgroundColor: C.lav, opacity: 0.75 },
+  owlSpot: { width: 104, height: 114, alignItems: "center", justifyContent: "flex-start", paddingTop: 2 },
   guide: { marginTop: 14, alignItems: "center", gap: 8, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 16, borderRadius: 22, backgroundColor: "#ffffff", ...SHADOW },
   dots: { flexDirection: "row", gap: 6, marginTop: 2, marginBottom: 4 },
   gdot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.line2 },
