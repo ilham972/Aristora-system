@@ -135,7 +135,7 @@ export function Chip({ label, on, onPress, n }: { label: string; on: boolean; on
       }}
       style={[s.chip, on && s.chipOn]}
     >
-      <Txt w="bold" size={13} color={on ? "#ffffff" : C.ink2} numberOfLines={1}>
+      <Txt w="heavy" size={13.5} color={on ? "#ffffff" : C.ink2} numberOfLines={1}>
         {label}
       </Txt>
       {!!n && (
@@ -210,8 +210,9 @@ const s = StyleSheet.create({
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
   head: { backgroundColor: C.brand, paddingHorizontal: 12, paddingBottom: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
   headRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line },
-  chipOn: { backgroundColor: C.brand, borderColor: C.brand },
+  // Us's chip (UsPage.tsx), the chosen one black (his choice, 5 Dec 2026): Members on the Chats tab use it (6 Dec 2026).
+  chip: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
+  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipN: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.wrong, alignItems: "center", justifyContent: "center" },
   badge: { minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: C.wrong, borderWidth: 2, borderColor: "#ffffff", alignItems: "center", justifyContent: "center" },
   dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: "#ffffff", borderWidth: 2, borderColor: C.brand2 },

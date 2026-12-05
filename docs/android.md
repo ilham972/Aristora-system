@@ -314,8 +314,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     newest first (`chatsRows`): his groups but the Everyone group (his "we don't need everyone group"), his private
     chats (`ChatRow`), his questions' threads (one row a thread: 🙋 in its stage's colour, Q · the unit, the last word or
     where it stands, a gold dot when it waits on him); the 🛡️ line; **+** (`chats-new`) opens **Members** (`Chats.tsx`
-    `Members`, the old Thread page's people: the rule, the search, All · ஆசிரியர் · 6–11, 💬 where his rule allows, a name
-    = his profile) under the violet head "புதிய chat". A group or a private chat opens **natively** (`Room.tsx`, the
+    `Members`, the old Thread page's people: the rule, the search, All · ஆசிரியர் · 6–11 (`parts.tsx` `Chip`, now Us's: the
+    chosen one black), 💬 where his rule allows, a name = his profile) under the violet head "புதிய chat". A group or a private chat opens **natively** (`Room.tsx`, the
     parked hub's: photos, reactions, @tags, report, block, Earlier; no bar); a question's thread and a profile are still
     the page's, over the list (`fromUs` in `Main.tsx`, as over Us). Back: the chat, Members, Learn. The bar's count:
     `chatsCount` (`me.chat` g − e + d + h; `e` = the Everyone group's news, `convex/lib/chat.ts` `chatNew`). Keeps:
