@@ -314,6 +314,17 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   spinner. The bar never shows under a finger (a Stage, a Level, a sheet or the reward open). The first open of a
   live update shows "ARISTORA updated ✓" once; the bottom of Home says which version runs ("ARISTORA · 4 Dec, 11:20 AM
   · from the download" or "· live update"). Only the changed part travels (bsdiff patches, `enableBsdiffPatchSupport`).
+- **The Preview copy** (5 Dec 2026, his ask: "I want to see the update immediately like a web app"; Expo Go can't run
+  this app: its own native parts aren't in Expo Go). **ARISTORA Preview** (`org.aristora.app.preview`, its own name
+  and scheme `aristora-preview`) sits beside the real app and listens to the channel `ci`, where every push of a
+  `ci-android-…` branch is published (the `update` job, about 8–10 minutes after the push); its runtime is the real
+  app's fingerprint (`ARISTORA_RUNTIME`, from the plan), so it takes the same updates. The real app's config and
+  fingerprint are unchanged (`ARISTORA_PREVIEW` and `ARISTORA_RUNTIME` are set only for this build). Built by the
+  `preview` job on a `ci-android-preview…` branch (it skips the real APK and the run-through there) and on main whenever
+  the native side changes; the download https://github.com/ilham972/Aristora-system/releases/download/android-preview/ARISTORA-Preview.apk.
+  Its own sign-in (its own memory); a native change on main offers it the real APK's download (the same note): install
+  the new Preview APK instead. **The loop**: push to a `ci-android-…` branch → he opens ARISTORA Preview (or taps the
+  bar) → looks → says what to change; main only when he is happy.
 - **A new APK** (another fingerprint: a new native library, a plugin, the icon): main's build makes it and puts its note
   beside it (`version.json`: `runtime`, `code`, `sha`). An installed APK reads the note at most every 6 hours; another
   fingerprint than its own → the same bar offers DOWNLOAD (the APK link in the phone's browser). The run-throughs'
@@ -447,7 +458,9 @@ shapes: its title, `Level 3: START`, a video stop, the certificate)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
 5678 only), `family:me`, `family:classes`, `family:hello`, a Stage's reads (`family:road` with chests and faces,
 `familyVideos:stage`, `familyLessons:stage`, `coins:roadChest`) about a made-up student (never a real one: the repo is
-public). An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
+public). **Not a gate while he is the only one with the app** (5 Dec 2026, his call: each change had waited about 50
+minutes for it): main takes a change after `check`; the run-through runs on the `ci-android-…` branch beside it and
+every failure is fixed there. Before students install, it gates main again. An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
 2.10.0 (`flow.yaml`, since 5 Dec 2026: a wrong code, the right one, Learn on his Stage, the flame's and the class
 sheets, the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
 cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and
