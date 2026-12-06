@@ -432,9 +432,44 @@ jobs:
           cat mobile/e2e/out/result.txt 2>/dev/null || echo "no result"
           echo "--- start times"; cat mobile/e2e/out/start-times.txt 2>/dev/null || true
           echo "--- maestro"; tail -60 mobile/e2e/out/maestro.txt 2>/dev/null || true
+          # Maestro's own record of each command (status, seconds, what it looked for): the last 40, for a chat that
+          # can't download the artifact.
+          echo "--- maestro's last commands"
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const files = [];
+            const walk = (d) => { try { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/^commands.*\.json$/.test(f)) files.push(p); } } catch {} };
+            walk("mobile/e2e/out"); walk(path.join(process.env.HOME, ".maestro/tests"));
+            for (const f of files) {
+              try {
+                const list = JSON.parse(fs.readFileSync(f, "utf8"));
+                console.log("#", f, list.length);
+                for (const e of list.slice(-40)) {
+                  const c = e.command || {}; const k = Object.keys(c)[0] || "?"; const v = c[k] || {};
+                  const what = JSON.stringify(v.selector || v.element || v.condition || v.text || v.path || "").slice(0, 90);
+                  const m = e.metadata || {};
+                  console.log(m.status || "?", ((m.duration || 0) / 1000).toFixed(1) + "s", k, what);
+                }
+              } catch (err) { console.log("#", f, "unreadable"); }
+            }
+          ' || true
           echo "--- server"; cat /tmp/fake-server.log; cat mobile/e2e/out/calls.log 2>/dev/null | tail -30
           echo "--- app log"; tail -80 mobile/e2e/out/logcat-app.txt 2>/dev/null || true
           cp /tmp/fake-server.log mobile/e2e/out/ 2>/dev/null || true
+      # A chat's proxy can't download the artifact (its blob host is refused): a few pictures go into this log as base64
+      # (small JPEGs when ImageMagick is here), between "===PIC <name>===" and "===END===". PICS = the shots to print.
+      - name: Pictures in the log
+        if: always()
+        env:
+          PICS: "06* 99-last-screen"
+        run: |
+          for p in $PICS; do
+            for f in $(find mobile/e2e -name "$p.png" 2>/dev/null | sort | head -10); do
+              n=$(basename "$f" .png)
+              if command -v convert > /dev/null && convert "$f" -resize 400x -quality 60 "/tmp/pic-$n.jpg" 2>/dev/null; then out="/tmp/pic-$n.jpg"; else out="$f"; fi
+              echo "===PIC $n==="; base64 -w 0 "$out"; echo; echo "===END==="
+            done
+          done || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

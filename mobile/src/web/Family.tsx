@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, pressTop, prime, stageThen, startLevel, usKeeps, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, keepBoard, lessonsChanged, openPage, openStage, ORIGIN, playNow, pressTab, pressTop, prime, stageThen, startLevel, usKeeps, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -43,6 +43,8 @@ export type FamilyHandle = {
   press(k: TopPress): void;
   /** The page's own Us keeps for the child on screen, sent back once (onUsKeeps). */
   usKeeps(): void;
+  /** The race the native Race page read, kept where the page's profiles read it (6 Dec 2026). */
+  keepBoard(board: unknown): void;
 };
 
 /** The page's Us keeps for a child (what its storage holds; checked by the app before use). */
@@ -126,6 +128,9 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     },
     usKeeps() {
       web.current?.injectJavaScript(usKeeps(kids.cur));
+    },
+    keepBoard(board) {
+      web.current?.injectJavaScript(keepBoard(kids.cur, board));
     },
   }));
 

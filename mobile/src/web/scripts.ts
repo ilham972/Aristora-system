@@ -349,3 +349,15 @@ export function usKeeps(kidId: string): string {
 })();
 true;`;
 }
+
+/**
+ * The race the native Race page just read, written where the family app keeps its own (its `keep("board")`, per child):
+ * a classmate's profile (src/family/mate.tsx, opened over Race) shows his place this week and all time from it, and its
+ * own race tab no longer runs inside the app to keep it fresh (6 Dec 2026).
+ */
+export function keepBoard(kidId: string, board: unknown): string {
+  const k = JSON.stringify(`aristora.family.${kidId}.board`);
+  const v = JSON.stringify(JSON.stringify(board)).replace(/</g, "\\u003c");
+  return `(function () { try { window.localStorage.setItem(${k}, ${v}); } catch (e) {} })();
+true;`;
+}

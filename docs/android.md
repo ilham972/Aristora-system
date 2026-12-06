@@ -2,7 +2,8 @@
 
 The technical memory of the ARISTORA Android app, updated in the same commit as each change (the plan, his decisions
 and the session list are in the skill **aristora-android-app**). Started 3 Dec 2026, session 1: the speed test; live
-updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026.
+updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026; Race
+native on 6 Dec 2026.
 
 ## What it is
 
@@ -92,7 +93,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the For-you line, the Help chip (doubts + help posts; என் கேள்விகள்) | `mobile/src/us/HelpCard.tsx`, `UsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`, `forYou`, `STAGE_TA`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `home/Main.tsx` (`onStage`) |
 | **Chats, the 4th tab** (6 Dec 2026, "like a whatsapp"): the list (search, All · Unread · 🙋 Help · Groups, groups but Everyone, private chats, his threads), + → Members, a group or private chat native, a thread in the page; the bar Learn · Us · Race · Chats and its count | `mobile/src/us/ChatsPage.tsx`, `Chats.tsx` (`ChatRow`, `Members`, `SAFE`), `Room.tsx`, `logic.ts` (`chatsRows`, `CHATS_CHIPS`, `chatsCount`, `threadName`), `ui/TabBar.tsx`, `home/Main.tsx` (`chatsRef`, `chatsDeep`), `convex/lib/chat.ts` (`chatNew` `e`) |
 | **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
-| The page's screens opened from a native page: a line, a profile (`openPage`), the top row (`pressTop`), the Us keeps (`usKeeps`); shown over Us while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `playFromUs`) |
+| **Race, native** (6 Dec 2026; the medal's picture made by `mobile/scripts/goatMedal.py`): the page (top row, header with the race's owl, the three lists, podium or GOAT card, the weekly coins, the pass line, the rows, the end); its pieces (the sliding pills, the 3D podium boxes, the crown, the GOAT medal and card, the row tiles, Studying now / Online, not started, the grade cup, the race's owl); its reads (`family:board` kept per child, `online:beat` while it shows); its rules (the server's list rules copied letter for letter, the page's words: pure, tested); the class badge and the cup's trophy | `mobile/src/race/RacePage.tsx`, `parts.tsx`, `data.ts`, `rules.ts`; `mobile/tests/race.test.ts`; `mobile/assets/race/` (`hall.webp` from `public/static/icon.svg`, `trophy.webp` from `design/look-v2/png/`) |
+| The page's screens opened from a native page: a line, a profile (`openPage`), the top row (`pressTop`), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
 | For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/us/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
 | Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/us/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
@@ -323,6 +325,57 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     question and voice notes), a swipe to reply.
   - The run-through's Us part (`15a`–`15i`): the guide, the page, a 👏, Doubts, a line in the page and Back, the bell,
     Me (with the bar), a Stage's card, the end, Us again (its top), Continue to a Level and back to Learn.
+- **Race, native** (6 Dec 2026, his ask: "make race page as a native page ... so that will become very fast ... remove
+  the purple color that above we have as a card ... I want exactly like this page ... keep already existing owl ... 3
+  tabs ... Week, grade and goat"; then "Don't spend too much time on owl we have to build that using rail later": the
+  owl comes with Rive later). The bar's Race is `race/RacePage.tsx`, the family app's race tab (`src/family/raceTab.tsx`)
+  with every part, on the page's light colour as Us (no violet band):
+  - **The top**: the top row (`ui/TopRow.tsx`, ids `race-…`; 💎 XP = the top of Race), "THIS WEEK · GRADE 8" / "ALL TIME
+    · ARISTORA" / "ALL TIME · GRADE 8" (violet capitals), a big "Race", "Ends in 4d 6h" / "XP ever · never resets" /
+    "Every grade · XP ever"; **the race's owl** (`parts.tsx` `RaceOwl`: white on Us's lavender glow; `owlOf`: cool at #1,
+    strong while racing, happy before he starts: the web's OwlBadge moods, drawn in `ui/Owl.tsx` from the family app's own
+    marks and motion; a tap: it cheers).
+  - **The three lists** (`Pills`): one white track, the black thumb slides to the one he picks; kept per child as the
+    web's `raceList2` (This week for a new phone). **No lag** (his report the same morning: "the black color pill ...
+    some lagging ... the goat student also lagging"): the slide starts in the touch itself (a shared value, 220 ms,
+    never an effect after the render), each name turns white as the thumb comes under it (both colours drawn, the white
+    one's opacity on the UI thread), and the page draws in two steps: the top (its words, the owl, the podium or the
+    GOAT's card, the line under it) at once, the rows and what follows them in a `startTransition` just after
+    (`bodyList`; rows keep their keys across lists, so nothing remounts). The podium's columns rise with a short stagger. Each list is worked out by `viewOf`
+    from the server's answer with the server's own rules (`rules.ts`: `placed`, `placedEver`, `champsOf`, `passOf`,
+    `cupOf`, `goatOf` copied letter for letter from `convex/lib/race.ts`, `endsIn` from `src/family/board.tsx`; the test
+    finds every block there): his own photo on his own row.
+  - **The podium** (`Podium`): 2nd, 1st, 3rd as 3D boxes (`Box`: a lighter top face, a front face fading down into the
+    card; gold, silver, bronze; his place on it), the web's crown bobbing over #1, faces (the GOAT's gold ring and chip,
+    his violet ring, the green dot or the ✏️ disc), names (the class badge `Hall`, 🎂, 👑 last week's #1), XP; each column
+    rises when the list shows (staggered as the web's). Under it this week: "🪙 முதலிடம் = திங்கள் +50 coins". **The GOAT
+    list**: the GOAT on his own card (`GoatCard`: the medal `GoatMedal`, goat.tsx's own drawing, a light across it every
+    4 s, floating; "GREATEST OF ALL TIME", his face, name, XP ever, grade). The medal's drawing is a picture
+    (`assets/race/goat-medal.webp`, made by `mobile/scripts/goatMedal.py` from goat.tsx's own shapes): the live
+    react-native-svg drawing made the card come late; the word GOAT and the light are drawn over it.
+  - **The pass line** (`passLine`, the web's `say`): join with a Level, keep the top (violet), "இன்னும் N XP எடுத்தால்
+    Bilal ஐ முந்துவாய்!", "GOAT ஆக இன்னும் N XP!" (pink).
+  - **Studying now / Online** (`OnlineCard`, `onlineOf`): faces in a row (12, then +N), himself first, then his grade;
+    the pulsing green dot. From `online:beat` with `w: true` (`data.ts`): at once when the page shows with a list older
+    than 50 s, then every minute while it shows and the app is in front (`AppState`): the family app's own rule
+    (`src/family/beat.ts`). The beat counts app time only from the last beat (this phone's or the page's own), so nothing
+    is counted twice.
+  - **Every other student** (`Row`, a FlatList, no entering animation: Gotchas): a thick
+    white tile on a 3D edge that sinks under his thumb (his own violet), the rank, the face, the name with its marks, the
+    grade (GOAT list), the move since yesterday (▲2 blue, ▼1 grey, ▲ new), XP. Then **இன்னும் தொடங்கவில்லை** (names only,
+    no number), the **Grade cup** this week (each grade's bar grows from the left; his violet, the leader gold), and the
+    list's last line (`footOf`). Pull to read again (the spinner only for a pull: the reads when it shows are quiet).
+  - **Its reads** (`data.ts` `useRace`): `family:board`, kept per child (`board`, `boardAt`): drawn at once, read again
+    when the page shows and the last read is older than 30 s, or 5 s when his XP ever (`family:me` `total`) differs from
+    his row (a Level checked), or on a pull. Faces through `family:photos` (`us/pics.ts`).
+  - **A tap on anyone** (podium, GOAT card, a row, a name not started, an online face): his profile, the family app's own
+    screen over Race (`Main.tsx` `fromUs`), its Back returns (Race keeps its place under it); his own: Me.
+    Before the profile opens, the race just read is written where the page keeps its own (`scripts.ts` `keepBoard`:
+    `aristora.family.<child>.board`), since `src/family/mate.tsx` shows his places this week and all time from it and
+    the page's own race tab no longer runs inside the app.
+  - `Main.tsx`: Race shares Us's and Chats' "a native page asked for one of the page's screens" state (`usWeb`,
+    `usShown`, `overUs`, `fromUs`; `tabRef` says whose `cameBack` runs); Race again on the bar = the top of Race, or Me
+    over it closes. The web app's race tab is unchanged.
 - **The Us hub: built, then parked** (5 Dec 2026, about 01:30). He installed it, looked at ARISTORA's place and said
   "this is too much tabs ... same thing again and again for grades and the whole classroom ... they will get confused
   and overwhelmed ... Earlier one is good enough"; my answer (density yes: 12 rooms of 5 kinds, mostly empty; going
@@ -430,7 +483,8 @@ old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
 (`ui/TabBar.tsx`: Learn, Us, Race, Chats since 6 Dec 2026 (Thread became Chats, native: `us/ChatsPage.tsx`); the Us hub of 4 Dec 2026 is parked, above), **Us** (`us/UsPage.tsx`, 5 Dec
-2026, his "Unified" design; a line opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
+2026, his "Unified" design; a line opened is still the page's), **Race** (`race/`, 6 Dec 2026: the three lists, the
+podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
 flame and class sheets), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
 chests, faces, the owl, the trophy, its notes; a Level's sheet), **a Level** (`level/`, 5 Dec 2026, part 1: box answers
@@ -459,7 +513,6 @@ named here in docs/how-it-works.md, "The family app" (and docs/map.md's row of t
 | A Stage's buttons that open the page's own screens (the map itself is native since 5 Dec 2026) | `map.tsx` (`StageScreen`), `road.tsx` | a Level's START (the Level), a video stop (the player), the gate's Redo, the certificate, the pay note: the app opens the Stage on the page out of sight and presses them (`stageThen`); keep their `aria-label`s and classes as they are |
 | A Level | `play.tsx`, `kinds.tsx`, `level.ts`, `levelStyle.ts`, `next.tsx`, `away.ts`, `photo.tsx`, `crop.tsx`, `frame.ts`, `photos.ts`, `book.tsx` | "A Level" (rebuilt 14 Nov), "Answer kinds", "What he writes is typed", "Screenshots and AI answers", "Corrected at home", "His crop first", "Camera or Gallery", "Questions that come back", "Free marks", a tute's ladder: Check after every question and sub-question, the answer sheet, the bar of steps, the owl beside him, a long question's steps, every answer kind, the printed question full screen, no paste, leaving the app counted, ↻ questions, the free-marks gift, the teacher question + Learn steps, photos owed (camera or gallery, his crop), the level's book with solutions, her answers and voice notes, the trial lock |
 | The reveal | `play.tsx` (`Result`) | the native reward plays over it; the web result screen still shows after |
-| Race | `raceTab.tsx`, `board.tsx`, `goat.tsx` | "The race", "The GOAT medal", "What counts as XP", "Online, studying …": Grade / ARISTORA, 👑, moves, not started, the grade cup, online and studying dots, cheers |
 | A classmate's profile | `mate.tsx`, `usage.tsx` | "A classmate's profile", "Online, studying, last seen and study time" |
 | A line of Us opened (Us itself is native since 5 Dec 2026) | `usPost.tsx` (`ThreadScreen`), `usParts.ts`, `usStyle.ts` | "Us, the students' community": a line with its talk: comments, replies, reactions, his answer to a teacher's question (hidden until his own), a doubt's answers and help, a 💡 post's state, reports, the blur. Teachers act on it from the class app (`staff.tsx`, web) |
 | A question's thread (opened from Us's help cards and the Chats tab's list; groups, private chats and Members are native since 6 Dec 2026) | `chat.tsx`, `chatParts.ts`, `chatStyle.ts`, `talk.tsx`, `help.tsx` | "Explain online" (Ask help), the thread page, groups and chats: a thread per wrong question, her and his voice notes, photos, understood, the stages; grade groups, messages to teachers, reactions, replies, mentions, blur, block and report. Teachers' side in the class app (web) |
@@ -499,7 +552,11 @@ update.
 4. Android builds never run in a chat (no Android SDK): push to a branch `ci-android-…` (`.github/workflows/android.yml`
    runs there; Vercel and `check.yml` leave it alone), read the jobs with `gh run view <id> --json jobs`, the failed
    step with `gh run view <id> --log-failed`, and fetch the pictures with
-   `gh run download <id> -n android-shots -D /tmp/shots`. Then merge onto main: main builds the download.
+   `gh run download <id> -n android-shots -D /tmp/shots`. Then merge onto main: main builds the download. Where the
+   chat's proxy refuses that download (the artifact's blob host), the job prints a few pictures into its own log (step
+   "Pictures in the log", `PICS` = the shots' names): `gh api repos/ilham972/Aristora-system/actions/jobs/<job>/logs`,
+   then decode what sits between `===PIC <name>===` and `===END===` (base64); the step before it prints Maestro's last 40
+   commands with their seconds. The e2e job may take 120 minutes (6 Dec 2026).
 5. After changing `public/splash.html`: `node mobile/scripts/owl.ts`, `node mobile/scripts/icons.ts` and
    `node mobile/scripts/splashPng.ts`; after the family font: `python3 mobile/scripts/fonts.py` (fonttools + brotli).
 6. **Shipping**: a change on main reaches phones by itself. JavaScript only (the fingerprint unchanged) → a live update
@@ -537,7 +594,9 @@ sheets, the version line and the update bar (shown by a long press: updates are 
 cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and
 the reward start to end, a Stage's 3D map (his Level's sheet → the Level, scrolled, the video stop, the end), a lesson
 from its stop on the road (Part C) then its START, a done Stage's chest and certificate, Thread, Us (`15a`–`15i`), the
-Preview link, the speed tools from the class owl, a cold open from kept data), Android's own cold-start times (`am
+Preview link, the speed tools from the class owl, a cold open from kept data; since 6 Dec 2026 Race native first
+(`06`–`06f`: the podium, his row, the end, All time, the GOAT's card, a profile over Race and Back), the page's sign-in
+checked at Thread), Android's own cold-start times (`am
 start -W`, three opens), the app's log. Everything lands in the
 run's `android-shots` artifact; the job fails only if the flow fails. The owl never stops moving, so
 `waitForAnimationToEnd` with a timeout is a plain wait.
@@ -550,6 +609,25 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   them from React state per frame: the scroll handler only tells React which window of rows to mount (`winSV`) and
   whether the jump button shows (`jumpSV`), when they change. `scripts/boardPreview.ts` draws the same board with
   CanvasKit to check a change without a phone.
+- **A screen of the page that reads what the page kept from one of its own tabs** (a classmate's profile reads the page's
+  kept race: `src/family/mate.tsx` `board`): once that tab is native, the app writes the page's keep itself before the
+  screen opens (`scripts.ts` `keepBoard`), or the profile shows old places (or none).
+- **A native page that beats** (`race/data.ts`): only while the page shows and the app is in front (`AppState`); a
+  timer keeps running in the background, and a beat from a phone in a pocket shows him online and counts app time.
+- **Maestro's `centerElement` on a FlatList that flings** (Race): it chased the element up and down until its minute ran
+  out ("No visible element found" with the row on the screen); find it plainly, then one `scroll`.
+- **A switch on a native page that redraws a lot** (Race's three lists): start its animation in the touch handler (a
+  shared value), never in an effect after the render, which waits for the whole new list; colour its labels on the UI
+  thread too; draw what is heavy in a `startTransition` after the part the eye goes to; keep list keys the same across
+  the switch. A screen of react-native-svg (gradients, many shapes) mounts slowly: a still drawing is a picture.
+- **No Reanimated `entering` on a FlatList's rows under a header that grows after them** (Race: the online faces come
+  a moment after the race): the rows stayed where they had started and covered the header's last card on the emulator,
+  their real places empty below. The podium and the GOAT card (in the header, above anything that grows) keep theirs.
+- **No `getItemLayout` under a header that changes height** (Race's podium, pass line, online faces): its offsets count
+  from the list's top, header included, so a wrong guess makes the list mount the wrong rows; let it measure.
+- **The server's rules on the phone are a copy** (Metro can't reach files outside `mobile/`): `race/rules.ts` between
+  its `---- copied from … ----` lines, block for block as in `convex/lib/race.ts`; `tests/race.test.ts` fails when one
+  changes on the server: copy it again.
 - **A press the app makes on a Stage's own button happens only on the Stage screen that press opened** (`stageThen`'s
   `opened`): while the page is still stepping back from a Level, the last Stage's screen (with the same title) is
   still there, and a press on it would be lost when the page steps back past it.
@@ -633,7 +711,7 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Plugins add what you didn't ask for**: the audio plugin's defaults (foreground service, two permissions);
   `blockedPermissions` in `app.config.ts` removes the template's storage and overlay permissions. Read
   `android/app/src/main/AndroidManifest.xml` after `prebuild` when a plugin is added.
-- **A native page that shows the page's screens over itself** (`Main.tsx` `fromUs`): mark it, press, show the page only
+- **A native page that shows the page's screens over itself** (`Main.tsx` `fromUs`: Us, Chats, Race): mark it, press, show the page only
   while it is deeper than its tabs (a screen, a sheet, or Me: `depth.me`, which the tabs' `deep` leaves out), and count
   "back at its tabs" as closed only after it did open (`usShown`): the press first closes what's open, and that "0"
   comes first. Keep the native page under the page (not `display: none`) so its list keeps its place.
@@ -655,6 +733,12 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Sessions
 
+- **Race native** (6 Dec 2026, about 06:00, after Chats): `race/` in the bar's Race (above), the purple header gone as on
+  Us; the owl's race moods in `ui/Owl.tsx`; Race joins Us and Chats in `Main.tsx`'s `usWeb` / `fromUs` (a profile, Me,
+  the Shop, the bell and feedback the page's, over it); the bar is all native now. A live update (fingerprint
+  unchanged, `e9dc4ce`). The run-through `06`–`06f` (green on `ci-android-race` before the rebase onto Chats; the
+  page's sign-in now checked at the profile over Race, the first time the page shows); a few pictures and Maestro's
+  last commands printed into the e2e job's log.
 - **Chats, the 4th tab** (6 Dec 2026, about 02:00): `us/ChatsPage.tsx` (above), the bar Learn · Us · Race · Chats, Us
   without the group card and the people button of the night before. The server and the Ask help sheet (4 choices) went
   to main first (`f3f658e`, web only). A live update (no new native library). The run-through: `09a`–`09g` (the list,

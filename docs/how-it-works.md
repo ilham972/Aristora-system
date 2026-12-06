@@ -1796,7 +1796,9 @@ learning app of our education institute"): one profile, his class times, what he
     ring and a GOAT chip** in every list (`Face`, `.f-rface.goat`, `GoatChip`). The kept race shows at once (`useBoard`,
     per child), then the new one. Rules in `convex/lib/race.ts` (`placed`, `placedEver`, `goatOf`, `everPlace`,
     `champsOf`, `passOf`, `cupOf`, `weekWinners`), shared by the phone and the server. Code: `src/family/raceTab.tsx`
-    and `src/family/goat.tsx` (`GoatMedal`, `GoatChip`, `EverLine`), later parts; style in `profile.css`.
+    and `src/family/goat.tsx` (`GoatMedal`, `GoatChip`, `EverLine`), later parts; style in `profile.css`. The Android app
+    draws this page natively since 6 Dec 2026 (`mobile/src/race/`, docs/android.md "Race, native"): a change to the race
+    tab's rules or words here goes there too (its test pins the rules and the words).
   - **The GOAT medal** (his ask: "a very stylish badge"): ARISTORA's own, never a goat animal (in Tamil calling someone a
     goat can mock him): a gold coin with depth in a gold laurel, a violet star, a violet ribbon with GOAT; a light sweeps
     across it every 4 s and the big one floats (transform only; none for reduce motion). On the GOAT's card (104 px), under

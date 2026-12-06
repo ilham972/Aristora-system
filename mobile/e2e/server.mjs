@@ -260,6 +260,39 @@ function stageReads(path, a) {
   return undefined;
 }
 
+// Race, native (6 Dec 2026): the made-up ARISTORA's race (family:board) and who is online (online:beat). Grade 8 this week:
+// Mira leads (last week's #1: 👑), Arun was first yesterday, he (Kumar) is 4th, Nimal new today, two not started; all
+// time he leads Grade 8 (his XP ever = family:me's total); Omar of Grade 9 is the GOAT. Mira is studying, Arun and Omar
+// are online.
+function board() {
+  const r = (id, n, g, xp, y, p, t, over = {}) => ({ id, n, g, xp, y, p, t, ...over });
+  return {
+    since: weekStart(Date.now()),
+    you: "fake_s1",
+    grade: 8,
+    wc: 50,
+    rows: [
+      r("fake_s3", "Mira J", 8, 64, 40, 80, 820, { bd: true }),
+      r("fake_s2", "Arun K", 8, 52, 52, 30, 640),
+      r("fake_s4", "Sara P", 8, 40, 20, 10, 510),
+      r("fake_s1", "Kumar S.", 8, 33, 33, 25, me().total),
+      r("fake_s5", "Nimal R", 8, 21, 0, 0, 300),
+      r("fake_s6", "Priya T", 8, 0, 0, 12, 90),
+      r("fake_s8", "Tharun V", 8, 0, 0, 0, 0),
+      r("fake_s9", "Omar F", 9, 70, 50, 40, 1900, { o: true }),
+      r("fake_s7", "Hari M", 7, 15, 10, 20, 400),
+    ],
+    top: [],
+    me: null,
+    count: 7,
+  };
+}
+function raceReads(kind, path) {
+  if (kind === "query" && path === "family:board") return board();
+  if (kind === "mutation" && path === "online:beat") return { show: true, on: ["fake_s1", "fake_s2", "fake_s9"], study: { fake_s3: 4 } };
+  return undefined;
+}
+
 function classes() {
   const now = Date.now();
   const monday = weekStart(now);
@@ -320,6 +353,8 @@ function answer(kind, path, args) {
   if (lv !== undefined) return { status: "success", value: lv };
   const st = stageReads(path, a);
   if (st !== undefined) return { status: "success", value: st };
+  const rc = raceReads(kind, path);
+  if (rc !== undefined) return { status: "success", value: rc };
   const h = hub(kind, path, a);
   if (h !== undefined) return h === null && path === "chat:room" ? fail("This chat isn't here.") : { status: "success", value: h };
   if (kind === "mutation" && path === "family:check") {

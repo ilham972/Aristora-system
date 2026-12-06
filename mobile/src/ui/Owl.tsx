@@ -6,18 +6,21 @@
 //   hop, wings flapping, gold sparks twinkling around it.
 // - talk / think / oops (4 Dec 2026, the lessons): the owl speaking his lines (the head nods to the voice, eyes on the
 //   student), waiting for his answer (head tilted, eyes up), a wrong answer (a quick head shake, eyes down).
+// - happy / cool / strong (6 Dec 2026, the race's owl, the family app's own marks and motion: src/family/owl.tsx HEAD and
+//   ROUND, owl.css): eyes closed in a smile; sunglasses that slide down, a smirk, leaning back; a headband, brows down,
+//   heavy lids, a drop of sweat, a wing pumping and a stomp.
 // Session 1 draws it with Skia (the Rive CLI could not be installed on the build machine); the same moods can move
 // to a Rive file later without changing where the owl is used.
 
-import { Canvas, Circle, Group, Oval, Path, Skia, rect, vec, type SkPath } from "@shopify/react-native-skia";
+import { Canvas, Circle, Group, Oval, Path, RoundedRect, Skia, rect, vec, type SkPath } from "@shopify/react-native-skia";
 import { useEffect } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
-import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
+import { Easing, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { OWL } from "../owl/drawing";
 import { C } from "./theme";
 
-export type Mood = "idle" | "cheer" | "talk" | "think" | "oops";
-const MOOD_N: Record<Mood, number> = { idle: 0, cheer: 1, talk: 2, think: 3, oops: 4 };
+export type Mood = "idle" | "cheer" | "talk" | "think" | "oops" | "happy" | "cool" | "strong";
+const MOOD_N: Record<Mood, number> = { idle: 0, cheer: 1, talk: 2, think: 3, oops: 4, happy: 5, cool: 6, strong: 7 };
 type Tone = "light" | "white";
 
 // ---- Motion helpers (worklets: they run on the UI thread) ----
@@ -79,6 +82,21 @@ const HOP_S = [0, 0.18, 0.42, 0.66, 0.82, 1];
 const HOP_Y = [0, 0, -88, 0, 0, 0];
 const HOP_SX = [1, 1.08, 0.94, 1.05, 1, 1];
 const HOP_SY = [1, 0.9, 1.08, 0.95, 1, 1];
+// The race's moods (src/family/owl.css): cool leans back (ow-cool, 2 s), strong stomps (ow-stomp, 0.5 s) with a wing
+// pumping (ow-pump, 0.42 s each way) and a drop of sweat falling (ow-sweat, 1.4 s); the sunglasses slide down (ow-shades).
+const COOL_MS = 2000;
+const STOMP_MS = 500;
+const PUMP_MS = 420;
+const SWEAT_MS = 1400;
+const EASE_IN = bezier(0.42, 0, 1, 1);
+const ACT_S = [0, 0.5, 1];
+const COOL_R = [-3, -6, -3];
+const COOL_Y = [0, -0.02 * OWL.view.h, 0];
+const STOMP_X = [1, 1.03, 1];
+const STOMP_Y = [1, 0.96, 1];
+const SWEAT_S = [0, 0.25, 1];
+const SWEAT_O = [0, 1, 0];
+const SHADES_IN = Easing.bezier(0.3, 1.4, 0.5, 1);
 
 // ---- The drawing's paths, made once ----
 
@@ -95,6 +113,11 @@ type Paths = {
   lenses: SkPath;
   bridge: SkPath;
   shine: SkPath;
+  band: SkPath;
+  brows: SkPath;
+  sweat: SkPath;
+  glint: SkPath;
+  smirk: SkPath;
 };
 let made: Paths | null = null;
 
@@ -130,6 +153,13 @@ function paths(): Paths {
     lenses: p("M494 566H622Q628 566 626 582Q618 642 561 644Q505 642 495 586Q492 566 494 566ZM768 566H640Q634 566 636 582Q644 642 701 644Q757 642 767 586Q770 566 768 566Z"),
     bridge: p("M620 580Q631 568 642 580"),
     shine: p("M512 590L540 576M656 590L684 576"),
+    // The race's marks (6 Dec 2026), the family app's own (src/family/owl.tsx BAND, BROWS, SWEAT, SHADES' glints, cool's
+    // smirk); the headband's tails stay out, as the family app shows none (its `.om` rule leaves them unfilled).
+    band: p("M456 494Q631 452 808 488L810 522Q631 486 456 530Z"),
+    brows: p("M500 528L604 562M762 528L658 562"),
+    sweat: p("M0 -16C7 -5 12 2 12 9A12 12 0 0 1-12 9C-12 2-7 -5 0 -16Z"),
+    glint: p("M512 600L556 576M668 600L712 576"),
+    smirk: p("M606 716Q634 732 660 712"),
   };
   return made;
 }
@@ -163,12 +193,18 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
   // One clock for every part: milliseconds since the owl appeared.
   const clock = useSharedValue(0);
   const cheer = useSharedValue(mood === "cheer" ? 1 : 0);
-  // The lessons' moods (talk 2, think 3, oops 4); 0 and 1 = idle and cheer, as before.
+  // The lessons' moods (talk 2, think 3, oops 4), the race's (happy 5, cool 6, strong 7); 0 and 1 = idle and cheer.
   const moodN = useSharedValue(MOOD_N[mood]);
+  // Cool's sunglasses slide down when the mood comes (in place at once when the owl is still).
+  const shadesIn = useSharedValue(1);
   useEffect(() => {
     cheer.set(mood === "cheer" ? 1 : 0);
     moodN.set(MOOD_N[mood]);
-  }, [mood, cheer, moodN]);
+    if (mood === "cool" && moving) {
+      shadesIn.set(0);
+      shadesIn.set(withTiming(1, { duration: 500, easing: SHADES_IN }));
+    } else shadesIn.set(1);
+  }, [mood, moving, cheer, moodN, shadesIn]);
   const ticking = useFrameCallback((f) => {
     "worklet";
     clock.set(f.timeSinceFirstFrame);
@@ -204,7 +240,39 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
     return Math.sin(hopP() * Math.PI * 6) * 18;
   };
   const wingL = useDerivedValue(() => [{ rotate: (cheer.get() > 0.5 ? flap() : kf(loopP(), WING_S, WING_V, SNAP)) * DEG }]);
-  const wingR = useDerivedValue(() => [{ rotate: -(cheer.get() > 0.5 ? flap() : kf(loopP(), WING_S, WING_V, SNAP)) * DEG }]);
+  const wingR = useDerivedValue(() => {
+    // Strong: the right wing pumps out and back (ow-pump: -8° to -50° around its shoulder).
+    if (moodN.get() === 7 && cheer.get() < 0.5) {
+      const p = (clock.get() % (PUMP_MS * 2)) / (PUMP_MS * 2);
+      return [{ rotate: (-8 - 42 * IN_OUT(p < 0.5 ? p * 2 : (1 - p) * 2)) * DEG }];
+    }
+    return [{ rotate: -(cheer.get() > 0.5 ? flap() : kf(loopP(), WING_S, WING_V, SNAP)) * DEG }];
+  });
+  // The whole owl, around its feet: cool leans back, strong stomps.
+  const act = useDerivedValue(() => {
+    const m = moodN.get();
+    const t = clock.get();
+    if (m === 6) {
+      const p = (t % COOL_MS) / COOL_MS;
+      return [{ rotate: kf(p, ACT_S, COOL_R, IN_OUT) * DEG }, { translateY: kf(p, ACT_S, COOL_Y, IN_OUT) }, { scaleX: 1 }, { scaleY: 1 }];
+    }
+    if (m === 7) {
+      const p = (t % STOMP_MS) / STOMP_MS;
+      return [{ rotate: 0 }, { translateY: 0 }, { scaleX: kf(p, ACT_S, STOMP_X, IN_OUT) }, { scaleY: kf(p, ACT_S, STOMP_Y, IN_OUT) }];
+    }
+    return [{ rotate: 0 }, { translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }];
+  });
+  // Strong's drop of sweat falls and fades (still: it sits there).
+  const sweatT = useDerivedValue(() => {
+    if (!moving) return [{ translateY: 8 }];
+    const p = (clock.get() % SWEAT_MS) / SWEAT_MS;
+    return [{ translateY: -10 + 56 * EASE_IN(p) }];
+  }, [moving]);
+  const sweatO = useDerivedValue(() => {
+    if (!moving) return 1;
+    return kf((clock.get() % SWEAT_MS) / SWEAT_MS, SWEAT_S, SWEAT_O, EASE_IN);
+  }, [moving]);
+  const shadesY = useDerivedValue(() => [{ translateY: (1 - shadesIn.get()) * -150 }]);
   const head = useDerivedValue(() => {
     const m = moodN.get();
     const t = clock.get();
@@ -235,12 +303,20 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
     const p = loopP();
     return [{ translateX: kf(p, LOOK_S, LOOK_RX, SNAP) }, { translateY: kf(p, LOOK_S, LOOK_Y, SNAP) }];
   });
-  const lid = useDerivedValue(() => [{ translateY: kf(loopP(), BLINK_S, BLINK_V, IN_OUT) }]);
+  // The lids blink; strong's sit heavy over the eyes (owl.css: translateY 46), cool's stay up behind the sunglasses.
+  const lid = useDerivedValue(() => {
+    const m = moodN.get();
+    if (m === 7) return [{ translateY: 46 }];
+    if (m === 6) return [{ translateY: 0 }];
+    return [{ translateY: kf(loopP(), BLINK_S, BLINK_V, IN_OUT) }];
+  });
   const cap = useDerivedValue(() => [{ translateY: cheer.get() > 0.5 ? 0 : kf(loopP(), CAP_S, CAP_V, SNAP) }]);
   const tassel = useDerivedValue(() => [
     { rotate: (cheer.get() > 0.5 ? Math.sin(hopP() * Math.PI * 2 + 0.8) * 16 : kf(loopP(), TASSEL_S, TASSEL_V, IN_OUT)) * DEG },
   ]);
-  const eyesOpen = useDerivedValue(() => 1 - cheer.get());
+  // Eyes closed in a smile: cheer, and happy (the race before he starts).
+  const eyesOpen = useDerivedValue(() => (cheer.get() > 0.5 || moodN.get() === 5 ? 0 : 1));
+  const smileOn = useDerivedValue(() => 1 - eyesOpen.get());
   const sparkGlow = useDerivedValue(() => cheer.get());
   const twinkle = (i: number) => {
     "worklet";
@@ -266,6 +342,7 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
             </Group>
           ))}
         </Group>
+        <Group origin={feet} transform={act}>
         <Group origin={feet} transform={hop}>
           {/* The body: two wings, breathing. */}
           <Group origin={vec(body[0], body[1])} transform={breathe}>
@@ -295,9 +372,28 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
                 </Group>
               </Group>
             ))}
-            <Group opacity={sparkGlow}>
+            <Group opacity={smileOn}>
               <Path path={P.smile} style="stroke" strokeWidth={20} strokeCap="round" strokeJoin="round" color="#ffffff" />
             </Group>
+            {mood === "strong" && (
+              // A headband under the cap and brows down (keep going!).
+              <Group>
+                <Path path={P.band} color={C.brandDeep} />
+                <Path path={P.brows} style="stroke" strokeWidth={18} strokeCap="round" strokeJoin="round" color={C.owlFace} />
+              </Group>
+            )}
+            {mood === "cool" && (
+              // A smirk, and sunglasses that slide down (the family app's own: two round lenses, a bridge, two glints).
+              <Group>
+                <Path path={P.smirk} style="stroke" strokeWidth={10} strokeCap="round" color={C.owlFace} />
+                <Group transform={shadesY}>
+                  <RoundedRect x={480} y={558} width={146} height={98} r={36} color="#15122e" />
+                  <RoundedRect x={636} y={558} width={146} height={98} r={36} color="#15122e" />
+                  <RoundedRect x={612} y={578} width={38} height={14} r={7} color="#15122e" />
+                  <Path path={P.glint} style="stroke" strokeWidth={9} strokeCap="round" color="rgba(255,255,255,0.5)" />
+                </Group>
+              </Group>
+            )}
             {shades && (
               <Group>
                 <Path path={P.lenses} color={C.owlCap} />
@@ -312,6 +408,17 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
               </Group>
             </Group>
           </Group>
+        </Group>
+        {mood === "strong" && (
+          // Beside the head, not turning with it (the family app's ROUND marks).
+          <Group transform={[{ translateX: 818 }, { translateY: 520 }]}>
+            <Group opacity={sweatO} transform={sweatT}>
+              <Group transform={[{ scale: 1.1 }]}>
+                <Path path={P.sweat} color="#5ab8ff" />
+              </Group>
+            </Group>
+          </Group>
+        )}
         </Group>
       </Group>
     </Canvas>
