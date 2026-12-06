@@ -27,6 +27,7 @@ import { forgetLessons, lessonFor } from "../lesson/data";
 import type { LessonPlay } from "../../../convex/familyLessons";
 import { LessonScreen } from "../lesson/Lesson";
 import { LevelScreen } from "../level/Level";
+import { setBeat } from "../lib/beat";
 import { problemWords } from "../lib/net";
 import type { World } from "../lib/today";
 import { toast } from "../ui/Toast";
@@ -78,6 +79,17 @@ export function Main({ kid }: { kid: Account }) {
   // A Stage open natively over Learn (its picture flew from `from`); `stamp` = the page's screen over it closed.
   const [stage, setStage] = useState<{ unitId: string; from: Rect | null } | null>(null);
   const [stamp, setStamp] = useState(0);
+  // The Stage whose own screen the page shows over Learn (a Level the app can't play yet, a video, its book): studying.
+  const [pageNo, setPageNo] = useState<number | null>(null);
+  // His key, for the app's beat (lib/beat.ts).
+  const [beatToken, setBeatToken] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void tokenOf(kid.id).then((t) => alive && setBeatToken(t));
+    return () => {
+      alive = false;
+    };
+  }, [kid.id]);
   const stageRef = useRef<StageHandle>(null);
   const [sheet, setSheet] = useState<"flame" | "class" | null>(null);
   const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
@@ -256,12 +268,16 @@ export function Main({ kid }: { kid: Account }) {
     });
   };
   /** A Stage's own button on the page (its Level's START, a video, Redo, the certificate, pay). */
-  const onStagePage = (w: World, d: StageDo) => fromLearn("stage", (h) => h.stage(stageLabel(w), w.ta, d));
+  const onStagePage = (w: World, d: StageDo) => {
+    setPageNo(w.no);
+    fromLearn("stage", (h) => h.stage(stageLabel(w), w.ta, d));
+  };
 
   /** ▶ Continue from Us: his next Level (the page's Learn Continue), shown over Learn. */
   const playFromUs = () => {
     setTab("learn");
     setPageLearn(false);
+    setPageNo(null);
     fromLearn("stage", (h) => h.play());
   };
 
@@ -375,6 +391,7 @@ export function Main({ kid }: { kid: Account }) {
       case "start":
         return playLevel(w, a.label, "n" in a ? a.n : undefined);
       case "book":
+        setPageNo(w.no);
         return fromLearn("stage", (h) => h.openPage("book", w.unitId, a.n));
       case "video": {
         const l = w.levels.find((x) => x.n === a.n);
@@ -447,6 +464,24 @@ export function Main({ kid }: { kid: Account }) {
 
   const stageW = stage ? (me?.worlds.find((x) => x.unitId === stage.unitId) ?? null) : null;
   const web = overUs || overLearn || (tab === "learn" && pageLearn);
+  // Online and studying (his words, 6 Dec 2026: "Online mean they are staying in the app. Studying mean they are inside
+  // the [Level] or inside the map. They are learning something"): studying = a Level (the app's or the page's over a
+  // Stage), a lesson, a Stage's own screen on the page (a video, its book) or a Stage's map, with that Stage's number;
+  // study time = a Level, a lesson or a Stage's screen on the page. Over a Stage the app beats (the page's beat would
+  // say "not in a Level" for its video); the page beats itself only for its other screens (a profile, Me, the Shop).
+  const overStage = overLearn && learnWeb === "stage";
+  const onMap = !!stageW && tab === "learn";
+  const lessonNo = lesson ? (me?.worlds.find((x) => x.unitId === lesson.ask.unitId)?.no ?? null) : null;
+  const studyNo = level ? level.w.no : lesson ? lessonNo : overStage ? pageNo : onMap && stageW ? stageW.no : null;
+  const studying = !!level || !!lesson || overStage || onMap;
+  const doing = !!level || !!lesson || overStage;
+  const pageBeats = web && !overStage;
+  useEffect(() => {
+    setBeat({ token: beatToken, page: pageBeats, inLv: studying, st: studyNo, doing });
+  }, [beatToken, pageBeats, studying, studyNo, doing]);
+  useEffect(() => {
+    if (ready) fam.current?.shown(pageBeats);
+  }, [ready, pageBeats]);
   const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "chat" && chatsDeep);
   const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);

@@ -1890,6 +1890,9 @@ learning app of our education institute"): one profile, his class times, what he
       `own`; `id: "me"` for his own), `online.usageDay` (his own phone only: a classmate's is refused).
     - **The owner's switch** (Settings → Race, on by default): off = no dots, no Studying / Online rows, no last seen, no
       classmate's card; his own Me keeps his own.
+    - **In the Android app** (6 Dec 2026, his words: "Studying mean they are inside the [Level] or inside the map"):
+      studying = a Level, a lesson, a Stage's map or a Stage's own screen (a video, its book), with that Stage; the app
+      beats for him while its own screens show (docs/android.md "Online and studying"). This web app is unchanged.
     - Stays older than **62 days** go (`online.sweep`, daily 00:35 Sri Lanka); a student removed takes his stays with him.
   - **Gifts from the centre** (7 Nov 2026, his ask: "gift cards ... ice-cream or chicken fries"; no votes, my call told
     him: votes turn into a popularity contest): the owner sets a prize for each win in **Settings → Race** (empty = no

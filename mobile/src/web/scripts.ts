@@ -92,11 +92,23 @@ export function hooks(edges: { top: number; bottom: number }): string {
     })();
   }
   window.aristoraLoud = loud;
+  // The page's beat (online, studying: src/family/beat.ts) leaves only while the page shows (6 Dec 2026): out of sight,
+  // the app beats for him (lib/beat.ts: a native Level, a lesson or a map is studying), and the page's own would say he
+  // isn't; it gets the last real answer back instead. The app says when the page shows (pageShown).
+  if (window.aristoraShown === undefined) window.aristoraShown = false;
+  var lastBeat = '{"status":"success","value":{"show":true,"on":[],"study":{}}}';
   var F = window.fetch;
   if (F) window.fetch = function (input, init) {
+    var body0 = init && typeof init.body === "string" ? init.body : "";
+    if (body0.indexOf('{"path":"online:beat",') === 0) {
+      if (!window.aristoraShown) return Promise.resolve(new Response(lastBeat, { status: 200, headers: { "Content-Type": "application/json" } }));
+      var q = F.apply(this, arguments);
+      q.then(function (r) { return r.clone().text(); }).then(function (t) { if (t && t.indexOf('"success"') > 0) lastBeat = t; }).catch(function () {});
+      return q;
+    }
     var p = F.apply(this, arguments);
     try {
-      var body = init && typeof init.body === "string" ? init.body : "";
+      var body = body0;
       if (body.indexOf('{"path":"family:check",') === 0 && window.ReactNativeWebView) {
         p.then(function (r) { return r.clone().json(); }).then(function (j) {
           if (!j || j.status !== "success" || !j.value || !j.value.results) return;
@@ -346,6 +358,19 @@ export function usKeeps(kidId: string): string {
     ${JSON.stringify(US_KEEPS)}.forEach(function (k) { var v = ls.getItem(P + k); if (v !== null) out[k] = JSON.parse(v); });
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(out));
   } catch (e) {}
+})();
+true;`;
+}
+
+/**
+ * The page shows (a profile, Me, a Level the app can't play yet over a native page) or not: its own beat leaves only
+ * while it shows (hooks' fetch hook). Coming into sight it beats at once (its own visibility listener), so a page Level
+ * shows him studying straight away.
+ */
+export function pageShown(v: boolean): string {
+  return `(function () {
+  window.aristoraShown = ${v ? "true" : "false"};
+  ${v ? 'try { document.dispatchEvent(new Event("visibilitychange")); } catch (e) {}' : ""}
 })();
 true;`;
 }

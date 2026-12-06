@@ -1,13 +1,12 @@
 // The race's reads (6 Dec 2026, Race native): family:board (every student of ARISTORA, from the server's race rows) kept
-// per child, so the page draws at once and then the fresh one; and who is online now: online:beat with `w`, as the family
-// app's own beat asks while its race tab shows (src/family/beat.ts): at once when the list is older than 50 s, then once
-// a minute while the page is on the screen. The beat also counts his time in the app (convex/online.ts: the time since
-// the last beat, from this phone or the page's own, so nothing is counted twice).
+// per child, so the page draws at once and then the fresh one; and who is online now and who is studying: the app's one
+// beat (lib/beat.ts), asked for the faces while the page is on the screen.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { tokenOf } from "../lib/accounts";
-import { mutation, problemWords, query } from "../lib/net";
+import { useOnlineNow } from "../lib/beat";
+import { problemWords, query } from "../lib/net";
 import { keep } from "../lib/store";
 import { toast } from "../ui/Toast";
 import { picSource } from "../us/pics";
@@ -15,9 +14,6 @@ import { keptOk, type Board, type Live } from "./rules";
 
 /** The race is read again when the page shows and its last read is older than this (a pull reads it at once). */
 export const BOARD_MS = 30_000;
-/** Who is online: asked when the page shows with an older list, then every minute while it shows. */
-const ON_FRESH_MS = 50_000;
-const BEAT_MS = 60_000;
 
 export type RaceData = {
   board: Board | null;
@@ -54,11 +50,10 @@ export function useRace(kidId: string, visible0: boolean, xpEver: number | null)
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState<Live | null>(null);
+  const live = useOnlineNow(visible);
   const [ready, setReady] = useState(false);
   const token = useRef<string | null>(null);
   const reading = useRef(false);
-  const liveAt = useRef(0);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -127,28 +122,6 @@ export function useRace(kidId: string, visible0: boolean, xpEver: number | null)
     const moved = xpEver !== null && mineEver !== null && xpEver !== mineEver;
     load(false, moved ? 5_000 : BOARD_MS);
   }, [visible, load, xpEver, mineEver]);
-
-  // Who is online, while the page shows.
-  const beat = useCallback(() => {
-    void withToken().then((t) => {
-      if (!t) return;
-      liveAt.current = Date.now();
-      mutation<Live>("online:beat", { token: t, lv: false, inLv: false, w: true }).then(
-        (r) => {
-          if (alive.current) setLive({ show: !!r.show, on: Array.isArray(r.on) ? r.on : [], study: r.study ?? {} });
-        },
-        () => {
-          /* offline or signed out: the next beat tries again */
-        },
-      );
-    });
-  }, [withToken]);
-  useEffect(() => {
-    if (!visible) return;
-    if (Date.now() - liveAt.current > ON_FRESH_MS) beat();
-    const t = setInterval(beat, BEAT_MS);
-    return () => clearInterval(t);
-  }, [visible, beat]);
 
   return { board, err, busy, live, ready, load };
 }

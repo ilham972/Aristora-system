@@ -82,6 +82,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The children on the phone and their keys | `mobile/src/lib/accounts.ts`; what the phone keeps: `mobile/src/lib/store.ts` |
 | The server's calls | `mobile/src/lib/net.ts` |
 | Sounds, the buzz | `mobile/src/lib/sound.ts`, `mobile/src/lib/feel.ts` |
+| Online and studying: the app's one beat (6 Dec 2026), the faces for Race (`useOnlineNow`), what the screen says (`Main.tsx` `setBeat`, `pageBeats`), the page's beat kept in while out of sight | `mobile/src/lib/beat.ts`; `mobile/src/home/Main.tsx`; `mobile/src/web/scripts.ts` (`hooks` fetch hook, `pageShown`); tests `mobile/tests/beat.test.ts`, `mobile/tests/scripts.test.ts` |
 | The font (four weights from the family app's own) | `mobile/assets/fonts/`, made by `mobile/scripts/fonts.py` |
 | The icon, the splash owl | `mobile/assets/*.png`, made by `mobile/scripts/icons.ts`; flame and gem `mobile/assets/icons/` |
 | Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting, Learn's cards, the topics, the 3D camera, the page's scripts) |
@@ -336,12 +337,15 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     strong while racing, happy before he starts: the web's OwlBadge moods, drawn in `ui/Owl.tsx` from the family app's own
     marks and motion; a tap: it cheers).
   - **The three lists** (`Pills`): one white track, the black thumb slides to the one he picks; kept per child as the
-    web's `raceList2` (This week for a new phone). **No lag** (his report the same morning: "the black color pill ...
-    some lagging ... the goat student also lagging"): the slide starts in the touch itself (a shared value, 220 ms,
-    never an effect after the render), each name turns white as the thumb comes under it (both colours drawn, the white
-    one's opacity on the UI thread), and the page draws in two steps: the top (its words, the owl, the podium or the
-    GOAT's card, the line under it) at once, the rows and what follows them in a `startTransition` just after
-    (`bodyList`; rows keep their keys across lists, so nothing remounts). The podium's columns rise with a short stagger. Each list is worked out by `viewOf`
+    web's `raceList2` (This week for a new phone). **No lag** (his reports the same morning: "the black color pill ...
+    some lagging ... the goat student also lagging", then "it's not going directly ... in between that is stucking"):
+    the slide is only a transform on the UI thread (200 ms; the thumb's width is a plain style: a width in the animated
+    style made every frame a layout, which a React commit then held up), it starts in the touch itself, each name turns
+    white as the thumb comes under it (both colours drawn, the white one's opacity on the UI thread), and the new list is
+    drawn only once the thumb has landed (`onPick` from the slide's end: nothing is built on the screen while it moves),
+    then in two steps: the top (its words, the owl, the podium or the GOAT's card, the line under it), the rows and what
+    follows them in a `startTransition` just after (`bodyList`; rows keep their keys across lists, so nothing remounts).
+    The podium's columns rise with a short stagger. Each list is worked out by `viewOf`
     from the server's answer with the server's own rules (`rules.ts`: `placed`, `placedEver`, `champsOf`, `passOf`,
     `cupOf`, `goatOf` copied letter for letter from `convex/lib/race.ts`, `endsIn` from `src/family/board.tsx`; the test
     finds every block there): his own photo on his own row.
@@ -356,10 +360,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **The pass line** (`passLine`, the web's `say`): join with a Level, keep the top (violet), "இன்னும் N XP எடுத்தால்
     Bilal ஐ முந்துவாய்!", "GOAT ஆக இன்னும் N XP!" (pink).
   - **Studying now / Online** (`OnlineCard`, `onlineOf`): faces in a row (12, then +N), himself first, then his grade;
-    the pulsing green dot. From `online:beat` with `w: true` (`data.ts`): at once when the page shows with a list older
-    than 50 s, then every minute while it shows and the app is in front (`AppState`): the family app's own rule
-    (`src/family/beat.ts`). The beat counts app time only from the last beat (this phone's or the page's own), so nothing
-    is counted twice.
+    the pulsing green dot. From the app's one beat (`lib/beat.ts`, "Online and studying" below), asked for the faces
+    (`useOnlineNow`: `w: true`) while Race shows, at once when its list is older than 50 s.
   - **Every other student** (`Row`, a FlatList, no entering animation: Gotchas): a thick
     white tile on a 3D edge that sinks under his thumb (his own violet), the rank, the face, the name with its marks, the
     grade (GOAT list), the move since yesterday (▲2 blue, ▼1 grey, ▲ new), XP. Then **இன்னும் தொடங்கவில்லை** (names only,
@@ -376,6 +378,22 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - `Main.tsx`: Race shares Us's and Chats' "a native page asked for one of the page's screens" state (`usWeb`,
     `usShown`, `overUs`, `fromUs`; `tabRef` says whose `cameBack` runs); Race again on the bar = the top of Race, or Me
     over it closes. The web app's race tab is unchanged.
+- **Online and studying** (6 Dec 2026, his words after Race shipped: "online and studying now, these both are different.
+  Online mean they are staying in the app. Studying mean they are inside the [Level] or inside the map. They are
+  learning something"). The native Level (part 1) had never told the server, and the page's own beat kept saying "not
+  in a Level": a student playing a native Level showed as Online. Now the app has **one beat** (`lib/beat.ts`,
+  `online:beat`, the server's rules unchanged: online = a beat in the last 150 s):
+  - once a minute while the app is in front and a native screen shows, at once when it comes back, when studying starts,
+    stops or moves to another Stage, and when the child changes; a last one (`bye`) when it goes to the background;
+  - **studying** (`inLv` + `st`) = a native Level, a lesson, a Stage's 3D map (on Learn's tab), or a Stage's own screen
+    on the page (a Level the app can't play yet, a video, its book: `overStage`, the Stage from `onStagePage`); **study
+    time** (`lv`, the profile's bars) = a Level, a lesson or a Stage's screen on the page, not the map;
+  - while the page shows anything else (a profile, Me, the Shop, the bell, feedback) the page beats itself and the app
+    waits (`Main.tsx` `pageBeats` → `setBeat({ page })` and `fam.shown()`); out of sight the page's own beat never
+    leaves it (`web/scripts.ts` hooks: its `online:beat` fetch gets the last real answer back), and coming into sight it
+    beats at once (`pageShown` sends it a `visibilitychange`);
+  - who is online comes back only while a screen asks (`useOnlineNow`, Race), as the family app's 20 Nov 2026 rule.
+  The web family app is unchanged (there studying = inside a Level).
 - **The Us hub: built, then parked** (5 Dec 2026, about 01:30). He installed it, looked at ARISTORA's place and said
   "this is too much tabs ... same thing again and again for grades and the whole classroom ... they will get confused
   and overwhelmed ... Earlier one is good enough"; my answer (density yes: 12 rooms of 5 kinds, mostly empty; going
@@ -612,14 +630,18 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **A screen of the page that reads what the page kept from one of its own tabs** (a classmate's profile reads the page's
   kept race: `src/family/mate.tsx` `board`): once that tab is native, the app writes the page's keep itself before the
   screen opens (`scripts.ts` `keepBoard`), or the profile shows old places (or none).
-- **A native page that beats** (`race/data.ts`): only while the page shows and the app is in front (`AppState`); a
-  timer keeps running in the background, and a beat from a phone in a pocket shows him online and counts app time.
+- **One beat for the app** (`lib/beat.ts`): only while the app is in front (`AppState`; Android's first state can be
+  "unknown": count it as in front) and a native screen shows; the page's own beat is kept in while it is out of sight
+  (its fetch hook), or two beats contradict each other ("not in a Level" a minute after a native Level said "studying").
+  A test that imports it needs fake timers, or its minute timer keeps Jest from ending.
 - **Maestro's `centerElement` on a FlatList that flings** (Race): it chased the element up and down until its minute ran
   out ("No visible element found" with the row on the screen); find it plainly, then one `scroll`.
-- **A switch on a native page that redraws a lot** (Race's three lists): start its animation in the touch handler (a
-  shared value), never in an effect after the render, which waits for the whole new list; colour its labels on the UI
-  thread too; draw what is heavy in a `startTransition` after the part the eye goes to; keep list keys the same across
-  the switch. A screen of react-native-svg (gradients, many shapes) mounts slowly: a still drawing is a picture.
+- **A switch on a native page that redraws a lot** (Race's three lists): animate only transform and opacity (never a
+  width or another layout prop in an animated style: every frame becomes a layout, and a React commit holds it up
+  mid-slide); start it in the touch handler (a shared value), never in an effect after the render; colour its labels on
+  the UI thread too; draw the new content once the slide has landed (its end callback), what is heavy in a
+  `startTransition` after the part the eye goes to; keep list keys the same across the switch. A screen of
+  react-native-svg (gradients, many shapes) mounts slowly: a still drawing is a picture.
 - **No Reanimated `entering` on a FlatList's rows under a header that grows after them** (Race: the online faces come
   a moment after the race): the rows stayed where they had started and covered the header's last card on the emulator,
   their real places empty below. The podium and the GOAT card (in the header, above anything that grows) keep theirs.

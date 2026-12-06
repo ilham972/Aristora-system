@@ -1,7 +1,7 @@
 // The scripts the app puts into the family app's page must parse, and the first page must write exactly what the
 // family app reads (src/family/net.ts: its list of children, the one on screen, his tab), then go on to the family app.
 
-import { FAMILY_URL, hooks, pressTab, prime, stageThen } from "../src/web/scripts";
+import { FAMILY_URL, hooks, pageShown, pressTab, prime, stageThen } from "../src/web/scripts";
 
 function storage(seed: Record<string, string>) {
   const m = new Map(Object.entries(seed));
@@ -125,5 +125,81 @@ describe("a Stage's own button, pressed for the app's card and map", () => {
 
   test("its words can't break the script", () => {
     expect(() => new Function(stageThen("Stage 1: </script>\"x", "</script>\"x", { k: "video", label: "2" }))).not.toThrow();
+  });
+});
+
+// Online and studying (6 Dec 2026, his words: "Online mean they are staying in the app. Studying mean they are inside the
+// [Level] or inside the map"): out of sight the page's own beat never leaves it (the app beats for him, a native Level
+// being studying); in sight it goes out, and its answer is what the page gets later while hidden.
+describe("the page's beat, only while the page shows", () => {
+  function pageWith(sent: string[]) {
+    const ls = storage({});
+    const listeners: Record<string, (() => void)[]> = {};
+    const doc = {
+      documentElement: {},
+      head: { appendChild: () => {} },
+      createElement: () => ({ textContent: "" }),
+      addEventListener: () => {},
+      querySelector: () => null,
+      dispatchEvent: (e: { type: string }) => (listeners[e.type] ?? []).forEach((f) => f()),
+      on: (t: string, f: () => void) => (listeners[t] = [...(listeners[t] ?? []), f]),
+    };
+    class Resp {
+      constructor(
+        readonly body: string,
+        readonly init: { status: number },
+      ) {}
+      text() {
+        return Promise.resolve(this.body);
+      }
+      json() {
+        return Promise.resolve(JSON.parse(this.body));
+      }
+      clone() {
+        return this;
+      }
+    }
+    const win: Record<string, unknown> = {
+      localStorage: ls,
+      fetch: (_u: string, init: { body: string }) => {
+        sent.push(init.body);
+        return Promise.resolve(new Resp('{"status":"success","value":{"show":true,"on":["s1"],"study":{"s2":4}}}', { status: 200 }));
+      },
+    };
+    const g = globalThis as unknown as { Response: unknown; Event: unknown };
+    g.Response = Resp;
+    g.Event = class {
+      constructor(readonly type: string) {}
+    };
+    const hist = { state: null, pushState: () => {}, replaceState: () => {} };
+    win.history = hist;
+    win.addEventListener = () => {};
+    const run = (js: string) =>
+      new Function("window", "document", "history", "addEventListener", "setInterval", "setTimeout", "clearTimeout", js)(win, doc, hist, () => {}, () => 0, () => 0, () => {});
+    run(hooks({ top: 0, bottom: 0 }));
+    const beat = () => (win.fetch as (u: string, i: { body: string }) => Promise<Resp>)("x/api/mutation", { body: '{"path":"online:beat","args":{"token":"t","inLv":false}}' }).then((r) => r.json());
+    return { win, doc, run, beat };
+  }
+
+  test("out of sight it stays in the page; in sight it goes; later, out of sight, the page gets that last answer", async () => {
+    const sent: string[] = [];
+    const p = pageWith(sent);
+    const quiet = await p.beat();
+    expect(sent).toEqual([]);
+    expect(quiet.status).toBe("success");
+    let beats = 0;
+    p.doc.on("visibilitychange", () => beats++);
+    p.run(pageShown(true));
+    expect(beats).toBe(1);
+    await p.beat();
+    expect(sent).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 0));
+    p.run(pageShown(false));
+    const again = await p.beat();
+    expect(sent).toHaveLength(1);
+    expect(again.value.study).toEqual({ s2: 4 });
+    // Everything else goes as before.
+    await (p.win.fetch as (u: string, i: { body: string }) => Promise<unknown>)("x/api/query", { body: '{"path":"family:me","args":{}}' });
+    expect(sent).toHaveLength(2);
   });
 });

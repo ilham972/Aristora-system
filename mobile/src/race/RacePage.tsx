@@ -78,10 +78,9 @@ export const RacePage = forwardRef<RacePageHandle, Props>(function RacePage({ ki
     },
   }));
 
+  // From the pills once the thumb has landed (their touch already ticked): the top now, the rows just after.
   const pick = (l: RaceList) => {
     if (l === list) return;
-    feel.tap();
-    sound("tap");
     setList(l);
     startTransition(() => setBodyList(l));
     keep(kid.id, "raceList2", l);

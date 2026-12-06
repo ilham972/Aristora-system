@@ -29,6 +29,7 @@ import { sound } from "../lib/sound";
 import { Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
+import { scheduleOnRN } from "react-native-worklets";
 import { Face, tick } from "../us/parts";
 import { cupOf, cupPct, firstName, moveOf, num, ONLINE_MAX, RACE_LISTS, type Placed, type RaceList, type RaceRow } from "./rules";
 
@@ -152,7 +153,7 @@ function H2({ children, right }: { children: ReactNode; right?: string | number 
 // ---- the three lists ----
 
 /** The thumb's slide: quick and smooth, the same every time (his report, 6 Dec 2026: "lagging"). */
-const SLIDE = { duration: 220, easing: Easing.out(Easing.cubic) };
+const SLIDE = { duration: 200, easing: Easing.out(Easing.cubic) };
 
 /** A list's name twice, dark and white: the white one shows as the thumb comes under it (on the UI thread). */
 function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue<number> }) {
@@ -172,14 +173,16 @@ function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue
 }
 
 /**
- * This week · All time · GOAT: one white track, the black thumb slides to the one he picks. The slide starts on the
- * touch itself (the UI thread), and each name turns white as the thumb comes under it, so nothing waits for the new
- * list to be drawn (6 Dec 2026: the thumb waited for the GOAT list's render and stuttered).
+ * This week · All time · GOAT: one white track, the black thumb slides to the one he picks. His report (6 Dec 2026,
+ * twice: "it's not going directly ... in between that is stucking"): the slide is only a transform on the UI thread (its
+ * width a plain style: a width in the animated style made every frame a layout), it starts in the touch itself, each
+ * name turns white as the thumb comes under it, and the new list is drawn only once the thumb has landed (`onPick` from
+ * the slide's end), so nothing new is built on the screen while it moves. The touch's tick and buzz come at once.
  */
 export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) => void }) {
   const i = RACE_LISTS.findIndex(([k]) => k === list);
-  const seg = useSharedValue(0);
   const at = useSharedValue(i);
+  const seg = useSharedValue(0);
   const target = useRef(i);
   const [w, setW] = useState(0);
   // A list set from elsewhere (the kept one at the start): the thumb goes there.
@@ -188,7 +191,7 @@ export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) 
     target.current = i;
     at.set(withTiming(i, SLIDE));
   }, [i, at]);
-  const thumb = useAnimatedStyle(() => ({ width: seg.get(), transform: [{ translateX: at.get() * seg.get() }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * seg.get() }] }));
   return (
     <View
       style={s.pills}
@@ -199,7 +202,7 @@ export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) 
         setW(width);
       }}
     >
-      {w > 0 && <Animated.View style={[s.thumb, thumb]} />}
+      {w > 0 && <Animated.View style={[s.thumb, { width: w }, thumb]} />}
       {RACE_LISTS.map(([k, label], n) => (
         <Pressable
           key={k}
@@ -208,11 +211,14 @@ export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) 
           accessibilityState={{ selected: k === list }}
           accessibilityLabel={label}
           onPress={() => {
-            if (target.current !== n) {
-              target.current = n;
-              at.set(withTiming(n, SLIDE));
-            }
-            onPick(k);
+            if (target.current === n) return;
+            target.current = n;
+            tick();
+            at.set(
+              withTiming(n, SLIDE, (done) => {
+                if (done) scheduleOnRN(onPick, k);
+              }),
+            );
           }}
           style={s.pill}
         >
