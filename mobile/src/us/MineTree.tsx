@@ -45,8 +45,8 @@ export function MyPills({ hs, at }: { hs: AskState; at: number }) {
   const who = { none: "red", ai: "ai", t: "tch", kid: "kid", done: "done", class: "done" } as const;
   return (
     <View style={m.pills}>
-      {hs.turn && <StatePill tone="you" t="👉 உன் முறை" />}
-      <StatePill tone={who[hs.s]} t={whoWords(hs, at)} />
+      {hs.turn && <StatePill tone="you" t="➜ உன் முறை" />}
+      <StatePill tone={who[hs.s]} t={whoWords(hs, at, Date.now(), false)} />
     </View>
   );
 }
@@ -73,7 +73,7 @@ function OneFace({ f, first }: { f: HelpFace; first: boolean }) {
   );
 }
 
-/** "🙋 என் கேள்விகள்" and how many wait on him. */
+/** "🙋 என் கேள்விகள்" and, under it, how many and how many wait on him (one line was too wide in Tamil). */
 export function MineHead({ n, turn, posts }: { n: number; turn?: number; posts?: boolean }) {
   return (
     <View style={m.head}>
@@ -81,7 +81,7 @@ export function MineHead({ n, turn, posts }: { n: number; turn?: number; posts?:
         {posts ? "என் பதிவுகள்" : "🙋 என் கேள்விகள்"}
       </Txt>
       <Txt w="bold" size={12.5} color={C.ink3}>
-        {posts ? String(n) : `${n} கேள்விகள்`}
+        {posts ? `${n} பதிவுகள்` : `${n} கேள்விகள்`}
         {!!turn && <Text style={{ color: C.goldInk }}>{` · ${turn} உன் முறை`}</Text>}
       </Txt>
     </View>
@@ -185,7 +185,7 @@ const m = StyleSheet.create({
   pill: { height: 24, paddingHorizontal: 9, borderRadius: 12, justifyContent: "center", flexShrink: 1 },
   pillT: { fontFamily: FONT, fontWeight: W.heavy, fontSize: 12, lineHeight: 16 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4, paddingTop: 14, paddingBottom: 8 },
+  head: { paddingHorizontal: 4, paddingTop: 14, paddingBottom: 6 },
   unit: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: "#ffffff", ...SHADOW },
   dots: { flexDirection: "row", gap: 4 },
   dot: { width: 10, height: 10, borderRadius: 5 },

@@ -28,13 +28,14 @@ const secs = (d: number) => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).
 /** A student's own pill on his branch: his turn (an answer waits on him), else who is on it. */
 function branchPill(w: NonNullable<Help["who"]>[number]): { tone: ReturnType<typeof toneOf>; t: string } | null {
   if (!w.hs) return null;
-  if (w.hs.turn) return { tone: "you", t: w.mine ? "👉 உன் முறை" : "👉 பதில் வந்தது" };
+  if (w.hs.turn) return { tone: "you", t: w.mine ? "➜ உன் முறை" : "➜ பதில் வந்தது" };
   return { tone: toneOf(w.hs), t: whoWords(w.hs, w.at) };
 }
 
 export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: Props) {
   const blur = c.me === "blur";
-  const go = blur ? `▶ Level ${c.n} முடித்தால் திறக்கும்` : GO[c.me];
+  // A solved post has nothing left to help with: it opens.
+  const go = blur ? `▶ Level ${c.n} முடித்தால் திறக்கும்` : c.open === 0 && c.me !== "mine" ? "திற" : GO[c.me];
   const st = blur ? null : cardState(c);
   const open = () => (tick(), blur ? onLevel() : onOpen());
   return (
@@ -138,7 +139,7 @@ export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: P
           testID={`help-go-${c.id}`}
           accessibilityRole="button"
           accessibilityLabel={go}
-          onPress={() => (tick(), blur ? onLevel() : c.me === "metoo" ? onJoin() : onOpen())}
+          onPress={() => (tick(), blur ? onLevel() : c.me === "metoo" && c.open !== 0 ? onJoin() : onOpen())}
           style={s.goWrap}
         >
           <View style={[s.goEdge, blur && { backgroundColor: C.brand3 }]} />

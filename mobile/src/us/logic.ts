@@ -361,11 +361,14 @@ export const toneOf = (hs: AskState): Tone => (hs.turn ? "you" : ({ none: "red",
 /** How urgent, for the order (his turn first, then nobody yet, then in hand, then solved). */
 const URGENT: Record<Tone, number> = { you: 0, red: 1, ai: 2, tch: 2, kid: 2, done: 3 };
 
-/** Who is on it, in his words: one pill (the time since he asked when nobody answered yet). */
-export function whoWords(hs: AskState, at: number, now = Date.now()): string {
+/**
+ * Who is on it, in his words: one pill (with `time`, how long since he asked when nobody answered yet; his own line
+ * says the time beside its last word, so its pill goes without: a Tamil pill is wide).
+ */
+export function whoWords(hs: AskState, at: number, now = Date.now(), time = true): string {
   switch (hs.s) {
     case "none":
-      return `⏳ பதில் இல்லை · ${agoShort(at, now)}`;
+      return time ? `⏳ பதில் இல்லை · ${agoShort(at, now)}` : "⏳ பதில் இல்லை";
     case "ai":
       return "🤖 AI விளக்கியது";
     case "t":
@@ -481,7 +484,7 @@ export function helpRows(items: UsItem[], cards: HelpCard[]): { rows: UsRow[]; s
 
 /** A help post's own pill: how many wait on nobody, else who is on it, else solved (his own: his turn first). */
 export function cardState(c: HelpCard): { tone: Tone; t: string } {
-  if (c.me === "mine" && c.hs) return { tone: toneOf(c.hs), t: c.hs.turn ? "👉 உன் முறை" : whoWords(c.hs, c.la) };
+  if (c.me === "mine" && c.hs) return { tone: toneOf(c.hs), t: c.hs.turn ? "➜ உன் முறை" : whoWords(c.hs, c.la) };
   if (c.wait) return { tone: "red", t: c.wait > 1 ? `⏳ ${c.wait} பேர் காத்திருக்கிறார்கள்` : "⏳ காத்திருக்கிறது" };
   if (c.open === 0) return { tone: "done", t: "✓ தீர்ந்தது" };
   const on = (c.who ?? []).map((w) => w.hs).find((hs) => hs && (hs.s === "t" || hs.s === "ai" || hs.s === "kid"));

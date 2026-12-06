@@ -417,7 +417,7 @@ test("Help: the ones nobody answered first (the most students, the longest waiti
   expect(cardState(cards[1])).toEqual({ tone: "red", t: "⏳ காத்திருக்கிறது" });
   expect(cardState(cards[4])).toEqual({ tone: "done", t: "✓ தீர்ந்தது" });
   expect(cardState(card("t", 0, { open: 1, who: [{ at: 0, hs: { s: "t", bn: "Raj" } }] }))).toEqual({ tone: "tch", t: "👩‍🏫 Raj விளக்குகிறார்" });
-  expect(cardState(card("m", 0, { me: "mine", hs: { s: "ai", turn: true } }))).toEqual({ tone: "you", t: "👉 உன் முறை" });
+  expect(cardState(card("m", 0, { me: "mine", hs: { s: "ai", turn: true } }))).toEqual({ tone: "you", t: "➜ உன் முறை" });
 });
 
 test("Chats, the 4th tab: every chat of his on one list, newest first, never the Everyone group; the chips, the search, the count", () => {

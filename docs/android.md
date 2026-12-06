@@ -318,7 +318,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
       his questions where it is his turn (`mineCount`); it goes only when he deals with each.
     - **A question's state** (`convex/lib/helpUs.ts` `askState`, read from the thread's newest messages): ⏳ red nobody
       answered yet (with the hours), 🤖 navy the AI explained, 👩‍🏫 violet a teacher (her name), 🙋 pink a student
-      helped (his name), 👉 gold his turn (an answer after his last word and no ✓ from him, or she asked for his photo:
+      helped (his name), ➜ gold his turn (an answer after his last word and no ✓ from him, or she asked for his photo:
       beside who answered), ✓ grey solved (🏫 for the class). A line from before has its stage (`stateOf`).
     - **Mine** (`mineRows`, `MineTree.tsx`): 🙋 என் கேள்விகள் (how many, how many his turn); each Stage a small card,
       the unit's name big (what he remembers) and the Stage in grey, a dot a question in its colour, the most urgent
@@ -329,7 +329,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
       waiting; a doubt with no answer counts as one), then the ones in hand (the newest), then the blurred ones; the
       solved folded at the end (`help-solved`, a tap opens them); his own are Mine's. A help post (`HelpCard.tsx`): the
       unit · Q first (Stage, Level, when and how many in grey), its own pill (`cardState`: ⏳ N பேர் காத்திருக்கிறார்கள்,
-      else who is on it, else ✓ solved; his own: his turn), each student's pill on his branch (👉 பதில் வந்தது when an
+      else who is on it, else ✓ solved; his own: his turn), each student's pill on his branch (➜ பதில் வந்தது when an
       answer waits on him).
     - The Chats tab's thread rows take the same colours.
   - **Chats, the 4th tab, native** (6 Dec 2026, his WhatsApp screenshot and the old Thread page's people: "the last
@@ -787,7 +787,10 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **👤 Mine, the numbers, Help's order, the six states** (6 Dec 2026, about 13:30): above. The server's states first
   in the same commit (`askState`, `help.mine` and `help.feed`'s new fields; the web reads none of them). A live update.
   The run-through: `15c2` (Mine's tree, its yellow number), a question opens the page's thread and Back, `15d`
-  (Help: the post nobody answered first), `15d3` (the solved, unfolded); a swipe on a chip moves the chip row.
+  (Help: the post nobody answered first), `15d3` (the solved, unfolded); a swipe on a chip moves the chip row. From
+  its shots, the same day: "his turn" says ➜ (a yellow hand on the gold pill was hard to see), Mine's head on two
+  lines (one was too wide in Tamil), his own pills without the hours (the line beside says them), a solved post's
+  button opens it.
 - **Chats, the 4th tab** (6 Dec 2026, about 02:00): `us/ChatsPage.tsx` (above), the bar Learn · Us · Race · Chats, Us
   without the group card and the people button of the night before. The server and the Ask help sheet (4 choices) went
   to main first (`f3f658e`, web only). A live update (no new native library). The run-through: `09a`–`09g` (the list,
