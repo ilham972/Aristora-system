@@ -1,7 +1,8 @@
 // Ask help in Us (5 Dec 2026, his answers): who sees a question asked for everyone (a senior, a classmate past that
 // Level; on that Level now = blurred), what a helper may write (words only), a name hidden from students but never
 // from teachers, the 2 coins for asking with his name, Us's help cards, and one teacher only (his own thread with the
-// teacher he picked: nobody else sees it, joins it or gets it). Fake answers only (the repo is public);
+// teacher he picked: nobody else sees it, joins it or gets it), and where each student's question stands (6 Dec 2026:
+// nobody yet, the AI, a teacher, a student, his turn, solved). Fake answers only (the repo is public);
 // the book is the U01 skeleton, as in help.test.ts.
 
 import { convexTest } from "convex-test";
@@ -10,7 +11,8 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { secretHash } from "../convex/lib/auth";
 import { outOf } from "../convex/lib/book";
-import { finished, HELPER_A_DAY } from "../convex/lib/helpUs";
+import { AI_NAME } from "../convex/ai";
+import { AI_WORD, askState, finished, HELPER_A_DAY } from "../convex/lib/helpUs";
 import { linkThreads } from "../convex/linkThreads";
 import type { KeyAnswer } from "../convex/lib/key";
 import schema from "../convex/schema";
@@ -23,6 +25,28 @@ const tok = (n: string) => `${n}-phone-token-0123456789abcdefghijklmnopqrstuvwxy
 const NILA = "nila-teacher-token-0123456789abcdefghijklmnopqrstu";
 const RAJ = "raj-teacher-token-0123456789abcdefghijklmnopqrstuv";
 const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
+
+test("a question's state: nobody yet, the AI, a teacher, a student who helps; his turn; solved or left for the class", () => {
+  expect(AI_WORD).toBe(AI_NAME);
+  const a = { st: "open" as const, sid: "s1" as Id<"students">, at: 100, ta: 100 };
+  const m = (at: number, x: { by?: string; sid?: string; n?: string; hl?: boolean }) => ({ at, n: x.n ?? "Nila", ...(x.by ? { by: x.by as Id<"users"> } : {}), ...(x.sid ? { sid: x.sid as Id<"students"> } : {}), ...(x.hl ? { hl: true } : {}) });
+  expect(askState(a, [])).toEqual({ s: "none" });
+  // Another asker's words answer nobody; his own neither.
+  expect(askState(a, [m(150, { sid: "s2", n: "Mira J" }), m(120, { sid: "s1", n: "Hana K" })])).toEqual({ s: "none" });
+  // The newest answer says who: a teacher (her first name), the AI, a student who helps.
+  expect(askState(a, [m(150, { by: "u1", n: "Nila Devi" })])).toEqual({ s: "t", turn: true, bn: "Nila" });
+  expect(askState(a, [m(160, { by: "u0", n: AI_WORD }), m(150, { by: "u1" })])).toEqual({ s: "ai", turn: true });
+  expect(askState(a, [m(170, { sid: "s3", n: "Sara P", hl: true }), m(150, { by: "u1" })])).toEqual({ s: "kid", turn: true, bn: "Sara" });
+  // Before he asked (a question asked again): no answer.
+  expect(askState({ ...a, at: 200, ta: 200 }, [m(150, { by: "u1" })])).toEqual({ s: "none" });
+  // He wrote after it: not his turn; he said ✓: not his turn; a teacher asked for his photo: his turn.
+  expect(askState({ ...a, sw: 180 }, [m(150, { by: "u1" })])).toEqual({ s: "t", bn: "Nila" });
+  expect(askState({ ...a, su: 190 }, [m(150, { by: "u1" })])).toEqual({ s: "t", bn: "Nila" });
+  expect(askState({ ...a, pw: true }, [])).toEqual({ s: "none", turn: true });
+  // A teacher answered long ago (past the messages read): still a teacher's.
+  expect(askState({ ...a, tw: 130 }, [])).toEqual({ s: "t", turn: true });
+  expect([askState({ ...a, st: "done" }, []), askState({ ...a, st: "class" }, []), askState({ ...a, st: "skip" }, [])]).toEqual([{ s: "done" }, { s: "done" }, { s: "class" }]);
+});
 
 function fakeKey(): KeyAnswer[] {
   const out: KeyAnswer[] = [];
@@ -144,7 +168,7 @@ describe("Ask help in Us", () => {
   test("a name hidden: no name, face or id for students, all of it for teachers", async () => {
     const id = await ask("hana", { pub: true, hide: true });
     const sara = await as("sara").query(api.help.feed, {});
-    expect(sara[0].who).toEqual([{ hid: true, g: 8, at: expect.any(Number) }]);
+    expect(sara[0].who).toEqual([{ hid: true, g: 8, at: expect.any(Number), hs: { s: "none" } }]);
     const room = await as("sara").query(api.chat.room, { id });
     expect(room.head.help!.asks[0]).toMatchObject({ n: "மாணவர்" });
     expect(room.head.help!.asks[0].sid).toBeUndefined();
@@ -216,5 +240,44 @@ describe("Ask help in Us", () => {
     const owner = await raw.run(async (ctx) => (await ctx.db.query("users").collect()).find((u) => u.role === "owner")!._id);
     expect((await raw.run(async (ctx) => await linkThreads(ctx, Date.now(), owner))).map((l) => l.id)).toEqual([shared]);
     expect((await raw.run(async (ctx) => await linkThreads(ctx, Date.now(), raj))).map((l) => l.id).sort()).toEqual([id, shared].sort());
+  });
+
+  test("where it stands, on his line and on the help post: nobody yet, a teacher, his turn, the AI, a student; faces only", async () => {
+    const id = await ask("hana", { pub: true });
+    await ask("mira", { pub: true, hide: true });
+    const line = async () => (await as("hana").query(api.help.mine, {})).find((l) => l.id === id)!;
+    const card = async () => (await as("sara").query(api.help.feed, {})).find((c) => c.id === id)!;
+    // Nobody yet: both wait; the help post says how many and since when.
+    expect((await line()).hs).toEqual({ s: "none" });
+    expect(await card()).toMatchObject({ wait: 2, old: expect.any(Number), open: 2 });
+    expect((await card()).who!.map((w) => w.hs)).toEqual([{ s: "none" }, { s: "none" }]);
+    // Nila answers: a teacher's, and Hana's turn; her face first, then Mira's hidden one.
+    vi.setSystemTime(new Date("2026-12-05T19:05:00+05:30"));
+    await asPhone(raw, NILA).mutation(api.chat.tsend, { id, text: "(ii) மீண்டும் பார்" });
+    expect(await line()).toMatchObject({ hs: { s: "t", turn: true, bn: "Nila" }, faces: [{ n: "Nila", tch: true }, { hid: true }] });
+    expect(await card()).toMatchObject({ open: 2 });
+    expect((await card()).wait).toBeUndefined();
+    // Hana writes back: not her turn now.
+    vi.setSystemTime(new Date("2026-12-05T19:06:00+05:30"));
+    await as("hana").mutation(api.chat.send, { id, text: "ஏன் 48?" });
+    expect((await line()).hs).toEqual({ s: "t", bn: "Nila" });
+    // Sara helps: a student's, Hana's turn again.
+    vi.setSystemTime(new Date("2026-12-05T19:07:00+05:30"));
+    await as("sara").mutation(api.chat.send, { id, text: "24 × 2 = 48" });
+    expect(await line()).toMatchObject({ hs: { s: "kid", turn: true, bn: "Sara" }, faces: [{ n: "Sara P" }, { hid: true }] });
+    // The AI explains: the AI's.
+    vi.setSystemTime(new Date("2026-12-05T19:08:00+05:30"));
+    await raw.run(async (ctx) => {
+      await ctx.db.insert("usChat", { rid: id as Id<"usRooms">, by: nila, n: AI_WORD, t: "படி 1: …", kp: true, at: Date.now(), demo: false });
+    });
+    expect(await line()).toMatchObject({ hs: { s: "ai", turn: true }, faces: [{ ai: true }, { hid: true }] });
+    // Hana understood and Nila closed it: solved; the post folds once Mira is solved too.
+    await as("hana").mutation(api.help.understood, { id });
+    expect((await line()).hs).toEqual({ s: "ai" });
+    await asPhone(raw, NILA).mutation(api.help.tdone, { id });
+    expect((await line()).hs).toEqual({ s: "done" });
+    expect(await card()).toMatchObject({ open: 1 });
+    await as("mira").mutation(api.help.understood, { id });
+    expect(await card()).toMatchObject({ open: 0 });
   });
 });

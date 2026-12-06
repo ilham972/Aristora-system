@@ -6,6 +6,7 @@
 import type { ChatLine, ChatMsg } from "../../../convex/chat";
 import type { BellItem, FamilyMe } from "../../../convex/family";
 import type { HelpCard, HelpLine } from "../../../convex/help";
+import type { AskState } from "../../../convex/lib/helpUs";
 import type { UsItem } from "../../../convex/lib/us";
 import type { UsInboxItem } from "../../../convex/lib/usTalk";
 
@@ -272,11 +273,13 @@ export function reacted(rx: Record<string, number> | undefined, my: string | und
 
 /** What the Us page's chips show (the family app's us.tsx `shows`, the students' six): everything, the teachers'
  * questions, the doubts, the 💡 posts, the wins, the teachers' lines. */
-export type UsShow = "all" | "q" | "ask" | "learn" | "win" | "tch";
+export type UsShow = "all" | "mine" | "q" | "ask" | "learn" | "win" | "tch";
 /** The wins (us.tsx WINS: pinned by a test). */
 export const US_WINS = new Set<UsItem["k"]>(["bday", "home1", "back", "stage", "flame", "up", "champs", "count", "upm", "gift", "goat"]);
 export const usShows: Record<UsShow, (m: UsItem) => boolean> = {
   all: () => true,
+  // Mine (6 Dec 2026, his "everything of that student"): his own lines; his questions come with them (mineRows).
+  mine: (m) => !!m.mine,
   q: (m) => !!m.qn,
   ask: (m) => m.k === "ask",
   learn: (m) => m.k === "learn",
@@ -285,6 +288,8 @@ export const usShows: Record<UsShow, (m: UsItem) => boolean> = {
 };
 export const US_CHIPS: [UsShow, string][] = [
   ["all", "All"],
+  // Native only (6 Dec 2026): his questions and his own lines; its number is yellow (what waits on him).
+  ["mine", "👤 Mine"],
   ["q", "❓ Questions"],
   // Help (5 Dec 2026, Ask help in Us): doubts and help posts together; the family app keeps "🙋 Doubts".
   ["ask", "🙋 Help"],
@@ -295,6 +300,7 @@ export const US_CHIPS: [UsShow, string][] = [
 /** A chip with nothing to show. */
 export const US_NONE: Record<UsShow, string> = {
   all: "",
+  mine: "இன்னும் உன்னுடையது எதுவும் இல்லை. Level இல் தவறிய கேள்விக்கு 🙋 உதவி கேள், அல்லது 💡 இன்று கற்றதை எழுது.",
   q: "இப்போது கேள்விகள் இல்லை.",
   ask: "இப்போது உதவிக் கேள்விகள் இல்லை.",
   learn: "இன்னும் 💡 பதிவுகள் இல்லை. முதலாவது உன்னுடையதா?",
@@ -314,9 +320,9 @@ export const topNum = (n: number): string => (n < 10_000 ? String(n) : `${Math.f
  */
 export const helpInAll = (c: Pick<HelpCard, "me" | "sr">): boolean => c.me !== "help" || !c.sr;
 
-/** A row of the page: a line of Us, a help card, or (Help → my questions) one of his threads. */
-export type UsRow = { k: "us"; m: UsItem } | { k: "help"; c: HelpCard } | { k: "line"; l: HelpLine };
-export const rowKey = (r: UsRow): string => (r.k === "us" ? r.m.id : r.k === "help" ? `h:${r.c.id}` : `l:${r.l.aid}`);
+/** A row of the page: a line of Us, or a help card (Mine draws its own: MineRow). */
+export type UsRow = { k: "us"; m: UsItem } | { k: "help"; c: HelpCard };
+export const rowKey = (r: UsRow): string => (r.k === "us" ? r.m.id : `h:${r.c.id}`);
 
 /** When a line of Us came alive: its last word, else its time. */
 const aliveAt = (m: UsItem) => m.la ?? m.at;
@@ -338,18 +344,152 @@ export function usRows(items: UsItem[], cards: HelpCard[], show: UsShow): UsRow[
   return out;
 }
 
-/** The For-you line: his newest question a teacher answered that now waits on him (none: no line). */
-export function forYou(lines: HelpLine[]): HelpLine | null {
-  return lines.filter((l) => l.st === "open" && l.sg === "fol" && !l.rp).sort((a, b) => b.la - a.la)[0] ?? null;
+// ---- Mine, Help's order, the chips' numbers (6 Dec 2026, his ask with the prototype: "create another filter name
+// called mine ... each filter we have to show the count ... yellow ... the complete status ... the priority order") ----
+
+/** A question's colour: his turn (gold), nobody yet (red), the AI (navy), a teacher (violet), a student (pink), solved. */
+export type Tone = "you" | "red" | "ai" | "tch" | "kid" | "done";
+
+/** Where a question stands (the server's askState; a line from before it: its stage). */
+export function stateOf(l: Pick<HelpLine, "hs" | "sg" | "rp" | "st" | "tname">): AskState {
+  if (l.hs) return l.hs;
+  if (l.sg === "closed") return { s: l.st === "skip" ? "class" : "done" };
+  if (l.sg === "pend") return { s: "none" };
+  return { s: "t", ...(l.sg === "fol" && !l.rp ? { turn: true as const } : {}), bn: l.tname };
+}
+export const toneOf = (hs: AskState): Tone => (hs.turn ? "you" : ({ none: "red", ai: "ai", t: "tch", kid: "kid", done: "done", class: "done" } as const)[hs.s]);
+/** How urgent, for the order (his turn first, then nobody yet, then in hand, then solved). */
+const URGENT: Record<Tone, number> = { you: 0, red: 1, ai: 2, tch: 2, kid: 2, done: 3 };
+
+/** Who is on it, in his words: one pill (the time since he asked when nobody answered yet). */
+export function whoWords(hs: AskState, at: number, now = Date.now()): string {
+  switch (hs.s) {
+    case "none":
+      return `⏳ பதில் இல்லை · ${agoShort(at, now)}`;
+    case "ai":
+      return "🤖 AI விளக்கியது";
+    case "t":
+      return `👩‍🏫 ${hs.bn ?? "ஆசிரியர்"} பதில்`;
+    case "kid":
+      return `🙋 ${hs.bn ?? "மாணவர்"} உதவினார்`;
+    case "class":
+      return "🏫 வகுப்பில்";
+    default:
+      return "✓ தீர்ந்தது";
+  }
 }
 
-/** Where his own question stands, in his words. */
-export const STAGE_TA: Record<HelpLine["sg"], { t: string; c: "wrong" | "gold" | "right" | "ink3" }> = {
-  pend: { t: "ஆசிரியருக்காகக் காத்திருக்கிறது", c: "wrong" },
-  fol: { t: "பதில் வந்தது: புரிந்ததா?", c: "gold" },
-  und: { t: "நீ புரிந்தது என்றாய்: ஆசிரியரின் ✓ வரும்", c: "right" },
-  closed: { t: "✓ விளக்கப்பட்டது", c: "ink3" },
-};
+/** One row a question: his newest ask of it (asked again in the same Stage = once). */
+function oneEach(lines: HelpLine[]): HelpLine[] {
+  const by = new Map<string, HelpLine>();
+  for (const l of lines) {
+    const k = `${l.unitId}:${l.q}`;
+    const had = by.get(k);
+    if (!had || l.at > had.at) by.set(k, l);
+  }
+  return [...by.values()];
+}
+
+/** Mine: his questions as a tree (his "L-shape ... like the Discord"), then his own lines. */
+export type MineRow =
+  | { k: "mh"; n: number; turn: number }
+  | { k: "unit"; unitId: string; unit: string; no: number; n: number; tones: Tone[] }
+  | { k: "lv"; key: string; n: number; last: boolean }
+  | { k: "q"; l: HelpLine; hs: AskState; lastLv: boolean; lastQ: boolean }
+  | { k: "ph"; n: number }
+  | { k: "post"; m: UsItem };
+export const mineKey = (r: MineRow): string =>
+  r.k === "unit" ? `u:${r.unitId}` : r.k === "lv" ? r.key : r.k === "q" ? `q:${r.l.aid}` : r.k === "post" ? r.m.id : r.k;
+
+/**
+ * Mine's rows: each Stage (the unit's name: what he remembers) the most urgent first, its Levels in order, each Level's
+ * questions in order; then his own lines, newest first.
+ */
+export function mineRows(lines: HelpLine[], items: UsItem[]): MineRow[] {
+  const qs = oneEach(lines).map((l) => ({ l, hs: stateOf(l) }));
+  const units = new Map<string, typeof qs>();
+  for (const x of qs) units.set(x.l.unitId, [...(units.get(x.l.unitId) ?? []), x]);
+  const urgent = (xs: typeof qs) => Math.min(...xs.map((x) => URGENT[toneOf(x.hs)]));
+  const latest = (xs: typeof qs) => Math.max(...xs.map((x) => x.l.la));
+  const order = [...units.values()].sort((a, b) => urgent(a) - urgent(b) || latest(b) - latest(a));
+  const out: MineRow[] = [];
+  if (qs.length) out.push({ k: "mh", n: qs.length, turn: qs.filter((x) => x.hs.turn).length });
+  for (const xs of order) {
+    const first = xs[0].l;
+    const sorted = xs.slice().sort((a, b) => a.l.n - b.l.n || a.l.q - b.l.q);
+    out.push({ k: "unit", unitId: first.unitId, unit: first.unit, no: first.no, n: xs.length, tones: sorted.map((x) => toneOf(x.hs)) });
+    const levels = [...new Set(sorted.map((x) => x.l.n))];
+    levels.forEach((n, i) => {
+      const lastLv = i === levels.length - 1;
+      out.push({ k: "lv", key: `lv:${first.unitId}:${n}`, n, last: lastLv });
+      const mine = sorted.filter((x) => x.l.n === n);
+      mine.forEach((x, j) => out.push({ k: "q", l: x.l, hs: x.hs, lastLv, lastQ: j === mine.length - 1 }));
+    });
+  }
+  const posts = items.filter((m) => m.mine).sort((a, b) => aliveAt(b) - aliveAt(a));
+  if (posts.length) {
+    out.push({ k: "ph", n: posts.length });
+    for (const m of posts) out.push({ k: "post", m });
+  }
+  return out;
+}
+
+/** The yellow number on Mine: his questions that wait on him (his turn). */
+export const mineCount = (lines: HelpLine[]): number => oneEach(lines).filter((l) => stateOf(l).turn).length;
+
+/** When he last opened each chip (the phone keeps it): its grey number counts only what came after. */
+export type ChipSeen = Partial<Record<UsShow, number>>;
+/**
+ * The grey numbers (his "how many count they have to look at ... if they watched, then the gray color is gone"): the
+ * lines that came to a chip since he last opened it (never his own; `from` = when the numbers began on this phone), and
+ * on Help the help posts that moved since. All and Mine have none here.
+ */
+export function chipCounts(items: UsItem[], cards: HelpCard[], seen: ChipSeen, from: number): Partial<Record<UsShow, number>> {
+  const out: Partial<Record<UsShow, number>> = {};
+  for (const [k] of US_CHIPS) {
+    if (k === "all" || k === "mine") continue;
+    const after = Math.max(seen[k] ?? 0, from);
+    let n = items.filter((m) => !m.mine && usShows[k](m) && m.at > after).length;
+    if (k === "ask") n += cards.filter((c) => c.me !== "mine" && c.me !== "blur" && c.la > after).length;
+    if (n) out[k] = n;
+  }
+  return out;
+}
+
+/** A help post's rank: someone nobody answered yet, in hand, blurred (his Level now), solved (folded). */
+const helpRank = (c: HelpCard): number => (c.me === "blur" ? 2 : c.wait ? 0 : c.open === 0 ? 3 : 1);
+
+/**
+ * Help (his "inside the help everyone will post help, so we have to show the priority order"): the doubts and the help
+ * posts that need help most first: nobody answered yet (the most students, the longest waiting), then the ones in
+ * hand (the newest), then the blurred ones; the solved posts fold at the end. His own questions are Mine's.
+ */
+export function helpRows(items: UsItem[], cards: HelpCard[]): { rows: UsRow[]; solved: HelpCard[] } {
+  type R = { r: UsRow; rank: number; wait: number; old: number; la: number };
+  const all: R[] = [];
+  for (const m of items.filter(usShows.ask)) all.push({ r: { k: "us", m }, rank: m.an ? 1 : 0, wait: m.an ? 0 : 1, old: m.at, la: aliveAt(m) });
+  const solved: HelpCard[] = [];
+  for (const c of cards) {
+    if (c.me === "mine") continue;
+    const rank = helpRank(c);
+    if (rank === 3) solved.push(c);
+    else all.push({ r: { k: "help", c }, rank, wait: c.wait ?? 0, old: c.old ?? c.la, la: c.la });
+  }
+  all.sort((a, b) => a.rank - b.rank || (a.rank === 0 ? b.wait - a.wait || a.old - b.old : b.la - a.la));
+  return { rows: all.map((x) => x.r), solved: solved.sort((a, b) => b.la - a.la) };
+}
+
+/** A help post's own pill: how many wait on nobody, else who is on it, else solved (his own: his turn first). */
+export function cardState(c: HelpCard): { tone: Tone; t: string } {
+  if (c.me === "mine" && c.hs) return { tone: toneOf(c.hs), t: c.hs.turn ? "👉 உன் முறை" : whoWords(c.hs, c.la) };
+  if (c.wait) return { tone: "red", t: c.wait > 1 ? `⏳ ${c.wait} பேர் காத்திருக்கிறார்கள்` : "⏳ காத்திருக்கிறது" };
+  if (c.open === 0) return { tone: "done", t: "✓ தீர்ந்தது" };
+  const on = (c.who ?? []).map((w) => w.hs).find((hs) => hs && (hs.s === "t" || hs.s === "ai" || hs.s === "kid"));
+  if (on?.s === "t") return { tone: "tch", t: `👩‍🏫 ${on.bn ?? "ஆசிரியர்"} விளக்குகிறார்` };
+  if (on?.s === "kid") return { tone: "kid", t: `🙋 ${on.bn ?? "மாணவர்"} உதவுகிறார்` };
+  if (on?.s === "ai") return { tone: "ai", t: "🤖 AI விளக்குகிறது" };
+  return { tone: "tch", t: "👩‍🏫 விளக்கம் நடக்கிறது" };
+}
 
 // ---- Chats, the 4th tab (6 Dec 2026, his WhatsApp screenshot: "the last thread page become the chat page that's looks
 // like a whatsapp ... the plus icon ... we can search any members") ----
@@ -378,7 +518,7 @@ export const chatsKey = (r: ChatsRow): string => (r.k === "c" ? `c:${r.c.id}` : 
 /** A thread's name on the list: its question and the unit's name. */
 export const threadName = (l: Pick<HelpLine, "q" | "unit">): string => `Q${l.q}${l.unit ? ` · ${l.unit}` : ""}`;
 /** Something new for him: unread messages, or a thread that waits on him (or came alive since he looked). */
-export const chatsNew = (r: ChatsRow): boolean => (r.k === "c" ? r.c.un > 0 : !!r.l.fresh || waitsOnHim(r.l));
+export const chatsNew = (r: ChatsRow): boolean => (r.k === "c" ? r.c.un > 0 : !!r.l.fresh || !!stateOf(r.l).turn);
 
 /**
  * Every chat of his on one list, newest first: his groups (never Everyone), his private chats, his questions' threads

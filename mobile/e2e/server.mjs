@@ -139,17 +139,20 @@ const LINES = [
   line("fake_line_ask", "ask", 30, { g: 8, t: "பின்னங்களைக் கூட்டும்போது பகுதியை ஏன் கூட்டக்கூடாது?", aud: "ts", an: 1 }),
   line("fake_line_learn", "learn", 10, { sid: "fake_s1", n: "Kumar S.", g: 8, mine: true, lst: "w", t: "இன்று கற்றது: மறை எண் + நேர் எண் = பெரிய எண்ணின் குறி." }),
 ];
+// Each with where it stands (6 Dec 2026, convex/lib/helpUs.ts askState) and its faces: Mine draws them as a tree.
 const THREADS = [
-  { aid: "fa1", id: "fake_thread_1", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 5, st: "open", at: T0 - 5 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 30 * 60_000, sg: "fol", fresh: true },
-  { aid: "fa2", id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, st: "open", at: T0 - 2 * 3_600_000, tid: "fake_t2", tname: "Raj", ph: true, from: "s", la: T0 - 2 * 3_600_000, sg: "pend", k: 3 },
-  { aid: "fa3", id: "fake_thread_3", unitId: "fake_unit_3", no: 3, unit: "எண்கள்", n: 1, q: 2, st: "done", at: T0 - 50 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 40 * 3_600_000, sg: "closed" },
+  { aid: "fa1", id: "fake_thread_1", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 5, st: "open", at: T0 - 5 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 30 * 60_000, lt: "(ii) ஐ மீண்டும் பார்", ln: "Nila", sg: "fol", fresh: true, hs: { s: "t", turn: true, bn: "Nila" }, faces: [{ n: "Nila", tch: true }, { n: "Mira J" }, { hid: true }] },
+  { aid: "fa2", id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, st: "open", at: T0 - 2 * 3_600_000, tid: "fake_t2", tname: "Raj", ph: true, from: "s", la: T0 - 2 * 3_600_000, sg: "pend", k: 3, hs: { s: "none" }, faces: [{ n: "Hari M" }, { n: "Arun K" }] },
+  { aid: "fa4", id: "fake_thread_4", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 3, q: 11, st: "open", at: T0 - 90 * 60_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 20 * 60_000, lt: "படி 1: …", ln: "ARISTORA AI", sg: "pend", hs: { s: "ai", turn: true }, faces: [{ ai: true }] },
+  { aid: "fa3", id: "fake_thread_3", unitId: "fake_unit_3", no: 3, unit: "எண்கள்", n: 1, q: 2, st: "done", at: T0 - 50 * 3_600_000, tid: "fake_t1", tname: "Nila", ph: true, from: "s", la: T0 - 40 * 3_600_000, sg: "closed", hs: { s: "done" } },
 ];
 // Ask help in Us (5 Dec 2026): Us's help posts (convex/help.ts feed): one he helps with, one blurred (his Level now),
 // his own. Older than the first post and the doubt line, so the steps before them still find those first.
 const HELP = [
-  { id: "fake_thread_9", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 1, q: 3, la: T0 - 130 * 60_000, k: 3, me: "help", who: [{ n: "Mira J", g: 8, t: "(ii) ஏன் -3?", at: T0 - 2 * 3_600_000 }, { hid: true, g: 8, at: T0 - 3_600_000 }, { n: "Arun K", g: 8, at: T0 - 40 * 60_000 }], ans: { n: "Nila", au: 48, pt: "ii" }, msgs: 6 },
+  { id: "fake_thread_9", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 1, q: 3, la: T0 - 130 * 60_000, k: 3, me: "help", who: [{ n: "Mira J", g: 8, t: "(ii) ஏன் -3?", at: T0 - 2 * 3_600_000, hs: { s: "none" } }, { hid: true, g: 8, at: T0 - 3_600_000, hs: { s: "none" } }, { n: "Arun K", g: 8, at: T0 - 40 * 60_000, hs: { s: "ai", turn: true } }], ans: { n: "Nila", au: 48, pt: "ii" }, msgs: 6, wait: 2, old: T0 - 2 * 3_600_000, open: 3 },
   { id: "fake_thread_8", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 3, q: 14, la: T0 - 140 * 60_000, k: 2, me: "blur" },
-  { id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, la: T0 - 150 * 60_000, k: 3, me: "mine", who: [{ n: "Kumar S.", g: 8, mine: true, at: T0 - 2 * 3_600_000 }, { n: "Hari M", g: 8, at: T0 - 3 * 3_600_000 }], msgs: 2, sg: "pend" },
+  { id: "fake_thread_2", unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 8, la: T0 - 150 * 60_000, k: 3, me: "mine", who: [{ n: "Kumar S.", g: 8, mine: true, at: T0 - 2 * 3_600_000, hs: { s: "none" } }, { n: "Hari M", g: 8, at: T0 - 3 * 3_600_000, hs: { s: "none" } }], msgs: 2, sg: "pend", wait: 2, old: T0 - 3 * 3_600_000, open: 2, hs: { s: "none" } },
+  { id: "fake_thread_7", unitId: "fake_unit_3", no: 3, unit: "எண்கள்", n: 1, q: 6, la: T0 - 160 * 60_000, k: 2, me: "help", who: [{ n: "Omar F", g: 9, at: T0 - 6 * 3_600_000, hs: { s: "done" } }, { n: "Sara P", g: 8, at: T0 - 5 * 3_600_000, hs: { s: "done" } }], msgs: 4, open: 0 },
 ];
 const PEOPLE = {
   tch: [

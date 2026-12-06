@@ -12,27 +12,33 @@ import type { UsInboxItem } from "../../convex/lib/usTalk";
 import {
   ago,
   agoShort,
+  cardState,
   chatsCount,
   chatsNew,
   chatsRows,
+  chipCounts,
   continues,
   dayWords,
-  forYou,
   groupPlace,
   helpInAll,
+  helpRows,
   hubCounts,
   isFresh,
+  mineCount,
+  mineRows,
   openStage,
   placeOf,
   placeRooms,
   reacted,
-  RX,
   roomOf,
+  RX,
   stageRows,
   stamp,
+  stateOf,
   tagsIn,
   threadWords,
   timeOf,
+  toneOf,
   topNum,
   typingTag,
   US_CHIPS,
@@ -41,6 +47,7 @@ import {
   usBadge,
   usRows,
   usShows,
+  whoWords,
   youRows,
 } from "../src/us/logic";
 import { PATHS } from "../src/ui/iconPaths";
@@ -239,8 +246,10 @@ test("the Us page's chips show what the family app's chips show", () => {
   expect(wins).toBeTruthy();
   expect([...US_WINS].sort()).toEqual(wins!.split(",").map((x) => x.trim().replace(/"/g, "")).sort());
   // Help (5 Dec 2026, Ask help in Us): the app's doubts chip carries the help posts too; the family app keeps Doubts.
-  for (const [k, label] of US_CHIPS) expect(web).toContain(k === "ask" ? `["ask", "🙋 Doubts"]` : `["${k}", "${label}"]`);
+  // Mine (6 Dec 2026) is the app's own: the family app has no such chip.
+  for (const [k, label] of US_CHIPS) if (k !== "mine") expect(web).toContain(k === "ask" ? `["ask", "🙋 Doubts"]` : `["${k}", "${label}"]`);
   expect(US_CHIPS.find(([k]) => k === "ask")?.[1]).toBe("🙋 Help");
+  expect(US_CHIPS[1]).toEqual(["mine", "👤 Mine"]);
   for (const k of ["q", "learn"] as const) expect(web).toContain(US_NONE[k]);
   const lines = [
     item({ id: "a", k: "stage" }),
@@ -250,12 +259,14 @@ test("the Us page's chips show what the family app's chips show", () => {
     item({ id: "e", k: "shout" }),
     item({ id: "f", k: "post" }),
     item({ id: "g", k: "rank" }),
+    item({ id: "h", k: "learn", mine: true }),
   ];
   const ids = (k: keyof typeof usShows) => lines.filter(usShows[k]).map((m) => m.id).join("");
-  expect(ids("all")).toBe("abcdefg");
+  expect(ids("all")).toBe("abcdefgh");
+  expect(ids("mine")).toBe("h");
   expect(ids("q")).toBe("b");
   expect(ids("ask")).toBe("c");
-  expect(ids("learn")).toBe("d");
+  expect(ids("learn")).toBe("dh");
   expect(ids("win")).toBe("ae");
   expect(ids("tch")).toBe("bef");
   expect([topNum(0), topNum(982), topNum(9999), topNum(12_345)]).toEqual(["0", "982", "9999", "12k"]);
@@ -305,7 +316,7 @@ test("the page's own Us keeps for the child on screen go to the app once (the we
   expect(sent).toEqual([{ t: "usKeeps", id: "kid_a", usGuide: true, usClapped: ["l1", "l2"] }]);
 });
 
-test("Ask help in Us: in All only the help posts for him, slotted in by their last word; Help has them all; the For-you line", () => {
+test("Ask help in Us: in All only the help posts for him, slotted in by their last word", () => {
   const card = (id: string, la: number, me: HelpCard["me"], sr?: true): HelpCard => ({ id, unitId: "u", no: 1, unit: "", n: 2, q: 8, la, k: 1, me, ...(sr ? { sr } : {}) });
   expect([helpInAll({ me: "mine" }), helpInAll({ me: "help" }), helpInAll({ me: "help", sr: true }), helpInAll({ me: "metoo" }), helpInAll({ me: "blur" })]).toEqual([true, true, false, true, true]);
   const pin = item({ id: "p", k: "post", pin: true, at: at("08:00") });
@@ -316,9 +327,97 @@ test("Ask help in Us: in All only the help posts for him, slotted in by their la
   expect(keys("all")).toEqual(["p", "h1", "a", "b", "h3", "c"]);
   expect(keys("ask")).toEqual(["h1", "b", "h2", "h3"]);
   expect(keys("learn")).toEqual([]);
-  const line = (aid: string, la: number, x: Partial<HelpLine>): HelpLine => ({ aid, id: `r${aid}`, unitId: "u", no: 1, unit: "", n: 2, q: 8, st: "open", at: la, tid: "t", tname: "Nila", ph: true, from: "s", la, sg: "pend", ...x });
-  expect(forYou([line("1", 1, { sg: "pend" }), line("2", 2, { sg: "fol", rp: true }), line("3", 3, { sg: "und" })])).toBeNull();
-  expect(forYou([line("1", 1, { sg: "fol" }), line("2", 5, { sg: "fol" }), line("3", 9, { sg: "fol", st: "done" })])?.aid).toBe("2");
+});
+
+test("a question's state: the server's, else its stage; its colour; who is on it in his words", () => {
+  const l = (x: Partial<HelpLine>): HelpLine => ({ aid: "a", id: "r", unitId: "u", no: 1, unit: "", n: 2, q: 8, st: "open", at: 0, tid: "t", tname: "Nila", ph: true, from: "s", la: 0, sg: "pend", ...x });
+  expect(stateOf(l({ hs: { s: "ai", turn: true } }))).toEqual({ s: "ai", turn: true });
+  expect([stateOf(l({ sg: "pend" })), stateOf(l({ sg: "fol" })), stateOf(l({ sg: "fol", rp: true })), stateOf(l({ sg: "closed", st: "done" })), stateOf(l({ sg: "closed", st: "skip" }))]).toEqual([
+    { s: "none" },
+    { s: "t", turn: true, bn: "Nila" },
+    { s: "t", bn: "Nila" },
+    { s: "done" },
+    { s: "class" },
+  ]);
+  expect([toneOf({ s: "kid", turn: true }), toneOf({ s: "none" }), toneOf({ s: "ai" }), toneOf({ s: "t" }), toneOf({ s: "kid" }), toneOf({ s: "class" })]).toEqual(["you", "red", "ai", "tch", "kid", "done"]);
+  expect([whoWords({ s: "none" }, at("09:00"), at("12:00")), whoWords({ s: "t", bn: "Raj" }, 0), whoWords({ s: "kid" }, 0), whoWords({ s: "done" }, 0)]).toEqual(["⏳ பதில் இல்லை · 3h", "👩‍🏫 Raj பதில்", "🙋 மாணவர் உதவினார்", "✓ தீர்ந்தது"]);
+});
+
+test("Mine: his questions as a tree (each Stage the most urgent first, its Levels, their questions), once each; then his own lines; the yellow number", () => {
+  const l = (aid: string, unitId: string, n: number, q: number, la: number, hs: HelpLine["hs"], x: Partial<HelpLine> = {}): HelpLine => ({ aid, id: `r${aid}`, unitId, no: unitId === "u1" ? 2 : 3, unit: unitId === "u1" ? "பின்னங்கள்" : "சுட்டிகள்", n, q, st: "open", at: la, tid: "t", tname: "Nila", ph: true, from: "s", la, sg: "pend", hs, ...x });
+  const lines = [
+    l("1", "u2", 1, 2, at("08:00"), { s: "kid", bn: "Hari" }),
+    l("2", "u2", 1, 6, at("07:00"), { s: "done" }),
+    l("3", "u1", 1, 7, at("09:00"), { s: "none" }),
+    l("4", "u1", 1, 3, at("10:00"), { s: "t", turn: true, bn: "Nila" }),
+    l("5", "u1", 2, 4, at("11:00"), { s: "ai", turn: true }),
+    // Asked again in the same Stage: once (the newest).
+    l("6", "u1", 1, 3, at("06:00"), { s: "done" }),
+  ];
+  const mine = item({ id: "p", k: "learn", mine: true, at: at("12:00") });
+  const rows = mineRows(lines, [mine, item({ id: "x", k: "learn" })]);
+  const said = rows.map((r) =>
+    r.k === "mh" ? `mh ${r.n} ${r.turn}` : r.k === "unit" ? `unit ${r.unit} ${r.tones.join(",")}` : r.k === "lv" ? `lv ${r.n}${r.last ? " last" : ""}` : r.k === "q" ? `q ${r.l.q}${r.lastLv ? " lastLv" : ""}${r.lastQ ? " lastQ" : ""}` : r.k === "ph" ? `ph ${r.n}` : `post ${r.m.id}`,
+  );
+  expect(said).toEqual([
+    "mh 5 2",
+    "unit பின்னங்கள் you,red,you",
+    "lv 1",
+    "q 3",
+    "q 7 lastQ",
+    "lv 2 last",
+    "q 4 lastLv lastQ",
+    "unit சுட்டிகள் kid,done",
+    "lv 1 last",
+    "q 2 lastLv",
+    "q 6 lastLv lastQ",
+    "ph 1",
+    "post p",
+  ]);
+  expect(mineCount(lines)).toBe(2);
+  expect(mineRows([], [])).toEqual([]);
+});
+
+test("the chips' numbers: what came there since he last opened it (never his own); Help's posts that moved", () => {
+  const from = at("08:00");
+  const items = [
+    item({ id: "w1", k: "stage", at: at("09:00") }),
+    item({ id: "w2", k: "flame", at: at("10:00") }),
+    item({ id: "w0", k: "stage", at: at("07:00") }),
+    item({ id: "m", k: "stage", at: at("10:00"), mine: true }),
+    item({ id: "q1", k: "post", qn: true, at: at("09:30") }),
+    item({ id: "d1", k: "ask", at: at("11:00") }),
+  ];
+  const card = (id: string, la: number, me: HelpCard["me"]): HelpCard => ({ id, unitId: "u", no: 1, unit: "", n: 2, q: 8, la, k: 1, me });
+  const cards = [card("h1", at("10:30"), "help"), card("h2", at("10:40"), "mine"), card("h3", at("10:50"), "blur")];
+  // (A teacher's question is under Questions and Teachers both.)
+  expect(chipCounts(items, cards, {}, from)).toEqual({ q: 1, ask: 2, win: 2, tch: 1 });
+  // He opened Wins at 9:30: only the one after; All and Mine never get a grey number.
+  expect(chipCounts(items, cards, { win: at("09:30"), ask: at("12:00") }, from)).toEqual({ q: 1, win: 1, tch: 1 });
+});
+
+test("Help: the ones nobody answered first (the most students, the longest waiting), then in hand, then blurred; solved folded; his own are Mine's", () => {
+  const card = (id: string, la: number, x: Partial<HelpCard>): HelpCard => ({ id, unitId: "u", no: 1, unit: "", n: 2, q: 8, la, k: 1, me: "help", ...x });
+  const cards = [
+    card("inHand", at("12:00"), { open: 2 }),
+    card("wait1old", at("11:00"), { wait: 1, old: at("08:00"), open: 1 }),
+    card("wait3", at("09:00"), { wait: 3, old: at("10:00"), open: 3 }),
+    card("wait1new", at("11:30"), { wait: 1, old: at("11:00"), open: 1 }),
+    card("solved", at("12:30"), { open: 0 }),
+    card("blur", at("12:40"), { me: "blur" }),
+    card("mine", at("12:50"), { me: "mine", open: 1, wait: 1 }),
+  ];
+  const doubt = item({ id: "doubt", k: "ask", at: at("09:30") });
+  const answered = item({ id: "answered", k: "ask", at: at("07:00"), an: 2, la: at("11:45") });
+  const h = helpRows([doubt, answered, item({ id: "w", k: "stage" })], cards);
+  expect(h.rows.map((r) => (r.k === "us" ? r.m.id : r.c.id))).toEqual(["wait3", "wait1old", "doubt", "wait1new", "inHand", "answered", "blur"]);
+  expect(h.solved.map((c) => c.id)).toEqual(["solved"]);
+  // A post's own pill.
+  expect(cardState(cards[2])).toEqual({ tone: "red", t: "⏳ 3 பேர் காத்திருக்கிறார்கள்" });
+  expect(cardState(cards[1])).toEqual({ tone: "red", t: "⏳ காத்திருக்கிறது" });
+  expect(cardState(cards[4])).toEqual({ tone: "done", t: "✓ தீர்ந்தது" });
+  expect(cardState(card("t", 0, { open: 1, who: [{ at: 0, hs: { s: "t", bn: "Raj" } }] }))).toEqual({ tone: "tch", t: "👩‍🏫 Raj விளக்குகிறார்" });
+  expect(cardState(card("m", 0, { me: "mine", hs: { s: "ai", turn: true } }))).toEqual({ tone: "you", t: "👉 உன் முறை" });
 });
 
 test("Chats, the 4th tab: every chat of his on one list, newest first, never the Everyone group; the chips, the search, the count", () => {

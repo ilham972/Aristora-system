@@ -25,7 +25,7 @@ import { DAY_MS, slDayStart } from "./lib/day";
 import { unitNumber } from "./lib/family";
 import { mutation } from "./lib/fn";
 import { askable, askOf, asksIn, bumpRoom, HELP_LIMIT_KEY, HELP_LIST_DAYS, HELP_PHOTOS, helpKey, helpLimit, helpStage, type HelpStage, isLate, unanswered } from "./lib/help";
-import { CARD_MSGS, CARD_WHO, FEED_CARDS, FEED_ROOMS, HELP_COINS, helperRole, type HelpMemo, type HelpRole, pubOf } from "./lib/helpUs";
+import { AI_WORD, askState, type AskState, CARD_MSGS, CARD_WHO, FEED_CARDS, FEED_ROOMS, HELP_COINS, helperRole, LINE_MSGS, type HelpMemo, type HelpRole, pubOf } from "./lib/helpUs";
 import { walletFor } from "./coins";
 import { phoneKeyFor } from "./lib/homeWork";
 import type { KeyAnswer } from "./lib/key";
@@ -100,7 +100,14 @@ export type HelpLine = {
   rp?: true;
   /** Students: how many students the thread has (a group thread: several got the same question wrong). */
   k?: number;
+  /** Students, his own (6 Dec 2026): who is on it and whether it is his turn (lib/helpUs.ts askState). */
+  hs?: AskState;
+  /** Students, his own: who else is in it, faces only (the one who answered first, then its other students). */
+  faces?: HelpFace[];
 };
+
+/** A face on his question's line (6 Dec 2026, his "show the profiles only"): a hidden name has none. */
+export type HelpFace = { n?: string; pic?: string; hid?: true; ai?: true; tch?: true };
 
 function copy(m: MState): MState {
   return copyState(m);
@@ -356,6 +363,7 @@ export const mine = query({
       .collect();
     const memo = new Map<string, { no: number; unit: string }>();
     const names = new Map<string, string>();
+    const tp = staffPics(ctx);
     const out: HelpLine[] = [];
     for (const a of rows) {
       const l = await lineOf(ctx, a, memo, names);
@@ -365,15 +373,42 @@ export const mine = query({
         .query("usSeats")
         .withIndex("by_room", (x) => x.eq("rid", a.rid).eq("who", who))
         .first();
-      const k = (await asksIn(ctx, a.rid)).length;
-      out.push({ ...l, ...(r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0) ? { fresh: true as const } : {}), ...(k > 1 ? { k } : {}) });
+      const asks = await asksIn(ctx, a.rid);
+      const k = asks.length;
+      // Where it stands for him, and the faces in it (6 Dec 2026): read from its newest messages.
+      const msgs = await ctx.db
+        .query("usChat")
+        .withIndex("by_room", (x) => x.eq("rid", a.rid))
+        .order("desc")
+        .take(LINE_MSGS);
+      const hs = askState(a, msgs);
+      const faces: HelpFace[] = [];
+      const ans = msgs.find((m) => m.at >= a.at && (m.by !== undefined || (!!m.hl && m.sid !== a.sid)));
+      if (ans?.by !== undefined && ans.n === AI_WORD) faces.push({ ai: true });
+      else if (ans?.by !== undefined) {
+        const pic = await tp(ans.by);
+        faces.push({ n: ans.n, tch: true, ...(pic ? { pic } : {}) });
+      } else if (ans?.sid) {
+        const p = await studentPerson(ctx, ans.sid);
+        faces.push({ n: p?.n ?? ans.n, ...(p?.pic ? { pic: p.pic } : {}) });
+      }
+      for (const x of asks) {
+        if (faces.length >= 3) break;
+        if (x.sid === s._id) continue;
+        if (x.hn) faces.push({ hid: true });
+        else {
+          const p = await studentPerson(ctx, x.sid);
+          faces.push({ n: p?.n ?? "—", ...(p?.pic && !x.hp ? { pic: p.pic } : {}) });
+        }
+      }
+      out.push({ ...l, ...(r.n > 0 && r.lw !== who && r.la > (seat?.rd ?? 0) ? { fresh: true as const } : {}), ...(k > 1 ? { k } : {}), hs, ...(faces.length ? { faces } : {}) });
     }
     return out.sort((a, b) => Number(b.st === "open") - Number(a.st === "open") || b.la - a.la);
   },
 });
 
 /** A student at a help post, on its card in Us (5 Dec 2026). A hidden name: no name, face or id, only his grade. */
-export type HelpWho = { n?: string; g?: number; pic?: string; hid?: true; mine?: true; t?: string; at: number };
+export type HelpWho = { n?: string; g?: number; pic?: string; hid?: true; mine?: true; t?: string; at: number; hs?: AskState };
 
 /**
  * A help post in Us (5 Dec 2026, his plan "the one Us"): one card per question, its students as branches on a line,
@@ -404,6 +439,15 @@ export type HelpCard = {
   sg?: HelpStage;
   rp?: true;
   fresh?: true;
+  /**
+   * The help it still needs (6 Dec 2026, his "show the priority order"): its students nobody answered yet and since
+   * when the first of them waits, and its students not solved yet (0 = all solved: folded at the end of Help).
+   */
+  wait?: number;
+  old?: number;
+  open?: number;
+  /** His own: where it stands for him (lib/helpUs.ts askState). */
+  hs?: AskState;
 };
 
 /**
@@ -460,8 +504,13 @@ export const feed = query({
         .withIndex("by_room", (x) => x.eq("rid", r._id))
         .order("desc")
         .take(CARD_MSGS);
+      // Each student's state (6 Dec 2026): the ones still waiting on nobody first, as Help orders them.
+      const states = new Map(seen.map((a) => [a._id as string, askState(a, recentMsgs)]));
+      const rank = (a: Ask) => ({ none: 0, ai: 1, t: 1, kid: 1, class: 2, done: 3 })[states.get(a._id)!.s];
+      const named = seen.slice().sort((x, y) => rank(x) - rank(y) || y.at - x.at);
+      const waiting = seen.filter((a) => states.get(a._id)!.s === "none");
       const list: HelpWho[] = [];
-      for (const a of seen.slice(0, CARD_WHO)) {
+      for (const a of named.slice(0, CARD_WHO)) {
         const me = a.sid === s._id;
         const p = await studentPerson(ctx, a.sid);
         const first = recentMsgs.find((c) => c.ak === a._id && c.t);
@@ -472,6 +521,7 @@ export const feed = query({
           ...(me ? { mine: true as const } : {}),
           ...(first?.t ? { t: first.t.slice(0, 60) } : {}),
           at: a.at,
+          hs: states.get(a._id)!,
         });
       }
       const t = recentMsgs.find((c) => c.by);
@@ -484,6 +534,9 @@ export const feed = query({
         ...(seen.length > CARD_WHO ? { more: seen.length - CARD_WHO } : {}),
         ...(t ? { ans: { n: t.n, ...(tpic ? { pic: tpic } : {}), ...(t.au ? { au: t.au.d } : {}), ...(t.t ? { t: t.t.slice(0, 80) } : {}), ...(t.pt ? { pt: t.pt } : {}) } } : {}),
         msgs: r.n,
+        ...(waiting.length ? { wait: waiting.length, old: Math.min(...waiting.map((a) => a.at)) } : {}),
+        open: seen.filter((a) => a.st === "open").length,
+        ...(mine ? { hs: states.get(mine._id) ?? askState(mine, recentMsgs) } : {}),
       };
       if (mine) {
         const seat = await ctx.db

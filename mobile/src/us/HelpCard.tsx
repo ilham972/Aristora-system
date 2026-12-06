@@ -3,6 +3,9 @@
 // the soft violet circle, "Help · Q8", its Stage, Level, unit and when; how many asked; its students as branches on a
 // line (a hidden name: "Grade 8 மாணவர் ஒருவர்", no face); the teacher's last word; and one button by his place at it:
 // his own திற, he helps உதவு, wrong too நானும் (Ask help, in the Level), his Level now: the card blurred, ▶ Level N.
+// Since 6 Dec 2026 (his "show the complete status ... the status for each student"): the unit's name first (what he
+// remembers; Stage and Level in grey), the post's own state as a pill (how many wait on nobody, else who is on it,
+// else solved; his own: his turn), and each student's state on his branch (MineTree.tsx StatePill).
 
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -11,28 +14,28 @@ import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
 import { C, FONT, W } from "../ui/theme";
 import { cardLook as s } from "./Card";
-import { ago, agoShort, STAGE_TA } from "./logic";
+import { agoShort, cardState, whoWords, toneOf } from "./logic";
+import { StatePill } from "./MineTree";
 import { Face, tick } from "./parts";
 
 type Props = { c: Help; onOpen: () => void; onJoin: () => void; onLevel: () => void };
 
 const GO: Record<Help["me"], string> = { mine: "திற", help: "💬 உதவு", metoo: "🙋 நானும்", blur: "" };
-const TONE = { wrong: C.wrongInk, gold: C.goldInk, right: C.rightInk, ink3: C.ink3 } as const;
 
 /** "0:48" */
 const secs = (d: number) => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, "0")}`;
 
-/** How many asked, in his words. */
-function asked(c: Help): string | null {
-  if (c.me === "mine") return c.k > 1 ? `நீயும் இன்னும் ${c.k - 1} பேரும் கேட்டீர்கள் · நீ தனியாக இல்லை` : null;
-  return `${c.k} பேர் உதவி கேட்டார்கள்`;
+/** A student's own pill on his branch: his turn (an answer waits on him), else who is on it. */
+function branchPill(w: NonNullable<Help["who"]>[number]): { tone: ReturnType<typeof toneOf>; t: string } | null {
+  if (!w.hs) return null;
+  if (w.hs.turn) return { tone: "you", t: w.mine ? "👉 உன் முறை" : "👉 பதில் வந்தது" };
+  return { tone: toneOf(w.hs), t: whoWords(w.hs, w.at) };
 }
 
 export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: Props) {
   const blur = c.me === "blur";
   const go = blur ? `▶ Level ${c.n} முடித்தால் திறக்கும்` : GO[c.me];
-  const st = c.me === "mine" && c.sg ? STAGE_TA[c.sg] : null;
-  const words = asked(c);
+  const st = blur ? null : cardState(c);
   const open = () => (tick(), blur ? onLevel() : onOpen());
   return (
     <Pressable
@@ -46,20 +49,19 @@ export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: P
           <Txt size={21}>🙋</Txt>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.who} numberOfLines={1} allowFontScaling={false}>
-            <Text style={s.name}>{`Help · Q${c.q}`}</Text>
-            {` · Stage ${c.no} · Level ${c.n}`}
+          <Text style={[s.name, { fontSize: 16 }]} numberOfLines={1} allowFontScaling={false}>
+            {`${c.unit ? `${c.unit} · ` : ""}Q${c.q}`}
           </Text>
           <Text style={s.what} numberOfLines={1} allowFontScaling={false}>
-            {`${c.unit ? `${c.unit} · ` : ""}${ago(c.la)}`}
+            {`Stage ${c.no} · Level ${c.n} · ${agoShort(c.la)}${c.k > 1 ? ` · ${c.k} பேர்` : ""}`}
           </Text>
         </View>
         {c.fresh && <View style={s.newDot} accessibilityLabel="New" />}
       </View>
-      {words && (
-        <Text style={h.asked} allowFontScaling={false}>
-          {words}
-        </Text>
+      {st && (
+        <View style={h.state}>
+          <StatePill tone={st.tone} t={st.t} solid />
+        </View>
       )}
       {blur ? (
         // Blurred (his rule: "everything else is blurred instead of hiding ... give urge to finish their level"): its
@@ -76,25 +78,32 @@ export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: P
       ) : (
         <>
           <View style={h.tree}>
-            {(c.who ?? []).map((w, i) => (
-              <View key={i} style={h.branch}>
-                <View style={h.tick} />
-                {w.hid ? (
-                  <View style={h.hid}>
-                    <Icon name="eye" size={14} color={C.ink3} />
-                  </View>
-                ) : (
-                  <Face name={w.n ?? ""} pic={w.pic} size={26} />
-                )}
-                <Text style={h.bt} numberOfLines={1} allowFontScaling={false}>
-                  <Text style={s.name}>{w.mine ? "நீ" : w.hid ? `Grade ${w.g ?? ""} மாணவர் ஒருவர்` : w.n}</Text>
-                  {w.t ? ` · ${w.t}` : ""}
-                </Text>
-                <Text style={h.when} allowFontScaling={false}>
-                  {agoShort(w.at)}
-                </Text>
-              </View>
-            ))}
+            {(c.who ?? []).map((w, i) => {
+              const p = branchPill(w);
+              return (
+                <View key={i} style={h.branch}>
+                  <View style={h.tick} />
+                  {w.hid ? (
+                    <View style={h.hid}>
+                      <Icon name="eye" size={14} color={C.ink3} />
+                    </View>
+                  ) : (
+                    <Face name={w.n ?? ""} pic={w.pic} size={26} />
+                  )}
+                  <Text style={h.bt} numberOfLines={1} allowFontScaling={false}>
+                    <Text style={s.name}>{w.mine ? "நீ" : w.hid ? `Grade ${w.g ?? ""} மாணவர்` : w.n}</Text>
+                    {!p && w.t ? ` · ${w.t}` : ""}
+                  </Text>
+                  {p ? (
+                    <StatePill tone={p.tone} t={p.t} />
+                  ) : (
+                    <Text style={h.when} allowFontScaling={false}>
+                      {agoShort(w.at)}
+                    </Text>
+                  )}
+                </View>
+              );
+            })}
           </View>
           {!!c.more && (
             <Text style={h.more} allowFontScaling={false}>
@@ -112,11 +121,6 @@ export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: P
             </View>
           )}
         </>
-      )}
-      {st && (
-        <Text style={[s.state, { color: TONE[st.c] }]} allowFontScaling={false}>
-          {st.t}
-        </Text>
       )}
       <View style={s.foot}>
         {!blur && (
@@ -150,7 +154,7 @@ export const HelpCard = memo(function HelpCard({ c, onOpen, onJoin, onLevel }: P
 });
 
 const h = StyleSheet.create({
-  asked: { marginTop: 8, fontFamily: FONT, fontWeight: W.semi, fontSize: 13.5, lineHeight: 18, color: C.ink2 },
+  state: { marginTop: 8, flexDirection: "row" },
   // Its students on a line: the line the card's soft violet, a short tick to each face.
   tree: { marginTop: 6, marginLeft: 12, borderLeftWidth: 2, borderLeftColor: C.brandMid },
   branch: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },

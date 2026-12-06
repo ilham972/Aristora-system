@@ -765,27 +765,48 @@ appId: org.aristora.app
 - tapOn:
     id: "clap-fake_line_post_g8"
 - takeScreenshot: shots/15c-us-clap
+# 👤 Mine (6 Dec 2026, his prototype): his questions as a tree by Stage and Level, each with its state; one opens the
+# page's thread and Back comes back.
+- tapOn:
+    id: "us-chip-mine"
+- extendedWaitUntil:
+    visible:
+      id: "mine-q-fa1"
+    timeout: 30000
+- assertVisible:
+    id: "us-chip-n-mine"
+- takeScreenshot: shots/15c2-us-mine
+- tapOn:
+    id: "mine-q-fa1"
+- extendedWaitUntil:
+    visible:
+      text: "Thread screen: fake_thread_1"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "mine-q-fa1"
+    timeout: 30000
+# Help: no filters inside; the post nobody answered first, then the doubt; the solved folded at the end. (The chip row
+# is moved by a swipe on a chip: Mine pushed Help to the screen's edge.)
+- swipe:
+    from:
+      id: "us-chip-q"
+    direction: LEFT
 - tapOn:
     id: "us-chip-ask"
 - extendedWaitUntil:
     visible:
+      id: "help-fake_thread_9"
+    timeout: 30000
+- takeScreenshot: shots/15d-us-help
+- scrollUntilVisible:
+    element:
       id: "card-fake_line_ask"
-    timeout: 30000
-- takeScreenshot: shots/15d-us-doubts
-# Help (5 Dec 2026): the doubts and the help posts; his own questions with where each stands; back to everyone.
-- tapOn:
-    id: "us-help-mine"
-- extendedWaitUntil:
-    visible:
-      id: "us-mine-fa1"
-    timeout: 30000
-- takeScreenshot: shots/15d2-us-help-mine
-- tapOn:
-    id: "us-help-all"
-- extendedWaitUntil:
-    visible:
-      id: "card-fake_line_ask"
-    timeout: 30000
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "card-fake_line_ask"
 - extendedWaitUntil:
@@ -798,6 +819,29 @@ appId: org.aristora.app
     visible:
       id: "card-fake_line_ask"
     timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "help-solved"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "help-solved"
+- scrollUntilVisible:
+    element:
+      id: "help-fake_thread_7"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15d3-us-help-solved
+- scrollUntilVisible:
+    element:
+      id: "us-bell"
+    direction: UP
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: "us-bell"
 - extendedWaitUntil:
@@ -808,7 +852,7 @@ appId: org.aristora.app
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_ask"
+      id: "us-bell"
     timeout: 30000
 - tapOn:
     id: "us-me"
@@ -822,8 +866,12 @@ appId: org.aristora.app
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_ask"
+      id: "us-bell"
     timeout: 30000
+- swipe:
+    from:
+      id: "us-chip-ask"
+    direction: RIGHT
 - tapOn:
     id: "us-chip-all"
 - scrollUntilVisible:

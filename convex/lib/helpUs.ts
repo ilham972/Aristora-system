@@ -29,6 +29,40 @@ export const CARD_WHO = 3;
  * too and may join with Ask help, or he is on that Level now and sees it blurred. */
 export type HelpRole = "help" | "metoo" | "blur";
 
+/** The AI's name on its messages (convex/ai.ts AI_NAME; a copy, so this file never imports the AI's: pinned by a test). */
+export const AI_WORD = "ARISTORA AI";
+/** The last messages his own thread lines read (who answered him: tests/helpUs.test.ts). */
+export const LINE_MSGS = 15;
+
+/**
+ * A student's question as everyone sees it (6 Dec 2026, his ask: "show the complete status ... if the AI is clearing
+ * the doubt ... if it is human comes inside the thread ... after student asked but no one is replied"): who is on it
+ * (nobody yet, the AI, a teacher, a student who helps), or solved, or left for the class; and whether it is his turn
+ * (an answer came after his last word and he hasn't said ✓ I understood, or a teacher asked for his photo).
+ */
+export type AskState = {
+  s: "none" | "ai" | "t" | "kid" | "done" | "class";
+  turn?: true;
+  /** Who answered: a teacher's or a helper's first name. */
+  bn?: string;
+};
+
+type StateMsg = Pick<Doc<"usChat">, "by" | "sid" | "n" | "hl" | "at">;
+type StateAsk = Pick<Doc<"helpAsks">, "st" | "sid" | "at" | "ta" | "tw" | "sw" | "su" | "pw">;
+
+/** Where his question stands, from his row and the thread's newest messages (newest first). */
+export function askState(a: StateAsk, msgs: StateMsg[]): AskState {
+  if (a.st === "done" || a.st === "class") return { s: "done" };
+  if (a.st === "skip") return { s: "class" };
+  // The newest answer since he asked: the AI's, a teacher's, or a helper's (another asker's words answer nobody).
+  const ans = msgs.find((m) => m.at >= a.at && (m.by !== undefined || (!!m.hl && m.sid !== a.sid)));
+  const who: AskState["s"] = ans ? (ans.by !== undefined ? (ans.n === AI_WORD ? "ai" : "t") : "kid") : a.tw !== undefined && a.tw >= a.ta ? "t" : "none";
+  const bn = ans && who !== "ai" ? ans.n.split(" ")[0] : undefined;
+  const last = ans?.at ?? (who === "t" ? (a.tw ?? 0) : 0);
+  const turn = !a.su && (!!a.pw || (who !== "none" && last > (a.sw ?? 0)));
+  return { s: who, ...(turn ? { turn: true as const } : {}), ...(bn ? { bn } : {}) };
+}
+
 /** The students who chose everyone (the only ones a helper sees). */
 export const pubOf = (asks: Doc<"helpAsks">[]) => asks.filter((a) => a.pub === true);
 

@@ -28,7 +28,8 @@ import { TopRow, type TopKey } from "../ui/TopRow";
 import { Owl } from "../ui/Owl";
 import { usApi, type Rooms, type UsApi } from "./api";
 import { ChatRow, Members, SAFE } from "./Chats";
-import { agoShort, CHATS_CHIPS, CHATS_NONE, chatsKey, chatsNew, chatsRows, STAGE_TA, threadName, threadWords, waitsOnHim, type ChatsRow, type ChatsShow } from "./logic";
+import { agoShort, CHATS_CHIPS, CHATS_NONE, chatsKey, chatsNew, chatsRows, stateOf, threadName, toneOf, whoWords, type ChatsRow, type ChatsShow } from "./logic";
+import { TONE_LOOK } from "./MineTree";
 import { Head, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { Room } from "./Room";
@@ -309,11 +310,11 @@ export const ChatsPage = forwardRef<ChatsHandle, Props>(function ChatsPage({ kid
   );
 });
 
-/** One of his questions' threads on the list: 🙋 in its stage's colour, Q · the unit, its last word or where it stands. */
+/** One of his questions' threads on the list: 🙋 in its state's colour (Us's six), Q · the unit, its last word or where it stands. */
 function ThreadRow({ l, onOpen }: { l: HelpLine; onOpen: () => void }) {
-  const st = STAGE_TA[l.sg];
-  const tone = { wrong: C.wrong, gold: C.gold, right: C.right, ink3: C.line2 }[st.c];
-  const fresh = !!l.fresh || waitsOnHim(l);
+  const hs = stateOf(l);
+  const tone = TONE_LOOK[toneOf(hs)].dot;
+  const fresh = !!l.fresh || !!hs.turn;
   return (
     <Pressable testID={`chats-thread-${l.id}`} accessibilityRole="button" accessibilityLabel={`Question ${l.q}`} onPress={() => (tick(), onOpen())} style={[s.row, fresh && s.rowNew]}>
       <View style={[s.qFace, { borderColor: tone }]}>
@@ -326,14 +327,14 @@ function ThreadRow({ l, onOpen }: { l: HelpLine; onOpen: () => void }) {
           {threadName(l)}
         </Txt>
         <Txt size={13} color={fresh ? C.ink : C.ink2} w={fresh ? "semi" : "body"} numberOfLines={1}>
-          {l.lt ? `${l.ln ?? ""}: ${l.lt}` : `Stage ${l.no} · Level ${l.n} · ${threadWords(l)}`}
+          {l.lt ? `${l.ln ?? ""}: ${l.lt}` : `${whoWords(hs, l.at)} · Stage ${l.no}`}
         </Txt>
       </View>
       <View style={{ alignItems: "flex-end", gap: 5 }}>
         <Txt size={11.5} color={C.ink3}>
           {agoShort(l.la)}
         </Txt>
-        {fresh ? <View style={[s.dot, { backgroundColor: waitsOnHim(l) ? C.gold : C.wrong }]} accessibilityLabel="New" /> : <View style={[s.stage, { backgroundColor: tone }]} />}
+        {fresh ? <View style={[s.dot, { backgroundColor: hs.turn ? C.gold : C.brand }]} accessibilityLabel="New" /> : <View style={[s.stage, { backgroundColor: tone }]} />}
       </View>
     </Pressable>
   );

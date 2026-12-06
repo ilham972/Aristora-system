@@ -91,7 +91,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
-| **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the For-you line, the Help chip (doubts + help posts; என் கேள்விகள்) | `mobile/src/us/HelpCard.tsx`, `UsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`, `forYou`, `STAGE_TA`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `home/Main.tsx` (`onStage`) |
+| **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the Help chip (doubts + help posts) | `mobile/src/us/HelpCard.tsx`, `UsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `home/Main.tsx` (`onStage`) |
+| **👤 Mine, the chips' numbers, Help's order, the six states** (6 Dec 2026, his prototype on the canvas's page "6 Dec · Mine, Help, numbers"): Mine's tree (Stage → Level → question, L-lines, faces only) and his own lines; grey numbers (new since he opened the chip), Mine's yellow (his turn); Help the most urgent first, the solved folded; each student's state on a help post; no For-you card | `mobile/src/us/MineTree.tsx` (`StatePill`, `TONE_LOOK`, `UnitRow`, `LevelRow`, `QuestionRow`, `FoldRow`), `logic.ts` (`stateOf`, `toneOf`, `whoWords`, `mineRows`, `mineCount`, `chipCounts`, `helpRows`, `cardState`), `UsPage.tsx` (`pick`, `ListRow`), `HelpCard.tsx`; server `convex/lib/helpUs.ts` (`askState`), `convex/help.ts` (`mine` `hs` / `faces`, `feed` `wait` / `old` / `open` / who's `hs`) |
 | **Chats, the 4th tab** (6 Dec 2026, "like a whatsapp"): the list (search, All · Unread · 🙋 Help · Groups, groups but Everyone, private chats, his threads), + → Members, a group or private chat native, a thread in the page; the bar Learn · Us · Race · Chats and its count | `mobile/src/us/ChatsPage.tsx`, `Chats.tsx` (`ChatRow`, `Members`, `SAFE`), `Room.tsx`, `logic.ts` (`chatsRows`, `CHATS_CHIPS`, `chatsCount`, `threadName`), `ui/TabBar.tsx`, `home/Main.tsx` (`chatsRef`, `chatsDeep`), `convex/lib/chat.ts` (`chatNew` `e`) |
 | **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
 | **Race, native** (6 Dec 2026; the medal's picture made by `mobile/scripts/goatMedal.py`): the page (top row, header with the race's owl, the three lists, podium or GOAT card, the weekly coins, the pass line, the rows, the end); its pieces (the sliding pills, the 3D podium boxes, the crown, the GOAT medal and card, the row tiles, Studying now / Online, not started, the grade cup, the race's owl); its reads (`family:board` kept per child, `online:beat` while it shows); its rules (the server's list rules copied letter for letter, the page's words: pure, tested); the class badge and the cup's trophy | `mobile/src/race/RacePage.tsx`, `parts.tsx`, `data.ts`, `rules.ts`; `mobile/tests/race.test.ts`; `mobile/assets/race/` (`hall.webp` from `public/static/icon.svg`, `trophy.webp` from `design/look-v2/png/`) |
@@ -301,14 +302,36 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **Ask help in Us** (5 Dec 2026, night; his plan "the one Us", the canvas https://claude.ai/artifact/XQyFAoLuHtRdQKtqU34qD1;
     his rule the same night: "don't change anything in page design and theme ... you are going to adding the extra
     features"): every new part is drawn with the page's own measures (`Card.tsx` `cardLook`, the chips' own styles).
-    Under the hero: **the For-you line** (`forYou`: his newest question a teacher answered that waits on him; the card
-    with the gold edge, "திற" opens the thread in the page). (His grade's group card and the people button lived here
-    one night; on 6 Dec 2026 they went to the Chats tab, below: Us stays light.) **Help posts** (`help:feed`, `HelpCard.tsx`) sit
+    (The For-you line, his grade's group card and the people button lived under the hero one night; on 6 Dec 2026 the
+    group card and the people button went to the Chats tab, below, and the For-you line went: Mine's yellow number says
+    it.) **Help posts** (`help:feed`, `HelpCard.tsx`) sit
     among the lines by their last word (`usRows`); in All only the ones for him (`helpInAll`: a senior's wait under
     Help); a blurred one (his Level now) shows only bars and "▶ Level N முடித்தால் திறக்கும்" (its Stage on Learn). The
-    chip Doubts is **Help** here (doubts and help posts; the web keeps "🙋 Doubts"), with **என் கேள்விகள் | எல்லாம்**
-    (`MineRow`: where each of his stands). A card opens the page's thread (`openPage("chat")`); நானும் opens that
-    Level's book, where his own Ask help is. Keeps: `usHelp`, `usLines`.
+    chip Doubts is **Help** here (doubts and help posts; the web keeps "🙋 Doubts"). A card opens the page's thread
+    (`openPage("chat")`); நானும் opens that Level's book, where his own Ask help is. Keeps: `usHelp`, `usLines`.
+  - **👤 Mine, the numbers, Help's order, the six states** (6 Dec 2026, his ask with screenshots, then the prototype on
+    the canvas's page "6 Dec · Mine, Help, numbers" and his "Super let's build"):
+    - **The chips**: All · **👤 Mine** · ❓ Questions · 🙋 Help · 💡 Learned · 🎉 Wins · 📣 Teachers (Mine is the app's
+      own). Each but All has a **number**: grey = lines that came there since he last opened that chip (never his own;
+      Help also its help posts that moved; `chipCounts`, keeps `usChips` and `usChipsFrom` = when the numbers began on
+      this phone, so a first run counts nothing old); opening a chip, or leaving it, clears it. Mine's is **yellow** =
+      his questions where it is his turn (`mineCount`); it goes only when he deals with each.
+    - **A question's state** (`convex/lib/helpUs.ts` `askState`, read from the thread's newest messages): ⏳ red nobody
+      answered yet (with the hours), 🤖 navy the AI explained, 👩‍🏫 violet a teacher (her name), 🙋 pink a student
+      helped (his name), 👉 gold his turn (an answer after his last word and no ✓ from him, or she asked for his photo:
+      beside who answered), ✓ grey solved (🏫 for the class). A line from before has its stage (`stateOf`).
+    - **Mine** (`mineRows`, `MineTree.tsx`): 🙋 என் கேள்விகள் (how many, how many his turn); each Stage a small card,
+      the unit's name big (what he remembers) and the Stage in grey, a dot a question in its colour, the most urgent
+      Stage first; its Levels on the line (an L each, the line stops at the last), each Level's questions on L-lines:
+      Q, his pills, the last word, the faces in it (the one who answered first, then its students; a hidden one an eye;
+      the AI's navy 🤖); a question asked again in the Stage is one row. Then என் பதிவுகள்: his own lines.
+    - **Help** (`helpRows`): no filters inside; the ones nobody answered first (the most students, then the longest
+      waiting; a doubt with no answer counts as one), then the ones in hand (the newest), then the blurred ones; the
+      solved folded at the end (`help-solved`, a tap opens them); his own are Mine's. A help post (`HelpCard.tsx`): the
+      unit · Q first (Stage, Level, when and how many in grey), its own pill (`cardState`: ⏳ N பேர் காத்திருக்கிறார்கள்,
+      else who is on it, else ✓ solved; his own: his turn), each student's pill on his branch (👉 பதில் வந்தது when an
+      answer waits on him).
+    - The Chats tab's thread rows take the same colours.
   - **Chats, the 4th tab, native** (6 Dec 2026, his WhatsApp screenshot and the old Thread page's people: "the last
     thread page become the chat page that's looks like a whatsapp ... the plus icon ... we can search any members ... 4
     tabs ... make everything native in the us page and chat page"): `us/ChatsPage.tsx`, in Us's look (the top row, the
@@ -761,6 +784,10 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   unchanged, `e9dc4ce`). The run-through `06`–`06f` (green on `ci-android-race` before the rebase onto Chats; the
   page's sign-in now checked at the profile over Race, the first time the page shows); a few pictures and Maestro's
   last commands printed into the e2e job's log.
+- **👤 Mine, the numbers, Help's order, the six states** (6 Dec 2026, about 13:30): above. The server's states first
+  in the same commit (`askState`, `help.mine` and `help.feed`'s new fields; the web reads none of them). A live update.
+  The run-through: `15c2` (Mine's tree, its yellow number), a question opens the page's thread and Back, `15d`
+  (Help: the post nobody answered first), `15d3` (the solved, unfolded); a swipe on a chip moves the chip row.
 - **Chats, the 4th tab** (6 Dec 2026, about 02:00): `us/ChatsPage.tsx` (above), the bar Learn · Us · Race · Chats, Us
   without the group card and the people button of the night before. The server and the Ask help sheet (4 choices) went
   to main first (`f3f658e`, web only). A live update (no new native library). The run-through: `09a`–`09g` (the list,

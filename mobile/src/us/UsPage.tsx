@@ -14,10 +14,13 @@
 // screens, opened over this page (Main.tsx); their Back comes back here. The keeps are the web page's names (us,
 // usAt, usLast, usSeen, usClapped, usGuide), per child, on the phone's own memory.
 // Ask help in Us (5 Dec 2026, his plan "the one Us"; his rule: "don't change anything in page design and theme ... you
-// are going to adding the extra features"): the For-you line when a teacher answered him, help posts as cards among the
-// lines (HelpCard.tsx; in All only the ones for him: logic.ts helpInAll), the Help chip (doubts and help posts; and his
-// own questions). His groups, private chats and people are the Chats tab's (6 Dec 2026, his "4 tabs ... 4th one going
-// to be like whatsapp": ChatsPage.tsx), so Us stays light. The keeps: usHelp, usLines.
+// are going to adding the extra features"): help posts as cards among the lines (HelpCard.tsx; in All only the ones
+// for him: logic.ts helpInAll). His groups, private chats and people are the Chats tab's (6 Dec 2026, his "4 tabs ...
+// 4th one going to be like whatsapp": ChatsPage.tsx), so Us stays light. Then, the same day, with his prototype (his
+// yes: "Super let's build"): 👤 Mine, a chip of everything of his (his questions as a tree by Stage and Level:
+// MineTree.tsx; his own lines); a number on each chip (grey: new there since he last opened it; Mine's yellow: what
+// waits on him); Help without filters inside, the most urgent first, the solved folded; each question's state in one of
+// six colours; the For-you card gone (Mine's number says it). The keeps: usHelp, usLines, usChips, usChipsFrom.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -41,9 +44,10 @@ import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { WebUsKeeps } from "../web/Family";
 import { usApi, type UsApi } from "./api";
-import { Card, cardLook } from "./Card";
+import { Card } from "./Card";
 import { HelpCard } from "./HelpCard";
-import { agoShort, forYou, isFresh, rowKey, STAGE_TA, US_CHIPS, US_NONE, usRows, type UsRow, type UsShow } from "./logic";
+import { chipCounts, type ChipSeen, helpRows, isFresh, mineCount, mineKey, mineRows, type MineRow as MineItem, rowKey, US_CHIPS, US_NONE, usRows, type UsRow, type UsShow } from "./logic";
+import { FoldRow, LevelRow, MineHead, QuestionRow, UnitRow } from "./MineTree";
 import { Face, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { DoubtSheet, LearnSheet } from "./Write";
@@ -121,7 +125,7 @@ type Props = {
 
 export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay }, ref) {
   const insets = useSafeAreaInsets();
-  const list = useRef<FlatList<UsRow>>(null);
+  const list = useRef<FlatList<ListRow>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
   const [feed, setFeed] = useState<UsFeed | null>(() => keep<UsFeed>(kid.id, "us"));
   const [err, setErr] = useState<string | null>(null);
@@ -130,7 +134,17 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   // Ask help in Us: the help posts, his own questions (the Help chip's and the For-you line's).
   const [help, setHelp] = useState<HelpCardT[]>(() => keep<HelpCardT[]>(kid.id, "usHelp") ?? []);
   const [lines, setLines] = useState<HelpLine[]>(() => keep<HelpLine[]>(kid.id, "usLines") ?? []);
-  const [mineOn, setMineOn] = useState(false);
+  // The chips' numbers (6 Dec 2026): when he last opened each chip, and when the numbers began on this phone.
+  const [chipSeen, setChipSeen] = useState<ChipSeen>(() => keep<ChipSeen>(kid.id, "usChips") ?? {});
+  const [chipFrom] = useState<number>(() => {
+    const had = keep<number>(kid.id, "usChipsFrom");
+    if (had) return had;
+    const now = Date.now();
+    keep(kid.id, "usChipsFrom", now);
+    return now;
+  });
+  // Help's solved posts, folded at the end.
+  const [solvedOpen, setSolvedOpen] = useState(false);
   const [clapped, setClapped] = useState<string[]>(() => keep<string[]>(kid.id, "usClapped") ?? []);
   const [write, setWrite] = useState<"ask" | "learn" | null>(null);
   const [guide, setGuide] = useState(() => !keep<boolean>(kid.id, "usGuide"));
@@ -210,16 +224,41 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   }));
 
   const all = feed?.items ?? [];
-  const rows: UsRow[] = guide ? [] : show === "ask" && mineOn ? lines.map((l) => ({ k: "line", l })) : usRows(all, help, show);
-  const fy = guide ? null : forYou(lines);
+  // The page's rows for the chip: Mine (his questions as a tree, his own lines), Help (the most urgent first, the
+  // solved folded), the others as before.
+  let rows: ListRow[] = [];
+  if (!guide && show === "mine") rows = mineRows(lines, all).map((r) => ({ t: "mine" as const, r }));
+  else if (!guide && show === "ask") {
+    const h = helpRows(all, help);
+    rows = h.rows.map((r) => ({ t: "us" as const, r }));
+    if (h.solved.length) {
+      rows.push({ t: "fold", n: h.solved.length });
+      if (solvedOpen) rows.push(...h.solved.map((c) => ({ t: "us" as const, r: { k: "help" as const, c } })));
+    }
+  } else if (!guide) rows = usRows(all, help, show).map((r) => ({ t: "us" as const, r }));
+  const counts = chipCounts(all, help, chipSeen, chipFrom);
+  const mineN = mineCount(lines);
+  const pick = (k: UsShow) => {
+    if (k === show) return;
+    tick();
+    // Leaving a chip and opening one: both seen up to now (their grey numbers go).
+    const now = Date.now();
+    const next = { ...chipSeen, [show]: now, [k]: now };
+    setChipSeen(next);
+    keep(kid.id, "usChips", next);
+    setShow(k);
+  };
   // The faces, once the calls are ready (asked before that, they would wait for the next read).
   usePics(
     api
       ? [
           me?.photo?.key,
-          ...rows.flatMap((r) =>
-            r.k === "us" ? [r.m.pic, r.m.bp, ...(r.m.ppl ?? []).map((p) => p.pic), ...(r.m.lp ?? []).map((p) => p.pic)] : r.k === "help" ? [...(r.c.who ?? []).map((w) => w.pic), r.c.ans?.pic] : [],
-          ),
+          ...rows.flatMap((x) => {
+            const r = x.t === "us" ? x.r : x.t === "mine" && x.r.k === "post" ? ({ k: "us", m: x.r.m } as const) : null;
+            if (x.t === "mine" && x.r.k === "q") return (x.r.l.faces ?? []).map((f) => f.pic);
+            if (!r) return [];
+            return r.k === "us" ? [r.m.pic, r.m.bp, ...(r.m.ppl ?? []).map((p) => p.pic), ...(r.m.lp ?? []).map((p) => p.pic)] : r.k === "help" ? [...(r.c.who ?? []).map((w) => w.pic), r.c.ans?.pic] : [];
+          }),
         ].slice(0, 50)
       : [],
   );
@@ -345,19 +384,6 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
         </Animated.View>
       ) : feed ? (
         <View style={s.bar}>
-          {fy && (
-            <Pressable testID="us-foryou" accessibilityRole="button" onPress={() => (tick(), onWeb("chat", fy.id))} style={[cardLook.card, cardLook.mine, s.forYou]}>
-              <Face name={fy.tname} size={30} tch />
-              <Txt w="bold" size={14} numberOfLines={2} style={{ flex: 1, lineHeight: 19 }}>
-                {`${fy.tname} ஆசிரியர் உன் Q${fy.q} ஐ விளக்கினார். புரிந்ததா?`}
-              </Txt>
-              <View style={s.forYouGo}>
-                <Txt w="heavy" size={13.5} color="#ffffff">
-                  திற
-                </Txt>
-              </View>
-            </Pressable>
-          )}
           <View style={s.writeRow}>
             <Pressable testID="us-learn" accessibilityRole="button" accessibilityLabel="Share what you learned" onPress={() => (tick(), setWrite("learn"))} style={s.say}>
               <Face name={name} pic={me?.photo?.key} size={30} />
@@ -378,48 +404,33 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} accessibilityRole="tablist">
-            {US_CHIPS.map(([k, label]) => (
-              <Pressable
-                key={k}
-                testID={`us-chip-${k}`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: show === k }}
-                onPress={() => {
-                  if (k === show) return;
-                  tick();
-                  setShow(k);
-                }}
-                style={[s.chip, show === k && s.chipOn]}
-              >
-                <Txt w="heavy" size={13.5} color={show === k ? "#ffffff" : C.ink2}>
-                  {label}
-                </Txt>
-              </Pressable>
-            ))}
-          </ScrollView>
-          {show === "ask" && (
-            <View style={s.chips}>
-              {(
-                [
-                  [true, `என் கேள்விகள்${lines.length ? ` · ${lines.length}` : ""}`],
-                  [false, "எல்லாம்"],
-                ] as const
-              ).map(([on, label]) => (
+            {US_CHIPS.map(([k, label]) => {
+              // Mine's number is yellow and stays until he deals with each; the others' are grey and go when he opens the chip.
+              const n = k === "mine" ? mineN : show === k ? 0 : (counts[k] ?? 0);
+              return (
                 <Pressable
-                  key={label}
-                  testID={on ? "us-help-mine" : "us-help-all"}
+                  key={k}
+                  testID={`us-chip-${k}`}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected: mineOn === on }}
-                  onPress={() => (tick(), setMineOn(on))}
-                  style={[s.chip, mineOn === on && s.chipOn]}
+                  accessibilityState={{ selected: show === k }}
+                  accessibilityLabel={n ? `${label}, ${n}` : label}
+                  onPress={() => pick(k)}
+                  style={[s.chip, show === k && s.chipOn]}
                 >
-                  <Txt w="heavy" size={13.5} color={mineOn === on ? "#ffffff" : C.ink2}>
+                  <Txt w="heavy" size={13.5} color={show === k ? "#ffffff" : C.ink2}>
                     {label}
                   </Txt>
+                  {n > 0 && (
+                    <View style={[s.chipN, k === "mine" && s.chipMine]} testID={`us-chip-n-${k}`}>
+                      <Txt w="heavy" size={11.5} color={k === "mine" ? C.goldInk : C.ink2}>
+                        {n > 99 ? "99+" : n}
+                      </Txt>
+                    </View>
+                  )}
                 </Pressable>
-              ))}
-            </View>
-          )}
+              );
+            })}
+          </ScrollView>
         </View>
       ) : (
         <View style={s.wait}>
@@ -440,7 +451,7 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
       <View>
         {show !== "all" && !rows.length && (
           <Txt size={15} color={C.ink2} style={s.none}>
-            {show === "ask" && mineOn ? "இன்னும் நீ உதவி கேட்கவில்லை. Level இல் தவறிய கேள்வியில் 🙋 உதவி கேள் ஐத் தொடு." : US_NONE[show]}
+            {US_NONE[show]}
           </Txt>
         )}
         <View style={s.end} testID="us-end">
@@ -460,17 +471,26 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
       <FlatList
         ref={list}
         data={rows}
-        keyExtractor={rowKey}
+        keyExtractor={listKey}
         extraData={`${clapped.length}.${seenN}`}
-        renderItem={({ item: r }) =>
-          r.k === "us" ? (
+        renderItem={({ item: x }) => {
+          if (x.t === "fold") return <FoldRow n={x.n} open={solvedOpen} onPress={() => setSolvedOpen((o) => !o)} />;
+          if (x.t === "mine") {
+            const r = x.r;
+            if (r.k === "mh") return <MineHead n={r.n} turn={r.turn} />;
+            if (r.k === "ph") return <MineHead n={r.n} posts />;
+            if (r.k === "unit") return <UnitRow unit={r.unit} no={r.no} n={r.n} tones={r.tones} />;
+            if (r.k === "lv") return <LevelRow n={r.n} last={r.last} />;
+            if (r.k === "q") return <QuestionRow l={r.l} hs={r.hs} lastLv={r.lastLv} lastQ={r.lastQ} onOpen={() => onWeb("chat", r.l.id)} />;
+            return <Card m={r.m} fresh={false} done={clapped.includes(r.m.id)} onClap={() => clap(r.m)} onPlay={onPlay} onMate={mate} onOpen={() => open(r.m.id)} />;
+          }
+          const r = x.r;
+          return r.k === "us" ? (
             <Card m={r.m} fresh={!r.m.mine && isFresh(r.m, seen, since)} done={clapped.includes(r.m.id)} onClap={() => clap(r.m)} onPlay={onPlay} onMate={mate} onOpen={() => open(r.m.id)} />
-          ) : r.k === "help" ? (
-            <HelpCard c={r.c} onOpen={() => onWeb("chat", r.c.id)} onJoin={() => onWeb("book", r.c.unitId, r.c.n)} onLevel={() => onStage(r.c.unitId)} />
           ) : (
-            <MineRow l={r.l} onOpen={() => onWeb("chat", r.l.id)} />
-          )
-        }
+            <HelpCard c={r.c} onOpen={() => onWeb("chat", r.c.id)} onJoin={() => onWeb("book", r.c.unitId, r.c.n)} onLevel={() => onStage(r.c.unitId)} />
+          );
+        }}
         ListHeaderComponent={head}
         ListFooterComponent={foot}
         refreshControl={<RefreshControl refreshing={busy && !!feed} onRefresh={() => load(true)} colors={[C.brand]} progressViewOffset={insets.top} />}
@@ -484,28 +504,9 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
   );
 });
 
-/** One of his own questions (Help → என் கேள்விகள்): where it stands, its dot, Q · Stage · Level; a tap opens it. */
-function MineRow({ l, onOpen }: { l: HelpLine; onOpen: () => void }) {
-  const st = STAGE_TA[l.sg];
-  const tone = { wrong: C.wrong, gold: C.gold, right: C.right, ink3: C.line2 }[st.c];
-  return (
-    <Pressable testID={`us-mine-${l.aid}`} accessibilityRole="button" onPress={() => (tick(), onOpen())} style={[cardLook.card, s.mineRow, l.sg === "fol" && !l.rp && cardLook.mine]}>
-      <View style={[s.mineDot, { backgroundColor: tone }]} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt w="heavy" size={15} numberOfLines={1}>
-          {`Q${l.q} · Stage ${l.no} · Level ${l.n}`}
-        </Txt>
-        <Txt w="semi" size={13} color={C.ink2} numberOfLines={1}>
-          {`${st.t}${l.k ? ` · ${l.k} பேர்` : ""} · ${agoShort(l.la)}`}
-        </Txt>
-      </View>
-      {l.fresh && <View style={cardLook.newDot} accessibilityLabel="New" />}
-      <Txt w="heavy" size={20} color={C.ink3}>
-        ›
-      </Txt>
-    </Pressable>
-  );
-}
+/** A row of the list: a line of Us or a help post, one of Mine's (the tree, his lines), Help's fold of the solved. */
+type ListRow = { t: "us"; r: UsRow } | { t: "mine"; r: MineItem } | { t: "fold"; n: number };
+const listKey = (x: ListRow): string => (x.t === "us" ? rowKey(x.r) : x.t === "mine" ? `m:${mineKey(x.r)}` : "fold");
 
 /** The owl in sunglasses: a tap and it cheers (its own state: the list under it doesn't draw again). */
 function HeroOwl() {
@@ -550,15 +551,13 @@ const s = StyleSheet.create({
   askEdge: { position: "absolute", left: 0, right: 0, top: 3, height: 50, borderRadius: 18, backgroundColor: C.gold3d },
   ask: { height: 50, borderRadius: 18, backgroundColor: C.gold, alignItems: "center", justifyContent: "center" },
   chips: { gap: 6, paddingTop: 10, paddingBottom: 2 },
-  chip: { height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2, justifyContent: "center" },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
   // His choice (5 Dec 2026): the chosen chip black.
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
+  // A chip's number (6 Dec 2026): grey, Mine's yellow.
+  chipN: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: C.line, alignItems: "center", justifyContent: "center" },
+  chipMine: { backgroundColor: C.gold },
   wait: { alignItems: "center", justifyContent: "center", paddingVertical: 40, paddingHorizontal: 24 },
   none: { textAlign: "center", paddingVertical: 22, paddingHorizontal: 16 },
-  // Ask help in Us: the For-you line, his own questions (the card's look).
-  forYou: { marginTop: 0, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 10 },
-  forYouGo: { height: 32, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.brand, justifyContent: "center" },
-  mineRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingBottom: 10 },
-  mineDot: { width: 11, height: 11, borderRadius: 6 },
   end: { alignItems: "center", gap: 8, marginTop: 22 },
 });
