@@ -768,7 +768,9 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
     anything past the column), as `docs` can't list every markup the engine writes.
   - A page over a page (the Preview over the T page): `popstate` reaches every listener, so `useBackClose` (src/
     backClose.ts) marks each page's history step and closes a page only when the step now showing isn't its own;
-    `body.sb-on` is counted. A new full-screen sheet over the T page uses the same hook.
+    `body.sb-on` is counted. A new full-screen sheet over the T page uses the same hook. **Three deep** (6 Dec 2026: a
+    lesson's Edit and its feelings over the T page): each step carries every open page's mark (`sbs`); with only the
+    top page's mark, closing the feelings by a tap made the T page see a step not its own and close, Edit with it.
   - The Preview's zoom: a CSS `scale` on the laid-out book (never CSS `zoom`, which lays text out again and can break
     lines differently from the PDF), its size held by `.bpv-z`; the scroller is `touch-action: pan-x pan-y` (the
     browser scrolls with one finger, never zooms the app) and two fingers are touch events (`touchmove` not passive,

@@ -3305,6 +3305,32 @@ learning app of our education institute"): one profile, his class times, what he
     until voiced). **Preview** (on his Android phone): a key made on the phone (`lessons.look`, an hour) and the link
     `intent://lesson?p=…` opens the ARISTORA app at that lesson (`mobile/src/app/lesson.tsx`: hidden or silent all the
     same, recording nothing; Back or Close returns); on a computer or an iPhone it says to open the page on the phone.
+  - **His Edit** (6 Dec 2026, his ask: "put any button like edit button ... I can see the script of each lesson with the
+    emotions ... so I can edit after see the explanation ... if I need, I can change the text also"; and: "don't give me
+    this script ... I can't do editing without seeing the explanation in the app"): **✎ Edit** on the Lesson card, the
+    owner only (`src/lessonEdit.tsx`, rules `src/lessonEditData.ts`). A full page: every line in the order it plays,
+    under the step that says it ("Step 2 · a check"), named by when it plays (the first line / the step's line / ✓ when
+    he is right / ✗ when he answers 10 / ↻ another wrong answer / ◉ the answer shown), the chat's English note, the
+    words in a box exactly as stored (feelings `[warm]` and `{4|நாலு}` groups visible), its **feelings as chips** (tap:
+    16 feelings to pick, or "Take this feeling out"; **+ feeling** puts one where his cursor is, moved before the word
+    and never inside a group: `feelingSpot`), "moves the screen: பத்து" (the words the step's `at` moves sit on), the
+    screen's own text when it differs, ▶ for a voiced line he hasn't changed, ↺ Undo on a changed one (purple frame). As
+    he types, each changed line is checked (`lineProblem`: the server's own `editScript`, empty, 400 letters, only
+    feelings): a red line names the problem and Save waits. **The screen's moves follow their words**
+    (`convex/lib/lessons.ts` `editScript` / `movesOnEdit`): a move on word 3 ("பத்து") moves to wherever "பத்து" is now
+    (the same occurrence after the move before, as the chat's kit placed it); a word whose spelling changed in a line
+    of the same length keeps its place; a moving word deleted = "the screen moves on the word «பத்து»: keep it, or ask
+    Claude to move it". **Save** (`lessons.edit`): only the changed lines, against the version he opened (another save
+    meanwhile = refused, his changes stay on the phone), THE check, then the **next version**, Shown / Hidden as it was;
+    a changed line has a new hash, so it plays silent until it is voiced again (the toast says so). History "lesson
+    edited: G9-U01-S2 lesson v2: lines l01, r05". Unsaved changes stay on the phone (`aristora.lessonEdit.<lesson>`):
+    reopened on the same version they are back; on a newer one "You had 3 unsaved lines on v1 · Bring back · Drop".
+    Preview in its foot plays the saved lesson ("Save first" while lines are changed).
+  - **His edits are never saved over** (`lessons.edited`: the version his edit made and his lines, added up while his
+    edit stays the newest; the card says "Your edits: lines l01, r01"): the Claude link's save refuses while his edit is
+    the newest version unless the chat says it built on it (`base` = that version, `scripts/lesson.ts ship --base N`),
+    and refuses any `base` that isn't the app's version; `ask` "lessons" names his edit (`list` prints "✎ HE EDITED IT"
+    and writes each `<skill>.app.json` + `.app.meta.json`). A chat's save built on it clears `edited`.
 - The server marks with the uploaded answer keys (`convex/lib/phone.ts`; a key without kinds, version 1): numbers,
   several numbers, answers in n (same values for n = 1..7), labelled answers (x = 52), "also accepted" notes. Since 4 Nov 2026 (his screenshot: "0.25 as a
   percentage" was the teacher's, so whole Percentages Stages were): a number with its unit (25%, 45°, −3 °C, 12 cm,

@@ -3,7 +3,9 @@
 //   have no clip yet (their hash and what the voice must say): the chat voices only those.
 // - `tell` "lesson": one lesson's script, checked by THE check (lib/lessons.ts lessonProblem, the chat's tool runs the
 //   same before sending), all or nothing; one lesson a skill key: a save replaces it (its version + 1); Shown / Hidden
-//   stays as it was (a new one is hidden until the owner's Preview).
+//   stays as it was (a new one is hidden until the owner's Preview). His edit in the app (6 Dec 2026) is never saved
+//   over: the chat sends `base`, the version it built on (refused when the app has another, or when his edit is the
+//   newest and `base` doesn't name it); `ask` names his edit (`edited`).
 // - `tell` "voice": clips of one lesson's lines (mp3, length, each spoken word's times), each checked against the line it
 //   says it is (its hash from the saved script, its word count); stored by lessonStore.store, all of them or none.
 
@@ -55,7 +57,9 @@ export async function lessonsAsk(ctx: QueryCtx, req: Asked): Promise<Record<stri
       const p = parseLine(l.ta);
       return { id: l.id, h: hs.get(l.id)!, voiced: p.voiced, spoken: p.spoken, words: p.words.length };
     });
-    lessons.push({ id: r._id, sk: r.sk, skill: r.skill, v: r.v, live: r.live, seen: r.seen ?? 0, ended: r.ended ?? 0, script, need });
+    // His edit in the app, while it is the newest version: the chat pulls it before building on the lesson (6 Dec 2026).
+    const edited = r.edited && r.edited.v === r.v ? { v: r.edited.v, by: r.edited.by, at: r.edited.at, lines: r.edited.lines } : null;
+    lessons.push({ id: r._id, sk: r.sk, skill: r.skill, v: r.v, live: r.live, seen: r.seen ?? 0, ended: r.ended ?? 0, script, need, edited });
   }
   return {
     ok: true,
@@ -89,13 +93,19 @@ export async function lessonSave(ctx: MutationCtx, by: string, req: Asked, now: 
       .collect()
   ).filter((r) => r.unitId !== unit._id);
   if (elsewhere.length) return { ok: false, error: `Key ${script.sk} already has a lesson on another unit.` };
+  // His edits in the app are never saved over (6 Dec 2026, the T page's Edit): a chat names the version it built on.
+  const base = typeof req.base === "number" ? req.base : undefined;
+  if (old && base !== undefined && base !== old.v) return { ok: false, error: `${skill.id}'s lesson is v${old.v} in the app, not v${base}: list it again, keep every change in the app's copy, then ship with --base ${old.v}.` };
+  if (old?.edited && old.edited.v === old.v && base !== old.v)
+    return { ok: false, error: `He edited ${skill.id}'s lesson in the app (v${old.v}, lines ${old.edited.lines.join(", ")}): list it (lesson.ts list ${unit.key} <folder>), put his lines into the source (aristora-videos lessons/adopt.py), then ship with --base ${old.v}.` };
   const v = (old?.v ?? 0) + 1;
   const clean: Script = JSON.parse(JSON.stringify(script)) as Script;
   // Shown or Hidden as he asked through the chat (6 Dec 2026, his "now please show the lesson"); unsaid: as it was (new: Hidden).
   const live = typeof req.live === "boolean" ? req.live : (old?.live ?? false);
   let id: Id<"lessons">;
   if (old) {
-    await ctx.db.patch(old._id, { script: clean, skill: skill.id, v, live, by, updatedAt: now });
+    // Built on his version (base): his edit is inside it now.
+    await ctx.db.patch(old._id, { script: clean, skill: skill.id, v, live, by, updatedAt: now, edited: undefined });
     id = old._id;
   } else {
     id = await ctx.db.insert("lessons", { unitId: unit._id, sk: script.sk, skill: skill.id, script: clean, v, live, by, at: now, updatedAt: now });

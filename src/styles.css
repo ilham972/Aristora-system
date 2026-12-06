@@ -15384,6 +15384,230 @@ span.vs-play {
   font-weight: 700;
   color: var(--amber-ink);
 }
+.ls-mine {
+  color: var(--evaluation-ink) !important;
+  font-weight: 700;
+}
+.ls-acts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ls-edit {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+  font-weight: 800;
+  font-size: 12.5px;
+}
+/* A lesson's Edit (6 Dec 2026, src/lessonEdit.tsx): every line with its feelings, the owner's. */
+.le-help {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.le-old {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.le-old span {
+  flex: 1;
+  min-width: 0;
+}
+.le-old button {
+  flex: none;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 12px;
+}
+.le-step {
+  margin: 0 0 12px;
+}
+.le-step h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.le-step h3 small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--evaluation-ink);
+}
+.le-line {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f3f5f9;
+  border: 1.5px solid transparent;
+}
+.le-line.ch {
+  border-color: var(--evaluation);
+}
+.le-line.bad {
+  border-color: var(--red);
+}
+.le-role {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.le-role span {
+  flex: 1;
+  min-width: 0;
+}
+.le-role i {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.le-undo {
+  flex: none;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 11.5px;
+}
+.le-en {
+  margin: 2px 0 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+.le-ta {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.le-ta:focus {
+  outline: 2px solid var(--evaluation);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.le-feel,
+.le-feelings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.le-tag {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+  font-weight: 800;
+  font-size: 12.5px;
+}
+.le-tag.add {
+  background: var(--ground);
+  color: var(--ink-2);
+}
+.le-tag.big {
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.le-moves,
+.le-shown {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.le-moves b {
+  margin: 0 3px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+  font-size: 12.5px;
+}
+.le-err {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--red-ink);
+}
+.le-foot {
+  display: flex;
+  gap: 8px;
+}
+.le-prev,
+.le-save {
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.le-prev {
+  flex: none;
+  padding: 0 16px;
+  background: var(--ground);
+  color: var(--ink);
+}
+.le-save {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  background: var(--ink);
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.le-save:disabled {
+  opacity: 0.45;
+}
+.le-out {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red-ink);
+  font-weight: 800;
+  font-size: 13.5px;
+}
 .vs-dot.ls-dot {
   background: var(--ink);
 }

@@ -200,6 +200,51 @@ describe("a skill's lesson on the server", () => {
     expect((await books.query(api.lessons.list, { unitId: u01 })).lessons).toEqual([]);
   });
 
+  test("his edit in the app (T → Edit): the owner only; the screen's moves follow their words; a changed line alone needs voicing; refused when stale or broken; the link never saves over it without --base", async () => {
+    const withMove = (): Script => {
+      const s = script(k2);
+      s.steps[0].at = [{ w: 3, tool: { hi: ["t2"] } }];
+      return s;
+    };
+    const id = (await tell({ op: "lesson", unit: "G8-U01", script: withMove() }))!.saved.id as Id<"lessons">;
+    await voiceAll(id);
+    const books = asPhone(raw, BOOKS);
+    await expect(books.query(api.lessons.script, { lessonId: id })).rejects.toThrow();
+    await expect(books.mutation(api.lessons.edit, { lessonId: id, v: 1, lines: [{ id: "r01", ta: "[happy] Yes!" }] })).rejects.toThrow();
+    expect(await t.query(api.lessons.script, { lessonId: id })).toMatchObject({ v: 1, script: { sk: k2, lines: [{ id: "l01" }, { id: "l02" }, { id: "r01" }, { id: "w01" }] } });
+    // A feeling changed and a word added before the moving word ("ten"): its move follows it. An unchanged line sent along is not a change.
+    const l01 = "[excited] Now look: {4, 10, 16|four comma, ten comma, sixteen}.";
+    expect(await t.mutation(api.lessons.edit, { lessonId: id, v: 1, lines: [{ id: "l01", ta: l01 }, { id: "r01", ta: "[happy]  Yes! " }, { id: "w01", ta: "Not quite." }], by: "owner" })).toEqual({ v: 2, changed: ["l01", "r01"], need: 2 });
+    const mine2 = (await t.query(api.lessons.script, { lessonId: id }))!;
+    expect(mine2.script.steps[0].at).toEqual([{ w: 4, tool: { hi: ["t2"] } }]);
+    expect(mine2.script.lines.find((l) => l.id === "r01")?.ta).toBe("[happy] Yes!");
+    const row = (await books.query(api.lessons.list, { unitId: u01 })).lessons[0];
+    expect(row).toMatchObject({ v: 2, voiced: 2, live: false, edited: { v: 2, lines: ["l01", "r01"] } });
+    expect(row.lines[0]).toMatchObject({ voiced: "[excited] Now look: four comma, ten comma, sixteen.", url: null });
+    // Refused, nothing saved: an old version, the moving word gone, broken markup, only a tag, nothing changed.
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 1, lines: [{ id: "l02", ta: "Next?" }] })).rejects.toThrow(/saved again meanwhile \(now v2\)/);
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "l01", ta: "[excited] Look at {4, 16|four comma, sixteen} now." }] })).rejects.toThrow(/step 1\): the screen moves on the word «ten»/);
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "l02", ta: "What {comes next?" }] })).rejects.toThrow(/Line l02: a "\{" needs its/);
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "r01", ta: "[happy]" }] })).rejects.toThrow(/Not saved: Line r01 says nothing/);
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "l02", ta: "What comes next?" }] })).rejects.toThrow(/Nothing changed/);
+    await expect(t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "zz9", ta: "Hello." }] })).rejects.toThrow(/not in this lesson/);
+    expect((await t.query(api.lessons.script, { lessonId: id }))!.v).toBe(2);
+    // A second edit adds up the lines he changed; the history names them.
+    expect(await t.mutation(api.lessons.edit, { lessonId: id, v: 2, lines: [{ id: "l02", ta: "[curious] What comes next?" }] })).toMatchObject({ v: 3, changed: ["l02"] });
+    const h = await raw.run(async (ctx) => (await ctx.db.query("events").collect()).filter((e) => e.kind === "lesson-edit").map((e) => e.value));
+    expect(h).toEqual(["G8-U01-S2 lesson v2: lines l01, r01", "G8-U01-S2 lesson v3: line l02"]);
+    // The Claude link: his edit is named, and never saved over unless the chat built on it.
+    expect((await ask({ op: "lessons", unit: "G8-U01" }))!.lessons[0].edited).toMatchObject({ v: 3, lines: ["l01", "r01", "l02"] });
+    expect(await tell({ op: "lesson", unit: "G8-U01", script: withMove() })).toMatchObject({ ok: false, error: expect.stringMatching(/He edited G8-U01-S2's lesson in the app \(v3, lines l01, r01, l02\)/) });
+    expect(await tell({ op: "lesson", unit: "G8-U01", script: withMove(), base: 2 })).toMatchObject({ ok: false, error: expect.stringMatching(/is v3 in the app, not v2/) });
+    const his = (await t.query(api.lessons.script, { lessonId: id }))!.script;
+    expect((await tell({ op: "lesson", unit: "G8-U01", script: his, base: 3 }))?.saved).toMatchObject({ v: 4, live: false });
+    expect((await ask({ op: "lessons", unit: "G8-U01" }))!.lessons[0].edited).toBeNull();
+    expect((await books.query(api.lessons.list, { unitId: u01 })).lessons[0].edited).toBeNull();
+    // No edit of his newest: the chat saves as before.
+    expect((await tell({ op: "lesson", unit: "G8-U01", script: his }))?.saved).toMatchObject({ v: 5 });
+  });
+
   test("the road: a shown lesson, before the Level its skill first comes (silent until voiced); a voiced one takes its video's place", async () => {
     const fam = asPhone(raw, FAM);
     const id = (await tell({ op: "lesson", unit: "G8-U01", script: script(k2) }))!.saved.id as Id<"lessons">;

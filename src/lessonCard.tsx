@@ -8,12 +8,15 @@
 // - Its lines, numbered as the chat names them, each as the screen shows it with his English under it and ▶ to hear
 //   its voice: a wrong word = tell the chat that line.
 // - Opened, finished, and the check most students miss. ✕ (the owner): the lesson goes.
+// - ✎ Edit (the owner, 6 Dec 2026): every line with its feelings, changed here and saved as the next version
+//   (src/lessonEdit.tsx); "Your edits" says which lines are his while they are the newest (a chat builds on them).
 
 import { useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Skill } from "../convex/lib/skills";
 import type { LessonRow } from "../convex/lessons";
 import { mutate } from "./backend";
+import { LessonEdit } from "./lessonEdit";
 import { act, currentRole, may, toast } from "./store";
 
 export type LessonList = { voice: string; lessons: LessonRow[] };
@@ -36,6 +39,7 @@ export function LessonCard(props: { skill: Skill; list: LessonList | undefined }
   const l = props.list?.lessons.find((x) => x.sk === props.skill.k) ?? null;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const owner = may("owner");
   const audio = useRef<HTMLAudioElement | null>(null);
   if (!props.list) return null;
@@ -91,6 +95,11 @@ export function LessonCard(props: { skill: Skill; list: LessonList | undefined }
               Most missed: step {l.miss.s} ({l.miss.n} of {l.miss.of} wrong at the first try)
             </small>
           )}
+          {l.edited && (
+            <small class="ls-mine">
+              Your edits: {l.edited.lines.length === 1 ? "line" : "lines"} {l.edited.lines.join(", ")}
+            </small>
+          )}
         </div>
         <button
           type="button"
@@ -113,9 +122,17 @@ export function LessonCard(props: { skill: Skill; list: LessonList | undefined }
           </button>
         )}
       </div>
-      <button type="button" class="ls-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Hide the lines" : `The ${l.lines.length} lines`}
-      </button>
+      <div class="ls-acts">
+        <button type="button" class="ls-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide the lines" : `The ${l.lines.length} lines`}
+        </button>
+        {owner && (
+          <button type="button" class="ls-edit" onClick={() => setEditing(true)}>
+            ✎ Edit
+          </button>
+        )}
+      </div>
+      {editing && <LessonEdit row={l} onClose={() => setEditing(false)} onPreview={() => void preview()} />}
       {open && (
         <ol class="ls-lines">
           {l.lines.map((x) => (

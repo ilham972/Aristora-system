@@ -1469,6 +1469,8 @@ function describe(e: Doc<"events">): string {
       return `lesson ${v}`;
     case "lesson-remove":
       return `lesson removed: ${v}`;
+    case "lesson-edit":
+      return `lesson edited: ${v}`;
     default:
       return e.kind;
   }

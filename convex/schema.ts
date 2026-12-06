@@ -580,6 +580,12 @@ export default defineSchema({
     by: v.string(),
     at: v.number(),
     updatedAt: v.number(),
+    /**
+     * His edit in the app (6 Dec 2026, the T page's Edit): the version it made and the lines he changed (added up while
+     * his edits stay the newest version). The Claude link refuses to save over it unless the chat says it built on that
+     * version (`base`); a chat's save that did clears it.
+     */
+    edited: v.optional(v.object({ v: v.number(), by: v.string(), at: v.number(), lines: v.array(v.string()) })),
   })
     .index("by_unit", ["unitId", "sk"])
     .index("by_sk", ["sk"]),

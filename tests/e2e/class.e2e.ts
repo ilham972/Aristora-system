@@ -5651,7 +5651,7 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   expect(problems).toEqual([]);
 });
 
-test("A skill's lesson on the T page (4 Dec 2026): its card above the videos, its lines, Shown / Hidden, the Preview into the Android app", async () => {
+test("A skill's lesson on the T page (4 Dec 2026): its card above the videos, its lines, his Edit (feelings, words, the screen's words kept), Shown / Hidden, the Preview into the Android app", async () => {
   const backend = await newClass();
   await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
   const S = (n: number) => `G7-U08-S${n}`;
@@ -5681,7 +5681,7 @@ test("A skill's lesson on the T page (4 Dec 2026): its card above the videos, it
         { id: "w01", ta: "இல்ல." },
       ],
       steps: [
-        { say: "l01", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10", "16"] }] } },
+        { say: "l01", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10", "16"] }] }, at: [{ w: 3, tool: { hi: ["t2"] } }] },
         { say: "l02", tool: { rows: [{ id: "t", k: "terms", c: ["4", "10", "16", "?a"] }] }, ask: { k: "fill", want: { a: "22" } }, right: "r01", wrong: "w01" },
       ],
     };
@@ -5721,6 +5721,46 @@ test("A skill's lesson on the T page (4 Dec 2026): its card above the videos, it
   await contains(L.locator(".ls-lines li").first(), "no voice");
   await visible(L.getByRole("button", { name: "Hear line l02" }));
   await shot(C, "ls01-t-card");
+  // ✎ Edit (6 Dec 2026, the owner): every line with when it plays, its feelings as chips, the words the screen moves on.
+  await L.getByRole("button", { name: "✎ Edit" }).click();
+  const E = C.locator(".le-sheet");
+  await count(E.locator(".le-line"), 4);
+  await contains(E.locator(".sheet-title"), "S2 · v3 · ஒரு மாதிரி பாடம்");
+  await contains(E.locator(".le-line").first().locator(".le-role"), "the first line");
+  await contains(E.locator(".le-line").nth(1).locator(".le-role"), "the step's line");
+  await contains(E.locator(".le-line").nth(2).locator(".le-role"), "✓ when he is right");
+  await contains(E.locator(".le-line").nth(3).locator(".le-role"), "↻ another wrong answer");
+  await contains(E.locator(".le-line").first().locator(".le-en"), "Look at the pattern.");
+  await contains(E.locator(".le-line").first().locator(".le-moves"), "பத்து");
+  await contains(E.locator(".le-line").first().locator(".le-shown"), "இந்த 4, 10, 16 பாருங்க.");
+  expect(await E.locator(".le-save").isDisabled()).toBe(true);
+  await shot(C, "le01-edit");
+  // A feeling changed by its chip: the line changes, Save counts it.
+  await E.locator(".le-line").first().locator(".le-tag", { hasText: "curious" }).click();
+  await C.locator(".le-feelings").getByRole("button", { name: /excited/ }).click();
+  const l01 = E.getByRole("textbox", { name: "Line l01" });
+  expect(await l01.inputValue()).toMatch(/^\[excited\] இந்த/);
+  await contains(E.locator(".le-save"), "Save 1 line");
+  // The word the screen moves on taken out: stopped at once, Save off; Undo brings the saved line back.
+  await l01.fill("[excited] இந்த {4, 16|நாலு கமா, பதினாறு} பாருங்க.");
+  await contains(E.locator(".le-line").first().locator(".le-err"), "moves on the word «பத்து»");
+  expect(await E.locator(".le-save").isDisabled()).toBe(true);
+  await E.locator(".le-line").first().getByRole("button", { name: "↺ Undo" }).click();
+  expect(await l01.inputValue()).toMatch(/^\[curious\] இந்த/);
+  // Words added before it and a reply's words: saved as v4, the screen's move follows its word, only his lines named.
+  await l01.fill("[excited] சரி, இந்த {4, 10, 16|நாலு கமா, பத்து கமா, பதினாறு} பாருங்க.");
+  await E.getByRole("textbox", { name: "Line r01" }).fill("[happy] சரி, சூப்பர்!");
+  await contains(E.locator(".le-save"), "Save 2 lines");
+  await shot(C, "le02-changed");
+  await E.locator(".le-save").click();
+  await contains(C.locator(".toast"), "Saved as v4: 2 lines changed");
+  const edited = (await backend.t.run(async (ctx) => ctx.db.get(lessonId)))!;
+  expect(edited).toMatchObject({ v: 4, live: false, edited: { v: 4, lines: ["l01", "r01"] } });
+  expect((edited.script as { steps: { at?: { w: number }[] }[] }).steps[0].at).toEqual([{ w: 4, tool: { hi: ["t2"] } }]);
+  await contains(E.locator(".sheet-title"), "v4");
+  await E.locator(".sheet-head").first().getByRole("button", { name: "Close" }).click();
+  await contains(L.locator(".vs-head"), "v4 · 2 steps · 1 check");
+  await contains(L.locator(".ls-mine"), "Your edits: lines l01, r01");
   // Shown: students see it (once every line is voiced).
   await L.locator(".vs-live").click();
   await contains(L.locator(".vs-live"), "Shown");

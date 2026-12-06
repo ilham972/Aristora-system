@@ -7,6 +7,10 @@
 // - `remove` (owner): the lesson and its students' rows (its clips stay: another lesson may say the same words).
 // - `look` (Books): the Preview: the teacher's phone made a key, the link (aristora://lesson?p=…) opens the lesson in
 //   the ARISTORA Android app exactly as a student sees it, for an hour, recording nothing.
+// - `script` / `edit` (owner, 6 Dec 2026, his ask "put any button like edit button ... see the script of each lesson with
+//   the emotions ... edit after see the explanation"): the whole script for the T page's Edit, and his changed lines saved
+//   as a new version after THE check (the screen's moves follow their words: lib/lessons.ts editScript). A changed line
+//   needs voicing again (its hash changed); the Claude link never saves over his edit without building on it.
 // Names, words and numbers only: never a student's name.
 
 import { v } from "convex/values";
@@ -16,7 +20,7 @@ import { actor, viewer } from "./lib/auth";
 import { cleanBy, currentSession, fail, log, touch } from "./lib/backend";
 import { mutation } from "./lib/fn";
 import { parseLine, type Script } from "./lib/lessonCore";
-import { hashesOf, LESSON_VOICE, lessonCounts } from "./lib/lessons";
+import { editScript, hashesOf, LESSON_VOICE, lessonCounts, lessonProblem } from "./lib/lessons";
 import { sha256Hex } from "./lib/sha256";
 
 const token = v.optional(v.string());
@@ -59,6 +63,8 @@ export type LessonRow = {
   miss: { s: number; n: number; of: number } | null;
   by: string;
   updatedAt: number;
+  /** His last edit in the app, while it is the newest version: the lines he changed. */
+  edited: { v: number; lines: string[] } | null;
 };
 
 export async function unitLessons(ctx: QueryCtx, unitId: Id<"units">): Promise<Doc<"lessons">[]> {
@@ -145,6 +151,7 @@ async function rowOf(ctx: QueryCtx, r: Doc<"lessons">, skills: Map<string, { ta:
     miss: await missOf(ctx, r._id),
     by: r.by,
     updatedAt: r.updatedAt,
+    edited: r.edited && r.edited.v === r.v ? { v: r.edited.v, lines: r.edited.lines } : null,
   };
 }
 
@@ -244,5 +251,60 @@ export const look = mutation({
     for (const x of await ctx.db.query("lessonLooks").collect()) if (x.until <= now) await ctx.db.delete(x._id);
     await ctx.db.insert("lessonLooks", { h: lookHash(args.key), lessonId: r._id, until: now + LOOK_MS, by: me.name });
     return { until: now + LOOK_MS };
+  },
+});
+
+/** The unit's skills with their keys, as THE check reads them. */
+async function keyedSkills(ctx: QueryCtx, unitId: Id<"units">): Promise<{ id: string; k?: string | null }[]> {
+  const tags = await ctx.db
+    .query("skillTags")
+    .withIndex("by_book", (q) => q.eq("unitId", unitId).eq("stage", "master"))
+    .first();
+  return (tags?.skills ?? []).filter((s) => s.k).map((s) => ({ id: s.id, k: s.k }));
+}
+
+/** The whole script, for the T page's Edit (the owner). */
+export const script = query({
+  args: { token, lessonId: v.id("lessons") },
+  handler: async (ctx, args): Promise<{ v: number; script: Script } | null> => {
+    await viewer(ctx, args.token, "owner");
+    const r = await ctx.db.get(args.lessonId);
+    return r ? { v: r.v, script: r.script as Script } : null;
+  },
+});
+
+/** Most lines one Edit sends, and a line's letters at most (THE check says the same). */
+const EDIT_SEND_MAX = 90;
+
+/**
+ * His changed lines (the owner): applied to the version he opened (another save meanwhile = refused, nothing lost on his
+ * phone), the moves following their words, THE check, then saved as the next version, Shown or Hidden as it was.
+ */
+export const edit = mutation({
+  args: { token, lessonId: v.id("lessons"), v: v.number(), lines: v.array(v.object({ id: v.string(), ta: v.string() })), by: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<{ v: number; changed: string[]; need: number }> => {
+    const me = await actor(ctx, args.token, ["owner"]);
+    const r = await mine(ctx, args.lessonId);
+    if (r.v !== args.v) fail(`This lesson was saved again meanwhile (now v${r.v}). Your changes stay on this phone: close Edit, open it again and save.`);
+    if (!args.lines.length || args.lines.length > EDIT_SEND_MAX) fail("Change a line first.");
+    const unit = await ctx.db.get(r.unitId);
+    if (!unit) fail("This lesson's unit isn't here any more.");
+    const done = editScript(r.script as Script, args.lines);
+    if ("error" in done) fail(done.error);
+    if (!done.changed.length) fail("Nothing changed: every line is as saved.");
+    const bad = lessonProblem(done.script, unit.key, await keyedSkills(ctx, r.unitId));
+    if (bad) fail(`Not saved: ${bad}`);
+    const now = Date.now();
+    const v2 = r.v + 1;
+    const before = r.edited && r.edited.v === r.v ? r.edited.lines : [];
+    const lines = [...new Set([...before, ...done.changed])];
+    await ctx.db.patch(r._id, { script: done.script, v: v2, by: me.name, updatedAt: now, edited: { v: v2, by: me.name, at: now, lines } });
+    const hs = hashesOf(done.script);
+    const got = await voicesOf(ctx, hs.values());
+    const need = done.script.lines.filter((l) => !got.has(hs.get(l.id) ?? "")).length;
+    const session = await currentSession(ctx, now);
+    await log(ctx, session, now, { kind: "lesson-edit", by: cleanBy(args.by), unit: unit.key, value: `${r.skill} lesson v${v2}: ${done.changed.length === 1 ? "line" : "lines"} ${done.changed.join(", ")}` });
+    await touch(ctx, session, now);
+    return { v: v2, changed: done.changed, need };
   },
 });

@@ -342,3 +342,106 @@ export function timesProblem(w: unknown, words: number, sec: number): string {
   }
   return "";
 }
+
+// ---------------------------------------------------------------- his edits in the app (6 Dec 2026)
+// His ask: "put any button like edit button ... I can see the script of each lesson with the emotions ... so I can edit
+// after see the explanation". Settings → Books → T → a lesson → Edit (src/lessonEdit.tsx) sends only the lines he
+// changed; the server applies them here, then THE check above, as a new version (convex/lessons.ts edit).
+
+/** A word as the moves compare it: without the punctuation around it ("கமா," = "கமா"). */
+export const bareWord = (w: string) => w.replace(/^["'“‘(«]+/, "").replace(/[.,:;?!"'”’)»]+$/, "");
+const squeezeLine = (s: string) => s.replace(/\s+/g, " ").trim();
+
+type Move = { w: number; tool: PatternPatch };
+
+/**
+ * The screen's moves on a line he changed stay on their WORDS, not their places: each move's word in the old line is
+ * found again in the new one, the same occurrence counted from the move before (as the chat's kit placed it). A word
+ * that is gone: when the line kept its number of words (a word's spelling changed), the move keeps its place;
+ * otherwise the reason, naming the word.
+ */
+export function movesOnEdit(oldTa: string, newTa: string, at: readonly Move[]): { at: Move[] } | { error: string } {
+  const was = parseLine(oldTa).words.map(bareWord);
+  const now = parseLine(newTa).words.map(bareWord);
+  const out: Move[] = [];
+  let fromOld = 0;
+  let fromNew = 0;
+  for (const a of at) {
+    const word = was[a.w];
+    let nth = 0;
+    for (let k = fromOld; k < a.w; k++) if (was[k] === word) nth++;
+    let found = -1;
+    let seen = 0;
+    for (let k = fromNew; k < now.length; k++) {
+      if (now[k] !== word) continue;
+      if (seen === nth) {
+        found = k;
+        break;
+      }
+      seen++;
+    }
+    if (found < 0) {
+      if (now.length !== was.length) return { error: `the screen moves on the word «${word ?? "?"}»: keep it, or ask Claude to move it` };
+      found = a.w;
+    }
+    out.push({ w: found, tool: a.tool });
+    fromOld = a.w;
+    fromNew = found;
+  }
+  return { at: out };
+}
+
+/** The lines a script's words drive the screen on: line id → its moving words, in order (the editor marks them). */
+export function movingWords(script: Pick<Script, "lines" | "steps">): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const st of script.steps) {
+    if (!st.at?.length) continue;
+    const l = script.lines.find((x) => x.id === st.say);
+    if (!l) continue;
+    let words: string[] = [];
+    try {
+      words = parseLine(l.ta).words;
+    } catch {
+      continue;
+    }
+    const list = out.get(l.id) ?? [];
+    for (const a of st.at) if (words[a.w] !== undefined) list.push(bareWord(words[a.w]));
+    out.set(l.id, list);
+  }
+  return out;
+}
+
+/**
+ * His changed lines on a saved script: the new script (only `ta` changes; the moves of every step that says a changed
+ * line follow their words) and which lines really changed, or the reason it can't be. THE check runs after this.
+ */
+export function editScript(script: Script, edits: readonly { id: string; ta: string }[]): { script: Script; changed: string[] } | { error: string } {
+  if (edits.length > LESSON_LINES_MAX) return { error: `${edits.length} lines: ${LESSON_LINES_MAX} at most.` };
+  const next = JSON.parse(JSON.stringify(script)) as Script;
+  const changed: string[] = [];
+  const seen = new Set<string>();
+  for (const e of edits) {
+    if (seen.has(e.id)) return { error: `Line ${e.id} comes twice.` };
+    seen.add(e.id);
+    const l = next.lines.find((x) => x.id === e.id);
+    if (!l) return { error: `Line ${e.id} is not in this lesson any more: close Edit and open it again.` };
+    if (typeof e.ta !== "string") return { error: `Line ${e.id}: no words.` };
+    const ta = squeezeLine(e.ta);
+    if (ta === squeezeLine(l.ta)) continue;
+    try {
+      parseLine(ta);
+    } catch (err) {
+      return { error: `Line ${e.id}: ${(err as Error).message}.` };
+    }
+    for (let k = 0; k < next.steps.length; k++) {
+      const st = next.steps[k];
+      if (st.say !== e.id || !st.at?.length) continue;
+      const m = movesOnEdit(l.ta, ta, st.at);
+      if ("error" in m) return { error: `Line ${e.id} (step ${k + 1}): ${m.error}.` };
+      st.at = m.at;
+    }
+    l.ta = ta;
+    changed.push(e.id);
+  }
+  return { script: next, changed };
+}

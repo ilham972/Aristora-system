@@ -3,8 +3,11 @@
 // Run with the link code in ARISTORA_LINK_FILE (never in the repo), like scripts/workbook.ts:
 //   npx tsx scripts/lesson.ts check <lesson.json> [skills.json]   THE check, before anything leaves the chat (the unit's
 //                                                                 skills from skills.json of `skills.ts pull`, or the app)
-//   npx tsx scripts/lesson.ts ship <lesson.json> [--show|--hide]  checked, then saved (all or nothing; a new one hidden;
-//                                                                 --show = students see it now, silent until voiced)
+//   npx tsx scripts/lesson.ts ship <lesson.json> [--show|--hide] [--base N]
+//                                                                 checked, then saved (all or nothing; a new one hidden;
+//                                                                 --show = students see it now, silent until voiced;
+//                                                                 --base = the app's version this draft was built on:
+//                                                                 needed once he edited it in the app, 6 Dec 2026)
 //   npx tsx scripts/lesson.ts need <G9-U01> <need.json>           the lines still to voice in the unit's lessons (their
 //                                                                 hash, the words with tags): the voice job's input
 //   npx tsx scripts/lesson.ts send <need.json> <voice dir> <align dir>
@@ -12,10 +15,13 @@
 //                                                                 the aligner's .json), made small (mono, 48 kbit/s,
 //                                                                 ffmpeg), its word times matched to its words, sent in
 //                                                                 a few saves; then what is still missing
-//   npx tsx scripts/lesson.ts lines <lesson.json>                 the numbered lines (English + Tamil) to send him
+//   npx tsx scripts/lesson.ts lines <lesson.json>                 the numbered lines (English + Tamil), for the chat's
+//                                                                 own reading: never sent to him (6 Dec 2026: he reads
+//                                                                 and edits them in the app, T → the lesson → Edit)
 //   npx tsx scripts/lesson.ts list <G9-U01> [dir]                 every lesson the app has for the unit: its skill,
 //                                                                 version, Shown / Hidden, lines still to voice, opened /
-//                                                                 finished (and each saved script into dir, to compare)
+//                                                                 finished, his edits in the app (and each saved script
+//                                                                 into dir as <skill>.app.json + .app.meta.json)
 // The voice is made in ilham972/aristora-videos (scripts/lesson_voice.py writes its jobs from need.json).
 
 import { execFileSync } from "node:child_process";
@@ -54,10 +60,13 @@ export async function check(file: string, skillsFile?: string): Promise<Script> 
   return s;
 }
 
-/** Checked, then saved; `live` (--show / --hide) sets Shown or Hidden, else it stays as it was (a new one: Hidden). */
-async function ship(file: string, live?: boolean) {
+/**
+ * Checked, then saved; `live` (--show / --hide) sets Shown or Hidden, else it stays as it was (a new one: Hidden). `base`
+ * (--base N) = the app's version this draft was built on: the app refuses to save over his edit without it.
+ */
+async function ship(file: string, live?: boolean, base?: number) {
   const s = await check(file);
-  const got = await exchange([{ name: "lesson", fn: "tell", req: { op: "lesson", unit: s.unit, script: s, ...(live === undefined ? {} : { live }) } }]);
+  const got = await exchange([{ name: "lesson", fn: "tell", req: { op: "lesson", unit: s.unit, script: s, ...(live === undefined ? {} : { live }), ...(base === undefined ? {} : { base }) } }]);
   const r = got.lesson;
   if (!r?.ok) throw new Error(`Not saved: ${r?.error ?? "no answer"}`);
   const x = r.saved;
@@ -84,11 +93,16 @@ async function list(unit: string, dir?: string) {
   const got = await exchange([{ name: "lessons", fn: "ask", req: { op: "lessons", unit } }]);
   const r = got.lessons;
   if (!r?.ok) throw new Error(r?.error ?? "The app didn't answer.");
-  const ls = r.lessons as { skill: string; v: number; live: boolean; seen: number; ended: number; script: { lines: unknown[] }; need: unknown[] }[];
+  type Edited = { v: number; by: string; at: number; lines: string[] } | null;
+  const ls = r.lessons as { skill: string; v: number; live: boolean; seen: number; ended: number; script: { lines: unknown[] }; need: unknown[]; edited?: Edited }[];
   if (!ls.length) console.log(`${unit}: no lessons in the app yet.`);
   for (const l of ls) {
     console.log(`${l.skill} v${l.v} · ${l.live ? "Shown" : "Hidden"} · ${l.need.length ? `${l.need.length} of ${l.script.lines.length} lines to voice` : "every line voiced"} · opened ${l.seen}, finished ${l.ended}`);
-    if (dir) writeFileSync(`${dir}/${l.skill}.app.json`, `${JSON.stringify(l.script, null, 1)}\n`);
+    if (l.edited) console.log(`   ✎ HE EDITED IT in the app (v${l.edited.v}, ${new Date(l.edited.at).toISOString().slice(0, 16)}): lines ${l.edited.lines.join(", ")}. Adopt them before building on it; ship with --base ${l.v}.`);
+    if (dir) {
+      writeFileSync(`${dir}/${l.skill}.app.json`, `${JSON.stringify(l.script, null, 1)}\n`);
+      writeFileSync(`${dir}/${l.skill}.app.meta.json`, `${JSON.stringify({ v: l.v, live: l.live, edited: l.edited ?? null }, null, 1)}\n`);
+    }
   }
 }
 
@@ -194,13 +208,18 @@ function lines(file: string) {
 async function main() {
   const [cmd, ...a] = process.argv.slice(2);
   if (cmd === "check" && a[0]) await check(a[0], a[1]);
-  else if (cmd === "ship" && a[0]) await ship(a[0], a[1] === "--show" ? true : a[1] === "--hide" ? false : undefined);
+  else if (cmd === "ship" && a[0]) {
+    const b = a.indexOf("--base");
+    const base = b >= 0 ? Number(a[b + 1]) : undefined;
+    if (base !== undefined && !(Number.isInteger(base) && base > 0)) throw new Error("--base takes the app's version: --base 3");
+    await ship(a[0], a.includes("--show") ? true : a.includes("--hide") ? false : undefined, base);
+  }
   else if (cmd === "need" && a[0] && a[1]) await need(a[0], a[1]);
   else if (cmd === "list" && a[0]) await list(a[0], a[1]);
   else if (cmd === "send" && a.length === 3) await send(a[0], a[1], a[2]);
   else if (cmd === "lines" && a[0]) lines(a[0]);
   else {
-    console.log("check <lesson.json> [skills.json] | ship <lesson.json> [--show|--hide] | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json> | list <G9-U01> [dir]");
+    console.log("check <lesson.json> [skills.json] | ship <lesson.json> [--show|--hide] [--base N] | need <G9-U01> <need.json> | send <need.json> <voice dir> <align dir> | lines <lesson.json> | list <G9-U01> [dir]");
     process.exit(2);
   }
 }
