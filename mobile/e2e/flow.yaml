@@ -666,81 +666,10 @@ appId: org.aristora.app
     visible:
       id: "card-act-cert"
     timeout: 30000
-# Chats, the 4th tab, native (6 Dec 2026, his "4th one going to be like whatsapp"): every chat on one list, newest
-# first, never the Everyone group; a chip; a group opens natively and Back comes back with the bar; + opens Members, 💬
-# opens the private chat natively; a question's thread is still the page's, over the list, and Back comes back.
-- tapOn:
-    id: "tab-chats"
-    waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible:
-      id: "chat-fake_room_g8"
-    timeout: 30000
-- assertVisible:
-    id: "chats-thread-fake_thread_1"
-- assertNotVisible:
-    text: "Everyone"
-- takeScreenshot: shots/09a-chats-list
-- tapOn:
-    id: "chats-chip-help"
-- extendedWaitUntil:
-    notVisible:
-      id: "chat-fake_room_g8"
-    timeout: 10000
-- takeScreenshot: shots/09b-chats-help
-- tapOn:
-    id: "chats-chip-all"
-- tapOn:
-    id: "chat-fake_room_g8"
-- extendedWaitUntil:
-    visible:
-      text: "சரி ஆசிரியர் 👍"
-    timeout: 30000
-- assertNotVisible:
-    id: "tabbar"
-- takeScreenshot: shots/09c-chats-group
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "chats-new"
-    timeout: 30000
-- assertVisible:
-    id: "tab-chats"
-- tapOn:
-    id: "chats-new"
-- extendedWaitUntil:
-    visible:
-      id: "dm-u:fake_t1"
-    timeout: 30000
-- takeScreenshot: shots/09d-chats-people
-- tapOn:
-    id: "dm-u:fake_t1"
-- extendedWaitUntil:
-    visible:
-      text: "Q5 இல் உன் working நன்றாக இருந்தது. 👏"
-    timeout: 30000
-- takeScreenshot: shots/09e-chats-private
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "chats-thread-fake_thread_1"
-    timeout: 30000
-- tapOn:
-    id: "chats-thread-fake_thread_1"
-- extendedWaitUntil:
-    visible:
-      text: "Thread screen: fake_thread_1"
-    timeout: 30000
-- takeScreenshot: shots/09f-chats-thread-in-page
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "chats-page"
-    timeout: 30000
-- takeScreenshot: shots/09g-back-to-chats
-# Us, native (5 Dec 2026, his "Unified" design): the guide the first time; a 👏; a chip (the chips past the screen's
-# edge are left alone: Maestro can't scroll a row); a line opens the page's post over Us and Back comes back; the top row
-# opens the page's own bell and Me (the bar stays with Me); Us again goes to the top; ▶ Continue plays his next Level.
+# Us, one page (8 Dec 2026, his "combine the us page and chat page into one ... like a WhatsApp"; the bar Learn · Us ·
+# Race): the guide the first time; the status rings; the four rooms (each over the list, no bar, Back comes back); Help
+# as a forum (his questions, a unit's Levels, a blurred Level); the search (a question number finds his thread); his
+# chats (a private chat natively, + Members); the top row's bell and Me in the page; Us again goes to the top; Continue.
 - tapOn:
     id: "tab-us"
     waitToSettleTimeoutMs: 500
@@ -757,25 +686,87 @@ appId: org.aristora.app
     id: "us-guide-next"
 - extendedWaitUntil:
     visible:
-      id: "clap-fake_line_post_g8"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: shots/15b-us-page
-- tapOn:
-    id: "clap-fake_line_post_g8"
-- takeScreenshot: shots/15c-us-clap
-# 👤 Mine (6 Dec 2026, his prototype): his questions as a tree by Stage and Level, each with its state; one opens the
-# page's thread and Back comes back.
-- tapOn:
-    id: "us-chip-mine"
-- extendedWaitUntil:
-    visible:
-      id: "mine-q-fa1"
+      id: "us-room-notices"
     timeout: 30000
 - assertVisible:
-    id: "us-chip-n-mine"
-- takeScreenshot: shots/15c2-us-mine
+    id: "status-fake_s3"
+- assertNotVisible:
+    id: "tab-chats"
+- assertNotVisible:
+    text: "Everyone"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: shots/15b-us-list
+# A status: Mira's Stage win; 👏 there is the Wins line's own clap. (The viewer moves on by itself every 5 s: close it
+# with its own button, which is gone if it already ended.)
+- tapOn:
+    id: "status-fake_s3"
+- tapOn:
+    id: "status-clap"
+- takeScreenshot: shots/15c-us-status
+- tapOn:
+    id: "status-close"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "us-room-wins"
+    timeout: 30000
+- tapOn:
+    id: "us-room-wins"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_stage"
+    timeout: 30000
+- assertNotVisible:
+    id: "tabbar"
+- takeScreenshot: shots/15d-us-wins
+- pressKey: back
+# Notices: the teacher's notice, a 👏, and a card opens the page's post over the room; Back comes back to the room.
+- tapOn:
+    id: "us-room-notices"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_post_g8"
+    timeout: 30000
+- tapOn:
+    id: "clap-fake_line_post_g8"
+- takeScreenshot: shots/15e-us-notices
+- tapOn:
+    id: "card-fake_line_post_g8"
+- extendedWaitUntil:
+    visible:
+      text: "Post screen: fake_line_post_g8"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "room-notices"
+    timeout: 30000
+- pressKey: back
+# His grade's room: the grade's chat with its 💡, doubt and ❓ cards by time; + opens the tray; its 🎧 goes to Help.
+- tapOn:
+    id: "us-room-grade"
+- extendedWaitUntil:
+    visible:
+      id: "card-fake_line_learn"
+    timeout: 30000
+- assertVisible:
+    id: "card-fake_line_ask"
+- takeScreenshot: shots/15f-us-grade
+- tapOn:
+    id: "us-plus"
+- extendedWaitUntil:
+    visible:
+      id: "tray-ask"
+    timeout: 10000
+- takeScreenshot: shots/15g-us-tray
+- tapOn:
+    id: "tray-help"
+- extendedWaitUntil:
+    visible:
+      id: "room-help"
+    timeout: 30000
+- takeScreenshot: shots/15h-us-help
 - tapOn:
     id: "mine-q-fa1"
 - extendedWaitUntil:
@@ -785,40 +776,34 @@ appId: org.aristora.app
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "mine-q-fa1"
+      id: "room-help"
     timeout: 30000
-# Help: no filters inside; the post nobody answered first, then the doubt; the solved folded at the end. (The chip row
-# is moved by a swipe on a chip: Mine pushed Help to the screen's edge.)
-- swipe:
-    from:
-      id: "us-chip-q"
-    direction: LEFT
-- tapOn:
-    id: "us-chip-ask"
-- extendedWaitUntil:
-    visible:
-      id: "help-fake_thread_9"
-    timeout: 30000
-- takeScreenshot: shots/15d-us-help
 - scrollUntilVisible:
     element:
-      id: "card-fake_line_ask"
+      id: "help-unit-fake_unit_4"
     direction: DOWN
     centerElement: true
     timeout: 60000
     waitToSettleTimeoutMs: 500
 - tapOn:
-    id: "card-fake_line_ask"
+    id: "help-unit-fake_unit_4"
 - extendedWaitUntil:
     visible:
-      text: "Post screen: fake_line_ask"
+      id: "help-level-3"
     timeout: 30000
-- takeScreenshot: shots/15e-us-post-in-page
+- takeScreenshot: shots/15i-us-unit
+- tapOn:
+    id: "help-q-3"
+- extendedWaitUntil:
+    visible:
+      text: "Thread screen: fake_thread_9"
+    timeout: 30000
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_ask"
+      id: "room-unit"
     timeout: 30000
+- pressKey: back
 - scrollUntilVisible:
     element:
       id: "help-solved"
@@ -835,7 +820,64 @@ appId: org.aristora.app
     centerElement: true
     timeout: 60000
     waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15d3-us-help-solved
+- takeScreenshot: shots/15j-us-help-solved
+- pressKey: back
+# The search: "Q5" finds his question's thread (the old Chats chips show while he searches); it opens in the page.
+- extendedWaitUntil:
+    visible:
+      id: "us-find"
+    timeout: 30000
+- tapOn:
+    id: "us-find"
+- inputText: "Q5"
+- extendedWaitUntil:
+    visible:
+      id: "chats-thread-fake_thread_1"
+    timeout: 30000
+- hideKeyboard
+- takeScreenshot: shots/15k-us-search
+- tapOn:
+    id: "chats-thread-fake_thread_1"
+- extendedWaitUntil:
+    visible:
+      text: "Thread screen: fake_thread_1"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "us-find-clear"
+    timeout: 30000
+- tapOn:
+    id: "us-find-clear"
+- extendedWaitUntil:
+    visible:
+      id: "us-new"
+    timeout: 30000
+# His chats: + opens Members; a private chat with a teacher opens natively; Back comes back to the list.
+- tapOn:
+    id: "us-new"
+- extendedWaitUntil:
+    visible:
+      id: "dm-u:fake_t1"
+    timeout: 30000
+- takeScreenshot: shots/15l-us-people
+- pressKey: back
+- scrollUntilVisible:
+    element:
+      id: "chat-fake_room_dm_tch"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15m-us-chats
+- tapOn:
+    id: "chat-fake_room_dm_tch"
+- extendedWaitUntil:
+    visible:
+      text: "Q5 இல் உன் working நன்றாக இருந்தது. 👏"
+    timeout: 30000
+- takeScreenshot: shots/15n-us-private
+- pressKey: back
 - scrollUntilVisible:
     element:
       id: "us-bell"
@@ -848,7 +890,6 @@ appId: org.aristora.app
     visible:
       text: "Bell screen"
     timeout: 30000
-- takeScreenshot: shots/15f-us-bell-in-page
 - pressKey: back
 - extendedWaitUntil:
     visible:
@@ -862,45 +903,11 @@ appId: org.aristora.app
     timeout: 30000
 - assertVisible:
     id: "tab-us"
-- takeScreenshot: shots/15g-us-me-in-page
+- takeScreenshot: shots/15o-us-me-in-page
 - pressKey: back
 - extendedWaitUntil:
     visible:
       id: "us-bell"
-    timeout: 30000
-- swipe:
-    from:
-      id: "us-chip-ask"
-    direction: RIGHT
-- tapOn:
-    id: "us-chip-all"
-- scrollUntilVisible:
-    element:
-      id: "card-fake_line_stage"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15h-us-stage-card
-# A help post among the lines (one card per question, its students on a line): it opens the page's own thread.
-- scrollUntilVisible:
-    element:
-      id: "help-fake_thread_9"
-    direction: UP
-    centerElement: true
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15h2-us-help-card
-- tapOn:
-    id: "help-fake_thread_9"
-- extendedWaitUntil:
-    visible:
-      text: "Thread screen: fake_thread_9"
-    timeout: 30000
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "help-fake_thread_9"
     timeout: 30000
 - scrollUntilVisible:
     element:
@@ -908,7 +915,7 @@ appId: org.aristora.app
     direction: DOWN
     timeout: 60000
     waitToSettleTimeoutMs: 500
-- takeScreenshot: shots/15i-us-end
+- takeScreenshot: shots/15p-us-end
 - tapOn:
     id: "tab-us"
 - extendedWaitUntil:

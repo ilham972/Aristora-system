@@ -7,13 +7,15 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import type { ChatLine, ChatPeople, ChatPerson } from "../../../convex/chat";
+import type { HelpLine } from "../../../convex/help";
 import { problemWords } from "../lib/net";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
 import { C, FONT, W } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { UsApi } from "./api";
-import { agoShort } from "./logic";
+import { agoShort, stateOf, threadName, toneOf, whoWords } from "./logic";
+import { TONE_LOOK } from "./MineTree";
 import { Chip, Empty, Face, GChip, TchTag, tick } from "./parts";
 import { usePics } from "./pics";
 import { RoomFace } from "./Room";
@@ -53,6 +55,36 @@ export function ChatRow({ r, onOpen, quiet = false }: { r: ChatLine; onOpen: () 
         ) : r.blk ? (
           <Txt size={13}>⛔</Txt>
         ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** One of his questions' threads on a list: 🙋 in its state's colour (Us's six), Q · the unit, its last word or where it stands. */
+export function ThreadRow({ l, onOpen }: { l: HelpLine; onOpen: () => void }) {
+  const hs = stateOf(l);
+  const tone = TONE_LOOK[toneOf(hs)].dot;
+  const fresh = !!l.fresh || !!hs.turn;
+  return (
+    <Pressable testID={`chats-thread-${l.id}`} accessibilityRole="button" accessibilityLabel={`Question ${l.q}`} onPress={() => (tick(), onOpen())} style={[s.row, fresh && s.rowNew]}>
+      <View style={[s.qFace, { borderColor: tone }]}>
+        <Txt size={21} style={{ lineHeight: 26 }}>
+          🙋
+        </Txt>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt w="heavy" size={15.5} numberOfLines={1}>
+          {threadName(l)}
+        </Txt>
+        <Txt size={13} color={fresh ? C.ink : C.ink2} w={fresh ? "semi" : "body"} numberOfLines={1}>
+          {l.lt ? `${l.ln ?? ""}: ${l.lt}` : `${whoWords(hs, l.at)} · Stage ${l.no}`}
+        </Txt>
+      </View>
+      <View style={{ alignItems: "flex-end", gap: 5 }}>
+        <Txt size={11.5} color={C.ink3}>
+          {agoShort(l.la)}
+        </Txt>
+        {fresh ? <View style={[s.dot, { backgroundColor: hs.turn ? C.gold : C.brand }]} accessibilityLabel="New" /> : <View style={[s.stage, { backgroundColor: tone }]} />}
       </View>
     </Pressable>
   );
@@ -206,4 +238,7 @@ const s = StyleSheet.create({
   person: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 52, borderBottomWidth: 1, borderBottomColor: C.line },
   personL: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   dm: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
+  qFace: { width: 44, height: 44, borderRadius: 14, borderWidth: 2.5, backgroundColor: C.lav, alignItems: "center", justifyContent: "center" },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  stage: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -4,7 +4,7 @@
 // his on the right. A tap on a message: 😊 ↩ ⚑; a hold: the reactions. ↑ Earlier for older messages (60 at a time).
 // A private chat with a student: ⛔ blocks him (two taps), 🔓 opens again; the chat says ARISTORA can read it.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, FlatList, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChatHead, ChatPeople, ChatRoom } from "../../../convex/chat";
@@ -32,7 +32,9 @@ const SLOW_MS = 5000;
 const CHAT_MAX = 500;
 
 type Kept = { head: ChatHead; msgs: Msg[]; more: boolean };
-type Row = { k: "day"; id: string; at: number } | { k: "m"; id: string; m: Msg; prev?: Msg };
+/** A card among the messages (8 Dec 2026: his grade's room shows its doubts, 💡 and ❓ there, by their time). */
+export type RoomCard = { id: string; at: number; node: ReactNode };
+type Row = { k: "day"; id: string; at: number } | { k: "m"; id: string; m: Msg; prev?: Msg } | { k: "c"; id: string; c: RoomCard };
 
 /** A chat's picture: a group's emoji (a grade's own group: its number; Everyone: the owl), or the other person's face. */
 export function RoomFace({ r, size = 40 }: { r: { k: "g" | "d" | "h"; emo?: string; gg?: number; name: string; pic?: string; tch?: boolean }; size?: number }) {
@@ -61,7 +63,28 @@ export function OwlMark({ size }: { size: number }) {
   return <Image source={OWL} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} />;
 }
 
-export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: string; id: string; onBack: () => void; onMate: (sid: string) => void }) {
+export function Room({
+  api,
+  kidId,
+  id,
+  onBack,
+  onMate,
+  cards,
+  lead,
+  title,
+}: {
+  api: UsApi;
+  kidId: string;
+  id: string;
+  onBack: () => void;
+  onMate: (sid: string) => void;
+  /** Cards among the messages, by time (his grade's room). */
+  cards?: RoomCard[];
+  /** First in the write bar (his grade's room: its +). */
+  lead?: ReactNode;
+  /** The room's own name over the chat's (his grade's room: "Grade 8"). */
+  title?: string;
+}) {
   const insets = useSafeAreaInsets();
   const [was] = useState(() => keep<Kept>(kidId, `room.${id}`));
   const [head, setHead] = useState<ChatHead | null>(was?.head ?? null);
@@ -250,12 +273,21 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
     setTimeout(() => setFlash(null), 1400);
   };
 
-  // Chronological rows (a day's line before its first message), then newest first for the list that grows upward.
+  // Chronological rows: the messages and the room's cards by time (a day's line before its first), then newest first for
+  // the list that grows upward. A card breaks a run of one person's messages (his name shows again after it).
   const chrono: Row[] = [];
-  msgs.forEach((m, i) => {
-    const prev = msgs[i - 1];
-    if (!prev || dayNo(prev.at) !== dayNo(m.at)) chrono.push({ k: "day", id: `d${dayNo(m.at)}`, at: m.at });
-    chrono.push({ k: "m", id: m.k ?? m.id, m, ...(prev ? { prev } : {}) });
+  const items = [...msgs.map((m) => ({ at: m.at, m })), ...(cards ?? []).map((c) => ({ at: c.at, c }))].sort((a, b) => a.at - b.at);
+  let prev: Msg | undefined;
+  items.forEach((x, i) => {
+    const before = items[i - 1];
+    if (!before || dayNo(before.at) !== dayNo(x.at)) chrono.push({ k: "day", id: `d${dayNo(x.at)}`, at: x.at });
+    if ("c" in x) {
+      chrono.push({ k: "c", id: `c:${x.c.id}`, c: x.c });
+      prev = undefined;
+      return;
+    }
+    chrono.push({ k: "m", id: x.m.k ?? x.m.id, m: x.m, ...(prev ? { prev } : {}) });
+    prev = x.m;
   });
   const rows = chrono.reverse();
 
@@ -271,6 +303,7 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
           : "";
 
   const renderRow = ({ item }: { item: Row }) => {
+    if (item.k === "c") return <View style={s.card}>{item.c.node}</View>;
     if (item.k === "day")
       return (
         <View style={s.day}>
@@ -307,7 +340,7 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
   return (
     <KeyboardAvoidingView style={s.page} behavior="padding">
       <Head
-        title={head?.name ?? ""}
+        title={title ?? head?.name ?? ""}
         sub={sub}
         onBack={onBack}
         face={head ? <Pressable disabled={!sid} onPress={() => sid && onMate(sid)}><RoomFace r={head} size={38} /></Pressable> : undefined}
@@ -329,7 +362,7 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
               🛡️ ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்.
             </Txt>
           )}
-          {msgs.length === 0 ? (
+          {msgs.length === 0 && !cards?.length ? (
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Empty emoji="👋" text={head.k === "g" ? "இன்னும் யாரும் எழுதவில்லை. முதலில் நீ: வணக்கம் சொல்! 👋" : "வணக்கம் சொல் 👋"} />
             </View>
@@ -372,6 +405,7 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
               onSend={send}
               fast
               bottom={insets.bottom}
+              lead={lead}
             />
           ) : (
             <Txt w="semi" size={14} color={C.ink2} style={[s.cant, { paddingBottom: insets.bottom + 14 }]}>
@@ -446,6 +480,7 @@ const s = StyleSheet.create({
   cant: { textAlign: "center", backgroundColor: "#ffffff", paddingTop: 14, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: C.line },
   gface: { backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   flash: { backgroundColor: C.goldSoft },
+  card: { paddingHorizontal: 12, paddingVertical: 4 },
   reactor: { flexDirection: "row", alignItems: "center", gap: 10, height: 50 },
   read: { flex: 1, backgroundColor: "#16213e", paddingHorizontal: 18 },
   readHead: { flexDirection: "row", alignItems: "center", gap: 10 },

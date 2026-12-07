@@ -3,7 +3,7 @@
 // ➤ send. Words alone show in the chat the moment he sends them (14 Nov 2026, his "like WhatsApp"): the box empties at
 // once; refused or no signal, his words come back into the box. Photos upload first.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import { feel } from "../lib/feel";
 import { NetError, problemWords } from "../lib/net";
@@ -39,6 +39,8 @@ type Props = {
   /** Words alone show at once in the chat (the chat draws them itself). */
   fast?: boolean;
   bottom: number;
+  /** First in the row (8 Dec 2026: his grade's room puts its + there: a doubt, a 💡, a wrong question). */
+  lead?: ReactNode;
 };
 
 export function WriteBar(p: Props) {
@@ -178,6 +180,7 @@ export function WriteBar(p: Props) {
         </View>
       )}
       <View style={s.row}>
+        {p.lead}
         <Pressable accessibilityRole="button" accessibilityLabel="Emoji" accessibilityState={{ selected: emo }} onPress={() => (tick(), setEmo(!emo))} style={[s.tool, emo && s.toolOn]}>
           <Icon name="smile" size={22} color={emo ? "#ffffff" : C.ink2} />
         </Pressable>

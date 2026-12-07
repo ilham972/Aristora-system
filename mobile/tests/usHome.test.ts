@@ -1,0 +1,97 @@
+// The one Us page's rules (mobile/src/us/home.ts): rooms, rings, Help's units. Made-up lines only.
+import type { HelpCard, HelpLine } from "../../convex/help";
+import type { UsItem } from "../../convex/lib/us";
+import { helpUnits, lineText, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
+
+const NOW = 1_800_000_000_000;
+const line = (x: Partial<UsItem> & Pick<UsItem, "id" | "k">): UsItem => ({ at: NOW - 60_000, c: 0, ...x }) as UsItem;
+const card = (x: Partial<HelpCard> & Pick<HelpCard, "id">): HelpCard =>
+  ({ unitId: "u3", no: 3, unit: "பின்னங்கள்", n: 2, q: 8, la: NOW - 1000, k: 1, me: "help", open: 1, ...x }) as HelpCard;
+const mine = (x: Partial<HelpLine> & Pick<HelpLine, "id">): HelpLine =>
+  ({ aid: "a", unitId: "u3", no: 3, unit: "பின்னங்கள்", n: 2, q: 8, st: "open", at: NOW - 5000, tid: "t", tname: "Nila", ph: true, from: "s", la: NOW - 1000, sg: "p", ...x }) as unknown as HelpLine;
+
+describe("rooms", () => {
+  it("puts each line in its room", () => {
+    expect(roomOf(line({ id: "1", k: "post" }), 8)).toBe("notices");
+    expect(roomOf(line({ id: "2", k: "post", qn: true }), 8)).toBe("grade");
+    expect(roomOf(line({ id: "3", k: "post", spot: true }), 8)).toBe("grade");
+    expect(roomOf(line({ id: "4", k: "stage", sid: "s1", n: "Kavin" }), 8)).toBe("wins");
+    expect(roomOf(line({ id: "5", k: "shout" }), 8)).toBe("wins");
+    expect(roomOf(line({ id: "6", k: "ask", g: 8 }), 8)).toBe("grade");
+    expect(roomOf(line({ id: "7", k: "ask", g: 7 }), 8)).toBe("junior");
+    expect(roomOf(line({ id: "8", k: "ask", g: 9 }), 8)).toBeNull();
+    expect(roomOf(line({ id: "9", k: "learn", g: 9 }), 8)).toBeNull();
+    expect(roomOf(line({ id: "10", k: "learn", g: 9, mine: true }), 8)).toBe("grade");
+  });
+  it("keeps the server's order inside each room", () => {
+    const r = roomLines([line({ id: "a", k: "post" }), line({ id: "b", k: "flame", sid: "s", n: "R" }), line({ id: "c", k: "post" })], 8);
+    expect(r.notices.map((m) => m.id)).toEqual(["a", "c"]);
+    expect(r.wins.map((m) => m.id)).toEqual(["b"]);
+  });
+  it("counts notices, dots chatter, numbers his turn", () => {
+    const r = roomLines([line({ id: "a", k: "post", at: NOW }), line({ id: "b", k: "stage", sid: "s", n: "K", at: NOW })], 8);
+    const n = roomNews(r, 0, [], [mine({ id: "t1", hs: { s: "t", turn: true } as never })], { notices: NOW - 10 }, 0);
+    expect(n.notices).toBe(1);
+    expect(n.wins).toBe(true);
+    expect(n.grade).toBe(false);
+    expect(n.turn).toBe(1);
+    expect(roomNews(r, 3, [], [], { notices: NOW + 1, wins: NOW + 1 }, 0)).toMatchObject({ notices: 0, wins: false, grade: true, turn: 0, help: false });
+  });
+});
+
+describe("rings", () => {
+  const items = [
+    line({ id: "w1", k: "stage", sid: "s1", n: "Kavin", g: 8, at: NOW - 3000 }),
+    line({ id: "w2", k: "flame", sid: "s1", n: "Kavin", g: 8, at: NOW - 2000, x: 7 }),
+    line({ id: "w3", k: "bday", sid: "s2", n: "Arun", g: 9, at: NOW - 1000 }),
+    line({ id: "w4", k: "champs", ppl: [{ sid: "s3", n: "Ravi", g: 8 }, { sid: "me", n: "Me", g: 8 }], at: NOW - 500 }),
+    line({ id: "old", k: "stage", sid: "s4", n: "Old", at: NOW - RING_MS - 1 }),
+    line({ id: "p", k: "post", at: NOW }),
+    line({ id: "c", k: "count", x: 23, at: NOW - 100 }),
+  ];
+  it("has his ring first, ARISTORA second, one piece a win, a day only", () => {
+    const r = rings(items, "me", 8, {}, NOW, 12);
+    expect(r.map((x) => x.who)).toEqual(["me", "aristora", "s3", "s1", "s2"]);
+    expect(r[0].pieces.map((p) => p.id)).toEqual(["w4"]);
+    expect(r[1].pieces[0].today).toBe(12);
+    expect(r[1].pieces[1].id).toBe("c");
+    expect(r.find((x) => x.who === "s1")!.pieces.map((p) => p.id)).toEqual(["w1", "w2"]);
+    expect(r.some((x) => x.who === "s4")).toBe(false);
+  });
+  it("puts seen rings last, and his own is there even with nothing", () => {
+    const r = rings(items, "nobody", 8, { w4: 1 }, NOW, 0);
+    expect(r[0]).toMatchObject({ who: "nobody", me: true, pieces: [] });
+    expect(r.slice(2).map((x) => x.who)).toEqual(["s1", "s2", "s3", "me"]);
+    expect(playOrder(r, "s1").map((x) => x.who)).toEqual(["s1", "s2"]);
+  });
+});
+
+describe("Help's units", () => {
+  const cards = [
+    card({ id: "h1", q: 4, wait: 3, k: 3, who: [{ n: "A", pic: "p1" }, { n: "B", pic: "p2" }] as never }),
+    card({ id: "h2", q: 9, open: 0 }),
+    card({ id: "h3", unitId: "u5", no: 5, unit: "விகிதம்", n: 1, q: 2, wait: 1 }),
+    card({ id: "h4", unitId: "u4", no: 4, unit: "சதவீதம்", me: "blur", wait: 5 }),
+  ];
+  const lines = [mine({ id: "t8", q: 8, hs: { s: "t", turn: true } as never })];
+  it("orders by his turn, then waiting, then blurred last", () => {
+    const u = helpUnits(cards, lines);
+    expect(u.map((x) => x.unitId)).toEqual(["u3", "u5", "u4"]);
+    expect(u[0]).toMatchObject({ qs: 3, wait: 3, solved: 1, turn: 1, faces: ["p1", "p2"] });
+    expect(u[2].blur).toBe(1);
+  });
+  it("lists a unit's questions by Level", () => {
+    const q = unitQs("u3", cards, lines);
+    expect(q.map((l) => [l.n, l.qs.map((x) => x.q)])).toEqual([[2, [4, 8, 9]]]);
+    expect(q[0].qs.find((x) => x.q === 8)?.line?.id).toBe("t8");
+  });
+});
+
+describe("previews", () => {
+  it("says each room's newest line in words", () => {
+    expect(lineText(line({ id: "1", k: "post", by: "Nila", t: "நாளை 4 மணி" }))).toBe("Nila ஆசிரியர்: நாளை 4 மணி");
+    expect(lineText(line({ id: "2", k: "stage", n: "Kavin" }))).toBe("🏁 Stage முடிந்தது: Kavin");
+    expect(lineText(line({ id: "3", k: "ask", g: 8, t: "ஏன்?" }))).toBe("🙋 Grade 8 மாணவர்: ஏன்?");
+    expect(lineText(undefined)).toBe("");
+  });
+});
