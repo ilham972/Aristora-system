@@ -697,16 +697,23 @@ appId: org.aristora.app
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: shots/15b-us-list
-# A status: Mira's Stage win; 👏 there is the Wins line's own clap. (The viewer moves on by itself every 5 s: close it
-# with its own button, which is gone if it already ended.)
+# A status: Mira's Stage win; 👏 there is the Wins line's own clap. The viewer moves on by itself every 5 s and its bar
+# never stops moving: no waiting for the screen to settle (the first run's tap waited 27 s and the viewer had ended), the
+# clap and the close are optional (both gone if it already ended), the viewer seen at once.
 - tapOn:
     id: "status-fake_s3"
+    waitToSettleTimeoutMs: 300
+- assertVisible:
+    id: "status-viewer"
 - tapOn:
     id: "status-clap"
+    optional: true
+    waitToSettleTimeoutMs: 300
 - takeScreenshot: shots/15c-us-status
 - tapOn:
     id: "status-close"
     optional: true
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: "us-room-wins"
