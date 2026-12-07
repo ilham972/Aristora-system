@@ -705,11 +705,11 @@ appId: org.aristora.app
     waitToSettleTimeoutMs: 300
 - assertVisible:
     id: "status-viewer"
+- takeScreenshot: shots/15c-us-status
 - tapOn:
     id: "status-clap"
     optional: true
     waitToSettleTimeoutMs: 300
-- takeScreenshot: shots/15c-us-status
 - tapOn:
     id: "status-close"
     optional: true
@@ -885,12 +885,17 @@ appId: org.aristora.app
     timeout: 30000
 - takeScreenshot: shots/15n-us-private
 - pressKey: back
-- scrollUntilVisible:
-    element:
-      id: "us-bell"
-    direction: UP
-    timeout: 60000
-    waitToSettleTimeoutMs: 500
+# Us again: the top of the list (the bell found by scrolling up sat under the phone's status bar, and the tap missed it).
+- extendedWaitUntil:
+    visible:
+      id: "tabbar"
+    timeout: 30000
+- tapOn:
+    id: "tab-us"
+- extendedWaitUntil:
+    visible:
+      id: "us-help"
+    timeout: 30000
 - tapOn:
     id: "us-bell"
 - extendedWaitUntil:

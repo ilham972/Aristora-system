@@ -192,7 +192,7 @@ export function UnitRoom({ u, cards, lines, onBack, onThread, onJoin, onLevel }:
                 </Txt>
               </View>
               {open.map((x, i) => (
-                <QLine key={x.key} x={x} last={i === open.length - 1 && !blurred.length} onThread={onThread} onJoin={() => onJoin(u.unitId, x.n)} />
+                <QLine key={x.key} x={x} first={i === 0} last={i === open.length - 1 && !blurred.length} onThread={onThread} onJoin={() => onJoin(u.unitId, x.n)} />
               ))}
               {blurred.length > 0 && (
                 <View style={s.blur}>
@@ -219,7 +219,7 @@ export function UnitRoom({ u, cards, lines, onBack, onThread, onJoin, onLevel }:
 }
 
 /** One question: Q, how it stands, the faces in it, his button (his own: his turn; help; me too). */
-function QLine({ x, last, onThread, onJoin }: { x: UnitQ; last: boolean; onThread: (id: string) => void; onJoin: () => void }) {
+function QLine({ x, first, last, onThread, onJoin }: { x: UnitQ; first: boolean; last: boolean; onThread: (id: string) => void; onJoin: () => void }) {
   const c = x.card;
   const l = x.line;
   const hs = l ? stateOf(l) : null;
@@ -228,7 +228,7 @@ function QLine({ x, last, onThread, onJoin }: { x: UnitQ; last: boolean; onThrea
   const pics = (c?.who ?? []).map((w) => w.pic).filter((k): k is string => !!k);
   return (
     <Pressable testID={`help-q-${x.q}`} accessibilityRole="button" accessibilityLabel={`Question ${x.q}`} onPress={() => (tick(), onThread(id))} style={s.q}>
-      <View style={[s.el, last && s.elLast]} />
+      <View style={[s.el, first && s.elFirst, last && s.elLast]} />
       <Txt w="heavy" size={15} style={{ width: 40 }}>
         Q{x.q}
       </Txt>
@@ -274,6 +274,8 @@ const s = StyleSheet.create({
   lvLine: { flex: 1, height: 1, backgroundColor: C.line2 },
   q: { flexDirection: "row", alignItems: "center", gap: 8, height: 52, paddingLeft: 22 },
   el: { position: "absolute", left: 8, top: -26, bottom: 0, width: 12, borderLeftWidth: 2, borderColor: C.line2 },
+  // A Level's first question: the line starts under the Level's label, not through it.
+  elFirst: { top: -2 },
   elLast: { bottom: 25, borderBottomWidth: 2, borderBottomLeftRadius: 10 },
   tag: { height: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: "center" },
   act: { height: 32, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderColor: C.ink, backgroundColor: "#ffffff", justifyContent: "center" },
