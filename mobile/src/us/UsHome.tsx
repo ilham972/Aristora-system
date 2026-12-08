@@ -102,6 +102,8 @@ export type UsHomeHandle = {
   chat(id: string): void;
   /** A line of Us from the bell (8 Dec 2026, native): it opens over the page. */
   line(id: string): void;
+  /** A question's thread (8 Dec 2026, the owl's 🙋 after the Ask sheet): it opens over the page. */
+  thread(id: string): void;
 };
 
 type Props = {
@@ -345,6 +347,10 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
     line(id: string) {
       setViewer(null);
       setOver({ k: "line", id });
+    },
+    thread(id: string) {
+      setViewer(null);
+      setOver({ k: "chat", id });
     },
   }));
 

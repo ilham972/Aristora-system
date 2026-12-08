@@ -4265,6 +4265,66 @@ no faces on `road`), and a student who left (`archived`, not online) on none eit
   done) and the bar is where it was when he comes back; while it runs the bar says `aria-busy`, so the update check
   never reloads the page under it (`busyHere`). Its own budget: `FAMILY_PDF_KB` (3.5 of 4 KB).
 
+## The owl that talks (8 Dec 2026; the Android app)
+
+His ask (7 Dec 2026): an AI that is the student's accountable mentor, friend and pet, in spoken Tamil, that plans with
+him, sets his weekly goal and sends him to the exact Stage and Level; "build with haiku ... voice with emotions ...
+they students just listen". The owl's drawing is his, later ("Don't put effort to create owl, I will create that
+later, you build the system"): the screen has one slot for it (`mobile/src/owlTalk/OwlSlot.tsx`), today the app's own
+owl with the mood of what it says.
+
+- **Who sees it** (Settings → Owl, the owner): Off, Testers (the default: students ticked Lesson tester on their
+  Family sheet) or Everyone. A student who doesn't see it has no button and every call answers "off". The web family
+  app is unchanged (his rule: new features are native).
+- **Where**: a round owl button beside Learn's World chips, a red dot when it has something new (today's greeting not
+  opened, or an owl line newer than the last time he closed the screen: `family.me` `owl`). The screen opens over
+  everything, like a lesson; Back closes it.
+- **Opening it** (`owl.hello`): the first time each Sri Lanka day the owl greets him in code, no AI (`helloOf`: the
+  first time ever an introduction; his flame lit today = proud; his flame alive = coach; back after days = a little
+  sad, then one small step; else happy), always with a button to the Level Continue would open (`nextOf`: his Stage
+  now, then the newest book given, then the map's order). Then his goal this week and the quick replies (`chipsOf`:
+  today's plan, the goal, up to 3 of his newest lost questions, a push).
+- **His words** (`owl.say`, at most 300 letters; or a quick reply, a lost question's chip carrying that question):
+  Claude Haiku 5.5 (`OWL_MODEL` changes it) reads the owl's character and rules (`owlSystem`: Sri Lankan spoken Tamil
+  with its words and the Tamil Nadu words it never uses, at most 40 words because they are spoken, the app's words
+  World / Stage / Level / XP, never the answer, safety), the owner's own example lines (Settings → Owl → How your
+  students talk), the last 12 lines of the chat and his state now (`stateWords`: flame, XP this week, goal, next Level,
+  open Stages, last Levels, lost questions with the hints given, usual class days, replies left). It answers with one
+  tool (`reply`: what it says, its mood, what to show, buttons, a goal, which question a hint is for, his teacher
+  offered, a flag) and may first read one of his questions with its key (`look`: on the server only; the key never
+  reaches a phone).
+- **What the phone gets**: the words (shown under **Aa**), its mood, what must be seen (`sh`: numbers, an equation, 2–3
+  tiny steps, always shown), buttons checked against his map (`checkGo`: only his open Stages, a Level only when he can
+  play it, else that Stage's map; at most 2), and its voice. ▶ Stage · Level opens that Level (the app's own, else the
+  page's) or the Stage's map.
+- **Never the answer**: a reply whose words or screen hold the key's final answer (`leaks`: each answer of 2+
+  characters, "x = 48" and 48, spaces out; its own Stage / Level / Q / XP numbers ignored) is replaced by "I won't say
+  the answer, another hint?" (`NO_ANSWER_SAY`). Each hint counts on his row (`owlState.h`, per question); after the
+  3rd (`OWL_HINTS_MAX`) the line carries **🙋 his teacher**: Us's own Ask sheet for that question (his photo,
+  who sees it, the teacher: the Android app's native Ask help), and once sent its thread opens in Us.
+- **His goal**: when he agrees one (30–3000 XP), the owl puts the number and code keeps it for the week (`weekKey` =
+  Monday, Sri Lanka) and checks it: the bar on the screen, "goal reached" in the greeting.
+- **The voice** (Google's Gemini speech, `GEMINI_API_KEY`; `OWL_VOICE_MODEL`, default gemini-3.8-flash-lite-tts;
+  `OWL_VOICE`, default Puck, or his own copied voice `voice_…`): each owl line is spoken in its mood's style
+  (`MOOD_STYLE`: happy, proud, calm, a little sad, coach, joking; "spoken Sri Lankan Tamil, Jaffna accent, never
+  Indian Tamil"), its emojis and "·" left out (`spoken`). Google's 16-bit sound is cut at 40 s, made 16 kHz and kept as
+  IMA ADPCM (about 8 KB a second on mobile data), decoded on the phone itself (no new APK). The same words, style and
+  voice are made once (`owlVoices` by hash). The newest owl line he hasn't heard plays by itself once its voice comes;
+  a tap plays any line again.
+- **Limits** (the money's brake, the owner's): replies a student a day (15; then the owl says "tomorrow" in code, no
+  AI), spoken replies a student a day (8, the day's greeting counted; then words only), replies a day for the whole
+  centre (4000). The defaults fit his price (9 Dec 2026, LKR 500 a month a student): a written reply ≈ LKR 0.3, a
+  spoken one ≈ LKR 1.2, so a student at the limits every day ≈ LKR 430 a month, the class's average ≈ LKR 215. One reply at a
+  time: 90 s, then he may ask again. A failure says sorry in his chat (`OWL_FAIL_SAY`) and the reason shows on
+  Settings → Owl (the last AI problem, the last voice problem).
+- **Worrying words**: the owl answers kindly, tells him to talk to his teacher or parents today and flags the line;
+  Settings → Owl lists the flagged lines of the last 14 days (his words and the owl's). The owl never asks for or keeps
+  phone numbers, addresses or social media.
+- **Kept**: the chat 45 days (`owl.sweep`, nightly), clips 60 days; everything of his goes with him (`wipeStudent`).
+- **Settings → Owl** also shows today's replies, voices and students, about what they cost at full prices, which
+  model and voice run and whether their keys are set, and **Hear the owl**: any line in any mood, made as a student's
+  would be, played on the owner's phone.
+
 ## Accounts and security (built 2026-10-28)
 
 **Who.**

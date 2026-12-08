@@ -56,12 +56,13 @@ import { RaceSettings } from "./raceSettings";
 import { BookingsList } from "./bookingsList";
 import { ShopSettings } from "./shopSettings";
 import { UsSettings } from "./usSettings";
+import { OwlSettings } from "./owlSettings";
 import { SimPanel, SimSwitch } from "./sim";
 import { roleWords, Roles } from "./roles";
 import { DEPT_NAMES, extrasFor, isTeachDept, jobsFor, presetPages, type Dept, type PageId } from "../convex/lib/dept";
 import { GRADES, GradeRow, Sheet, STATE_WORDS, useGrade } from "./ui";
 
-export type SettingsTab = "students" | "books" | "people" | "roles" | "hours" | "race" | "shop" | "community" | "alerts" | "reports" | "history" | "feedback" | "photos" | "bookings" | "account";
+export type SettingsTab = "students" | "books" | "people" | "roles" | "hours" | "race" | "shop" | "community" | "owl" | "alerts" | "reports" | "history" | "feedback" | "photos" | "bookings" | "account";
 type Tab = SettingsTab;
 
 const SETTINGS_TABS: [Tab, string, () => boolean][] = [
@@ -79,6 +80,8 @@ const SETTINGS_TABS: [Tab, string, () => boolean][] = [
   ["shop", "Shop", () => may("owner")],
   // Us, the students' community (7 Nov 2026): the owner's switches (the teachers' side is the class app's Us tab).
   ["community", "Community", () => may("owner")],
+  // The owl that talks in the Android app (8 Dec 2026, convex/owl.ts): who sees it, its voice, the day's limits.
+  ["owl", "Owl", () => may("owner")],
   ["alerts", "Alerts", () => true],
   ["reports", "Reports", () => may("reports")],
   ["history", "History", () => may("reports")],
@@ -139,6 +142,7 @@ export function Settings(props: {
       {tab === "race" && <RaceSettings views={props.views} />}
       {tab === "shop" && <ShopSettings />}
       {tab === "community" && <UsSettings />}
+      {tab === "owl" && <OwlSettings />}
       {tab === "people" && <People />}
       {tab === "roles" && <Roles onClose={props.onClose} />}
       {tab === "account" && <Account />}

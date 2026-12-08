@@ -448,6 +448,9 @@ export async function wipeStudent(ctx: MutationCtx, s: Doc<"students">) {
     await ctx.db.delete(p._id);
   }
   for (const r of await ctx.db.query("appTime").withIndex("by_sid", (q) => q.eq("sid", s._id)).collect()) await ctx.db.delete(r._id);
+  // The owl's chat with him and his row (7 Dec 2026); its clips are shared by hash (they go with the nightly sweep).
+  for (const r of await ctx.db.query("owlTalk").withIndex("by_s", (q) => q.eq("s", s._id)).collect()) await ctx.db.delete(r._id);
+  for (const r of await ctx.db.query("owlState").withIndex("by_s", (q) => q.eq("s", s._id)).collect()) await ctx.db.delete(r._id);
   for (const p of await ctx.db.query("profilePhotos").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(p._id);
   // His phone alerts (7 Nov 2026): the phones' addresses and anything waiting to go.
   for (const p of await ctx.db.query("pushSubs").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(p._id);

@@ -1,0 +1,666 @@
+// The owl that talks (convex/owl.ts, lib/owl.ts, lib/owlVoice.ts): its rules, its voice's small file, and the chat on
+// the server with the AI and Google's voice stubbed (made-up replies, fake keys). The answers here are FAKE (made-up
+// numbers in the shapes his keys use): the repo is public. The book is the skeleton of Grade 8 U01 (structure only).
+
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { secretHash } from "../convex/lib/auth";
+import { wipeStudent } from "../convex/lib/backend";
+import { outOf } from "../convex/lib/book";
+import type { KeyAnswer } from "../convex/lib/key";
+import {
+  answerBits,
+  checkGo,
+  chipsOf,
+  cleanCfg,
+  helloOf,
+  leaks,
+  NO_ANSWER_SAY,
+  OWL_CFG_DEFAULT,
+  OWL_FAIL_SAY,
+  OWL_KEEP_MS,
+  OWL_LIMIT_SAY,
+  owlSettings,
+  readReply,
+  seesOwl,
+  stateWords,
+  turnsOf,
+  type OwlState,
+  type OwlWrong,
+} from "../convex/lib/owl";
+import { adpcmDecode, adpcmEncode, audioIn, clipOf, pcmOf, PER_BLOCK, resample, spoken, usesInteractions, voiceFail } from "../convex/lib/owlVoice";
+import schema from "../convex/schema";
+import { readWorkbookHtml } from "../src/workbookFile";
+import { addPerson, asOwner, asPhone } from "./helpers";
+import U01 from "./fixtures/workbook-g8-u01.html?raw";
+
+const BOOK = readWorkbookHtml(U01, "G8_U01_Workbook_source_v3.zip")[0];
+const NOW = new Date("2026-10-28T15:00:00+05:30").getTime(); // a Wednesday
+const DAY = 86_400_000;
+
+/** A WAV of plain 16-bit sound, as Google sends it (a made-up tone), with a LIST chunk before its sound. */
+function wav16(rate: number, sec: number, hz = 220): Uint8Array {
+  const n = Math.round(rate * sec);
+  const out = new Uint8Array(56 + n * 2);
+  const dv = new DataView(out.buffer);
+  const str = (i: number, s: string) => {
+    for (let k = 0; k < 4; k++) out[i + k] = s.charCodeAt(k);
+  };
+  str(0, "RIFF");
+  dv.setUint32(4, out.length - 8, true);
+  str(8, "WAVE");
+  str(12, "fmt ");
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * 2, true);
+  dv.setUint16(32, 2, true);
+  dv.setUint16(34, 16, true);
+  str(36, "LIST");
+  dv.setUint32(40, 4, true);
+  str(44, "INFO");
+  str(48, "data");
+  dv.setUint32(52, n * 2, true);
+  for (let i = 0; i < n; i++) dv.setInt16(56 + i * 2, Math.round(8000 * Math.sin((2 * Math.PI * hz * i) / rate)), true);
+  return out;
+}
+const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+const tone = (rate: number, n: number, hz: number) => Int16Array.from({ length: n }, (_, i) => Math.round(9000 * Math.sin((2 * Math.PI * hz * i) / rate)));
+
+/** A student's state as the model reads it (made-up Stage names). */
+const ST: OwlState = {
+  name: "Hana K",
+  grade: 8,
+  flame: { days: 0, today: false, best: 0 },
+  xp: 0,
+  goal: null,
+  next: { no: 4, ta: "அட்சரம்", n: 2, label: "2", unitId: "u4" },
+  stages: [
+    { no: 4, ta: "அட்சரம்", done: 1, levels: 5, now: true, play: 2, unitId: "u4" },
+    { no: 5, ta: "கோணம்", done: 5, levels: 5, now: false, play: null, unitId: "u5" },
+  ],
+  last: [],
+  wrong: [],
+  cls: { usual: ["புதன்"], next: null, now: false },
+  left: 30,
+};
+const wrongQ = (q: number): OwlWrong => ({ unitId: "u4", no: 4, n: 1, q, lost: 2, max: 2, hints: 0, explained: false });
+
+describe("the owl's rules", () => {
+  test("the owner's settings: bad or missing values = the defaults, held in their bounds; who sees it", () => {
+    expect(cleanCfg(undefined)).toEqual(OWL_CFG_DEFAULT);
+    expect(OWL_CFG_DEFAULT.mode).toBe("test");
+    expect(cleanCfg({ mode: "everyone", voice: "yes", day: 1000, vday: -5, all: 3, style: 5 })).toEqual({ ...OWL_CFG_DEFAULT, day: 200, vday: 0, all: 10 });
+    expect(cleanCfg({ mode: "all", voice: false, day: 12.4, style: "x".repeat(5000) })).toMatchObject({ mode: "all", voice: false, day: 12, style: "x".repeat(4000) });
+    expect(seesOwl({ ...OWL_CFG_DEFAULT, mode: "test" }, { lessonTest: true })).toBe(true);
+    expect(seesOwl({ ...OWL_CFG_DEFAULT, mode: "test" }, {})).toBe(false);
+    expect(seesOwl({ ...OWL_CFG_DEFAULT, mode: "off" }, { lessonTest: true })).toBe(false);
+    expect(seesOwl({ ...OWL_CFG_DEFAULT, mode: "all" }, {})).toBe(true);
+  });
+
+  test("the request: Haiku with short answers, both tools strict, never a forced tool", () => {
+    const s = owlSettings("claude-haiku-5-5");
+    expect(s.max_tokens).toBe(1500);
+    expect(s.output_config).toBeUndefined();
+    expect(s.tool_choice).toEqual({ type: "auto" });
+    expect((s.tools as { name: string; strict: boolean }[]).map((x) => [x.name, x.strict])).toEqual([
+      ["reply", true],
+      ["look", true],
+    ]);
+    // A thinking model (the owner's OWL_MODEL) gets room to think, at low effort.
+    expect(owlSettings("claude-sonnet-5-5")).toMatchObject({ max_tokens: 6000, output_config: { effort: "low" } });
+  });
+
+  test("its reply read: plain words, a known mood, numbers as numbers, a goal only in its bounds, at most 2 buttons", () => {
+    const r = readReply({
+      say: "**சூப்பர்** Hana!  🔥",
+      mood: "angry",
+      show: "## 3 × 8",
+      go: [{ stage: "4", level: 2 }, { stage: 5, level: -1 }, { stage: 5, level: 0 }, { stage: 6, level: 1 }],
+      goal: 20,
+      hint: [{ stage: 4, q: "8" }],
+      ask: [],
+      flag: "yes",
+    });
+    expect(r).toEqual({ say: "சூப்பர் Hana! 🔥", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
+    expect(readReply({ say: "ok", mood: "cheer", goal: 300, flag: true })).toMatchObject({ mood: "cheer", goal: 300, flag: true, go: [] });
+    expect(readReply({ say: "  ", mood: "happy" })).toBeNull();
+    // Words instead of the tool: a calm reply; nothing at all: null.
+    expect(readReply(null, "வணக்கம்")).toEqual({ say: "வணக்கம்", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
+    expect(readReply(null, "")).toBeNull();
+    // Too long for the voice: cut at a sentence's end.
+    const long = readReply({ say: `${"நல்லம். ".repeat(60)}` })!;
+    expect(long.say.length).toBeLessThanOrEqual(260);
+    expect(long.say.endsWith(".")).toBe(true);
+  });
+
+  test("its buttons: only his open Stages, a Level only when he can play it (else the Stage's map), each once", () => {
+    const levels = new Map([
+      ["u4", [{ n: 1, label: "1", open: false }, { n: 2, label: "2", open: true }]],
+      ["u5", [{ n: 1, label: "1", open: false }]],
+    ]);
+    const st = { stages: [{ no: 4, unitId: "u4" }, { no: 5, unitId: "u5" }] };
+    expect(checkGo([{ no: 4, n: 2 }], st, levels)).toEqual([{ unitId: "u4", no: 4, n: 2, label: "2" }]);
+    expect(checkGo([{ no: 4, n: 1 }, { no: 9, n: 1 }, { no: 5, n: 0 }, { no: 5, n: 0 }], st, levels)).toEqual([
+      { unitId: "u4", no: 4, n: 0, label: "" },
+      { unitId: "u5", no: 5, n: 0, label: "" },
+    ]);
+  });
+
+  test("a hint never gives the key's answer: its words and screen, its own Stage, Level, Q and XP numbers left out", () => {
+    const key = "(i) 24 [1 mark]\n(ii) x = 48 [1 mark]";
+    expect(answerBits(key)).toEqual(expect.arrayContaining(["24", "x=48", "48"]));
+    expect(leaks({ say: "Stage 24 · Level 2 · Q8: முதல் படியைப் பார்", show: "" }, key)).toBe(false);
+    expect(leaks({ say: "சரி, 3 ஆல பெருக்கு", show: "" }, key)).toBe(false);
+    expect(leaks({ say: "விடை 24 தான்", show: "" }, key)).toBe(true);
+    expect(leaks({ say: "சரி", show: "x = 48" }, key)).toBe(true);
+    expect(leaks({ say: "300 XP goal 🎯", show: "" }, "300")).toBe(false);
+    expect(leaks({ say: "இது -5 ஆ?", show: "" }, "−5")).toBe(true);
+  });
+
+  test("today's greeting, in code: the first time, the flame lit, the flame alive, back after days, a plain day", () => {
+    const first = helloOf(ST, { lastDay: null, now: NOW, first: true });
+    expect(first).toMatchObject({ mood: "happy", go: [{ no: 4, n: 2 }] });
+    expect(first.say).toMatch(/^வணக்கம் Hana! நான் ARISTORA ஆந்தை/);
+    expect(first.say).toContain("Stage 4 · Level 2");
+    const lit = helloOf({ ...ST, flame: { days: 3, today: true, best: 3 }, goal: 100, xp: 120 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    expect(lit.mood).toBe("cheer");
+    expect(lit.say).toContain("goal முடிஞ்சுது");
+    const alive = helloOf({ ...ST, flame: { days: 3, today: false, best: 3 }, goal: 100, xp: 40 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    expect(alive.mood).toBe("strong");
+    expect(alive.say).toContain("3 நாள் flame");
+    expect(alive.say).toContain("Goal: 100 XP, இப்ப 40.");
+    expect(helloOf({ ...ST, flame: { days: 0, today: false, best: 5 } }, { lastDay: NOW - 3 * DAY, now: NOW, first: false }).mood).toBe("oops");
+    const plainDay = helloOf(ST, { lastDay: NOW - DAY, now: NOW, first: false });
+    expect(plainDay.mood).toBe("happy");
+    expect(plainDay.say).toContain("பத்து நிமிஷம் தான்");
+    expect(helloOf({ ...ST, next: null }, { lastDay: NOW - DAY, now: NOW, first: false })).toMatchObject({ go: [] });
+  });
+
+  test("the quick replies: the plan, the goal, his newest wrong questions (3 at most), a push", () => {
+    expect(chipsOf({ goal: null, wrong: [] }).map((c) => c.t)).toEqual(["இண்டைக்கு என்ன செய்வம்?", "🎯 இந்தக் கிழமை goal வைப்பம்", "Motivation வேணும் 💪"]);
+    const c = chipsOf({ goal: 200, wrong: [wrongQ(8), wrongQ(9), wrongQ(12), wrongQ(15)] });
+    expect(c).toHaveLength(6);
+    expect(c[1].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect(c[2]).toEqual({ t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "u4", q: 8 } });
+  });
+
+  test("the turns the AI reads: alternating, his state and his tapped question before his last words", () => {
+    const turns = turnsOf(
+      [
+        { by: "owl", ta: "வணக்கம்" },
+        { by: "me", ta: "hi" },
+        { by: "owl", ta: "சரி" },
+        { by: "me", ta: "help" },
+      ],
+      { ...ST, wrong: [wrongQ(8)], flame: { days: 2, today: false, best: 4 } },
+      null,
+      NOW,
+    );
+    expect(turns.map((x) => x.role)).toEqual(["user", "assistant", "user", "assistant", "user"]);
+    expect(turns[0].content).toBe("(He opened the owl.)");
+    const last = String(turns[4].content);
+    expect(last).toMatch(/^\[His state now\]\nToday in Sri Lanka: Wednesday 28 October\./);
+    expect(last).toContain("Student: Hana K, Grade 8.");
+    expect(last).toContain("2 days, NOT yet today");
+    expect(last).toContain("Next Level (the app's Continue): Stage 4 (அட்சரம்) · Level 2.");
+    expect(last).toContain("- Stage 5: கோணம், 5/5 done, all done");
+    expect(last).toContain("- Stage 4 · Level 1 · Q8: lost 2 of 2; hints given 0/3");
+    expect(last).toMatch(/\[He says\]\nhelp$/);
+    // His two messages in a row are one turn; a tapped question is read with its key (the server's only).
+    const two = turnsOf([{ by: "me", ta: "a" }, { by: "me", ta: "b" }], ST, { no: 4, n: 1, q: 8, text: "a made-up question", key: "(i) 24 [1 mark]", hints: 1 }, NOW);
+    expect(two).toHaveLength(1);
+    expect(String(two[0].content)).toMatch(/^a\n\[His state now\]/);
+    expect(String(two[0].content)).toContain("[The question he tapped]\nStage 4 · Level 1 · Q8 (hints given so far: 1/3).");
+    expect(stateWords(ST, NOW)).toContain("Replies left today: 30.");
+  });
+});
+
+describe("the owl's voice: its words and its small file", () => {
+  test("the words it reads: no emojis, Stage · Level read as words", () => {
+    expect(spoken("சூப்பர்! 🔥 Stage 4 · Level 2 செய்வமா? 💪")).toBe("சூப்பர்! Stage 4 Level 2 செய்வமா?");
+    expect(spoken("🎯🔥")).toBe("");
+    expect(usesInteractions("gemini-3.8-flash-lite-tts")).toBe(true);
+    expect(usesInteractions("gemini-2.5-flash-preview-tts")).toBe(false);
+    expect(usesInteractions("gemini-3.1-flash-tts")).toBe(false);
+  });
+
+  test("Google's audio found in either answer's shape; nothing else taken for it", () => {
+    const data = b64(wav16(24_000, 0.05));
+    expect(audioIn({ steps: [{ type: "model_output", content: [{ type: "audio", data, mime_type: "audio/wav" }] }] })).toEqual({ b64: data, mime: "audio/wav" });
+    expect(audioIn({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data } }] } }] })).toEqual({ b64: data, mime: "audio/L16;codec=pcm;rate=24000" });
+    expect(audioIn({ steps: [{ content: [{ type: "text", data: "x".repeat(300), mime_type: "text/plain" }] }] })).toBeNull();
+    expect(audioIn({ outputs: [{ data: "short" }] })).toBeNull();
+  });
+
+  test("a WAV read (its chunks skipped), headerless sound at its rate; another rate; another WAV kind refused", () => {
+    const w = pcmOf(wav16(24_000, 0.1));
+    expect(w.rate).toBe(24_000);
+    expect(w.pcm.length).toBe(2400);
+    expect(w.pcm[6]).toBe(Math.round(8000 * Math.sin((2 * Math.PI * 220 * 6) / 24_000)));
+    const raw16 = new Uint8Array(new Int16Array([1, -2, 300]).buffer);
+    expect(pcmOf(raw16, "audio/L16;codec=pcm;rate=24000")).toEqual({ rate: 24_000, pcm: new Int16Array([1, -2, 300]) });
+    const bad = wav16(24_000, 0.01);
+    bad[34] = 8; // 8-bit sound
+    expect(() => pcmOf(bad)).toThrow(/only plain 16-bit/);
+    expect(resample(new Int16Array(2400).fill(500), 24_000, 16_000)).toEqual(new Int16Array(1600).fill(500));
+    const same = new Int16Array([1, 2, 3]);
+    expect(resample(same, 16_000, 16_000)).toBe(same);
+  });
+
+  test("IMA ADPCM: a quarter of the size, the same sound back (the phone's decoder is a copy of this one)", () => {
+    const pcm = tone(16_000, 19_200, 440);
+    const wav = adpcmEncode(pcm, 16_000);
+    expect(String.fromCharCode(...wav.subarray(0, 4))).toBe("RIFF");
+    expect(wav[20] | (wav[21] << 8)).toBe(0x11);
+    expect(wav.length).toBe(60 + Math.ceil(19_200 / PER_BLOCK) * 512);
+    expect(wav.length).toBeLessThan(pcm.length * 2 * 0.27);
+    const back = adpcmDecode(wav);
+    expect(back.rate).toBe(16_000);
+    expect(back.pcm.length).toBe(19_200);
+    let err = 0;
+    let sig = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      err += (back.pcm[i] - pcm[i]) ** 2;
+      sig += pcm[i] ** 2;
+    }
+    expect(Math.sqrt(err / sig)).toBeLessThan(0.05);
+    // No sound at all: one empty block, nothing back.
+    expect(adpcmDecode(adpcmEncode(new Int16Array(0), 16_000)).pcm.length).toBe(0);
+    expect(() => adpcmDecode(wav16(16_000, 0.01))).toThrow(/Not IMA ADPCM/);
+  });
+
+  test("Google's clip → the phone's file: 16 kHz, its seconds, cut at 40 seconds", () => {
+    const one = clipOf(wav16(24_000, 1), "audio/wav");
+    expect(one.sec).toBe(1);
+    expect(adpcmDecode(one.wav)).toMatchObject({ rate: 16_000 });
+    expect(adpcmDecode(one.wav).pcm.length).toBe(16_000);
+    expect(clipOf(wav16(8_000, 41), "audio/wav").sec).toBe(40);
+  });
+
+  test("Google's refusals in plain words for the owner", () => {
+    expect(voiceFail(400, JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }))).toMatch(/key is wrong/);
+    expect(voiceFail(403, "{}")).toMatch(/refused the key \(403\)/);
+    expect(voiceFail(404, JSON.stringify({ error: { message: "voice not found" } }))).toMatch(/OWL_VOICE_MODEL and OWL_VOICE/);
+    expect(voiceFail(429, "")).toMatch(/busy/);
+    expect(voiceFail(500, "oops")).toBe("Google's voice didn't answer (500).");
+  });
+});
+
+// ---- On the server ----
+
+const FAM = "family-phone-token-0123456789abcdefghijklmnopqrstuvwxyz";
+const FAM2 = "family-phone-token-2-0123456789abcdefghijklmnopqrstuvw";
+const RAJ = "raj-teacher-token-0123456789abcdefghijklmnopqrstuv";
+const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
+
+/** Made-up answers in the shapes of his keys: Q8's is 24. */
+function fakeKey(): KeyAnswer[] {
+  const out: KeyAnswer[] = [];
+  for (let q = 1; q <= 52; q++) out.push({ q, a: q % 10 === 9 ? `${q}, ${q + 1}` : String(q * 3) });
+  for (let q = 53; q <= 73; q++) out.push({ q, parts: [{ p: "i", a: `work = **${q}**`, m: outOf(BOOK.data, q)! }] });
+  return out;
+}
+/** Level 1 as Hana types it at home: Q8 wrong (99), the rest right. */
+const LEVEL1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => ({ q, a: q === 8 ? ["99"] : q === 9 ? ["9", "10"] : [String(q * 3)] }));
+
+type Sent = { url: string; body: Record<string, any>; headers: Record<string, string> };
+type Reply = { status: number; text: string };
+
+/** The AI calling its reply tool, as the API sends it (every field, as the strict tool gives them). */
+const replyOf = (input: Record<string, unknown>): Reply => ({
+  status: 200,
+  text: JSON.stringify({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "toolu_r", name: "reply", input: { say: "", mood: "talk", show: "", go: [], goal: 0, hint: [], ask: [], flag: false, ...input } }] }),
+});
+const lookOf = (stage: number, q: number): Reply => ({
+  status: 200,
+  text: JSON.stringify({ stop_reason: "tool_use", content: [{ type: "text", text: "I'll read it first." }, { type: "tool_use", id: "toolu_look", name: "look", input: { stage, q } }] }),
+});
+/** Google's answer: a second of sound at 24 kHz (made-up tone) in the Interactions API's shape. */
+const VOICE_OK: Reply = { status: 200, text: JSON.stringify({ id: "int_1", status: "completed", steps: [{ type: "model_output", content: [{ type: "audio", mime_type: "audio/wav", data: b64(wav16(24_000, 1)) }] }] }) };
+
+describe("the owl on the server", () => {
+  let raw: ReturnType<typeof fresh>;
+  let t: Awaited<ReturnType<typeof asOwner>>;
+  let u01: Id<"units">;
+  let hana: Id<"students">;
+  let bilal: Id<"students">;
+  const sent: Sent[] = [];
+  let ai: Reply[] = [];
+  let voice: Reply = VOICE_OK;
+  const env = () => {
+    const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
+    g.process ??= {};
+    g.process.env ??= {};
+    return g.process.env;
+  };
+  const toAi = () => sent.filter((x) => x.url.includes("api.anthropic.com"));
+  const toGoogle = () => sent.filter((x) => x.url.includes("googleapis.com"));
+  const fam = (tok = FAM) => asPhone(raw, tok);
+  const joinAs = async (studentId: Id<"students">, tok: string) => {
+    const code = `code-${tok.slice(-20)}`;
+    await t.mutation(api.families.makeLink, { studentId, codeHash: secretHash("family-link", code) });
+    await raw.mutation(api.family.join, { code, token: tok, label: "Android" });
+  };
+  const run = async () => await raw.finishAllScheduledFunctions(vi.runAllTimers);
+  const lines = async (tok = FAM) => (await fam(tok).query(api.owl.talk, {})).lines;
+  const owlState = async () => await raw.run(async (ctx) => await ctx.db.query("owlState").withIndex("by_s", (q) => q.eq("s", hana)).first());
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    vi.setSystemTime(new Date(NOW));
+    sent.length = 0;
+    ai = [];
+    voice = VOICE_OK;
+    vi.stubGlobal("fetch", async (url: string, init: { body: string; headers: Record<string, string> }) => {
+      sent.push({ url, body: JSON.parse(init.body) as Record<string, any>, headers: init.headers });
+      if (url.includes("api.anthropic.com")) {
+        const r = ai.shift();
+        if (!r) throw new Error("no AI reply queued");
+        return new Response(r.text, { status: r.status });
+      }
+      return new Response(voice.text, { status: voice.status });
+    });
+    env().ANTHROPIC_API_KEY = "test-key-not-real";
+    env().GEMINI_API_KEY = "test-google-key-not-real";
+    raw = fresh();
+    t = await asOwner(raw);
+    await t.mutation(api.setup.ensure, {});
+    u01 = await raw.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
+    await t.mutation(api.catalog.saveWorkbook, {
+      unitId: u01,
+      parts: BOOK.data.parts.map((p) => ({ id: p.id, to: p.to, ...(p.each ? { each: p.each } : {}) })),
+      levels: BOOK.data.levels.map((l) => ({ to: l.to, max: l.max })),
+      marks: BOOK.data.marks ?? {},
+      replace: true,
+      key: fakeKey(),
+    });
+    hana = await t.mutation(api.students.add, { name: "Hana K", grade: 8, term: 1, stage: "master", unitId: u01 });
+    bilal = await t.mutation(api.students.add, { name: "Bilal M", grade: 8, term: 1, stage: "master", unitId: u01 });
+    await t.mutation(api.families.setLessonTest, { studentId: hana, on: true });
+    await joinAs(hana, FAM);
+    await joinAs(bilal, FAM2);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    delete env().ANTHROPIC_API_KEY;
+    delete env().GEMINI_API_KEY;
+    delete env().OWL_MODEL;
+  });
+
+  test("the owner's switch: the testers first, then everyone or nobody; a teacher can't see or change it", async () => {
+    expect(await t.query(api.owl.cfg, {})).toMatchObject({
+      ...OWL_CFG_DEFAULT,
+      keys: { ai: true, voice: true },
+      model: "claude-haiku-5-5",
+      voiceModel: "gemini-3.8-flash-lite-tts",
+      voiceName: "Puck",
+      today: { replies: 0, voices: 0, students: 0 },
+      err: null,
+      verr: null,
+      test: null,
+      flags: [],
+    });
+    await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["correction"] });
+    await expect(asPhone(raw, RAJ).query(api.owl.cfg, {})).rejects.toThrow();
+    await expect(asPhone(raw, RAJ).mutation(api.owl.setCfg, { mode: "all" })).rejects.toThrow();
+    // Hana is a lesson tester: the owl on her Learn page, with a dot (today's greeting waits). Bilal sees nothing.
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    expect((await fam(FAM2).query(api.family.me, {})).owl).toBeUndefined();
+    expect(await fam(FAM2).query(api.owl.talk, {})).toEqual({ on: false, voice: false, lines: [], busy: false, left: 0 });
+    expect((await fam(FAM2).mutation(api.owl.hello, {})).on).toBe(false);
+    await expect(fam(FAM2).mutation(api.owl.say, { text: "hi" })).rejects.toThrow(/ஆந்தை இப்போது இல்லை/);
+    // Everyone; then Off hides it from her too. Bad numbers are held in their bounds.
+    expect(await t.mutation(api.owl.setCfg, { mode: "all", day: 0, style: "Him: vilangala\nOwl: சரி, பாப்பம்" })).toMatchObject({ mode: "all", day: 1 });
+    expect((await fam(FAM2).query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    await t.mutation(api.owl.setCfg, { mode: "off" });
+    expect((await fam().query(api.family.me, {})).owl).toBeUndefined();
+    expect((await fam().query(api.owl.talk, {})).on).toBe(false);
+    expect((await t.query(api.owl.cfg, {})).style).toBe("Him: vilangala\nOwl: சரி, பாப்பம்");
+  });
+
+  test("he opens it: today's greeting once (code, no AI), its voice from Google as a small file, a button to his Level", async () => {
+    const h = await fam().mutation(api.owl.hello, {});
+    expect(h).toMatchObject({ on: true, goal: null, xp: 0, flame: 0 });
+    expect(h.chips.map((c) => c.t)).toEqual(["இண்டைக்கு என்ன செய்வம்?", "🎯 இந்தக் கிழமை goal வைப்பம்", "Motivation வேணும் 💪"]);
+    let ls = await lines();
+    expect(ls).toHaveLength(1);
+    expect(ls[0]).toMatchObject({ by: "owl", m: "happy", k: "hello", go: [{ u: u01, no: 1, n: 1, l: "1" }] });
+    expect(ls[0].ta).toMatch(/^வணக்கம் Hana! நான் ARISTORA ஆந்தை/);
+    expect(ls[0].vu).toBeUndefined();
+    expect(toAi()).toHaveLength(0);
+    // Its voice: one request to Google's Interactions API, the words without emojis, the mood's style.
+    await run();
+    expect(toGoogle()).toHaveLength(1);
+    const g = toGoogle()[0];
+    expect(g.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(g.headers["x-goog-api-key"]).toBe("test-google-key-not-real");
+    expect(g.body.model).toBe("gemini-3.8-flash-lite-tts");
+    expect(g.body.generation_config).toEqual({ speech_config: [{ voice: "Puck" }] });
+    expect(g.body.response_format).toEqual({ type: "audio", mime_type: "audio/wav", sample_rate: 16_000 });
+    const said = g.body.input[0].content[0];
+    expect(said.text).not.toMatch(/🦉/);
+    expect(said.text).toContain("Stage 1 Level 1");
+    expect(said.annotations[0].style).toMatch(/Sri Lankan Tamil[\s\S]*happy and warm/);
+    ls = await lines();
+    expect(ls[0].vu).toMatch(/^https?:\/\//);
+    expect(ls[0].vs).toBe(1);
+    // The file the phone downloads: IMA ADPCM at 16 kHz, a second.
+    const f = await raw.run(async (ctx) => (await ctx.db.query("owlTalk").withIndex("by_s", (q) => q.eq("s", hana)).first())!.v!);
+    const bytes = await raw.run(async (ctx) => await (await ctx.storage.get(f))!.arrayBuffer());
+    const back = adpcmDecode(new Uint8Array(bytes));
+    expect(back.rate).toBe(16_000);
+    expect(back.pcm.length).toBe(16_000);
+    // Seen: no dot. Opened again today: no second greeting, no second voice.
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: false });
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    expect(await lines()).toHaveLength(1);
+    expect(toGoogle()).toHaveLength(1);
+    // Tomorrow: the dot, then a new greeting (not the first-time one).
+    vi.setSystemTime(new Date(NOW + DAY));
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    await fam().mutation(api.owl.hello, {});
+    ls = await lines();
+    expect(ls).toHaveLength(2);
+    expect(ls[1].ta).toMatch(/^வணக்கம் Hana! இண்டைக்கு Stage 1 · Level 1 செய்வமா\?/);
+    const c = await t.query(api.owl.cfg, {});
+    expect(c.today).toEqual({ replies: 0, voices: 1, students: 0 });
+  });
+
+  test("his words → Haiku's reply: the request as built, its buttons checked against his map, his goal kept", async () => {
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    ai.push(replyOf({ say: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 1 · Level 1 செய்வம்.", mood: "cheer", go: [{ stage: 1, level: 1 }, { stage: 9, level: 1 }], goal: 300 }));
+    expect(await fam().mutation(api.owl.say, { text: "  goal    300  " })).toEqual({ ok: true });
+    expect(await fam().query(api.owl.talk, {})).toMatchObject({ busy: true, left: 14 });
+    expect(await fam().mutation(api.owl.say, { text: "again" })).toEqual({ ok: false, why: expect.stringMatching(/யோசிக்குது/) });
+    expect(await fam().mutation(api.owl.say, { text: "   " })).toEqual({ ok: false, why: expect.any(String) });
+    await run();
+    expect(toAi()).toHaveLength(1);
+    const a = toAi()[0];
+    expect(a.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(a.headers["x-api-key"]).toBe("test-key-not-real");
+    expect(a.headers["anthropic-version"]).toBe("2023-06-01");
+    expect(a.body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 1500, tool_choice: { type: "auto" } });
+    expect(a.body.system[0].cache_control).toEqual({ type: "ephemeral" });
+    expect(a.body.system[0].text).toMatch(/Sri Lankan SPOKEN Tamil/);
+    const msgs = a.body.messages as { role: string; content: string }[];
+    expect(msgs.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(msgs[0].content).toBe("(He opened the owl.)");
+    expect(msgs[1].content).toMatch(/^வணக்கம் Hana!/);
+    expect(msgs[2].content).toContain("Student: Hana K, Grade 8.");
+    expect(msgs[2].content).toContain("Next Level (the app's Continue): Stage 1");
+    expect(msgs[2].content).toMatch(/\[He says\]\ngoal 300$/);
+    // The reply: Stage 9 isn't his (dropped), Stage 1 · Level 1 is; its voice as "cheer".
+    const ls = await lines();
+    expect(ls.map((x) => x.by)).toEqual(["owl", "me", "owl"]);
+    expect(ls[2]).toMatchObject({ ta: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 1 · Level 1 செய்வம்.", m: "cheer", go: [{ u: u01, no: 1, n: 1, l: "1" }], vs: 1 });
+    expect(toGoogle()[1].body.input[0].content[0].annotations[0].style).toMatch(/proud/);
+    expect(await fam().query(api.owl.talk, {})).toMatchObject({ busy: false, left: 14 });
+    // His goal is kept for this week and checked by code.
+    const h = await fam().mutation(api.owl.hello, {});
+    expect(h.goal).toEqual({ xp: 300, got: 0 });
+    expect(h.chips[1].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect((await t.query(api.owl.cfg, {})).today).toEqual({ replies: 1, voices: 2, students: 1 });
+    // The owner's model, without a deploy.
+    env().OWL_MODEL = "claude-sonnet-5-5";
+    ai.push(replyOf({ say: "சரி" }));
+    await fam().mutation(api.owl.say, { text: "ok" });
+    await run();
+    expect(toAi()[1].body).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 6000, output_config: { effort: "low" } });
+  });
+
+  test("a question he lost: the owl reads it on the server, never says its answer; after 3 hints, his teacher", async () => {
+    await fam().mutation(api.family.check, { unitId: u01, n: 1, typed: LEVEL1 });
+    const h = await fam().mutation(api.owl.hello, {});
+    const chip = h.chips.find((c) => c.ref)!;
+    expect(chip).toEqual({ t: "Stage 1 · Q8 விளங்கேல்லை", ref: { u: u01, q: 8 } });
+    expect(h.flame).toBe(1);
+    await run();
+    // Hint 1, for the question he tapped: the AI gave the answer away, so the owl says it won't.
+    ai.push(replyOf({ say: "விடை 24 தான்!", mood: "happy", hint: [{ stage: 1, q: 8 }] }));
+    await fam().mutation(api.owl.say, { text: chip.t, ref: { u: u01, q: 8 } });
+    await run();
+    const first = toAi()[0].body.messages as { role: string; content: string }[];
+    const his = first[first.length - 1].content;
+    expect(his).toContain("[The question he tapped]\nStage 1 · Level 1 · Q8 (hints given so far: 0/3).");
+    expect(his).toContain("Its answer key (for YOU only: never say the final answer):");
+    expect(his).toContain("24");
+    expect(his).toContain("- Stage 1 · Level 1 · Q8: lost 2 of 2; hints given 0/3");
+    let ls = await lines();
+    expect(ls[ls.length - 1]).toMatchObject({ by: "owl", ta: NO_ANSWER_SAY, m: "cool" });
+    expect(JSON.stringify(await fam().query(api.owl.talk, {}))).not.toMatch(/answer key|விடை 24/);
+    expect((await owlState())!.h).toEqual({ [`${u01}:8`]: 1 });
+    // Hint 2: the AI reads the question first (the look tool), then hints without the answer.
+    ai.push(lookOf(1, 8), replyOf({ say: "முதல்ல 8-ஐ 3 ஆல பெருக்கிப் பார் 😊", hint: [{ stage: 1, q: 8 }] }));
+    await fam().mutation(api.owl.say, { text: "innoru hint" });
+    await run();
+    expect(toAi()).toHaveLength(3);
+    const after = toAi()[2].body.messages as { role: string; content: unknown }[];
+    expect(after[after.length - 2].role).toBe("assistant");
+    const res = (after[after.length - 1].content as { type: string; tool_use_id: string; content: string }[])[0];
+    expect(res).toMatchObject({ type: "tool_result", tool_use_id: "toolu_look" });
+    expect(res.content).toContain("Stage 1 · Level 1 · Q8 (hints given so far: 1/3)");
+    ls = await lines();
+    expect(ls[ls.length - 1].ta).toBe("முதல்ல 8-ஐ 3 ஆல பெருக்கிப் பார் 😊");
+    expect(ls[ls.length - 1].ask).toBeUndefined();
+    // Hint 3: his teacher is offered by the app itself (Ask help, the Level's own).
+    ai.push(replyOf({ say: "கடைசி hint: பெருக்கின விடையை check பண்ணிப் பார்.", hint: [{ stage: 1, q: 8 }] }));
+    await fam().mutation(api.owl.say, { text: "still" });
+    await run();
+    ls = await lines();
+    expect(ls[ls.length - 1].ask).toEqual({ u: u01, no: 1, q: 8, n: 1 });
+    expect((await owlState())!.h).toEqual({ [`${u01}:8`]: 3 });
+    // A question not on his map can't be read.
+    ai.push(lookOf(7, 1), replyOf({ say: "அது உன்ர Stage இல்லை." }));
+    await fam().mutation(api.owl.say, { text: "stage 7?" });
+    await run();
+    const lastAsk = toAi()[toAi().length - 1].body.messages as { content: { content?: string }[] }[];
+    expect(lastAsk[lastAsk.length - 1].content[0].content).toBe("No such question in his open Stages.");
+  });
+
+  test("limits: his day's replies, the centre's; a failure says sorry and tells the owner why; voice off", async () => {
+    await t.mutation(api.owl.setCfg, { mode: "all", day: 1, voice: false });
+    ai.push(replyOf({ say: "சரி" }));
+    await fam().mutation(api.owl.say, { text: "one" });
+    await run();
+    expect(await fam().mutation(api.owl.say, { text: "two" })).toEqual({ ok: true });
+    await run();
+    let ls = await lines();
+    expect(ls.map((x) => [x.by, x.k ?? null])).toEqual([
+      ["me", null],
+      ["owl", null],
+      ["me", null],
+      ["owl", "limit"],
+    ]);
+    expect(ls[3]).toMatchObject({ ta: OWL_LIMIT_SAY, vx: true });
+    expect(ls[1].vx).toBe(true); // the voice is off
+    expect(toAi()).toHaveLength(1);
+    expect(toGoogle()).toHaveLength(0);
+    expect((await fam().query(api.owl.talk, {})).left).toBe(0);
+    // Tomorrow his count starts again; the centre's limit stops everyone.
+    vi.setSystemTime(new Date(NOW + DAY));
+    await t.mutation(api.owl.setCfg, { day: 30, all: 10 });
+    await raw.run(async (ctx) => {
+      const day = (await ctx.db.query("meta").withIndex("by_key", (q) => q.eq("key", "owl.day")).first())!;
+      await ctx.db.patch(day._id, { value: { ...(day.value as object), day: "2026-10-29", n: 10 } });
+    });
+    await fam(FAM2).mutation(api.owl.say, { text: "hi" });
+    await run();
+    expect((await lines(FAM2)).map((x) => x.k ?? null)).toEqual([null, "limit"]);
+    // The AI refuses: sorry in his chat, the reason on the owner's page, he may ask again.
+    await t.mutation(api.owl.setCfg, { all: 4000 });
+    ai.push({ status: 529, text: JSON.stringify({ type: "error", error: { type: "overloaded_error" } }) });
+    await fam().mutation(api.owl.say, { text: "three" });
+    await run();
+    ls = await lines();
+    expect(ls[ls.length - 1]).toMatchObject({ ta: OWL_FAIL_SAY, k: "fail", m: "oops", vx: true });
+    expect((await t.query(api.owl.cfg, {})).err?.text).toMatch(/^The AI said 529/);
+    expect((await fam().query(api.owl.talk, {})).busy).toBe(false);
+    // No key in Convex.
+    delete env().ANTHROPIC_API_KEY;
+    await fam().mutation(api.owl.say, { text: "four" });
+    await run();
+    expect((await t.query(api.owl.cfg, {})).err?.text).toMatch(/ANTHROPIC_API_KEY is missing/);
+  });
+
+  test("Google refuses: words only, the reason for the owner; the owner's voice test, made once and kept", async () => {
+    voice = { status: 403, text: JSON.stringify({ error: { message: "Permission denied" } }) };
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    expect((await lines())[0]).toMatchObject({ vx: true });
+    expect((await lines())[0].vu).toBeUndefined();
+    expect((await t.query(api.owl.cfg, {})).verr?.text).toMatch(/refused the key \(403: Permission denied\)/);
+    voice = VOICE_OK;
+    await expect(t.mutation(api.owl.voiceTest, { words: "  ", mood: "happy" })).rejects.toThrow(/Type a line/);
+    await t.mutation(api.owl.voiceTest, { words: "ஹாய்! இண்டைக்கு ஒரு Level செய்வமா? 🔥", mood: "cheer" });
+    await run();
+    const test1 = (await t.query(api.owl.cfg, {})).test!;
+    expect(test1).toMatchObject({ err: null, words: "ஹாய்! இண்டைக்கு ஒரு Level செய்வமா? 🔥", mood: "cheer" });
+    expect(test1.url).toMatch(/^https?:\/\//);
+    const calls = toGoogle().length;
+    // The same words and mood again: the kept clip, no second request.
+    await t.mutation(api.owl.voiceTest, { words: "ஹாய்! இண்டைக்கு ஒரு Level செய்வமா? 🔥", mood: "cheer" });
+    await run();
+    expect(toGoogle()).toHaveLength(calls);
+    expect((await t.query(api.owl.cfg, {})).test?.url).toBe(test1.url);
+    await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["correction"] });
+    await expect(asPhone(raw, RAJ).mutation(api.owl.voiceTest, { words: "x", mood: "happy" })).rejects.toThrow();
+  });
+
+  test("worrying words are flagged for the owner; the dot comes back with a new reply; the sweep; a removed student", async () => {
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    ai.push(replyOf({ say: "நீ தனிய இல்லை. இண்டைக்கே உன்ர teacher இட்டயோ அம்மாட்டயோ கதை, சரியா?", mood: "talk", flag: true }));
+    await fam().mutation(api.owl.say, { text: "I feel very sad" });
+    await fam().mutation(api.owl.seen, {});
+    // The reply comes a few seconds after he left the screen: the dot on Learn.
+    vi.setSystemTime(new Date(NOW + 5000));
+    await run();
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    const flags = (await t.query(api.owl.cfg, {})).flags;
+    expect(flags).toEqual([{ name: "Hana K", grade: 8, his: "I feel very sad", owl: expect.stringMatching(/^நீ தனிய இல்லை/), at: expect.any(Number) }]);
+    await fam().mutation(api.owl.seen, {});
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: false });
+    await expect(fam(FAM2).mutation(api.owl.seen, {})).resolves.toBe(false);
+    // 45 days on, the chat goes; a clip nobody made for 60 days goes with its file.
+    vi.setSystemTime(new Date(NOW + OWL_KEEP_MS + DAY));
+    await raw.mutation(internal.owl.sweep, {});
+    expect(await raw.run(async (ctx) => (await ctx.db.query("owlTalk").collect()).length)).toBe(0);
+    expect(await raw.run(async (ctx) => (await ctx.db.query("owlVoices").collect()).length)).toBe(2);
+    vi.setSystemTime(new Date(NOW + 61 * DAY));
+    await raw.mutation(internal.owl.sweep, {});
+    expect(await raw.run(async (ctx) => (await ctx.db.query("owlVoices").collect()).length)).toBe(0);
+    // A student removed for good takes his owl rows with him.
+    ai.push(replyOf({ say: "சரி" }));
+    await fam().mutation(api.owl.say, { text: "hi" });
+    await run();
+    await raw.run(async (ctx) => await wipeStudent(ctx, (await ctx.db.get(hana))!));
+    expect(await raw.run(async (ctx) => [(await ctx.db.query("owlTalk").collect()).length, (await ctx.db.query("owlState").collect()).length])).toEqual([0, 0]);
+  });
+});

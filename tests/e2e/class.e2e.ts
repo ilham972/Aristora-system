@@ -7056,3 +7056,44 @@ test("Update: an older copy of the app says so at the upload, and Update opens S
   await C.unroute(/\/$/);
   await C.context().close();
 });
+
+test("Settings → Owl (8 Dec 2026): who sees the owl (testers first), its voice, the limits, today's numbers, a worrying line; 390/320 px", async () => {
+  const backend = await newClass();
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  const u01 = await backend.t.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
+  const hana = await backend.t.mutation(api.students.add, { token: OWNER_TOKEN, name: "Hana K", grade: 8, term: 1, stage: "master", unitId: u01 });
+  // A line the owl flagged, as convex/owl.ts saves it (made-up words).
+  await backend.t.run(async (ctx) => {
+    const at = Date.now() - 3_600_000;
+    await ctx.db.insert("owlTalk", { s: hana, by: "me", ta: "I feel very sad today", at: at - 1000 });
+    await ctx.db.insert("owlTalk", { s: hana, by: "owl", ta: "நீ தனிய இல்லை. இண்டைக்கே உன்ர teacher இட்ட கதை, சரியா?", m: "talk", flag: true, at });
+  });
+  const O = await phone(backend, "focus");
+  await O.getByRole("button", { name: "Settings" }).click();
+  await O.getByRole("button", { name: "Owl", exact: true }).click();
+  await visible(O.getByRole("button", { name: "Testers", pressed: true }));
+  const body = O.locator(".settings-body");
+  await contains(body, "Only students ticked Lesson tester");
+  await contains(body, "Hana K");
+  await contains(body, "I feel very sad today");
+  await shot(O, "owl01-settings", true);
+  // Everyone, the voice off, a limit: saved on the server as tapped.
+  await O.getByRole("button", { name: "Everyone", exact: true }).click();
+  await visible(O.getByRole("button", { name: "Everyone", pressed: true }));
+  await O.getByRole("button", { name: "Turn off" }).click();
+  await contains(body, "Off: words only.");
+  const day = O.getByRole("spinbutton", { name: "Replies a student a day", exact: true });
+  await day.fill("12");
+  await day.blur();
+  await until(async () => (await backend.t.query(api.owl.cfg, { token: OWNER_TOKEN })).day === 12, "the day's limit saved");
+  expect(await backend.t.query(api.owl.cfg, { token: OWNER_TOKEN })).toMatchObject({ mode: "all", voice: false, day: 12 });
+  // How his students talk: saved, then sent with every reply.
+  await O.getByRole("textbox", { name: "How your students talk" }).fill("Him: vilangala\nOwl: சரி, பாப்பம்");
+  await O.getByRole("button", { name: "Save", exact: true }).click();
+  await until(async () => (await backend.t.query(api.owl.cfg, { token: OWNER_TOKEN })).style === "Him: vilangala\nOwl: சரி, பாப்பம்", "his lines saved");
+  // Nothing runs off a small phone.
+  await O.setViewportSize({ width: 320, height: 640 });
+  expect(await O.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await shot(O, "owl02-settings-320", true);
+  await O.context().close();
+});
