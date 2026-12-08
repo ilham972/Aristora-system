@@ -43,6 +43,9 @@ import { keep, prefs } from "../lib/store";
 import { chatsCount } from "../us/logic";
 import { adoptUsKeeps, UsHome, type UsHomeHandle } from "../us/UsHome";
 import { RacePage, type RacePageHandle } from "../race/RacePage";
+import { keptOk, type Board } from "../race/rules";
+import { MatePage } from "../mate/MatePage";
+import { BellPage } from "../bell/BellPage";
 import { ClassSheet, FlameSheet } from "./sheets";
 import { useHome } from "./useHome";
 
@@ -91,6 +94,18 @@ export function Main({ kid }: { kid: Account }) {
   }, [kid.id]);
   const stageRef = useRef<StageHandle>(null);
   const [sheet, setSheet] = useState<"flame" | "class" | null>(null);
+  // A classmate's profile, native (8 Dec 2026): over Us or Race, Back returns there (it was the page's, purple on top).
+  const [mate, setMate] = useState<{ id: string; board: Board | null } | null>(null);
+  // The bell, native (8 Dec 2026): over any tab, Back returns there.
+  const [bell, setBell] = useState(false);
+  // 💬 from a profile, a line from the bell, before Us was ever opened: it opens once Us is there.
+  const usNext = useRef<((h: UsHomeHandle) => void) | null>(null);
+  const onUs = (f: (h: UsHomeHandle) => void) => {
+    setTab("us");
+    setUsSeen(true);
+    if (usRef.current) f(usRef.current);
+    else usNext.current = f;
+  };
   const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
   // What the page shows over Learn (and whether it did open: its close brings Learn back).
   const [learnWeb, setLearnWebNow] = useState<Over | null>(null);
@@ -407,6 +422,11 @@ export function Main({ kid }: { kid: Account }) {
     if (k === "flame") return setSheet("flame");
     // 💎 XP: Race (on Race itself: its top).
     if (k === "xp") return from === "race" ? raceRef.current?.top() : go("race");
+    // 🔔 The bell, native (8 Dec 2026).
+    if (k === "bell") {
+      feel.tap();
+      return setBell(true);
+    }
     const press = (h: FamilyHandle) => h.press(k as TopPress);
     if (from === "learn") fromLearn("top", press);
     else fromUs(press);
@@ -429,6 +449,14 @@ export function Main({ kid }: { kid: Account }) {
           endReward();
           return true;
         }
+        if (bell) {
+          setBell(false);
+          return true;
+        }
+        if (mate) {
+          setMate(null);
+          return true;
+        }
         if (web && fam.current?.back()) return true;
         if (stage) {
           stageRef.current?.close();
@@ -443,7 +471,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage, mate, bell]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -476,7 +504,7 @@ export function Main({ kid }: { kid: Account }) {
   useEffect(() => {
     if (ready) fam.current?.shown(pageBeats);
   }, [ready, pageBeats]);
-  const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "us" && usDeep);
+  const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "us" && usDeep) && !mate && !bell;
   const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
@@ -520,12 +548,18 @@ export function Main({ kid }: { kid: Account }) {
         // Under the page's screen while one is open (so Us keeps its place in the list).
         <View style={[StyleSheet.absoluteFill, tab !== "us" && s.hidden]}>
           <UsHome
-            ref={usRef}
+            ref={(h) => {
+              usRef.current = h;
+              if (h && usNext.current) {
+                usNext.current(h);
+                usNext.current = null;
+              }
+            }}
             kid={kid}
             me={me}
-            visible={tab === "us" && !overUs}
+            visible={tab === "us" && !overUs && !mate}
             bar={!lone}
-            onWeb={(k, id, n) => fromUs((h) => h.openPage(k, id, n))}
+            onWeb={(k, id, n) => (k === "mate" ? setMate({ id, board: null }) : fromUs((h) => h.openPage(k, id, n)))}
             onStage={(unitId) => {
               // A blurred question: its Stage on Learn, to finish that Level (5 Dec 2026).
               setTab("learn");
@@ -545,16 +579,45 @@ export function Main({ kid }: { kid: Account }) {
             ref={raceRef}
             kid={kid}
             me={me}
-            visible={tab === "race" && !overUs}
+            visible={tab === "race" && !overUs && !mate}
             bar={!lone}
-            onMate={(id, board) =>
-              fromUs((h) => {
-                // The profile shows his places from the race the app just read (the page's own race no longer runs).
-                if (board) h.keepBoard(board);
-                h.openPage("mate", id);
-              })
-            }
+            onMate={(id, board) => setMate({ id, board: keptOk(board) ? board : null })}
             onTop={(k) => top(k, "race")}
+          />
+        </View>
+      )}
+      {mate && kid && (tab === "us" || tab === "race") && (
+        <View style={StyleSheet.absoluteFill}>
+          <MatePage
+            key={mate.id}
+            kid={kid}
+            id={mate.id}
+            board={mate.board}
+            onBack={() => setMate(null)}
+            onRoom={(rid) => {
+              setMate(null);
+              onUs((h) => h.chat(rid));
+            }}
+          />
+        </View>
+      )}
+      {bell && kid && (
+        <View style={StyleSheet.absoluteFill}>
+          <BellPage
+            kid={kid}
+            me={me}
+            onBack={() => setBell(false)}
+            onBook={(unitId, n) => {
+              setBell(false);
+              // A teacher's answer: that Level's book (the page's, over the tab he is on).
+              if (tab === "learn") fromLearn("stage", (h) => h.openPage("book", unitId, n));
+              else fromUs((h) => h.openPage("book", unitId, n));
+            }}
+            onLine={(id) => {
+              setBell(false);
+              onUs((h) => h.line(id));
+            }}
+            onRead={() => reloadSoon(0)}
           />
         </View>
       )}

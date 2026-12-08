@@ -8,9 +8,12 @@
 // (Status.tsx); the search (his chats, people, questions: the old Chats tab's chips appear while he searches); ARISTORA's
 // four rooms (📣 Notices, 🎉 Wins, 💬 his grade, 🙋 Help with its busiest units on L-lines), fixed (his rule: every
 // button in a fixed place); then his chats (teachers' groups, private chats) newest first, ＋ = Members; 🛡️; ▶ Continue.
-// A room opens over the list (no bar): Notices and Wins (Stream.tsx), his grade (Room.tsx: the grade's chat with its
-// doubts, 💡 and ❓ cards, and + for a doubt, a 💡 or a wrong question), Help (HelpRoom.tsx), a chat, Members. A line's
-// talk, a profile and a question's thread are still the family app's screens over it (Main.tsx). The old pages
+// A room opens over the list (no bar): Notices and Wins (Stream.tsx, Wins with its 💡 box), his grade (Room.tsx: the
+// grade's chat with its ❓ and 🔍 cards, and + for a doubt, a 💡 or a wrong question), Help (HelpRoom.tsx, its 🙋 box), a
+// chat, Members. Since Part 1b (8 Dec 2026, his "every single component ... native"): a line's talk (LineRoom.tsx) and a
+// question's thread (Room.tsx with HelpTop.tsx) open over the room natively (`over`); a profile and the bell are the
+// app's own pages over the tab (Main.tsx: mate/MatePage.tsx, bell/BellPage.tsx). Still the family app's: a Level's book
+// (நானும்), Me, the Shop, feedback (the top row). The old pages
 // (UsPage.tsx, ChatsPage.tsx) are kept, imported by nothing. Keeps: the old Us and Chats names (us, usAt, usHelp, usLines,
 // usClapped, chatRooms, chatsAt, chatPeople) and this page's own (usRoomSeen, usRoomFrom, usStSeen, usGuide2).
 
@@ -92,6 +95,10 @@ export type UsHomeHandle = {
   top(): void;
   /** A screen of the page he opened from here closed: what it may have changed is read again (at most every 10 s). */
   cameBack(): void;
+  /** 💬 on a classmate's profile (8 Dec 2026, native): that private chat's room, over whatever was open. */
+  chat(id: string): void;
+  /** A line of Us from the bell (8 Dec 2026, native): it opens over the page. */
+  line(id: string): void;
 };
 
 type Props = {
@@ -311,6 +318,17 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
     },
     cameBack() {
       load(false, 10_000);
+    },
+    chat(id: string) {
+      setViewer(null);
+      setOver(null);
+      setUnit(null);
+      setTray(false);
+      setOpen({ k: "room", id });
+    },
+    line(id: string) {
+      setViewer(null);
+      setOver({ k: "line", id });
     },
   }));
 

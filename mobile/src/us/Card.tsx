@@ -255,7 +255,7 @@ function CardFace({ m, onMate }: { m: UsItem; onMate: Mate }) {
       {teacher ? (
         <Face name={m.by ?? "?"} pic={m.bp} size={FACE} />
       ) : person ? (
-        <Pressable disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
+        <Pressable testID={`face-${m.id}`} disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
           <Face name={m.n!} pic={m.pic} size={FACE} />
         </Pressable>
       ) : (
@@ -324,7 +324,7 @@ export function Words({ m, onMate }: { m: UsItem; onMate: Mate }) {
   if (m.n && !m.ppl && (byOwl(m) || m.k === "shout")) {
     return (
       <View style={s.about}>
-        <Pressable disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
+        <Pressable testID={`face-${m.id}`} disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
           <Face name={m.n} pic={m.pic} size={30} />
         </Pressable>
         <Text style={[s.words, { flex: 1, marginTop: 0, paddingTop: 3 }]} allowFontScaling={false}>{say(m, onMate)}</Text>

@@ -126,8 +126,9 @@ appId: org.aristora.app
     timeout: 30000
 # Race, native (6 Dec 2026): this week's podium (3D boxes, the crown, 👑 last week's #1, the weekly coins), what passes
 # the one above him, Studying now and Online, his row, the ones not started, the grade cup; Race again goes to the top;
-# All time (he leads Grade 8: the owl in sunglasses); the GOAT's own card opens the page's profile over Race, and Back
-# comes back to Race. The owl and the crown never stop moving: short settle waits on taps.
+# All time (he leads Grade 8: the owl in sunglasses); the GOAT's own card opens his profile over Race (native since 8 Dec
+# 2026: the GOAT's medal, no private chat across grades), and Back comes back to Race. The owl and the crown never stop
+# moving: short settle waits on taps.
 - tapOn:
     id: "tab-race"
     waitToSettleTimeoutMs: 500
@@ -191,13 +192,14 @@ appId: org.aristora.app
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
-      text: "Profile screen: fake_s9"
+      id: "mate-cheer"
     timeout: 30000
-# The page itself (the first time it shows now: every tab is native): signed in, its own bar hidden.
 - assertVisible:
-    text: "Signed in: Kumar S. \\(key in\\)"
-- assertVisible:
-    text: "Own bar: none"
+    text: "GOAT"
+- assertNotVisible:
+    id: "mate-dm"
+- assertNotVisible:
+    id: "tabbar"
 - takeScreenshot: shots/06f-race-profile
 - pressKey: back
 - extendedWaitUntil:
@@ -374,6 +376,11 @@ appId: org.aristora.app
     visible:
       text: "Level screen: Level 3"
     timeout: 30000
+# The page itself (the first time it shows now: every tab and the profile are native): signed in, its own bar hidden.
+- assertVisible:
+    text: "Signed in: Kumar S. \\(key in\\)"
+- assertVisible:
+    text: "Own bar: none"
 - takeScreenshot: shots/16d-level-from-map
 # The page's own Level (the fake server's form after the first time): its Check, and the app's reward over it.
 - tapOn:
@@ -729,7 +736,56 @@ appId: org.aristora.app
 - assertNotVisible:
     id: "tabbar"
 - takeScreenshot: shots/15d-us-wins
+# A classmate's profile, native (8 Dec 2026; it was the page's, purple on top): Mira's face on her Stage win opens it over
+# the room; one 👏 a day (Cheered today); his 12 weeks further down; 💬 opens their private chat on Us (it takes the
+# room's place); Back comes back to the list.
+- scrollUntilVisible:
+    element:
+      id: "face-fake_line_stage"
+    direction: UP
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "face-fake_line_stage"
+- extendedWaitUntil:
+    visible:
+      id: "mate-cheer"
+    timeout: 30000
+- assertVisible:
+    id: "mate-dm"
+- takeScreenshot: shots/15d2-us-profile
+- tapOn:
+    id: "mate-cheer"
+- extendedWaitUntil:
+    visible:
+      text: "Cheered today"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "mate-heat"
+    direction: DOWN
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: shots/15d3-us-profile-weeks
+- scrollUntilVisible:
+    element:
+      id: "mate-dm"
+    direction: UP
+    timeout: 30000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "mate-dm"
+- extendedWaitUntil:
+    visible:
+      id: "room-list"
+    timeout: 30000
+- assertNotVisible:
+    id: "mate-page"
 - pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "us-room-notices"
+    timeout: 30000
 # Notices: the teacher's notice, a 👏, and a card opens the page's post over the room; Back comes back to the room.
 - tapOn:
     id: "us-room-notices"
@@ -929,8 +985,19 @@ appId: org.aristora.app
     id: "us-bell"
 - extendedWaitUntil:
     visible:
-      text: "Bell screen"
+      id: "bell-page"
     timeout: 30000
+- assertVisible:
+    id: "you-done-2-5"
+- takeScreenshot: shots/15n2-us-bell
+- tapOn:
+    id: "you-fake_in_1"
+- extendedWaitUntil:
+    visible:
+      id: "line-room"
+    timeout: 30000
+- assertNotVisible:
+    id: "bell-page"
 - pressKey: back
 - extendedWaitUntil:
     visible:

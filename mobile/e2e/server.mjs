@@ -310,6 +310,59 @@ function board() {
     count: 7,
   };
 }
+// A classmate's profile, native (8 Dec 2026): family:mate for anyone in the race (his name and grade from it), one cheer a
+// day (family:cheer: the count goes up, Cheered today), his study time (online:usage). Omar of Grade 9 is the GOAT.
+const cheered = new Set();
+function mateOf(id) {
+  const row = board().rows.find((x) => x.id === id) ?? { id, n: "Mira J", g: 8, xp: 64, t: 820 };
+  const today = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
+  const stage = (no, ta, en, levels, done, got, max, over = {}) => ({ unitId: `fake_unit_${no}`, no, ta, en, other: false, now: false, levels, done, got, max, home: 1, cls: done - 1, given: T0 - 30 * 86_400_000, start: T0 - 28 * 86_400_000, end: null, right: 14, learned: 3, toLearn: 2, allDone: false, ...over });
+  return {
+    id,
+    name: row.n,
+    grade: row.g,
+    pic: null,
+    bday: !!row.bd,
+    xp: row.xp,
+    total: row.t,
+    streak: { days: 5, today: true },
+    best: 9,
+    week: [true, true, false, true, false, false, false],
+    levelsDone: 12,
+    trophies: ["first", "streak3", "perfect", "world"],
+    wins: { g: id === "fake_s3" ? 2 : 0, a: id === "fake_s9" ? 1 : 0 },
+    cheers: { n: 2 + (cheered.has(id) ? 1 : 0), mine: cheered.has(id) },
+    marks: true,
+    dm: row.g === 8,
+    ever: { place: id === "fake_s9" ? null : 2, of: 7, goat: id === "fake_s9" },
+    seen: { on: false, lv: false, st: null, at: null, d: today - 1 },
+    p: {
+      today,
+      since: today - 60,
+      days: [today, today - 1, today - 3, today - 6, today - 8, today - 13, today - 20, today - 27].map((d, i) => ({ d, home: i % 2, cls: (i % 3) + (i === 0 ? 2 : 0), xp: 10 + i * 5, in: i % 3 === 0 })),
+      months: [
+        { m: new Date(Date.now()).toISOString().slice(0, 7), days: 6, min: 610, levels: 9, home: 3, xp: 180, right: 20, learned: 4, toLearn: 3 },
+        { m: "2026-11", days: 9, min: 1020, levels: 14, home: 5, xp: 260, right: 31, learned: 6, toLearn: 1 },
+      ],
+      usual: [0, 3],
+      last: new Date((today - 1) * 86_400_000).toISOString().slice(0, 10),
+      stages: [stage(3, "எண்கள்", "Numbers", 6, 6, 44, 48, { allDone: true, end: T0 - 10 * 86_400_000 }), stage(4, "திசைகொண்ட எண்கள்", "Directed numbers", 8, 3, 30, 40, { now: true })],
+    },
+  };
+}
+function mateReads(kind, path, a) {
+  if (kind === "query" && path === "family:mate") return mateOf(a.id);
+  if (kind === "mutation" && path === "family:cheer") {
+    cheered.add(a.id);
+    return { n: 3, mine: true };
+  }
+  if (kind === "query" && path === "online:usage") {
+    const today = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
+    return { today, bars: Array.from({ length: 30 }, (_, i) => ({ d: today - 29 + i, ms: (i % 4) * 1_800_000, lv: (i % 4) * 900_000 })), seen: { on: false, lv: false, st: null, at: null, d: today - 1 }, own: false };
+  }
+  return undefined;
+}
+
 function raceReads(kind, path) {
   if (kind === "query" && path === "family:board") return board();
   if (kind === "mutation" && path === "online:beat") return { show: true, on: ["fake_s1", "fake_s2", "fake_s9"], study: { fake_s3: 4 } };
@@ -376,6 +429,8 @@ function answer(kind, path, args) {
   if (lv !== undefined) return { status: "success", value: lv };
   const st = stageReads(path, a);
   if (st !== undefined) return { status: "success", value: st };
+  const mt = mateReads(kind, path, a);
+  if (mt !== undefined) return { status: "success", value: mt };
   const rc = raceReads(kind, path);
   if (rc !== undefined) return { status: "success", value: rc };
   const h = hub(kind, path, a);
