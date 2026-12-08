@@ -5,6 +5,24 @@ and the session list are in the skill **aristora-android-app**). Started 3 Dec 2
 updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026; Race
 native on 6 Dec 2026.
 
+## The speed rule (9 Dec 2026, his words: "I have to wait for one hour to see the output ... I want to see the changes immediately, like a web app")
+
+**Never wait for the emulator run-through, and never make him wait for it.** The hour was chats waiting for it (about
+70 minutes) before pushing to main or saying "look"; the update itself takes about 5 minutes.
+
+1. Check here (a minute): `npx tsc --noEmit`, `npx jest`, `npx expo export --platform android --output-dir dist-check`.
+2. Push to **main** (rebase first). `android.yml` ends in about 5 minutes: check, plan, the live update.
+3. **Tell him to look, then.** His phone is the test. His phone with **⚡ instant** on (a long press of the version
+   line at the bottom of Learn) takes it by itself.
+4. The run-through (`android-e2e.yml`) runs beside it. Read it afterwards, or not at all for a small change; fix a
+   failure in a later push. Never `gh run watch` it. A new screen is shown to him first, its test steps written after
+   he is happy with it (a design that changes tomorrow makes today's test work wasted).
+5. Work not ready for his phone goes to a `ci-android-…` branch (the Preview copy); a feature with new server functions
+   can't be tried there (the server deploys from main only).
+
+This holds while he is the only one with the Android app. **Before students install**, decide again with him: main
+would then reach children untested by the emulator.
+
 ## What it is
 
 The family app's daily loop made native for Android: React Native + Expo, in TypeScript, on the same Convex database
@@ -566,6 +584,13 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   spinner. The bar never shows under a finger (a Stage, a Level, a sheet or the reward open). The first open of a
   live update shows "ARISTORA updated ✓" once; the bottom of Home says which version runs ("ARISTORA · 4 Dec, 11:20 AM
   · from the download" or "· live update"). Only the changed part travels (bsdiff patches, `enableBsdiffPatchSupport`).
+- **⚡ Instant updates** (9 Dec 2026): a long press of the version line (Learn's end) turns it on for that phone (kept
+  in `live.instant`; the line then ends "· ⚡ instant"). The app asks Expo every 30 s while on the screen and on coming
+  back; a fetched update starts by itself on a **calm** screen (`Main.tsx` `calm`: no Level, lesson, Stage, chat, sheet,
+  write sheet, page of the web inside, or keyboard) and returns to the same tab (`live.tab`). One try per update
+  (`live.tried`, `startNow`), so a bad one can't loop. Off on every other phone. Not tried on the emulator (updates are
+  off in that copy): his phone is the test. A new screen with something to lose (typed words, a recording) must add
+  itself to `calm`.
 - **The Preview copy** (5 Dec 2026, his ask: "I want to see the update immediately like a web app"; Expo Go can't run
   this app: its own native parts aren't in Expo Go). **ARISTORA Preview** (`org.aristora.app.preview`, its own name
   and scheme `aristora-preview`) sits beside the real app and listens to the channel `ci`, where every push of a
@@ -575,8 +600,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   `preview` job on a `ci-android-preview…` branch (it skips the real APK and the run-through there) and on main whenever
   the native side changes; the download https://github.com/ilham972/Aristora-system/releases/download/android-preview/ARISTORA-Preview.apk.
   Its own sign-in (its own memory); a native change on main offers it the real APK's download (the same note): install
-  the new Preview APK instead. **The loop**: push to a `ci-android-…` branch → he opens ARISTORA Preview (or taps the
-  bar) → looks → says what to change; main only when he is happy.
+  the new Preview APK instead. Since 9 Dec 2026 the everyday loop is straight to main (the speed rule, top);
+  the Preview copy is for work that must not reach his real app yet.
 - **A new APK** (another fingerprint: a new native library, a plugin, the icon): main's build makes it and puts its note
   beside it (`version.json`: `runtime`, `code`, `sha`). An installed APK reads the note at most every 6 hours; another
   fingerprint than its own → the same bar offers DOWNLOAD (the APK link in the phone's browser). The run-throughs'
@@ -589,10 +614,9 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   fingerprint and the app's files changed → `update` (`eas update --channel production`, the commit's subject as its
   message, `EXPO_PUBLIC_BUILD` = run · commit), then checks Expo published it for that fingerprint and serves it;
   another → `apk` (built, signed with the permanent key, checked to carry the plan's fingerprint in
-  `assets/fingerprint`, released with its note). On a ci-android branch both run: the APK is signed and checked (an
-  artifact only) and the update goes to the channel `ci`, which no phone listens to; the run-through runs there only
-  (main gets a tree whose run-through passed), so main's live update is out about 5 minutes after the push, a new
-  APK about 25.
+  `assets/fingerprint`, released with its note). On a ci-android branch the update goes to the channel `ci` (the Preview copy) and an APK is built only if the
+  native side changed. The run-through is its own workflow (`android-e2e.yml`, 9 Dec 2026) on main and ci-android
+  branches, never a gate: a live update is out about 5 minutes after the push, a new APK about 25.
 - **The key** (4 Dec 2026, his yes: "Permanent key now"): made once by `expo.yml` (`expo-key.cjs setup`: eas-cli's own
   `generateRandomKeystoreAsync`, keytool, random passwords, RSA 2048, 10,000 days) and kept by Expo as the app's default
   build credentials (certificate SHA-256 `da4a74bcdb0f75c6c7148c9a2a8613c62ec4b96fb72d81bfdc9e5e5ed341be6e`). Gradle
@@ -678,10 +702,10 @@ update.
 2. `npx tsc --noEmit`, `npx jest`, `npx expo export --platform android --output-dir dist-check` (the bundle: catches
    import and worklet errors in a minute).
 3. `npx expo prebuild --platform android --no-install` makes `android/` (never committed) to read what the plugins did.
-4. Android builds never run in a chat (no Android SDK): push to a branch `ci-android-…` (`.github/workflows/android.yml`
-   runs there; Vercel and `check.yml` leave it alone), read the jobs with `gh run view <id> --json jobs`, the failed
+4. Android builds never run in a chat (no Android SDK): the build machine does them (`android.yml`; the emulator in
+   `android-e2e.yml`). To read a run (never to wait for the run-through: the speed rule): the jobs with `gh run view <id> --json jobs`, the failed
    step with `gh run view <id> --log-failed`, and fetch the pictures with
-   `gh run download <id> -n android-shots -D /tmp/shots`. Then merge onto main: main builds the download. Where the
+   `gh run download <id> -n android-shots -D /tmp/shots`. Where the
    chat's proxy refuses that download (the artifact's blob host), the job prints a few pictures into its own log (step
    "Pictures in the log", `PICS` = the shots' names): `gh api repos/ilham972/Aristora-system/actions/jobs/<job>/logs`,
    then decode what sits between `===PIC <name>===` and `===END===` (base64); the step before it prints Maestro's last 40
@@ -715,9 +739,8 @@ shapes: its title, `Level 3: START`, a video stop, the certificate)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
 5678 only), `family:me`, `family:classes`, `family:hello`, a Stage's reads (`family:road` with chests and faces,
 `familyVideos:stage`, `familyLessons:stage`, `coins:roadChest`) about a made-up student (never a real one: the repo is
-public). **Not a gate while he is the only one with the app** (5 Dec 2026, his call: each change had waited about 50
-minutes for it): main takes a change after `check`; the run-through runs on the `ci-android-…` branch beside it and
-every failure is fixed there. Before students install, it gates main again. An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
+public). **Never a gate and never waited for** (the speed rule): its own workflow, `android-e2e.yml`, beside the build on main
+and on `ci-android-…` branches; failures are fixed in a later push. An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
 2.10.0 (`flow.yaml`, since 5 Dec 2026: a wrong code, the right one, Learn on his Stage, the flame's and the class
 sheets, the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
 cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and

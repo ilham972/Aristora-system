@@ -1,4 +1,4 @@
-import { apkWaiting, barKind, due, readNote, versionWords, when } from "../src/lib/live";
+import { apkWaiting, barKind, due, readNote, startNow, versionWords, when } from "../src/lib/live";
 
 const FP = "db99ce20bd18adac2fd77964af7e2c67fe78e3c9";
 const FP2 = "a4f41862eec39ade5354b865c2e15a9113766278";
@@ -47,4 +47,14 @@ test("the version line says when the code was made and how it came", () => {
   expect(versionWords({ enabled: true, embedded: false, createdAt: at, build: "62 · def5678" })).toBe("ARISTORA · 4 Dec, 11:20 AM · live update");
   // The run-throughs' copy: updates off.
   expect(versionWords({ enabled: false, embedded: true, createdAt: null, build: "e2e 61 · abc1234" })).toBe("ARISTORA · build e2e 61 · abc1234");
+});
+
+test("⚡ starts a fetched update by itself only when switched on, on a calm screen, once", () => {
+  const s = { instant: true, calm: true, id: "u2", tried: "u1" };
+  expect(startNow(s)).toBe(true);
+  expect(startNow({ ...s, instant: false })).toBe(false);
+  expect(startNow({ ...s, calm: false })).toBe(false);
+  expect(startNow({ ...s, id: null })).toBe(false);
+  // It was started once and the app is still not running it: no restart loop.
+  expect(startNow({ ...s, tried: "u2" })).toBe(false);
 });

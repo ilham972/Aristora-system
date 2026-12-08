@@ -35,7 +35,7 @@ import { Owl } from "../ui/Owl";
 import { BAR_SPACE, TabBar, type TabId } from "../ui/TabBar";
 import type { TopKey } from "../ui/TopRow";
 import { ToastHost } from "../ui/Toast";
-import { UPDATE_BAR_SPACE, UpdateBar, useLive } from "../ui/UpdateBar";
+import { UPDATE_BAR_SPACE, UpdateBar, useAutoStart, useLive } from "../ui/UpdateBar";
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
@@ -54,6 +54,8 @@ const WARM_MS = 2000;
 /** A screen a native page asked the page for that never opened: the native page says so after this long. */
 const PAGE_MISS_MS = 8000;
 const TOOLS = "speed.tools";
+/** The tab to come back to after ⚡ restarted the app for an update (read once). */
+const BACK_TAB = "live.tab";
 
 /** What the page shows over Learn: a top-row screen (Me, the Shop, the bell, feedback), or a Stage's own (a Level...). */
 type Over = "top" | "stage";
@@ -64,7 +66,12 @@ export function Main({ kid }: { kid: Account }) {
   const data = useHome(kid);
   const me = data.me;
   const lone = !!me?.online && !!me?.trial;
-  const [tab, setTab] = useState<TabId>("learn");
+  const [back] = useState<TabId>(() => {
+    const t = prefs.getString(BACK_TAB);
+    if (t) prefs.remove(BACK_TAB);
+    return t === "us" || t === "race" ? t : "learn";
+  });
+  const [tab, setTab] = useState<TabId>(back);
   const [kids, setKids] = useState<WebChildren | null>(null);
   const [start, setStart] = useState<WebTab>("learn");
   const [ready, setReady] = useState(false);
@@ -113,14 +120,15 @@ export function Main({ kid }: { kid: Account }) {
   const learnShown = useRef(false);
   // Us (native since 5 Dec 2026): made on its first visit; `usWeb` = a screen of the page it opened is (or is about to
   // be) over it; `usShown` = that screen did open (its close brings Us back).
-  const [usSeen, setUsSeen] = useState(false);
+  const [usSeen, setUsSeen] = useState(back === "us");
+  const [usWriting, setUsWriting] = useState(false);
   // Us is one page since 8 Dec 2026 (us/UsHome.tsx: the old Us and Chats together); `usDeep` = a room, a chat, Members or
   // a status open over its list (no bar). The page's screens it opens (a line, a thread, a profile) go over it (`usWeb`).
   const [usDeep, setUsDeep] = useState(false);
   // Race (native since 6 Dec 2026): made on its first visit; a classmate's profile, Me, the Shop... over it as over Us.
-  const [raceSeen, setRaceSeen] = useState(false);
+  const [raceSeen, setRaceSeen] = useState(back === "race");
   const raceRef = useRef<RacePageHandle>(null);
-  const tabRef = useRef<TabId>("learn");
+  const tabRef = useRef<TabId>(back);
   const [usWeb, setUsWebNow] = useState(false);
   const usWebRef = useRef(false);
   const usShown = useRef(false);
@@ -507,6 +515,9 @@ export function Main({ kid }: { kid: Account }) {
   const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "us" && usDeep) && !mate && !bell;
   const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
+  // ⚡ instant updates (ui/UpdateBar.tsx): restart by itself only with nothing open and nothing being written.
+  const calm = !!offer && !web && !opening && !sheet && !mate && !bell && !usDeep && !usWriting && !usWeb && !learnWeb;
+  useAutoStart(live, calm, () => prefs.set(BACK_TAB, tab));
   return (
     <View style={s.page}>
       <StatusBar style={web ? "light" : "dark"} />
@@ -568,6 +579,7 @@ export function Main({ kid }: { kid: Account }) {
             onTop={(k) => top(k, "us")}
             onPlay={playFromUs}
             onDeep={setUsDeep}
+            onWriting={setUsWriting}
             onRead={() => reloadSoon(0)}
           />
         </View>

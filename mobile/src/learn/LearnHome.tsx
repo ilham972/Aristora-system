@@ -26,7 +26,7 @@ import { Owl } from "../ui/Owl";
 import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
 import { TopRow, type TopKey } from "../ui/TopRow";
-import { demoBar, versionLine } from "../ui/UpdateBar";
+import { versionHeld, versionLine } from "../ui/UpdateBar";
 import type { LessonAsk } from "../web/Family";
 import type { StageLesson } from "../stage/layout";
 import { lessonAhead, useCardLessons } from "./cardLesson";
@@ -259,7 +259,7 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
         )}
 
         {/* Which version runs, and how it came: the founder's proof that a live update arrived (docs/android.md). */}
-        <Txt w="semi" size={11.5} color={C.ink3} style={s.version} testID="learn-version" onLongPress={demoBar}>
+        <Txt w="semi" size={11.5} color={C.ink3} style={s.version} testID="learn-version" onLongPress={versionHeld}>
           {versionLine()}
         </Txt>
       </ScrollView>

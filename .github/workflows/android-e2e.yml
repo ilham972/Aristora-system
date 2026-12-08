@@ -1,0 +1,163 @@
+# The Android app's run-through on an emulator (docs/android.md "The run-through on the emulator"). Its own workflow
+# since 9 Dec 2026: it takes about 70 minutes on GitHub's slow emulator, and chats were waiting for it before telling
+# the founder to look, so every change cost him an hour. It runs BESIDE the build (android.yml, about 5 minutes) and
+# NEVER holds anything back: push, let him look on his phone, and read this later. A copy of the app (updates off)
+# talks to a fake server (mobile/e2e); Maestro taps through it; pictures and logs in "android-shots".
+# Before students install the app, decide again whether this must pass before main.
+name: android-e2e
+
+on:
+  push:
+    branches: ["main", "ci-android*", "!ci-android-setup*", "!ci-android-preview*"]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-e2e.yml"
+      - "public/splash.html"
+      - "src/family/fonts/**"
+      - "convex/family.ts"
+      - "convex/lib/family.ts"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Only the newest tree of a branch matters.
+concurrency:
+  group: android-e2e-${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  TZ: Asia/Colombo
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    # The run-through alone took about 50 minutes on 5 Dec 2026 and the next one, a little longer, was cut off at 75
+    # while passing (each tap waits on a slow emulator): room for it, and for the steps each build adds.
+    timeout-minutes: 120
+    env:
+      ARISTORA_E2E: "1"
+      EXPO_PUBLIC_CONVEX_URL: "http://10.0.2.2:3210"
+      EXPO_PUBLIC_FAMILY_URL: "http://10.0.2.2:3210/f/"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Native project (the e2e copy)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the e2e APK
+        working-directory: mobile/android
+        run: |
+          export EXPO_PUBLIC_BUILD="e2e ${GITHUB_RUN_NUMBER} · ${GITHUB_SHA::7}"
+          # Three tries, each waiting longer: the same 429 from Maven Central as the APK job above (5 Dec 2026: 45 and 90 s
+          # weren't enough while four builds ran at once; now 2 and 5 minutes).
+          ok=
+          # First from the Gradle cache only (--offline: no call to Maven Central, whose 429s stopped whole runs on 5 Dec
+          # 2026 while several builds ran at once); then online, three tries, each waiting longer.
+          for wait in offline 0 120 300; do
+            if [ "$wait" = offline ]; then
+              if ./gradlew assembleRelease --offline --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+              echo "Not everything is in the cache: online."
+              continue
+            fi
+            [ "$wait" = 0 ] || { echo "Gradle failed; waiting ${wait}s for the rate limit to clear."; sleep "$wait"; }
+            if ./gradlew assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"; then ok=1; break; fi
+          done
+          [ -n "$ok" ]
+      - name: Maestro
+        run: |
+          curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.10.0/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME"
+          "$HOME/maestro/bin/maestro" --version
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The fake server
+        run: |
+          nohup node mobile/e2e/server.mjs > /tmp/fake-server.log 2>&1 &
+          sleep 1
+          curl -s -X POST localhost:3210/api/query -d '{"path":"family:me","args":[{"token":"x"}]}' || true
+      - name: Run-through on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 5
+          # The app now runs a WebView beside itself (its own process): at the profile's RAM the emulator killed Google's
+          # services, and the app with them (it uses their font provider). 4 GB still lost them now and then (5 Dec
+          # 2026, with Learn's pictures and the 3D map): 6 GB, and run.sh tries the flow once more when that happens.
+          ram-size: 6144M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2400
+          script: bash mobile/e2e/run.sh
+      - name: Result
+        if: always()
+        run: |
+          cat mobile/e2e/out/result.txt 2>/dev/null || echo "no result"
+          echo "--- start times"; cat mobile/e2e/out/start-times.txt 2>/dev/null || true
+          echo "--- maestro"; tail -60 mobile/e2e/out/maestro.txt 2>/dev/null || true
+          # Maestro's own record of each command (status, seconds, what it looked for): the last 40, for a chat that
+          # can't download the artifact.
+          echo "--- maestro's last commands"
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const files = [];
+            const walk = (d) => { try { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/^commands.*\.json$/.test(f)) files.push(p); } } catch {} };
+            walk("mobile/e2e/out"); walk(path.join(process.env.HOME, ".maestro/tests"));
+            for (const f of files) {
+              try {
+                const list = JSON.parse(fs.readFileSync(f, "utf8"));
+                console.log("#", f, list.length);
+                for (const e of list.slice(-40)) {
+                  const c = e.command || {}; const k = Object.keys(c)[0] || "?"; const v = c[k] || {};
+                  const what = JSON.stringify(v.selector || v.element || v.condition || v.text || v.path || "").slice(0, 90);
+                  const m = e.metadata || {};
+                  console.log(m.status || "?", ((m.duration || 0) / 1000).toFixed(1) + "s", k, what);
+                }
+              } catch (err) { console.log("#", f, "unreadable"); }
+            }
+          ' || true
+          echo "--- server"; cat /tmp/fake-server.log; cat mobile/e2e/out/calls.log 2>/dev/null | tail -30
+          echo "--- app log"; tail -80 mobile/e2e/out/logcat-app.txt 2>/dev/null || true
+          cp /tmp/fake-server.log mobile/e2e/out/ 2>/dev/null || true
+      # A chat's proxy can't download the artifact (its blob host is refused): a few pictures go into this log as base64
+      # (small JPEGs when ImageMagick is here), between "===PIC <name>===" and "===END===". PICS = the shots to print.
+      - name: Pictures in the log
+        if: always()
+        env:
+          PICS: "15* 99-last-screen"
+        run: |
+          for p in $PICS; do
+            for f in $(find mobile/e2e -name "$p.png" 2>/dev/null | sort | head -10); do
+              n=$(basename "$f" .png)
+              if command -v convert > /dev/null && convert "$f" -resize 400x -quality 60 "/tmp/pic-$n.jpg" 2>/dev/null; then out="/tmp/pic-$n.jpg"; else out="$f"; fi
+              echo "===PIC $n==="; base64 -w 0 "$out"; echo; echo "===END==="
+            done
+          done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-shots
+          path: |
+            mobile/e2e/shots/
+            mobile/e2e/out/
+            ~/.maestro/tests/
+          retention-days: 14
+      - name: The run-through passed
+        run: grep -q "maestro=0" mobile/e2e/out/result.txt

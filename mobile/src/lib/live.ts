@@ -10,12 +10,22 @@ export const NOTE_URL = "https://github.com/ilham972/Aristora-system/releases/do
 
 /** Ask Expo for a newer update at most this often when the app comes back to the screen (Android checks on every open). */
 export const CHECK_EVERY_MS = 2 * 60_000;
+/** ⚡ Instant updates (his switch: a long press of the version line): ask this often while the app is on the screen. */
+export const INSTANT_EVERY_MS = 30_000;
 /** Read the APK's note at most this often. */
 export const NOTE_EVERY_MS = 6 * 3_600_000;
 
 /** Time to do it again: never done, `every` passed, or the phone's clock went back. */
 export function due(last: number, now: number, every: number): boolean {
   return !last || now < last || now - last >= every;
+}
+
+/**
+ * Start a fetched update without a tap: only with ⚡ on, only on a calm screen (no Level, lesson, chat, sheet or page
+ * of the web inside), and never the same update twice (one that failed to start must not restart the app again and again).
+ */
+export function startNow(s: { instant: boolean; calm: boolean; id: string | null | undefined; tried: string | null | undefined }): boolean {
+  return s.instant && s.calm && !!s.id && s.id !== s.tried;
 }
 
 /** The note beside the APK: the fingerprint of its native side, the build's number and commit. */

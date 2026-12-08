@@ -118,13 +118,15 @@ type Props = {
   onPlay: () => void;
   /** Something is open over the list (the bar hides). */
   onDeep: (deep: boolean) => void;
+  /** A sheet where he writes is open (⚡ instant updates never restart over it). */
+  onWriting: (writing: boolean) => void;
   /** A chat closed: what he read changes the counts. */
   onRead: () => void;
 };
 
 type Open = { k: RoomId } | { k: "room"; id: string } | { k: "people" };
 
-export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onRead }, ref) {
+export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead }, ref) {
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<ChatsRow>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
@@ -170,6 +172,10 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   useEffect(() => {
     onDeep(deep);
   }, [deep]); // eslint-disable-line react-hooks/exhaustive-deps
+  const writing = tray || write !== null;
+  useEffect(() => {
+    onWriting(writing);
+  }, [writing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true;
