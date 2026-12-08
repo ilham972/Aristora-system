@@ -304,6 +304,29 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     (`onWeb` → `Main.tsx` `fromUs`).
   - Kept, imported by nothing: `UsPage.tsx`, `ChatsPage.tsx` (as the hub was). The web family app's Us and Chat are
     unchanged (his rule).
+  - **Part 1b, the same night** (his report on Preview, 11:33: "the prototype is more beautiful ... efficient ... above
+    we can see purple color ... remove that ... every single component ... native ... if I go inside the help, I can't
+    ask help ... inside each channel I don't have any thing to type"): **every head white** (`parts.tsx` `Head`, `Sign`:
+    ‹, the room's sign, its name and line, a thin line under it; `Round` light); **a box in every room** (`TypeBar.tsx`:
+    one line that opens what it promises before he sends: 🙋 a doubt in Help and a unit ("வகுப்புக்கு உன் பெயர்
+    தெரியாது", Teachers / Seniors / Both, 2 photos, us:doubt), 💡 what he learned in Wins (a teacher's ✓ first, +5 XP,
+    the three starts, us:learn); his grade's chat keeps its + even when the chat is closed (`Room.tsx` `cantRow`);
+    Notices says teachers only); **each room's box sends into that room**: `roomOf` now puts a doubt of his grade in Help
+    (`RoomLines.help`) and every 💡 in Wins (everyone's after a teacher's ✓, as the old Us showed them); his grade's room
+    keeps the chat, ❓ and 🔍. **Help as the skeleton** (`HelpRoom.tsx`): his questions as small L-rows by unit
+    (`home.ts` `mineByUnit`: Level · Q, a dot of its colour, its words, ➜ his turn), his grade's doubts, the units,
+    juniors as small dashed rows, the solved folded as small rows, the box. **A line opened, native** (`LineRoom.tsx`,
+    us:thread): its card, who cheered, a ❓'s answers (his once, the right ones after, the veil), a doubt's replies, the
+    talk (👏 us:like, ↩, a teacher's ✏️, ⚑ us:report), the box (an answer with a photo, a reply with photos, a comment).
+    **A question's thread, native** (`Room.tsx` on its id, `HelpTop.tsx` over the talk: the question as printed with his
+    answers in its blanks marked (`level/Paper.tsx`, help:question kept per thread; `home.ts` `paperOf`), his answer part
+    by part, his photo with her marks, the students (a hidden name hidden), its state, ✓ எனக்குப் புரிந்தது
+    (help:understood), her ask for his photo; folds to a line). **Voice notes** (`Voice.tsx`, expo-audio, already in the
+    APK: a teacher's play in every bubble (`Bubble.tsx` `au`, a sub-question's `pt`); a student records up to a minute in
+    his thread (🎤 in the bar, a strip with 🗑 and ➤, it sends itself at the minute; uploaded to the photo storage as
+    audio/mp4, chat:send `au`). His own bubbles a soft tint with dark words (no violet), send buttons black. A line and a
+    thread open over the room they came from (`UsHome.tsx` `over`), Back comes back to it. Still the page's: a profile, a
+    Level's book (நானும், Ask help on a wrong question), the bell.
 - **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
   page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab
   (`src/family/us.tsx` `UsTab`) with every part, in that look:
@@ -824,6 +847,10 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Sessions
 
+- **Us, Part 1b** (8 Dec 2026, about 14:00; his report on Preview): white heads, a box in every room, Help as the
+  skeleton, a line and a question's thread native, voice notes (above). The run-through: the line (`15e2`), the thread
+  (`15h2`), a doubt with its reply box (`15h3`), the boxes asserted (`typebar-ask`, `typebar-learn`); its fake server
+  serves us:thread, help:question, help:understood and two threads' rooms (k "h" with their heads).
 - **Us, one page** (8 Dec 2026, about 03:00; a design chat built it the same night, his "let's build completely ... I
   agree with all the standards"): above. JavaScript only (a live update; no new native library). The run-through's Us
   part replaced the old Chats (`09*`) and Us (`15*`) parts: `15a` the guide, `15b` the list, `15c` a status and its 👏,

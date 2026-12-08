@@ -42,11 +42,13 @@ import { ChatRow, Members, SAFE, ThreadRow } from "./Chats";
 import { helpUnits, lineText, playOrder, rings, roomLines, roomNews, type Piece, type RoomId, type RoomSeen, type Ring, type UnitSum } from "./home";
 import { HelpRoom, UnitRoom } from "./HelpRoom";
 import { agoShort, cardState, CHATS_CHIPS, chatsKey, chatsRows, stateOf, threadName, whoWords, type ChatsRow, type ChatsShow } from "./logic";
-import { Face, Head, Sheet, tick } from "./parts";
+import { Face, Head, SearchGlyph, Sheet, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { Room } from "./Room";
 import { StatusRow, StatusViewer } from "./Status";
 import { Stream } from "./Stream";
+import { LineRoom } from "./LineRoom";
+import { TypeBar } from "./TypeBar";
 import { DoubtSheet, LearnSheet } from "./Write";
 
 /** Us's lines are read again at most once a minute (the free plan's reading; a pull reads at once). */
@@ -137,6 +139,8 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   const [show, setShow] = useState<ChatsShow>("all");
   const [open, setOpenNow] = useState<Open | null>(null);
   const [unit, setUnit] = useState<UnitSum | null>(null);
+  // Over a room (8 Dec 2026, native): a line opened (its talk) or a question's thread; Back comes back to the room.
+  const [over, setOver] = useState<{ k: "line" | "chat"; id: string } | null>(null);
   const [since, setSince] = useState(0);
   const [viewer, setViewer] = useState<Ring[] | null>(null);
   const [tray, setTray] = useState(false);
@@ -145,7 +149,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   const [err, setErr] = useState<string | null>(null);
   const openRef = useRef<Open | null>(null);
   const findBox = useRef<TextInputInstance>(null);
-  const deep = !!open || !!viewer;
+  const deep = !!open || !!viewer || !!over;
   useEffect(() => {
     onDeep(deep);
   }, [deep]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,6 +266,12 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
     seeRoom(k);
     setOpen({ k });
   };
+  const closeOver = () => {
+    const was = over;
+    setOver(null);
+    if (was) void loadRooms();
+    if (was?.k === "line") load(true);
+  };
   const close = () => {
     const was = openRef.current;
     setOpen(null);
@@ -281,6 +291,10 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
         setViewer(null);
         return true;
       }
+      if (over) {
+        closeOver();
+        return true;
+      }
       if (unit) {
         setUnit(null);
         return true;
@@ -291,6 +305,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
     },
     top() {
       if (viewer) setViewer(null);
+      else if (over) closeOver();
       else if (openRef.current) close();
       else list.current?.scrollToOffset({ offset: 0, animated: true });
     },
@@ -334,7 +349,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   const split = roomLines(all, grade);
   const gradeGroup = rooms?.groups.find((g) => g.gg === grade && grade !== null);
   const news = roomNews(split, gradeGroup?.un ?? 0, help, lines, roomSeen, roomFrom);
-  const allRings = feed ? rings(all, feed.you, grade, stSeen, Date.now(), feed.today) : [];
+  const allRings = feed ? rings(all, feed.you, grade, stSeen, Date.now(), feed.today).map((r) => (r.me && !r.pic && me?.photo?.key ? { ...r, pic: me.photo.key } : r)) : [];
   const units = helpUnits(help, lines);
   const chats: ChatLine[] = [...(rooms?.groups ?? []).filter((g) => g.gg !== 0 && (g.gg === undefined || g.gg !== grade)), ...(rooms?.dms ?? [])].sort((a, b) => b.la - a.la);
   const searching = focus || !!find.trim();
@@ -361,7 +376,8 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
     if (id === feed?.you) onTop("me");
     else onWeb("mate", id);
   };
-  const openLine = (id: string) => onWeb("us", id);
+  const openLine = (id: string) => (tick(), setOver({ k: "line", id }));
+  const openThread = (id: string) => (tick(), setOver({ k: "chat", id }));
   const lastGrade = split.grade[0];
   const gradeText =
     gradeGroup?.lt && gradeGroup.la >= (lastGrade?.at ?? 0) ? `${gradeGroup.mine ? "நீ" : (gradeGroup.ln ?? "")}: ${gradeGroup.lt}` : lineText(lastGrade) || "உன் வகுப்பு: கேள், பகிர், பேசு 👋";
@@ -376,7 +392,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
       <TopRow me={me} name={name} ids="us" onPress={onTop} />
       {feed && <StatusRow rings={allRings} onOpen={(who) => setViewer(playOrder(allRings, who))} onMine={onPlay} />}
       <View style={s.find}>
-        <Icon name="zoom" size={19} color={C.ink3} />
+        <SearchGlyph />
         <TextInput
           ref={findBox}
           testID="us-find"
@@ -533,7 +549,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
         keyboardShouldPersistTaps="handled"
         renderItem={({ item: r, index: i }) => (
           <View style={[s.cell, i === 0 && s.first, i === data.length - 1 && s.last]}>
-            {r.k === "c" ? <ChatRow r={r.c} onOpen={() => (tick(), setOpen({ k: "room", id: r.c.id }))} /> : <ThreadRow l={r.l} onOpen={() => onWeb("chat", r.l.id)} />}
+            {r.k === "c" ? <ChatRow r={r.c} onOpen={() => (tick(), setOpen({ k: "room", id: r.c.id }))} /> : <ThreadRow l={r.l} onOpen={() => openThread(r.l.id)} />}
           </View>
         )}
         ListHeaderComponent={head}
@@ -554,7 +570,11 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
             lines={split.notices}
             clapped={clapped}
             since={since}
-            foot="✍️ ஆசிரியர்கள் மட்டும் இங்கே எழுதுவார்கள் · 👏 அல்லது ஒன்றைத் திறந்து பேசு"
+            foot={
+              <Txt size={13} color={C.ink2} style={[s.ro, { paddingBottom: insets.bottom + 14 }]}>
+                📣 ஆசிரியர்கள் மட்டும் இங்கே எழுதுவார்கள் · 👏 அல்லது ஒன்றைத் திறந்து பேசு
+              </Txt>
+            }
             empty="இப்போது அறிவிப்புகள் இல்லை."
             onClap={clap}
             onOpen={openLine}
@@ -574,7 +594,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
             lines={split.wins}
             clapped={clapped}
             since={since}
-            foot="🎉 வெற்றிகளை ஆந்தையும் ஆசிரியர்களும் இடுவார்கள் · 👏 தொட்டு வாழ்த்து"
+            foot={api ? <TypeBar api={api} mode="learn" grade={grade} bottom={insets.bottom} onSent={() => load(true)} /> : null}
             empty="இன்னும் வெற்றிகள் இல்லை. ஒரு Stage முடி: ஆந்தை உன்னைப் பற்றிச் சொல்லும்!"
             onClap={clap}
             onOpen={openLine}
@@ -604,25 +624,26 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
       )}
       {open?.k === "help" && (
         <Animated.View {...slide}>
-          <HelpRoom
-            grade={grade}
-            cards={help}
-            lines={lines}
-            juniors={split.junior}
-            clapped={clapped}
-            onUnit={(u) => (tick(), setUnit(u))}
-            onThread={(id) => onWeb("chat", id)}
-            onJoin={(unitId, n) => onWeb("book", unitId, n)}
-            onLevel={onStage}
-            onLine={openLine}
-            onClap={clap}
-            onMate={mate}
-            onPlay={onPlay}
-            onBack={close}
-          />
-          {unit && (
+          {api && (
+            <HelpRoom
+              api={api}
+              grade={grade}
+              cards={help}
+              lines={lines}
+              doubts={split.help}
+              juniors={split.junior}
+              onUnit={(u) => (tick(), setUnit(u))}
+              onThread={openThread}
+              onJoin={(unitId, n) => onWeb("book", unitId, n)}
+              onLevel={onStage}
+              onLine={openLine}
+              onSent={() => load(true)}
+              onBack={close}
+            />
+          )}
+          {unit && api && (
             <Animated.View {...slide}>
-              <UnitRoom u={unit} cards={help} lines={lines} onBack={() => setUnit(null)} onThread={(id) => onWeb("chat", id)} onJoin={(unitId, n) => onWeb("book", unitId, n)} onLevel={onStage} />
+              <UnitRoom api={api} grade={grade} u={unit} cards={help} lines={lines} onSent={() => load(true)} onBack={() => setUnit(null)} onThread={openThread} onJoin={(unitId, n) => onWeb("book", unitId, n)} onLevel={onStage} />
             </Animated.View>
           )}
         </Animated.View>
@@ -646,6 +667,15 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
         </Animated.View>
       )}
 
+      {over && api && (
+        <Animated.View key={`${over.k}${over.id}`} {...slide}>
+          {over.k === "line" ? (
+            <LineRoom api={api} kidId={kid.id} id={over.id} clapped={clapped.includes(over.id)} onClap={() => { const m = all.find((x) => x.id === over.id); if (m) clap(m); }} onMate={mate} onPlay={onPlay} onBack={closeOver} />
+          ) : (
+            <Room api={api} kidId={kid.id} id={over.id} onBack={closeOver} onMate={mate} />
+          )}
+        </Animated.View>
+      )}
       {tray && (
         <Sheet title="என்ன அனுப்புவாய்?" onClose={() => setTray(false)}>
           <TrayRow glyph="🙋" t="சந்தேகம் (Doubt)" sub="உன் பெயர் வகுப்புக்குத் தெரியாது · ஒரு நாளுக்கு 3" testID="tray-ask" onPress={() => (setTray(false), setWrite("ask"))} />
@@ -788,7 +818,8 @@ const s = StyleSheet.create({
   guide: { marginTop: 12, alignItems: "center", gap: 8, padding: 18, borderRadius: 22, backgroundColor: "#ffffff", ...SHADOW },
   lblRow: { flexDirection: "row", alignItems: "center", marginTop: 16, marginBottom: 6, paddingHorizontal: 4, minHeight: 30 },
   q: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", ...SHADOW },
-  plus: { width: 32, height: 32, borderRadius: 11, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  plus: { width: 32, height: 32, borderRadius: 11, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
+  ro: { textAlign: "center", backgroundColor: "#ffffff", paddingTop: 12, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: C.line, lineHeight: 19 },
   box: { backgroundColor: "#ffffff", borderRadius: 20, overflow: "hidden" },
   room: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, height: 62 },
   sep: { borderBottomWidth: 1, borderBottomColor: C.line },
@@ -808,7 +839,7 @@ const s = StyleSheet.create({
   wait: { alignItems: "center", justifyContent: "center", paddingVertical: 36, paddingHorizontal: 24 },
   safe: { marginTop: 14, marginHorizontal: 4, textAlign: "center", lineHeight: 19 },
   end: { alignItems: "center", marginTop: 18 },
-  lead: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  lead: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
   tray: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   trayIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
 });

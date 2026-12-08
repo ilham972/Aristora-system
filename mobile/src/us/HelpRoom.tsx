@@ -1,9 +1,10 @@
-// 🙋 Help as a forum (8 Dec 2026, his "each stage have so many levels and so many questions ... we have to build proper
-// UI ... we can put our unit names ... with students icons"; my rule, his yes: a forum, never a stream, which buries the
-// unanswered question). Top to bottom: his questions (Mine's tree: Stage → Level → question, MineTree.tsx), his grade's
-// units (home.ts helpUnits: his turn first, then the most waiting, faces, a blurred unit last), juniors to help (a
-// senior's), the solved folded. A unit opens its Levels and questions (UnitRoom); a question its thread (the family
-// app's, over the room: Main.tsx), a blurred one its Level on Learn, நானும் the Level's book (Ask help is there).
+// 🙋 Help (8 Dec 2026, his "each stage have so many levels and so many questions ... proper UI ... with minimal space";
+// then, on Preview: "the prototype is more beautiful ... efficient ... if I go inside the help, I can't ask help"). As
+// the skeleton drew it, small rows on a white page: his questions by unit (L-lines: Level · Q, how it stands, ➜ his
+// turn), his grade's doubts (the asker is never named), his grade's units (home.ts helpUnits: his turn first, then the
+// most waiting, faces; a blurred unit last), juniors to help (a senior's), the solved folded; at the bottom the box: a
+// doubt (TypeBar.tsx, us:doubt). A unit opens its Levels and questions (UnitRoom); a question its thread (natively,
+// Room.tsx), a doubt its replies (LineRoom.tsx); a blurred one his Level on Learn; நானும் the Level's book.
 
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -12,12 +13,12 @@ import type { HelpCard as HelpCardT, HelpLine } from "../../../convex/help";
 import type { UsItem } from "../../../convex/lib/us";
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
-import { Card } from "./Card";
-import { HelpCard } from "./HelpCard";
-import { helpUnits, unitQs, type UnitQ, type UnitSum } from "./home";
-import { cardState, mineRows, stateOf, toneOf, whoWords } from "./logic";
-import { FoldRow, LevelRow, MineHead, QuestionRow, StatePill, TONE_LOOK, UnitRow } from "./MineTree";
-import { Face, Head, tick } from "./parts";
+import type { UsApi } from "./api";
+import { helpUnits, mineByUnit, unitQs, type UnitQ, type UnitSum } from "./home";
+import { agoShort, cardState, stateOf, toneOf, whoWords } from "./logic";
+import { StatePill, TONE_LOOK } from "./MineTree";
+import { Face, Head, Sign, tick } from "./parts";
+import { TypeBar } from "./TypeBar";
 
 type Acts = {
   onThread: (id: string) => void;
@@ -26,24 +27,26 @@ type Acts = {
 };
 
 type Props = Acts & {
+  api: UsApi;
   grade: number | null;
   cards: HelpCardT[];
   lines: HelpLine[];
+  /** His grade's doubts (and his own), newest first. */
+  doubts: UsItem[];
   /** Juniors' doubts he may answer (a senior). */
   juniors: UsItem[];
-  clapped: string[];
   onUnit: (u: UnitSum) => void;
   onLine: (id: string) => void;
-  onClap: (m: UsItem) => void;
-  onMate: (id: string) => void;
-  onPlay: () => void;
+  onSent: () => void;
   onBack: () => void;
 };
 
 export function HelpRoom(p: Props) {
   const insets = useSafeAreaInsets();
   const [solvedOpen, setSolvedOpen] = useState(false);
-  const mine = mineRows(p.lines, []).filter((r) => r.k === "mh" || r.k === "unit" || r.k === "lv" || r.k === "q");
+  const mine = mineByUnit(p.lines);
+  const turn = mine.reduce((n, u) => n + u.turn, 0);
+  const asked = mine.reduce((n, u) => n + u.qs.length, 0);
   const units = helpUnits(
     p.cards.filter((c) => c.me !== "mine" && !c.sr),
     [],
@@ -57,27 +60,47 @@ export function HelpRoom(p: Props) {
         title="Help"
         sub={`${p.grade !== null ? `Grade ${p.grade} · ` : ""}${waiting ? `${waiting} பேர் உதவிக்குக் காத்திருக்கிறார்கள்` : "உதவி கேள், உதவி செய்"}`}
         onBack={p.onBack}
-        face={
-          <View style={s.face}>
-            <Txt size={20}>🙋</Txt>
-          </View>
-        }
+        face={<Sign glyph="🙋" />}
       />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: insets.bottom + 28 }}>
-        {mine.length > 0 &&
-          mine.map((r, i) => {
-            if (r.k === "mh") return <MineHead key={`mh${i}`} n={r.n} turn={r.turn} />;
-            if (r.k === "unit") return <UnitRow key={`u${r.no}${i}`} unit={r.unit} no={r.no} n={r.n} tones={r.tones} />;
-            if (r.k === "lv") return <LevelRow key={`l${i}`} n={r.n} last={r.last} />;
-            if (r.k === "q") return <QuestionRow key={`q${r.l.id}${i}`} l={r.l} hs={r.hs} lastLv={r.lastLv} lastQ={r.lastQ} onOpen={() => p.onThread(r.l.id)} />;
-            return null;
-          })}
+      <ScrollView contentContainerStyle={{ paddingBottom: 18 }} keyboardShouldPersistTaps="handled">
+        {mine.length > 0 && (
+          <>
+            <Label>
+              என் கேள்விகள் · {asked}
+              {turn ? <Txt w="heavy" size={11.5} color={C.goldInk}>{` · ➜ ${turn} உன் முறை`}</Txt> : null}
+            </Label>
+            {mine.map((u) => (
+              <View key={u.unitId}>
+                <View style={s.uHead}>
+                  <Txt w="heavy" size={14} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    U{u.no} · {u.unit}
+                  </Txt>
+                  <Txt size={12} color={C.ink3}>
+                    Stage {u.no}
+                  </Txt>
+                </View>
+                {u.qs.map((l, i) => (
+                  <MineLine key={l.id} l={l} last={i === u.qs.length - 1} onPress={() => p.onThread(l.id)} />
+                ))}
+              </View>
+            ))}
+          </>
+        )}
 
-        <Txt w="heavy" size={12} color={C.ink2} style={s.h}>
-          {p.grade !== null ? `GRADE ${p.grade} · அலகுகள்` : "அலகுகள்"}
-        </Txt>
+        {p.doubts.length > 0 && (
+          <>
+            <Label>{p.grade !== null ? `GRADE ${p.grade} · சந்தேகங்கள்` : "சந்தேகங்கள்"}</Label>
+            <View style={s.box}>
+              {p.doubts.slice(0, 6).map((m, i) => (
+                <DoubtLine key={m.id} m={m} last={i === Math.min(p.doubts.length, 6) - 1} onPress={() => p.onLine(m.id)} />
+              ))}
+            </View>
+          </>
+        )}
+
+        <Label>{p.grade !== null ? `GRADE ${p.grade} · அலகுகள் (அவசரம் முதலில்)` : "அலகுகள்"}</Label>
         {units.length === 0 ? (
-          <Txt size={14.5} color={C.ink2} style={s.none}>
+          <Txt size={14} color={C.ink2} style={s.none}>
             இப்போது உதவிக் கேள்விகள் இல்லை.
           </Txt>
         ) : (
@@ -90,30 +113,113 @@ export function HelpRoom(p: Props) {
 
         {(juniors.length > 0 || p.juniors.length > 0) && (
           <>
-            <Txt w="heavy" size={12} color={C.ink2} style={s.h}>
-              இளையவர்களுக்கு உதவு
-            </Txt>
+            <Label>இளையவர்களுக்கு உதவு</Label>
             {juniors.map((c) => (
-              <HelpCard key={c.id} c={c} onOpen={() => p.onThread(c.id)} onJoin={() => p.onJoin(c.unitId, c.n)} onLevel={() => p.onLevel(c.unitId)} />
+              <Pressable key={c.id} testID={`help-junior-${c.id}`} accessibilityRole="button" onPress={() => (tick(), p.onThread(c.id))} style={s.junior}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt w="heavy" size={13.5} numberOfLines={1}>
+                    U{c.no} · Q{c.q} · {c.unit}
+                  </Txt>
+                  <Txt size={12} color={C.ink2} numberOfLines={1}>
+                    {cardState(c).t} · {agoShort(c.la)}
+                  </Txt>
+                </View>
+                <View style={s.act}>
+                  <Txt w="heavy" size={12.5}>
+                    உதவு
+                  </Txt>
+                </View>
+              </Pressable>
             ))}
-            {p.juniors.map((m) => (
-              <Card key={m.id} m={m} fresh={false} done={p.clapped.includes(m.id)} onClap={() => p.onClap(m)} onPlay={p.onPlay} onMate={p.onMate} onOpen={() => p.onLine(m.id)} />
+            {p.juniors.slice(0, 4).map((m) => (
+              <DoubtLine key={m.id} m={m} last junior onPress={() => p.onLine(m.id)} />
             ))}
           </>
         )}
 
         {solved.length > 0 && (
           <>
-            <FoldRow n={solved.length} open={solvedOpen} onPress={() => setSolvedOpen((o) => !o)} />
-            {solvedOpen && solved.map((c) => <HelpCard key={c.id} c={c} onOpen={() => p.onThread(c.id)} onJoin={() => p.onJoin(c.unitId, c.n)} onLevel={() => p.onLevel(c.unitId)} />)}
+            <Pressable testID="help-solved" accessibilityRole="button" onPress={() => (tick(), setSolvedOpen((o) => !o))} style={s.fold}>
+              <Txt w="bold" size={13} color={C.ink2}>
+                ✓ தீர்ந்தவை ({solved.length}) {solvedOpen ? "▴" : "›"}
+              </Txt>
+            </Pressable>
+            {solvedOpen && (
+              <View style={s.box}>
+                {solved.map((c, i) => (
+                  <Pressable key={c.id} testID={`help-${c.id}`} accessibilityRole="button" onPress={() => (tick(), p.onThread(c.id))} style={[s.row, i < solved.length - 1 && s.sep]}>
+                    <Txt w="heavy" size={13.5} style={{ width: 92 }} numberOfLines={1}>
+                      U{c.no} · Q{c.q}
+                    </Txt>
+                    <Txt size={12.5} color={C.ink2} numberOfLines={1} style={{ flex: 1 }}>
+                      ✓ {c.unit}
+                    </Txt>
+                    <Faces pics={(c.who ?? []).map((w) => w.pic).filter((k): k is string => !!k)} />
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </>
         )}
 
-        <Txt size={13.5} color={C.ink2} style={s.hint}>
-          Level இல் தவறிய கேள்வியில் 🙋 உதவி கேள் ஐத் தொடு. எந்தச் சந்தேகமும்: உன் Grade அறையில் + → 🙋.
+        <Txt size={12.5} color={C.ink2} style={s.hint}>
+          தவறிய கேள்விக்கு: அந்த Level ஐத் திறந்து 🙋 உதவி கேள் ஐத் தொடு.
         </Txt>
       </ScrollView>
+      <TypeBar api={p.api} mode="ask" grade={p.grade} bottom={insets.bottom} onSent={p.onSent} />
     </View>
+  );
+}
+
+function Label({ children }: { children: React.ReactNode }) {
+  return (
+    <Txt w="heavy" size={11.5} color={C.ink2} style={s.label}>
+      {children}
+    </Txt>
+  );
+}
+
+/** One of his questions: an L-line, Level · Q, how it stands (its colour's dot), ➜ his turn. */
+function MineLine({ l, last, onPress }: { l: HelpLine; last: boolean; onPress: () => void }) {
+  const hs = stateOf(l);
+  return (
+    <Pressable testID={`mine-q-${l.aid}`} accessibilityRole="button" accessibilityLabel={`Level ${l.n} question ${l.q}`} onPress={() => (tick(), onPress())} style={s.mine}>
+      <View style={[s.el, last && s.elLast]} />
+      <Txt w="heavy" size={13.5} style={{ width: 66 }}>
+        L{l.n} · Q{l.q}
+      </Txt>
+      <View style={[s.dot, { backgroundColor: TONE_LOOK[toneOf(hs)].dot }]} />
+      <Txt size={13} numberOfLines={1} style={{ flex: 1 }}>
+        {whoWords(hs, l.at, Date.now(), false)}
+      </Txt>
+      {hs.turn ? (
+        <View style={s.turn}>
+          <Txt w="heavy" size={11.5} color={C.goldInk}>
+            ➜ உன் முறை
+          </Txt>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** A doubt: the asker never named (his own: "நீ"), its words, its replies' count. */
+function DoubtLine({ m, last, junior, onPress }: { m: UsItem; last: boolean; junior?: boolean; onPress: () => void }) {
+  return (
+    <Pressable testID={`help-doubt-${m.id}`} accessibilityRole="button" onPress={() => (tick(), onPress())} style={[s.row, s.doubt, !last && s.sep, junior && s.junior]}>
+      <Txt size={18}>🙋</Txt>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt w="bold" size={13} numberOfLines={1}>
+          {m.mine ? "உன் சந்தேகம்" : `Grade ${m.g ?? "?"} மாணவர்`} <Txt size={12} color={C.ink3}>{`· ${agoShort(m.at)}`}</Txt>
+        </Txt>
+        <Txt size={13} color={C.ink2} numberOfLines={1}>
+          {m.t ?? "📷"}
+        </Txt>
+      </View>
+      <Txt w="bold" size={12} color={C.ink2}>
+        💬 {m.an ?? 0}
+      </Txt>
+    </Pressable>
   );
 }
 
@@ -123,12 +229,12 @@ function UnitLine({ u, last, onPress }: { u: UnitSum; last: boolean; onPress: ()
   return (
     <Pressable testID={`help-unit-${u.unitId}`} accessibilityRole="button" accessibilityLabel={`Unit ${u.no} ${u.unit}`} onPress={() => (tick(), onPress())} style={[s.unit, !last && s.sep, u.blur === u.qs && { opacity: 0.55 }]}>
       <View style={s.no}>
-        <Txt w="heavy" size={14} color={C.brand2}>
+        <Txt w="heavy" size={13.5} color={C.ink}>
           U{u.no}
         </Txt>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt w="heavy" size={15.5} numberOfLines={1}>
+        <Txt w="heavy" size={15} numberOfLines={1}>
           {u.unit}
         </Txt>
         <Txt size={12.5} color={u.turn ? C.goldInk : C.ink2} w={u.turn ? "bold" : "body"} numberOfLines={1}>
@@ -136,9 +242,6 @@ function UnitLine({ u, last, onPress }: { u: UnitSum; last: boolean; onPress: ()
         </Txt>
       </View>
       <Faces pics={u.faces} />
-      <Txt size={18} color={C.ink3}>
-        ›
-      </Txt>
     </Pressable>
   );
 }
@@ -156,34 +259,23 @@ function Faces({ pics }: { pics: string[] }) {
   );
 }
 
-type UnitProps = Acts & { u: UnitSum; cards: HelpCardT[]; lines: HelpLine[]; onBack: () => void };
+type UnitProps = Acts & { api: UsApi; grade: number | null; u: UnitSum; cards: HelpCardT[]; lines: HelpLine[]; onSent: () => void; onBack: () => void };
 
 /** One unit: its Levels in order, each Level's questions on L-lines, how each stands, the faces, his button. */
-export function UnitRoom({ u, cards, lines, onBack, onThread, onJoin, onLevel }: UnitProps) {
+export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread, onJoin, onLevel }: UnitProps) {
   const insets = useSafeAreaInsets();
   const levels = unitQs(u.unitId, cards, lines);
   return (
     <View style={s.page} testID="room-unit">
-      <Head
-        title={u.unit}
-        sub={`Stage ${u.no} · ${u.qs} கேள்விகள்${u.wait ? ` · ⏳ ${u.wait}` : ""}`}
-        onBack={onBack}
-        face={
-          <View style={s.face}>
-            <Txt w="heavy" size={14} color={C.brand2}>
-              U{u.no}
-            </Txt>
-          </View>
-        }
-      />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: insets.bottom + 28 }}>
+      <Head title={u.unit} sub={`Stage ${u.no} · ${u.qs} கேள்விகள்${u.wait ? ` · ⏳ ${u.wait}` : ""}`} onBack={onBack} face={<Sign glyph={<Txt w="heavy" size={13.5}>{`U${u.no}`}</Txt>} />} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 18 }}>
         {levels.map((lv) => {
           const blurred = lv.qs.filter((x) => x.card?.me === "blur" && !x.line);
           const open = lv.qs.filter((x) => !(x.card?.me === "blur" && !x.line));
           return (
             <View key={lv.n}>
               <View style={s.lv}>
-                <Txt w="heavy" size={12} color={C.ink2} style={{ letterSpacing: 0.8 }}>
+                <Txt w="heavy" size={11.5} color={C.ink2} style={{ letterSpacing: 0.8 }}>
                   LEVEL {lv.n}
                 </Txt>
                 <View style={s.lvLine} />
@@ -214,6 +306,7 @@ export function UnitRoom({ u, cards, lines, onBack, onThread, onJoin, onLevel }:
           );
         })}
       </ScrollView>
+      <TypeBar api={api} mode="ask" grade={grade} bottom={insets.bottom} onSent={onSent} />
     </View>
   );
 }
@@ -228,8 +321,8 @@ function QLine({ x, first, last, onThread, onJoin }: { x: UnitQ; first: boolean;
   const pics = (c?.who ?? []).map((w) => w.pic).filter((k): k is string => !!k);
   return (
     <Pressable testID={`help-q-${x.q}`} accessibilityRole="button" accessibilityLabel={`Question ${x.q}`} onPress={() => (tick(), onThread(id))} style={s.q}>
-      <View style={[s.el, first && s.elFirst, last && s.elLast]} />
-      <Txt w="heavy" size={15} style={{ width: 40 }}>
+      <View style={[s.qel, first && s.qelFirst, last && s.qelLast]} />
+      <Txt w="heavy" size={14.5} style={{ width: 40 }}>
         Q{x.q}
       </Txt>
       <View style={{ flex: 1, minWidth: 0, alignItems: "flex-start" }}>
@@ -237,7 +330,7 @@ function QLine({ x, first, last, onThread, onJoin }: { x: UnitQ; first: boolean;
       </View>
       <Faces pics={pics} />
       {hs?.turn ? (
-        <View style={[s.tag, { backgroundColor: TONE_LOOK.you.solid }]}>
+        <View style={s.turn}>
           <Txt w="heavy" size={11.5} color={C.goldInk}>
             ➜ உன் முறை
           </Txt>
@@ -261,23 +354,30 @@ function QLine({ x, first, last, onThread, onJoin }: { x: UnitQ; first: boolean;
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
-  face: { width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
-  h: { marginTop: 18, marginBottom: 6, marginLeft: 2, letterSpacing: 1 },
-  none: { textAlign: "center", paddingVertical: 16 },
-  box: { backgroundColor: "#ffffff", borderRadius: 20, overflow: "hidden" },
-  unit: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, height: 64 },
+  label: { marginTop: 16, marginBottom: 6, marginHorizontal: 16, letterSpacing: 0.9 },
+  uHead: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 2 },
+  mine: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingLeft: 40, paddingRight: 14 },
+  el: { position: "absolute", left: 22, top: -6, bottom: 0, width: 12, borderLeftWidth: 2, borderColor: C.line2 },
+  elLast: { bottom: 21, borderBottomWidth: 2, borderBottomLeftRadius: 9 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  turn: { height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: C.gold, justifyContent: "center" },
+  none: { textAlign: "center", paddingVertical: 14 },
+  box: { marginHorizontal: 12, backgroundColor: "#ffffff", borderRadius: 18, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, minHeight: 48 },
+  doubt: { paddingVertical: 8 },
   sep: { borderBottomWidth: 1, borderBottomColor: C.line },
-  no: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
+  unit: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, height: 60 },
+  no: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.lav, alignItems: "center", justifyContent: "center" },
   faceRing: { borderRadius: 13, borderWidth: 2, borderColor: "#ffffff" },
-  hint: { marginTop: 18, textAlign: "center", lineHeight: 20, paddingHorizontal: 8 },
+  junior: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 12, minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line2, backgroundColor: "#ffffff" },
+  fold: { marginTop: 14, marginHorizontal: 16, height: 36, justifyContent: "center" },
+  hint: { marginTop: 16, marginHorizontal: 20, textAlign: "center", lineHeight: 19 },
   lv: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, marginBottom: 2 },
   lvLine: { flex: 1, height: 1, backgroundColor: C.line2 },
-  q: { flexDirection: "row", alignItems: "center", gap: 8, height: 52, paddingLeft: 22 },
-  el: { position: "absolute", left: 8, top: -26, bottom: 0, width: 12, borderLeftWidth: 2, borderColor: C.line2 },
-  // A Level's first question: the line starts under the Level's label, not through it.
-  elFirst: { top: -2 },
-  elLast: { bottom: 25, borderBottomWidth: 2, borderBottomLeftRadius: 10 },
-  tag: { height: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: "center" },
+  q: { flexDirection: "row", alignItems: "center", gap: 8, height: 50, paddingLeft: 22 },
+  qel: { position: "absolute", left: 8, top: -25, bottom: 0, width: 12, borderLeftWidth: 2, borderColor: C.line2 },
+  qelFirst: { top: -2 },
+  qelLast: { bottom: 24, borderBottomWidth: 2, borderBottomLeftRadius: 10 },
   act: { height: 32, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderColor: C.ink, backgroundColor: "#ffffff", justifyContent: "center" },
   blur: { marginTop: 6, marginLeft: 22, padding: 12, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line2, gap: 8, backgroundColor: "#ffffff" },
   bar: { height: 10, borderRadius: 5, backgroundColor: C.line },

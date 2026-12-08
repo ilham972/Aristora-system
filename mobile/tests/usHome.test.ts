@@ -1,7 +1,7 @@
 // The one Us page's rules (mobile/src/us/home.ts): rooms, rings, Help's units. Made-up lines only.
 import type { HelpCard, HelpLine } from "../../convex/help";
 import type { UsItem } from "../../convex/lib/us";
-import { helpUnits, lineText, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
+import { helpUnits, lineText, mineByUnit, paperOf, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
 
 const NOW = 1_800_000_000_000;
 const line = (x: Partial<UsItem> & Pick<UsItem, "id" | "k">): UsItem => ({ at: NOW - 60_000, c: 0, ...x }) as UsItem;
@@ -17,11 +17,11 @@ describe("rooms", () => {
     expect(roomOf(line({ id: "3", k: "post", spot: true }), 8)).toBe("grade");
     expect(roomOf(line({ id: "4", k: "stage", sid: "s1", n: "Kavin" }), 8)).toBe("wins");
     expect(roomOf(line({ id: "5", k: "shout" }), 8)).toBe("wins");
-    expect(roomOf(line({ id: "6", k: "ask", g: 8 }), 8)).toBe("grade");
+    expect(roomOf(line({ id: "6", k: "ask", g: 8 }), 8)).toBe("help");
     expect(roomOf(line({ id: "7", k: "ask", g: 7 }), 8)).toBe("junior");
     expect(roomOf(line({ id: "8", k: "ask", g: 9 }), 8)).toBeNull();
-    expect(roomOf(line({ id: "9", k: "learn", g: 9 }), 8)).toBeNull();
-    expect(roomOf(line({ id: "10", k: "learn", g: 9, mine: true }), 8)).toBe("grade");
+    expect(roomOf(line({ id: "9", k: "learn", g: 9 }), 8)).toBe("wins");
+    expect(roomOf(line({ id: "10", k: "learn", g: 9, mine: true }), 8)).toBe("wins");
   });
   it("keeps the server's order inside each room", () => {
     const r = roomLines([line({ id: "a", k: "post" }), line({ id: "b", k: "flame", sid: "s", n: "R" }), line({ id: "c", k: "post" })], 8);
@@ -93,5 +93,18 @@ describe("previews", () => {
     expect(lineText(line({ id: "2", k: "stage", n: "Kavin" }))).toBe("🏁 Stage முடிந்தது: Kavin");
     expect(lineText(line({ id: "3", k: "ask", g: 8, t: "ஏன்?" }))).toBe("🙋 Grade 8 மாணவர்: ஏன்?");
     expect(lineText(undefined)).toBe("");
+  });
+});
+
+describe("Help's small rows and a thread's blanks", () => {
+  it("groups his questions by unit, his turn first", () => {
+    const u = mineByUnit([mine({ id: "a", unitId: "u5", no: 5, unit: "U5", n: 2, q: 9 }), mine({ id: "b", n: 3, q: 1, hs: { s: "t", turn: true } as never }), mine({ id: "c", n: 1, q: 4 })]);
+    expect(u.map((x) => [x.unitId, x.turn, x.qs.map((l) => l.q)])).toEqual([
+      ["u3", 1, [4, 1]],
+      ["u5", 0, [9]],
+    ]);
+  });
+  it("puts each part's answer in its blanks, marked as the part", () => {
+    expect(paperOf([{ ok: true, typed: ["3/4"] }, { ok: null, typed: [] }, { ok: false, typed: ["5", "8"] }])).toEqual({ vals: ["3/4", "5", "8"], marks: [true, false, false] });
   });
 });

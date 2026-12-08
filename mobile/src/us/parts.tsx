@@ -85,9 +85,9 @@ export function Round({ icon, label, onPress, glyph }: { icon?: IconName; glyph?
       hitSlop={6}
     >
       {icon ? (
-        <Icon name={icon} size={20} color="#ffffff" />
+        <Icon name={icon} size={20} color={C.ink} />
       ) : (
-        <Txt w="heavy" size={18} color="#ffffff">
+        <Txt w="heavy" size={18} color={C.ink}>
           {glyph}
         </Txt>
       )}
@@ -96,19 +96,25 @@ export function Round({ icon, label, onPress, glyph }: { icon?: IconName; glyph?
 }
 
 /** A screen's violet header with its rounded bottom: Back, its picture and title, a line under it, tools on the right. */
+/**
+ * A room's head (8 Dec 2026, his "I don't like that purple color ... in the above ... please remove that"): white, as
+ * the skeleton drew it: ‹, the room's sign, its name and one line, what it offers on the right, a thin line under it.
+ */
 export function Head({ title, sub, onBack, face, right, children }: { title: string; sub?: string; onBack: () => void; face?: ReactNode; right?: ReactNode; children?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.head, { paddingTop: insets.top + 8 }]}>
+    <View style={[s.head, { paddingTop: insets.top + 4 }]}>
       <View style={s.headRow}>
-        <Round icon="back" label="Back" onPress={onBack} />
+        <Pressable testID="head-back" accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => (tick(), onBack())} style={s.back}>
+          <Icon name="back" size={24} color={C.ink} />
+        </Pressable>
         {face}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt w="heavy" size={18} color="#ffffff" numberOfLines={1}>
+          <Txt w="heavy" size={17} numberOfLines={1}>
             {title}
           </Txt>
           {!!sub && (
-            <Txt w="semi" size={12.5} color="rgba(255,255,255,0.82)" numberOfLines={1}>
+            <Txt size={12.5} color={C.ink2} numberOfLines={1}>
               {sub}
             </Txt>
           )}
@@ -118,6 +124,21 @@ export function Head({ title, sub, onBack, face, right, children }: { title: str
       {children}
     </View>
   );
+}
+
+/** A plain magnifier for a search box (the icon set's "zoom" has a plus: that one zooms). */
+export function SearchGlyph({ size = 19, color = C.ink3 }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={10.5} cy={10.5} r={6.5} stroke={color} strokeWidth={2.4} />
+      <Path d="M15.6 15.6 L20.5 20.5" stroke={color} strokeWidth={2.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** A room's sign in its head and on the list: a rounded square (a place; a circle is a person). */
+export function Sign({ glyph, size = 38 }: { glyph: ReactNode; size?: number }) {
+  return <View style={[s.sign, { width: size, height: size, borderRadius: size * 0.32 }]}>{typeof glyph === "string" ? <Txt size={size * 0.5}>{glyph}</Txt> : glyph}</View>;
 }
 
 // ---- chips, counts, sheets, empty ----
@@ -207,9 +228,12 @@ export function Empty({ text, emoji = "🦉" }: { text: string; emoji?: string }
 const s = StyleSheet.create({
   gchip: { minWidth: 20, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   tch: { height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
-  head: { backgroundColor: C.brand, paddingHorizontal: 12, paddingBottom: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
-  headRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  // A round button on a white head or a sheet (8 Dec 2026: the heads are white now).
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.lav, alignItems: "center", justifyContent: "center" },
+  head: { backgroundColor: "#ffffff", paddingHorizontal: 6, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line },
+  headRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
+  back: { width: 38, height: 44, alignItems: "center", justifyContent: "center" },
+  sign: { backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   // Us's chip (UsPage.tsx), the chosen one black (his choice, 5 Dec 2026): Members on the Chats tab use it (6 Dec 2026).
   chip: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 13, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },

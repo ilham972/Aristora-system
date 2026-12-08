@@ -16,29 +16,45 @@ export const RING_MS = 24 * 60 * 60 * 1000;
 const WIN_KINDS = new Set<UsItem["k"]>(["bday", "home1", "back", "stage", "flame", "up", "champs", "count", "upm", "gift", "goat", "shout"]);
 
 /**
- * Which room a line lives in: a teacher's notice → Notices; her ❓ question and 🔍 find-the-mistake → his grade's room
- * (the server sends him only his grades' posts); a win → Wins; a doubt or a 💡 of his grade (or his own) → his grade's
- * room; a junior's doubt → Help, for him to help; anything else (another grade's 💡) stays out.
+ * Which room a line lives in (each room's box sends into that room, 8 Dec 2026, his "inside each channel I don't have
+ * any thing to type"): a teacher's notice → Notices; her ❓ question and 🔍 find-the-mistake → his grade's room (the
+ * server sends him only his grades' posts); a win and a 💡 what-I-learned (everyone's once a teacher's ✓ shows it, his
+ * own before) → Wins; a doubt of his grade (or his own) → Help, where he asks; a junior's doubt → Help, for him to help;
+ * an older student's doubt stays out.
  */
 export function roomOf(m: UsItem, grade: number | null): RoomId | "junior" | null {
   if (m.k === "post") return m.qn || m.spot ? "grade" : "notices";
-  if (WIN_KINDS.has(m.k)) return "wins";
+  if (WIN_KINDS.has(m.k) || m.k === "learn") return "wins";
   const his = m.mine || m.g === undefined || m.g === grade;
-  if (m.k === "ask") return his ? "grade" : grade !== null && m.g !== undefined && m.g < grade ? "junior" : null;
-  if (m.k === "learn") return his ? "grade" : null;
+  if (m.k === "ask") return his ? "help" : grade !== null && m.g !== undefined && m.g < grade ? "junior" : null;
   return null;
 }
 
-export type RoomLines = { notices: UsItem[]; wins: UsItem[]; grade: UsItem[]; junior: UsItem[] };
+export type RoomLines = { notices: UsItem[]; wins: UsItem[]; grade: UsItem[]; help: UsItem[]; junior: UsItem[] };
 
 /** Us's lines split into the rooms, each newest first (as the server sends them). */
 export function roomLines(items: UsItem[], grade: number | null): RoomLines {
-  const out: RoomLines = { notices: [], wins: [], grade: [], junior: [] };
+  const out: RoomLines = { notices: [], wins: [], grade: [], help: [], junior: [] };
   for (const m of items) {
     const r = roomOf(m, grade);
-    if (r && r !== "help") out[r].push(m);
+    if (r) out[r].push(m);
   }
   return out;
+}
+
+/** His own questions on Help by unit (the skeleton's small rows): units with his turn first, then the newest; each unit's by Level, then question. */
+export function mineByUnit(lines: HelpLine[]): { unitId: string; no: number; unit: string; turn: number; qs: HelpLine[] }[] {
+  const by = new Map<string, { unitId: string; no: number; unit: string; turn: number; la: number; qs: HelpLine[] }>();
+  for (const l of oneEach(lines)) {
+    const u = by.get(l.unitId) ?? { unitId: l.unitId, no: l.no, unit: l.unit, turn: 0, la: 0, qs: [] };
+    u.qs.push(l);
+    if (stateOf(l).turn) u.turn++;
+    u.la = Math.max(u.la, l.la);
+    by.set(l.unitId, u);
+  }
+  return [...by.values()]
+    .sort((a, b) => b.turn - a.turn || b.la - a.la)
+    .map(({ la: _la, ...u }) => ({ ...u, qs: u.qs.sort((a, b) => a.n - b.n || a.q - b.q) }));
 }
 
 /** When he last opened each room (a phone's keep): what came after is new. */
@@ -57,7 +73,7 @@ export function roomNews(r: RoomLines, unread: number, cards: HelpCard[], lines:
     wins: newer(r.wins, "wins") > 0,
     grade: unread > 0 || newer(r.grade, "grade") > 0,
     turn,
-    help: turn > 0 || cards.some((c) => c.me !== "blur" && c.la > after("help")) || lines.some((l) => !!l.fresh),
+    help: turn > 0 || newer(r.help, "help") > 0 || cards.some((c) => c.me !== "blur" && c.la > after("help")) || lines.some((l) => !!l.fresh),
   };
 }
 
@@ -224,3 +240,15 @@ const WIN_WORDS: Partial<Record<UsItem["k"], string>> = {
   gift: "🎁 ARISTORA பரிசு:",
   goat: "🏅 புதிய GOAT:",
 };
+
+/** His answer in a question's printed blanks (the thread's card, 8 Dec 2026): each part's boxes in order, each box marked as its part (null: a teacher's). */
+export function paperOf(parts: { ok: boolean | null; typed: string[] }[]): { vals: string[]; marks: (boolean | null)[] } {
+  const vals: string[] = [];
+  const marks: (boolean | null)[] = [];
+  for (const p of parts)
+    for (const t of p.typed) {
+      vals.push(t);
+      marks.push(p.ok);
+    }
+  return { vals, marks };
+}

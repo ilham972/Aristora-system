@@ -722,8 +722,10 @@ appId: org.aristora.app
     id: "us-room-wins"
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_stage"
+      id: "card-fake_line_learn"
     timeout: 30000
+- assertVisible:
+    id: "typebar-learn"
 - assertNotVisible:
     id: "tabbar"
 - takeScreenshot: shots/15d-us-wins
@@ -742,8 +744,13 @@ appId: org.aristora.app
     id: "card-fake_line_post_g8"
 - extendedWaitUntil:
     visible:
-      text: "Post screen: fake_line_post_g8"
+      id: "line-room"
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "line-box-talk"
+    timeout: 30000
+- takeScreenshot: shots/15e2-us-line
 - pressKey: back
 - extendedWaitUntil:
     visible:
@@ -755,10 +762,8 @@ appId: org.aristora.app
     id: "us-room-grade"
 - extendedWaitUntil:
     visible:
-      id: "card-fake_line_learn"
+      id: "card-fake_line_q8"
     timeout: 30000
-- assertVisible:
-    id: "card-fake_line_ask"
 - takeScreenshot: shots/15f-us-grade
 - tapOn:
     id: "us-plus"
@@ -773,13 +778,37 @@ appId: org.aristora.app
     visible:
       id: "room-help"
     timeout: 30000
+- assertVisible:
+    id: "typebar-ask"
 - takeScreenshot: shots/15h-us-help
 - tapOn:
     id: "mine-q-fa1"
 - extendedWaitUntil:
     visible:
-      text: "Thread screen: fake_thread_1"
+      id: "help-top"
     timeout: 30000
+- assertVisible:
+    id: "help-understood"
+- takeScreenshot: shots/15h2-us-thread
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "room-help"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "help-doubt-fake_line_ask"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: "help-doubt-fake_line_ask"
+- extendedWaitUntil:
+    visible:
+      id: "line-box-reply"
+    timeout: 30000
+- takeScreenshot: shots/15h3-us-doubt
 - pressKey: back
 - extendedWaitUntil:
     visible:
@@ -803,7 +832,7 @@ appId: org.aristora.app
     id: "help-q-3"
 - extendedWaitUntil:
     visible:
-      text: "Thread screen: fake_thread_9"
+      id: "help-top"
     timeout: 30000
 - pressKey: back
 - extendedWaitUntil:
@@ -847,7 +876,7 @@ appId: org.aristora.app
     id: "chats-thread-fake_thread_1"
 - extendedWaitUntil:
     visible:
-      text: "Thread screen: fake_thread_1"
+      id: "help-top"
     timeout: 30000
 - pressKey: back
 - extendedWaitUntil:

@@ -100,6 +100,14 @@ const ROOMS = {
   fake_room_quiz: { k: "g", name: "Quiz club", emo: "🧠", members: 6 },
   fake_room_dm_tch: { k: "d", name: "Nila", w: "u:fake_t1", tch: true },
   fake_room_dm_st: { k: "d", name: "Arun K", w: "s:fake_s2", g: 8 },
+  // A question's thread, opened natively (8 Dec 2026): its head carries the question and its students.
+  fake_thread_1: { k: "h", name: "Q5 · திசைகொண்ட எண்கள்" },
+  fake_thread_9: { k: "h", name: "Q3 · திசைகொண்ட எண்கள்" },
+};
+const askOf = (id, n, minsAgo, over = {}) => ({ id, n, g: 8, st: "open", at: T0 - minsAgo * 60_000, ph: true, from: "s", sg: "t", ...over });
+const HELP_HEADS = {
+  fake_thread_1: { unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 2, q: 5, open: 1, tid: "fake_t1", tname: "Nila", qv: false, asks: [askOf("fa1", "Kumar S.", 300, { mine: true, parts: [{ p: "a", ok: true, typed: ["4"] }, { p: "b", ok: false, typed: ["-10"] }] }), askOf("fx2", "Mira J", 200, { sid: "fake_s3" })] },
+  fake_thread_9: { unitId: "fake_unit_4", no: 4, unit: "திசைகொண்ட எண்கள்", n: 1, q: 3, open: 2, tid: "fake_t1", tname: "Nila", qv: false, asks: [askOf("fx9", "Mira J", 120, { sid: "fake_s3", sg: "none" })] },
 };
 const msg = (id, w, n, t, minsAgo, over = {}) => ({ id, at: T0 - minsAgo * 60_000, w, n, t, ...over });
 const MSGS = {
@@ -112,6 +120,8 @@ const MSGS = {
   fake_room_quiz: [],
   fake_room_dm_tch: [msg("t1", "u:fake_t1", "Nila", "Q5 இல் உன் working நன்றாக இருந்தது. 👏", 50, { tch: true })],
   fake_room_dm_st: [msg("s1", "s:fake_s2", "Arun K", "நாளை வகுப்புக்கு வருவாயா?", 25, { g: 8 }), msg("s2", "s:fake_s1", "Kumar S.", "ஆம்! 4 மணிக்கு", 20, { g: 8, mine: true, re: "s1" })],
+  fake_thread_1: [msg("h1", "u:fake_t1", "Nila", "(b) இல் குறியைப் பார்: -3 இலிருந்து 7 படி வலம்.", 100, { tch: true, pt: "b" }), msg("h2", "s:fake_s1", "Kumar S.", "புரிந்தது, நன்றி ஆசிரியர்!", 30, { g: 8, mine: true })],
+  fake_thread_9: [msg("h9", "s:fake_s3", "Mira J", "இதில் எப்படித் தொடங்குவது?", 110, { g: 8, ask: true })],
 };
 const un = { fake_room_g8: 2, fake_room_all: 0, fake_room_quiz: 0, fake_room_dm_tch: 1, fake_room_dm_st: 0 };
 let blocked = false;
@@ -124,7 +134,7 @@ function lineOfRoom(id) {
 function headOf(id) {
   const r = ROOMS[id];
   const write = !(id === "fake_room_all" && false);
-  return { id, ...r, can: { write, photos: r.k === "g" || !!r.tch }, ...(id === "fake_room_dm_st" && blocked ? { blk: true } : {}), rv: 1 };
+  return { id, ...r, can: { write, photos: r.k === "g" || r.k === "h" || !!r.tch }, ...(r.k === "h" ? { help: HELP_HEADS[id] } : {}), ...(id === "fake_room_dm_st" && blocked ? { blk: true } : {}), rv: 1 };
 }
 const line = (id, k, minsAgo, over = {}) => ({ id, k, at: T0 - minsAgo * 60_000, c: 0, ...over });
 const LINES = [
@@ -205,6 +215,16 @@ function hub(kind, path, a) {
     return { c: l ? l.c : 1 };
   }
   if (path === "us:seen" || path === "us:doubt" || path === "us:learn") return null;
+  if (path === "us:thread") {
+    const m = LINES.find((x) => x.id === a.id) ?? LINES[0];
+    const talk = [{ id: "tc1", at: T0 - 20 * 60_000, n: "Mira J", g: 8, sid: "fake_s3", t: "அருமை! 👏", c: true, lk: 2 }];
+    if (m.qn) return { m, list: [{ id: "an1", at: T0 - 90 * 60_000, n: "Kumar S.", t: "4", ok: true, okBy: "Nila", mine: true }], hidden: 5, veil: [{ z: [], w: 1, p: 0 }], can: { talk: true }, talk, cheers: [] };
+    if (m.k === "ask") return { m, list: [{ id: "rp1", at: T0 - 10 * 60_000, n: "Nila", tch: true, t: "இரண்டையும் 2 ஆல் வகு." }], hidden: 0, can: { reply: true, report: true }, cheers: [] };
+    return { m, list: [], hidden: 0, can: { talk: true }, talk, cheers: [{ sid: "fake_s3", n: "Mira J", g: 8 }] };
+  }
+  if (path === "us:comment" || path === "us:reply" || path === "us:answer" || path === "us:like" || path === "us:report" || path === "us:doubt" || path === "us:learn") return null;
+  if (path === "help:question") return { html: null, css: null };
+  if (path === "help:understood") return { closed: false };
   if (path === "help:mine") return THREADS;
   if (path === "help:feed") return HELP;
   if (path === "family:photos") return {};

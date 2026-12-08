@@ -23,6 +23,8 @@ import { Empty, Face, Head, Round, Sheet, tick } from "./parts";
 import { usePics } from "./pics";
 import { sendPicked } from "./photos";
 import { WriteBar, type Taggable } from "./WriteBar";
+import { HelpTop } from "./HelpTop";
+import { mmss, useRecorder } from "./Voice";
 
 /** An open chat reads again this often (only what is new). */
 const ROOM_MS = 4000;
@@ -33,6 +35,8 @@ const CHAT_MAX = 500;
 
 type Kept = { head: ChatHead; msgs: Msg[]; more: boolean };
 /** A card among the messages (8 Dec 2026: his grade's room shows its doubts, 💡 and ❓ there, by their time). */
+/** A student's voice note in a question's thread: a minute (convex/lib/help.ts VOICE_STUDENT_S). */
+const VOICE_S = 60;
 export type RoomCard = { id: string; at: number; node: ReactNode };
 type Row = { k: "day"; id: string; at: number } | { k: "m"; id: string; m: Msg; prev?: Msg } | { k: "c"; id: string; c: RoomCard };
 
@@ -239,6 +243,30 @@ export function Room({
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  // A voice note in a question's thread (8 Dec 2026, native): a student's up to a minute (the server: 5 a day there).
+  const voice = !!head && head.k === "h" && head.can.write && !head.hl;
+  const mic = useRecorder(VOICE_S);
+  const startVoice = async () => {
+    tick();
+    if (!(await mic.start().catch(() => false))) toast("Microphone அனுமதி இல்லை: Settings → Apps → ARISTORA → Permissions.");
+  };
+  const sendVoice = async () => {
+    const r = await mic.stop();
+    if (!r) return;
+    try {
+      const f = await api.voice(r.uri);
+      await api.send({ id, au: { f, d: r.d } });
+      sound("send");
+      await load(true);
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+    } catch (e) {
+      toast(problemWords(e));
+    }
+  };
+  useEffect(() => {
+    if (mic.full) void sendVoice();
+  }, [mic.full]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const report = (m: Msg) => {
     setTapped(null);
     setTold((x) => [...x, m.id]);
@@ -362,6 +390,7 @@ export function Room({
               🛡️ ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்.
             </Txt>
           )}
+          {head.k === "h" && head.help && <HelpTop api={api} kidId={kidId} id={id} h={head.help} onMate={onMate} onDone={() => void load(true)} />}
           {msgs.length === 0 && !cards?.length ? (
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Empty emoji="👋" text={head.k === "g" ? "இன்னும் யாரும் எழுதவில்லை. முதலில் நீ: வணக்கம் சொல்! 👋" : "வணக்கம் சொல் 👋"} />
@@ -393,7 +422,20 @@ export function Room({
               <RxBar my={bar.my} onPick={(e) => react(bar, e)} onClose={() => setBar(null)} />
             </View>
           )}
-          {head.can.write ? (
+          {voice && mic.on ? (
+            <View style={[s.recBar, { paddingBottom: insets.bottom + 10 }]} testID="room-rec">
+              <Pressable accessibilityRole="button" accessibilityLabel="Throw it away" hitSlop={8} onPress={() => void mic.stop()} style={s.recX}>
+                <Icon name="bin" size={20} color={C.ink2} />
+              </Pressable>
+              <View style={s.recDot} />
+              <Txt w="heavy" size={15} style={{ flex: 1 }}>
+                {mmss(mic.secs)} / {mmss(VOICE_S)}
+              </Txt>
+              <Pressable testID="room-rec-send" accessibilityRole="button" accessibilityLabel="Send the voice note" onPress={() => void sendVoice()} style={s.recSend}>
+                <Icon name="next" size={20} color="#ffffff" width={2.6} />
+              </Pressable>
+            </View>
+          ) : head.can.write ? (
             <WriteBar
               max={CHAT_MAX}
               hint="எழுது…"
@@ -405,12 +447,22 @@ export function Room({
               onSend={send}
               fast
               bottom={insets.bottom}
-              lead={lead}
+              lead={
+                lead ??
+                (voice ? (
+                  <Pressable testID="room-mic" accessibilityRole="button" accessibilityLabel="Record a voice note" hitSlop={6} onPress={() => void startVoice()} style={s.mic}>
+                    <Icon name="mic" size={21} color={C.ink2} />
+                  </Pressable>
+                ) : undefined)
+              }
             />
           ) : (
-            <Txt w="semi" size={14} color={C.ink2} style={[s.cant, { paddingBottom: insets.bottom + 14 }]}>
-              {head.look ? "👁 Only the two of them write here." : (head.can.why ?? "இங்கே இப்போது எழுத முடியாது.")}
-            </Txt>
+            <View style={[s.cantRow, { paddingBottom: insets.bottom + 12 }]}>
+              {lead}
+              <Txt w="semi" size={14} color={C.ink2} style={{ flex: 1, textAlign: lead ? "left" : "center" }}>
+                {head.look ? "👁 Only the two of them write here." : (head.can.why ?? "இங்கே இப்போது எழுத முடியாது.")}
+              </Txt>
+            </View>
           )}
         </>
       )}
@@ -481,6 +533,12 @@ const s = StyleSheet.create({
   gface: { backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   flash: { backgroundColor: C.goldSoft },
   card: { paddingHorizontal: 12, paddingVertical: 4 },
+  cantRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line },
+  mic: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  recBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingTop: 10, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line },
+  recX: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  recDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.wrong },
+  recSend: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
   reactor: { flexDirection: "row", alignItems: "center", gap: 10, height: 50 },
   read: { flex: 1, backgroundColor: "#16213e", paddingHorizontal: 18 },
   readHead: { flexDirection: "row", alignItems: "center", gap: 10 },
