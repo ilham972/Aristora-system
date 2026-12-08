@@ -694,13 +694,12 @@ function StageCard({ s: x, marks }: { s: StageLine; marks: boolean }) {
   );
 }
 
-const SHADOW = { elevation: 1, shadowColor: "#281e6e" } as const;
-
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
   wait: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   body: { padding: 12, paddingBottom: 40 },
-  card: { marginBottom: 12, padding: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, ...SHADOW },
+  // No elevation: an Android shadow under a view that fades in shows as a grey frame (seen on the first run).
+  card: { marginBottom: 12, padding: 16, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   out: { marginTop: 6, marginBottom: 10, marginLeft: 4 },
   h2: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
   id: { alignItems: "center", paddingTop: 22 },
@@ -720,7 +719,7 @@ const s = StyleSheet.create({
   wdotLit: { backgroundColor: C.flameSoft },
   wdotToday: { borderWidth: 2, borderColor: C.ink },
   stats: { flexDirection: "row", gap: 10, marginBottom: 12 },
-  stat: { flex: 1, alignItems: "center", paddingVertical: 12, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, ...SHADOW },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 12, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   cheer: { height: 52, borderRadius: 16, backgroundColor: C.gold, borderBottomWidth: 4, borderBottomColor: C.gold3d, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   cheerDone: { backgroundColor: C.bg, borderBottomColor: C.line2 },
   dm: { marginTop: 12, height: 46, borderRadius: 14, borderWidth: 1.5, borderColor: C.line2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },

@@ -341,7 +341,10 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     photo first (one or two), who sees it (`ASK_WHO`: everyone with his name, without it, the teachers, one teacher;
     `ASK_TOLD`), the teacher or the thread it already has (help:start), send (help:ask) → its thread opens over Help.
     **His grade's room** gets the skeleton's strip over its bar: no Level today (`me.streak.today`) → ▶ Level (Continue),
-    ✕ hides it until tomorrow (`usNudgeOff`). Under ✓ எனக்குப் புரிந்தது: "நீயும் ஆசிரியரும் தொட்டதும் மூடும்". Still the page's: a Level's
+    ✕ hides it until tomorrow (`usNudgeOff`). Under ✓ எனக்குப் புரிந்தது: "நீயும் ஆசிரியரும் தொட்டதும் மூடும்". A
+    question's thread has the skeleton's head: its number on a tile (Q5), "Level N · 👩‍🏫 her name" under it. The + tray
+    says where each kind lands (a doubt in Help, a 💡 in Wins). The boxes' hints fit one line (the promise shows when it
+    opens). The profile's cards have no Android shadow (under a fade-in it showed as a grey frame). Still the page's: a Level's
     book (நானும், Ask help on a wrong question), Me, the Shop and feedback (the top row, on every tab).
 - **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
   page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab

@@ -647,7 +647,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
               me && !me.streak.today && nudgeOff !== todayNo() ? (
                 <View style={s.nudge} testID="grade-nudge">
                   <Txt w="bold" size={13} style={{ flex: 1 }} numberOfLines={1}>
-                    🦉 இன்று இன்னும் Level இல்லை
+                    🦉 இன்று Level இல்லை
                   </Txt>
                   <Pressable testID="grade-nudge-play" accessibilityRole="button" onPress={() => (tick(), onPlay())} style={s.nudgeGo}>
                     <Txt w="heavy" size={13}>
@@ -725,12 +725,12 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
       )}
       {tray && (
         <Sheet title="என்ன அனுப்புவாய்?" onClose={() => setTray(false)}>
-          <TrayRow glyph="🙋" t="சந்தேகம் (Doubt)" sub="உன் பெயர் வகுப்புக்குத் தெரியாது · ஒரு நாளுக்கு 3" testID="tray-ask" onPress={() => (setTray(false), setWrite("ask"))} />
-          <TrayRow glyph="💡" t="இன்று கற்றது" sub="ஆசிரியர் ✓ பின் எல்லோருக்கும் · +5 XP" testID="tray-learn" onPress={() => (setTray(false), setWrite("learn"))} />
+          <TrayRow glyph="🙋" t="சந்தேகம் (Doubt)" sub="உன் பெயர் வகுப்புக்குத் தெரியாது · Help இல் வரும் · ஒரு நாளுக்கு 3" testID="tray-ask" onPress={() => (setTray(false), setWrite("ask"))} />
+          <TrayRow glyph="💡" t="இன்று கற்றது" sub="ஆசிரியர் ✓ பின் Wins இல் எல்லோருக்கும் · +5 XP" testID="tray-learn" onPress={() => (setTray(false), setWrite("learn"))} />
           <TrayRow
             glyph="🎧"
             t="தவறிய கேள்விக்கு உதவி"
-            sub="Help இல் உன் கேள்விகள்"
+            sub="Help: உன் Level இல் தவறிய கேள்வி, ஆசிரியர் விளக்குவார்"
             testID="tray-help"
             onPress={() => {
               setTray(false);

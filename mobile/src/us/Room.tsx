@@ -19,7 +19,7 @@ import { toast } from "../ui/Toast";
 import type { UsApi } from "./api";
 import { Bubble, RX, RxBar, Words, type Msg } from "./Bubble";
 import { continues, dayNo, dayWords, isAi, reacted } from "./logic";
-import { Empty, Face, Head, Round, Sheet, tick } from "./parts";
+import { Empty, Face, Head, Round, Sheet, Sign, tick } from "./parts";
 import { usePics } from "./pics";
 import { sendPicked } from "./photos";
 import { WriteBar, type Taggable } from "./WriteBar";
@@ -325,7 +325,9 @@ export function Room({
   const sid = head?.w?.startsWith("s:") ? head.w.slice(2) : undefined;
   const sub = !head
     ? ""
-    : head.k === "g"
+    : head.k === "h" && head.help
+      ? `Level ${head.help.n} · 👩‍🏫 ${head.help.tname}`
+      : head.k === "g"
       ? `${head.members ? `${head.members} மாணவர்கள் + ஆசிரியர்கள்` : "மாணவர்கள் + ஆசிரியர்கள்"}${head.ro ? " · 📣 ஆசிரியர்கள் மட்டும் எழுதுவார்கள்" : ""}`
       : head.tch
         ? "ஆசிரியர்"
@@ -374,7 +376,16 @@ export function Room({
         title={title ?? head?.name ?? ""}
         sub={sub}
         onBack={onBack}
-        face={head ? <Pressable disabled={!sid} onPress={() => sid && onMate(sid)}><RoomFace r={head} size={38} /></Pressable> : undefined}
+        face={
+          head?.k === "h" && head.help ? (
+            // A question's thread: its number on a tile, as the skeleton drew it.
+            <Sign glyph={<Txt w="heavy" size={13}>{`Q${head.help.q}`}</Txt>} />
+          ) : head ? (
+            <Pressable disabled={!sid} onPress={() => sid && onMate(sid)}>
+              <RoomFace r={head} size={38} />
+            </Pressable>
+          ) : undefined
+        }
         right={head?.k === "d" && sid ? <Round glyph={head.blk ? "🔓" : "⛔"} label={head.blk ? "Unblock" : "Block"} onPress={block} /> : undefined}
       />
       {!head ? (

@@ -142,7 +142,7 @@ export function TypeBar({ api, mode, grade, bottom, onSent }: Props) {
           value={t}
           onChangeText={setT}
           onFocus={() => setOpen(true)}
-          placeholder={ask ? "உன் சந்தேகம்… (உன் பெயர் தெரியாது)" : "இன்று என்ன கற்றாய்?…"}
+          placeholder={ask ? "உன் சந்தேகம்…" : "என்ன கற்றாய்?…"}
           placeholderTextColor={C.ink3}
           multiline
           maxLength={POST_MAX}
