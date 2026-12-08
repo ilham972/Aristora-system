@@ -88,7 +88,115 @@ function me() {
     ],
     inboxNew: 1,
     chat: { g: 1, d: 1, h: 1 },
+    owl: { on: true, dot: !OWL.seen },
   };
+}
+
+// ---------------------------------------------------------------- the owl that talks (8 Dec 2026): made-up lines
+
+/** A clip as the server keeps them: 16 kHz IMA ADPCM WAV (a made-up rising tone, 40 seconds: Maestro takes 20 s and more to look on this emulator, and ■ shows only while it plays), made here once. */
+function adpcmTone(sec) {
+  const STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+  const INDEX = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+  const rate = 16000;
+  const BLOCK = 512;
+  const PER = (BLOCK - 4) * 2 + 1;
+  const n = Math.round(rate * sec);
+  const pcm = Array.from({ length: n }, (_, i) => Math.round(6000 * Math.sin(2 * Math.PI * (220 + (i / n) * 220) * (i / rate))));
+  const blocks = Math.ceil(n / PER);
+  const head = 60;
+  const out = Buffer.alloc(head + blocks * BLOCK);
+  out.write("RIFF", 0);
+  out.writeUInt32LE(out.length - 8, 4);
+  out.write("WAVEfmt ", 8);
+  out.writeUInt32LE(20, 16);
+  out.writeUInt16LE(0x11, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(Math.round((rate * BLOCK) / PER), 28);
+  out.writeUInt16LE(BLOCK, 32);
+  out.writeUInt16LE(4, 34);
+  out.writeUInt16LE(2, 36);
+  out.writeUInt16LE(PER, 38);
+  out.write("fact", 40);
+  out.writeUInt32LE(4, 44);
+  out.writeUInt32LE(n, 48);
+  out.write("data", 52);
+  out.writeUInt32LE(blocks * BLOCK, 56);
+  const st = { p: 0, i: 0 };
+  for (let b = 0; b < blocks; b++) {
+    const at = head + b * BLOCK;
+    const first = pcm[b * PER] ?? 0;
+    st.p = first;
+    out.writeInt16LE(first, at);
+    out[at + 2] = st.i;
+    for (let k = 0; k < PER - 1; k++) {
+      const smp = pcm[b * PER + 1 + k] ?? st.p;
+      let diff = smp - st.p;
+      let code = 0;
+      if (diff < 0) {
+        code = 8;
+        diff = -diff;
+      }
+      let step = STEPS[st.i];
+      if (diff >= step) {
+        code |= 4;
+        diff -= step;
+      }
+      step >>= 1;
+      if (diff >= step) {
+        code |= 2;
+        diff -= step;
+      }
+      step >>= 1;
+      if (diff >= step) code |= 1;
+      const s0 = STEPS[st.i];
+      let d = s0 >> 3;
+      if (code & 4) d += s0;
+      if (code & 2) d += s0 >> 1;
+      if (code & 1) d += s0 >> 2;
+      st.p = Math.max(-32768, Math.min(32767, code & 8 ? st.p - d : st.p + d));
+      st.i = Math.max(0, Math.min(88, st.i + INDEX[code]));
+      out[at + 4 + (k >> 1)] |= k & 1 ? code << 4 : code;
+    }
+  }
+  return out;
+}
+const OWL_CLIP = adpcmTone(40);
+const OWL = { seen: false, lines: [], busyTill: 0, next: null, goal: null, n: 0 };
+const owlLine = (x) => ({ id: `fake_owl_${++OWL.n}`, at: Date.now(), ...x });
+const toLevel3 = [{ u: "fake_unit_4", no: 4, n: 3, l: "3" }];
+
+function owlCalls(kind, path, a) {
+  if (OWL.next && Date.now() >= OWL.busyTill) {
+    OWL.lines.push(OWL.next);
+    OWL.next = null;
+  }
+  const chips = [{ t: "இண்டைக்கு என்ன செய்வம்?" }, { t: OWL.goal ? "என்ர goal எப்பிடி போகுது?" : "🎯 இந்தக் கிழமை goal வைப்பம்" }, { t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "fake_unit_4", q: 8 } }, { t: "Motivation வேணும் 💪" }];
+  if (kind === "mutation" && path === "owl:hello") {
+    if (!OWL.lines.length)
+      OWL.lines.push(owlLine({ by: "owl", ta: "வணக்கம் Kumar! 🔥 6 நாள் flame. இண்டைக்கும் எரிய வைப்பம்: Stage 4 · Level 3.", m: "strong", go: toLevel3, k: "hello", vu: `http://10.0.2.2:${PORT}/owl/clip.wav`, vs: 40 }));
+    OWL.seen = true;
+    return { on: true, goal: OWL.goal ? { xp: OWL.goal, got: me().xp } : null, chips, xp: me().xp, flame: 6 };
+  }
+  if (kind === "query" && path === "owl:talk") return { on: true, voice: true, lines: OWL.lines, busy: !!OWL.next, left: 30 - OWL.lines.filter((x) => x.by === "me").length };
+  if (kind === "mutation" && path === "owl:say") {
+    if (OWL.next) return { ok: false, why: "ஆந்தை இன்னும் யோசிக்குது… ஒரு நிமிஷம்." };
+    OWL.lines.push(owlLine({ by: "me", ta: String(a.text) }));
+    OWL.busyTill = Date.now() + 3000;
+    if (a.ref || /q\s*8/i.test(String(a.text)))
+      OWL.next = owlLine({ by: "owl", ta: "விடை நான் சொல்ல மாட்டன் 😄 முதல்ல 8-ஐ 3 ஆல பெருக்கிப் பார்.", m: "talk", sh: "8 × 3 = ?", ask: { u: "fake_unit_4", no: 4, q: 8, n: 2 }, vx: true, at: Date.now() + 3000 });
+    else {
+      OWL.goal = 300;
+      OWL.next = owlLine({ by: "owl", ta: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 4 · Level 3 செய்வம்.", m: "cheer", go: toLevel3, vu: `http://10.0.2.2:${PORT}/owl/clip.wav`, vs: 40, at: Date.now() + 3000 });
+    }
+    return { ok: true };
+  }
+  if (kind === "mutation" && path === "owl:seen") {
+    OWL.seen = true;
+    return true;
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------- the Us hub (4 Dec 2026): made-up chats and lines
@@ -433,6 +541,8 @@ function answer(kind, path, args) {
   if (kind === "query" && path === "family:me") return { status: "success", value: me() };
   if (kind === "query" && path === "family:classes") return { status: "success", value: classes() };
   if (kind === "mutation" && path === "family:hello") return { status: "success", value: true };
+  const ow = owlCalls(kind, path, a);
+  if (ow !== undefined) return { status: "success", value: ow };
   const lv = levelReads(kind, path, a);
   if (lv !== undefined) return { status: "success", value: lv };
   const st = stageReads(path, a);
@@ -556,6 +666,12 @@ createServer((req, res) => {
     appendFileSync(join(out, "calls.log"), `${new Date().toISOString()} GET /clip/l01.mp3\n`);
     res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": CLIP.length });
     res.end(CLIP);
+    return;
+  }
+  if (req.method === "GET" && req.url === "/owl/clip.wav") {
+    appendFileSync(join(out, "calls.log"), `${new Date().toISOString()} GET /owl/clip.wav\n`);
+    res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": OWL_CLIP.length });
+    res.end(OWL_CLIP);
     return;
   }
   if (req.method === "GET") {

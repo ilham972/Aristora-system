@@ -48,9 +48,12 @@ type Props = HomeData & {
   onLesson: (a: LessonAsk) => void;
   /** Goes up when a lesson or the page's screen over Learn closes: the card's lesson is asked again. */
   stamp: number;
+  /** The owl that talks (8 Dec 2026, owlTalk/): its button beside the World chips, a dot when it has something new. */
+  owl: { dot: boolean } | null;
+  onOwl: () => void;
 };
 
-export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp }: Props) {
+export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -158,8 +161,10 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
           <TopRow me={me} name={name} ids="learn" onPress={onTop} />
         </View>
 
-        {groups.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 0 }} accessibilityRole="tablist">
+        {(groups.length > 1 || owl) && (
+          <View style={s.chipRow}>
+          {groups.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 1, flexShrink: 1 }} accessibilityRole="tablist">
             {groups.map((x, k) => {
               const on = k === gi;
               const done = worldDone(x);
@@ -181,6 +186,25 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
               );
             })}
           </ScrollView>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          {owl && (
+            <Pressable
+              onPress={() => {
+                tick();
+                onOwl();
+              }}
+              style={s.owl}
+              accessibilityRole="button"
+              accessibilityLabel="ஆந்தை"
+              testID="owl-open"
+            >
+              <Owl size={30} still />
+              {owl.dot && <View style={s.owlDot} testID="owl-dot" />}
+            </Pressable>
+          )}
+          </View>
         )}
 
         {stages.length > 0 && w ? (
@@ -273,6 +297,9 @@ const s = StyleSheet.create({
   top: { paddingHorizontal: 16 },
   gift: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 20, backgroundColor: C.goldSoft, borderWidth: 2, borderColor: C.gold },
   chips: { gap: 6, paddingHorizontal: 16, paddingTop: 12 },
+  chipRow: { flexDirection: "row", alignItems: "flex-start" },
+  owl: { width: 40, height: 40, marginTop: 9, marginRight: 16, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
+  owlDot: { position: "absolute", top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.wrong, borderWidth: 2, borderColor: "#ffffff" },
   chip: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 15, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   none: { textAlign: "center", marginTop: 60, paddingHorizontal: 24 },

@@ -90,6 +90,7 @@ import { LEVEL_TYPED_MAX, TYPED_MAX } from "./lib/key";
 import { keyText, PHOTO_BYTES, PHOTO_MAX, PHOTO_URLS_PER_DAY, type PhotoKind } from "./lib/photos";
 import { inboxOf, type UsInboxItem } from "./lib/usTalk";
 import { chatNew, mayMessage } from "./lib/chat";
+import { owlBadge } from "./lib/owlDb";
 import { usDays, usNow } from "./lib/usXp";
 import { ladderOf, secQs } from "./lib/ladder";
 import {
@@ -350,6 +351,11 @@ export type FamilyMe = {
    * he owes (o) for how many classes (c) and books (b), or his credit (cr). Missing = nothing owed, or no fees yet.
    */
   fees?: { o: number; c: number; b: number; cr: number };
+  /**
+   * The owl that talks (7 Dec 2026, convex/owl.ts): the owl button on his Learn page (the Android app), with a dot when
+   * it has something new. Missing = the owner hasn't switched it on for him (Settings → Owl).
+   */
+  owl?: { on: true; dot: boolean };
 };
 
 /** One line of the bell: what a teacher did on a photo of his, where (Stage, Level, Q), who, and whether it is new. */
@@ -477,6 +483,7 @@ export const me = query({
       inboxNew: inbox.fresh,
       ...(usOpen ? { chat: await chatNew(ctx, s) } : {}),
       ...(await feesLine(ctx, s._id)),
+      ...(await owlBadge(ctx, s, now)),
       worlds,
     };
     // A paid online student (30 Nov 2026, his answer: "consider that students as regular students, give all the
@@ -487,7 +494,7 @@ export const me = query({
     if (onlinePaid(s)) return { ...out, online: true, until: s.until ?? null, fees: undefined };
     const bk = s.trial && s.bk ? await ctx.db.get(s.bk) : null;
     const pay = { trial: true, ...(bk?.key && bk.sid === s._id ? { payLink: orderLink(bk.key) } : {}) };
-    return { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined };
+    return { ...out, ...pay, online: true, until: s.until ?? null, cheers: { n: 0, from: [] }, gifts: [], coins: undefined, quests: undefined, shield: undefined, ever: undefined, won: undefined, us: false, inbox: [], inboxNew: 0, chat: undefined, fees: undefined, owl: undefined };
   },
 });
 

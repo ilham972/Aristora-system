@@ -529,6 +529,35 @@ from Node signs the links); the run-through "Videos on the road" plays nothing (
 mux.com is aborted): it dispatches the video's `playing` and `ended` events and checks the stops' places, the sheet, the
 counts and START. On a real phone, open a Stage with a ready video: ▶ should start in about a second on 4G.
 
+## The owl's keys and voice (8 Dec 2026)
+
+**Its brain** is the same key as the AI check: `ANTHROPIC_API_KEY` in the Convex dashboard (qualified-fish-602) →
+Settings → Environment Variables. `OWL_MODEL` (optional) changes the model without a deploy (default
+`claude-haiku-5-5`; a model that thinks, Sonnet 5.5 or Opus 5, gets `effort: "low"` and more room: `owlSettings`).
+
+**Its voice** (once, the owner; nothing in the repo): https://aistudio.google.com/apikey → Create API key (in a Google
+Cloud project with billing on) → copy it → Convex → Environment Variables
+→ `GEMINI_API_KEY`. Settings → Owl → Hear the owl makes a line at once; the reason shows there when Google refuses
+(`voiceFail`). `OWL_VOICE_MODEL` (default `gemini-3.8-flash-lite-tts`; `gemini-3.8-flash-tts` = better, dearer; the
+2.5 and 3.1 speech models work too, through `generateContent`: `usesInteractions`). `OWL_VOICE` = one of Google's
+voices (default `Puck`) or **his own voice**: Google AI Studio → voice replication → record its consent line and a sample
+of his voice → it gives a `voice_…` id → `OWL_VOICE`. Every clip is kept by a hash of model, voice, style
+and words, so changing the voice makes new clips (the old ones go after 60 days).
+
+**Change with care.**
+- The phone decodes the clips itself: `mobile/src/owlTalk/adpcm.ts` is a copy of `adpcmDecode` in
+  `convex/lib/owlVoice.ts` (and `src/owlSettings.tsx` imports the server's own). Change the format and both change
+  together: `mobile/tests/owlTalk.test.ts` decodes the server's files with both and compares them sample for sample.
+  The emulator's fake server makes its own clip (`adpcmTone` in `mobile/e2e/server.mjs`).
+- A reply's buttons and his goal are only what `checkGo` and `readReply` let through: never trust the model's numbers
+  (a Stage not his, a Level he can't play, a goal out of 30–3000).
+- The key reaches the model only (`job` / `look` → `questionWords`); `tests/owl.test.ts` checks the phone's answer
+  never holds it. A new hint rule goes in `leaks` with a test, its false alarms in mind (a Stage number, XP, a date).
+- New Convex modules: `convex/_generated/api.d.ts` is edited by hand (no codegen here): `owl`, `lib/owl`,
+  `lib/owlDb`, `lib/owlVoice` are in it.
+- The model's examples (`OWL_EXAMPLES`) are Sri Lankan spoken Tamil; the owner's own lines (Settings → Owl) win. Never
+  Tamil Nadu forms (இன்னைக்கு, ஆமா, பண்ணலாம், புரியல).
+
 ## Online students: what to keep in mind (28 Nov 2026)
 
 - An online student is `archived: true` + `online: true` (docs/how-it-works.md, "Online students"): every class list

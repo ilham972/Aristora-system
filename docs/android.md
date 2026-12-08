@@ -101,6 +101,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **Ask help on a wrong question, native** (8 Dec 2026, the skeleton's button in Help and a unit): the Levels he lost marks in, a Level's lost questions (family:book), the sheet (photo, who sees it, the teacher: help:start, help:ask); its rules (`askLevels`, `lostQs`, `ASK_WHO`, `askChose`: pure, tested) | `mobile/src/us/AskHelp.tsx`, `mobile/src/us/home.ts`; `mobile/tests/usHome.test.ts` |
 | **The bell, native** (8 Dec 2026, the same ask): the page over any tab (white head with the count he opened it with, For you's list: his teachers' answers → that Level's book on the page, Us's lines → the line on Us; us:seen on open); no alerts card (phone alerts come with the foundation APK) | `mobile/src/bell/BellPage.tsx` (the list: `mobile/src/us/ForYou.tsx`, `logic.ts` `youRows`) |
 | The page's screens opened from a native page: a Level's book (`openPage`; a line, a thread and a profile are native since 8 Dec 2026), the top row's Me, the Shop and feedback (`pressTop`; the bell is native), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`, no longer called); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
+| **The owl that talks** (8 Dec 2026; the server `convex/owl.ts`, how-it-works.md "The owl that talks"): its button beside Learn's World chips (`owl-open`, the dot `me.owl.dot`), its screen over everything (Back, the owl's slot, replies left, Aa; his goal's bar; the chat: voice cards ▶ / ■, the words under Aa, what to see, ▶ Stage · Level, 🙋 his teacher; the quick replies; his box and ➤), its voice (16 kHz IMA ADPCM decoded here into the lessons' engine: no new APK), its rules (pure, tested), its calls | `mobile/src/owlTalk/OwlTalk.tsx`, `OwlSlot.tsx` (**his own owl goes here**: it gets `mood` and `speaking`), `logic.ts` (`showWords`, `voiceComing`, `shouldPoll`, `autoPlay`, `goWords`, `clock`, `goalBar`, `moodOf`), `player.ts` (`clipFor`, `play`), `adpcm.ts` (a copy of the server's decoder), `api.ts` (`owl:hello`, `owl:talk`, `owl:say`, `owl:seen`); `learn/LearnHome.tsx` (`owl`, `onOwl`), `home/Main.tsx` (`owl`, `owlRef`: Back, `onGo` → `playLevel` / `setStage`, `onAsk` → `ask`: Us's `AskSheet`, then `UsHomeHandle.thread`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
 | For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/us/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
 | Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/us/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
@@ -491,6 +492,20 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - `Main.tsx`: Race shares Us's and Chats' "a native page asked for one of the page's screens" state (`usWeb`,
     `usShown`, `overUs`, `fromUs`; `tabRef` says whose `cameBack` runs); Race again on the bar = the top of Race, or Me
     over it closes. The web app's race tab is unchanged.
+- **The owl that talks** (8 Dec 2026; his ask "build with haiku ... voice with emotions ... they students just listen",
+  then "Don't put effort to create owl, I will create that later, you build the system"). Native only (his rule); the
+  web family app has nothing of it. Learn shows a round owl button at the right of the World chips (a row of its own
+  when there are no chips) when `family.me` gives `owl` (the owner's Settings → Owl: testers first), with a red dot for
+  something new. Tapped: `OwlTalkScreen` over everything (no bar), `owl:hello` (today's greeting, his goal, the quick
+  replies), then `owl:talk`; while a reply thinks or a voice is being made it asks again every 1.5 s (`shouldPoll`),
+  else not at all. Voice first: an owl line is a voice card; the newest he hasn't heard (`owlHeard`, kept per child)
+  plays by itself once its clip comes (`autoPlay`); Aa (kept per phone, `owl.words`) shows the words; a line with no
+  voice shows them anyway. The clip: fetched once (15 s at most), decoded by `adpcm.ts` (IMA ADPCM, 16 kHz), put in an
+  `AudioBuffer` of the lessons' engine (`voiceEngine(0).createBuffer` + `copyToChannel`; the engine resamples) and
+  played by `lesson/voice.ts` `play` (one voice at a time). ▶ Stage · Level closes the screen and opens that Level
+  (`playLevel`) or the Stage's map (n = 0); 🙋 opens Us's own Ask sheet for that question over the app (`AskSheet`
+  from `us/AskHelp.tsx` in `Main.tsx`, `ask`), and once sent its thread opens in Us (`UsHomeHandle.thread`). Back (or ‹) stops the voice, calls `owl:seen` (the dot goes) and reads `me` again. The owl itself is
+  `OwlSlot`: today `ui/Owl.tsx` with the line's mood (think while a reply comes); his new owl replaces that one file.
 - **Online and studying** (6 Dec 2026, his words after Race shipped: "online and studying now, these both are different.
   Online mean they are staying in the app. Studying mean they are inside the [Level] or inside the map. They are
   learning something"). The native Level (part 1) had never told the server, and the page's own beat kept saying "not
@@ -617,7 +632,7 @@ old APKs (aristora-android-app §2 rules 1–3).
 2026: the old Us and Chats as one WhatsApp-style page, status rings, four rooms, Help as a forum; a line, a thread and a profile opened are still the page's), **Race** (`race/`, 6 Dec 2026: the three lists, the
 podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
-flame and class sheets), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
+flame and class sheets), **the owl that talks** (`owlTalk/`, 8 Dec 2026; no web screen at all), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
 chests, faces, the owl, the trophy, its notes; a Level's sheet), **a Level** (`level/`, 5 Dec 2026, part 1: box answers
 with Check after every question; the rest still the page's), the
 reward after every real Level (`reward/`, the page's `family:check` answer), the owl (`owl/`), sounds and the buzz
@@ -713,13 +728,13 @@ five tab buttons, who is signed in, whether its own bar is hidden, a "Check a Le
 request, its result screen and sound switch; its Learn map's Stage buttons and a Stage screen in the family app's
 shapes: its title, `Level 3: START`, a video stop, the certificate)
 (the emulator's name for the build machine), where `mobile/e2e/server.mjs` answers `family:signIn` (index 1234 + code
-5678 only), `family:me`, `family:classes`, `family:hello`, a Stage's reads (`family:road` with chests and faces,
+5678 only), `family:me`, `family:classes`, `family:hello`, the owl's `owl:hello` / `owl:talk` / `owl:say` / `owl:seen` (`owlCalls`, its clip at `/owl/clip.wav` made by `adpcmTone`), a Stage's reads (`family:road` with chests and faces,
 `familyVideos:stage`, `familyLessons:stage`, `coins:roadChest`) about a made-up student (never a real one: the repo is
 public). **Not a gate while he is the only one with the app** (5 Dec 2026, his call: each change had waited about 50
 minutes for it): main takes a change after `check`; the run-through runs on the `ci-android-…` branch beside it and
 every failure is fixed there. Before students install, it gates main again. An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
 2.10.0 (`flow.yaml`, since 5 Dec 2026: a wrong code, the right one, Learn on his Stage, the flame's and the class
-sheets, the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
+sheets, the owl that talks (`04c`–`04h`: the dot, the greeting's voice (■ while it plays), Aa, a quick reply → the reply with his goal and ▶ Stage · Level, his own words about a lost question (the box, ➤) → what to see and 🙋 → Us's Ask sheet (`04h`), Back and the dot gone), the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
 cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and
 the reward start to end, a Stage's 3D map (his Level's sheet → the Level, scrolled, the video stop, the end), a lesson
 from its stop on the road (Part C) then its START, a done Stage's chest and certificate, Thread, Us (`15a`–`15i`), the

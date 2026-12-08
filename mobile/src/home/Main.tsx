@@ -11,7 +11,7 @@
 
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
@@ -46,6 +46,9 @@ import { RacePage, type RacePageHandle } from "../race/RacePage";
 import { keptOk, type Board } from "../race/rules";
 import { MatePage } from "../mate/MatePage";
 import { BellPage } from "../bell/BellPage";
+import { OwlTalkScreen, type OwlTalkHandle } from "../owlTalk/OwlTalk";
+import { AskSheet } from "../us/AskHelp";
+import { usApi } from "../us/api";
 import { ClassSheet, FlameSheet } from "./sheets";
 import { useHome } from "./useHome";
 
@@ -106,6 +109,11 @@ export function Main({ kid }: { kid: Account }) {
     if (usRef.current) f(usRef.current);
     else usNext.current = f;
   };
+  // The owl that talks (8 Dec 2026, owlTalk/): its screen over everything, opened from its button on Learn.
+  const [owl, setOwl] = useState(false);
+  const owlRef = useRef<OwlTalkHandle>(null);
+  // Its 🙋 after the hints: Us's own Ask sheet for that question over the app; sent, its thread opens in Us.
+  const [ask, setAsk] = useState<{ w: World; n: number; q: number } | null>(null);
   const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
   // What the page shows over Learn (and whether it did open: its close brings Learn back).
   const [learnWeb, setLearnWebNow] = useState<Over | null>(null);
@@ -436,6 +444,14 @@ export function Main({ kid }: { kid: Account }) {
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (ask) {
+          setAsk(null);
+          return true;
+        }
+        if (owl) {
+          owlRef.current?.close();
+          return true;
+        }
         if (lesson) {
           endLesson(false);
           return true;
@@ -471,7 +487,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage, mate, bell]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage, mate, bell, owl, ask]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -504,8 +520,9 @@ export function Main({ kid }: { kid: Account }) {
   useEffect(() => {
     if (ready) fam.current?.shown(pageBeats);
   }, [ready, pageBeats]);
-  const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "us" && usDeep) && !mate && !bell;
-  const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
+  const askApi = useMemo(() => (beatToken ? usApi(beatToken) : null), [beatToken]);
+  const bar = !lone && !lesson && !level && !owl && !ask && !stageW && !(web && deep) && !(tab === "us" && usDeep) && !mate && !bell;
+  const offer = live.kind && !reward && !lesson && !level && !owl && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
     <View style={s.page}>
@@ -522,6 +539,8 @@ export function Main({ kid }: { kid: Account }) {
           onAct={act}
           onLesson={(a) => void openLesson(a)}
           stamp={stamp}
+          owl={me?.owl ? { dot: me.owl.dot } : null}
+          onOwl={() => setOwl(true)}
         />
       </View>
       {stageW && me && (
@@ -647,6 +666,46 @@ export function Main({ kid }: { kid: Account }) {
             Opening…
           </Txt>
         </View>
+      )}
+      {owl && (
+        <View style={StyleSheet.absoluteFill}>
+          <OwlTalkScreen
+            ref={owlRef}
+            kid={kid}
+            onGo={(unitId, n, label) => {
+              // ▶ Stage · Level: that Level (the app's own, else the page's); n = 0: the Stage's map.
+              const w = me?.worlds.find((x) => x.unitId === unitId);
+              if (!w) return;
+              setTab("learn");
+              if (n > 0) playLevel(w, label, n);
+              else setStage({ unitId, from: null });
+            }}
+            onAsk={(unitId, n, q) => {
+              // 🙋 his teacher: Us's own Ask sheet for that question (his photo, who sees it, the teacher); without
+              // his key yet, that Level's book on the page, where the Ask help is too.
+              const w = me?.worlds.find((x) => x.unitId === unitId);
+              if (!w) return;
+              if (beatToken) return setAsk({ w, n, q });
+              const l = w.levels.find((x) => x.n === n);
+              setTab("learn");
+              act(w, { k: "book", n, label: l ? lvName(l) : String(n) });
+            }}
+            onClose={() => setOwl(false)}
+            onSeen={() => reloadSoon(0)}
+          />
+        </View>
+      )}
+      {ask && askApi && (
+        <AskSheet
+          api={askApi}
+          l={{ unitId: ask.w.unitId, no: ask.w.no, ta: ask.w.ta, n: ask.n, name: (() => { const l = ask.w.levels.find((x) => x.n === ask.n); return l ? lvName(l) : String(ask.n); })(), got: 0, max: 0 }}
+          q={ask.q}
+          onClose={() => setAsk(null)}
+          onDone={(id) => {
+            setAsk(null);
+            onUs((h) => h.thread(id));
+          }}
+        />
       )}
       {bar && <TabBar tab={tab} us={!!me?.us} n={chatsCount(me?.chat)} onTab={go} />}
       {offer && <UpdateBar live={offer} bottom={above} />}

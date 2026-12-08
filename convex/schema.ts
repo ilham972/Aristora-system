@@ -2139,6 +2139,53 @@ export default defineSchema({
     at: v.number(),
   }).index("by_book", ["u", "st"]),
   /**
+   * The owl that talks (7 Dec 2026, convex/owl.ts, lib/owl.ts): one line of a student's chat with the owl. `by` me =
+   * his words (`ref` = the question he tapped), owl = the owl's: its spoken words `ta`, its face and voice's mood `m`,
+   * what stays on the screen `sh`, its buttons `go` (a Stage, and a Level of it or 0 = its map), the question a hint
+   * was for `hq`, his teacher offered for a question `aq`, `k` = hello (code's greeting) / fail / limit. `v` = its
+   * voice (lib/owlVoice.ts: 16 kHz IMA ADPCM), `vs` its seconds, `vx` = no voice will come (off, over the day's, a
+   * failure). Gone after 45 days (`owl.sweep`) and with the student (`wipeStudent`).
+   */
+  owlTalk: defineTable({
+    s: v.id("students"),
+    by: v.union(v.literal("me"), v.literal("owl")),
+    ta: v.string(),
+    ref: v.optional(v.object({ u: v.id("units"), q: v.number() })),
+    m: v.optional(v.string()),
+    sh: v.optional(v.string()),
+    go: v.optional(v.array(v.object({ u: v.id("units"), no: v.number(), n: v.number(), l: v.string() }))),
+    hq: v.optional(v.object({ u: v.id("units"), q: v.number() })),
+    aq: v.optional(v.object({ u: v.id("units"), no: v.number(), q: v.number(), n: v.number() })),
+    k: v.optional(v.string()),
+    v: v.optional(v.id("_storage")),
+    vs: v.optional(v.number()),
+    vx: v.optional(v.boolean()),
+    flag: v.optional(v.boolean()),
+    at: v.number(),
+  })
+    .index("by_s", ["s", "at"])
+    .index("by_at", ["at"])
+    .index("by_flag", ["flag", "at"]),
+  /**
+   * One row a student (7 Dec 2026): today's replies (`day`, `n`; `vn` spoken), a reply on its way since `busy`, his
+   * weekly goal (`goal`: XP, the week's Monday), the day of his last greeting (`hi`), the newest owl line he saw (`seen`),
+   * hints given per question (`h`: "unitId:q" → count).
+   */
+  owlState: defineTable({
+    s: v.id("students"),
+    day: v.string(),
+    n: v.number(),
+    vn: v.number(),
+    busy: v.optional(v.number()),
+    goal: v.optional(v.object({ xp: v.number(), wk: v.string(), at: v.number() })),
+    hi: v.optional(v.string()),
+    seen: v.optional(v.number()),
+    h: v.optional(v.record(v.string(), v.number())),
+    last: v.optional(v.number()),
+  }).index("by_s", ["s"]),
+  /** The owl's clips by hash (lib/owlVoice.ts `voiceKey`): a line two students hear is made once. */
+  owlVoices: defineTable({ h: v.string(), f: v.id("_storage"), sec: v.number(), at: v.number() }).index("by_h", ["h"]).index("by_at", ["at"]),
+  /**
    * The AI check (14 Nov 2026): one question of one student, checked by the AI from the corrector's photo of his
    * answer (or, from the ⌂ lane, the photos and words he sent from home), then a thread in Tamil. `state`: work (the AI is on it) / done / fail (`err` says why). `g`, `pm` = the AI's
    * marks (total, each part); `raw` = its first reply (sent again with each question in the thread); `msgs` = the
