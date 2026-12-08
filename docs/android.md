@@ -770,6 +770,17 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Gotchas
 
+- **Maestro looks slowly on this emulator** (9 Dec 2026, the owl): a tap or a check takes 5–20 s while the owl and
+  Skia keep drawing, so a state that lasts a few seconds (the owl thinking, a 3-second clip's ■) is gone before it
+  looks. Assert what stays (the reply, its buttons); make a fake long when its moment matters (the owl's fake clip is
+  40 s, `adpcmTone(40)`), and check it first. A chip past the right edge of a sideways row can't be tapped (Maestro's
+  taps don't scroll sideways): reach the same path another way (the owl's run types in its box instead).
+- **One commit pushed to two branches starts only the first one's path-filtered workflow** (9 Dec 2026): the second
+  push carries no new commits, so `paths:` sees no files and `android.yml` never starts. Push the ci-android branch with
+  its own commit (an amend with a new date gives a new SHA).
+- **The owl's ■ shows only while its clip really plays** (`OwlTalk.tsx` `start`: the clip is fetched and decoded
+  first, then ■): the run-through's ■ is the proof that the 16 kHz IMA ADPCM file decoded and played on the phone.
+
 - **A Stage's 3D road is one Skia canvas plus ordinary views**: the board (road, pucks) is drawn through a 4 × 4
   perspective matrix (`boardMatrix`, Skia's row-major Matrix4: a `Group` `matrix` of 16 numbers); the upright things are
   views placed by `project` on the UI thread from the same scroll value, so both move in the same frame. Never drive
