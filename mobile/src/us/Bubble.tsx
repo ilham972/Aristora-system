@@ -14,6 +14,7 @@ import { C, FONT, W } from "../ui/theme";
 import { isAi, RX, timeOf } from "./logic";
 import { Face, GChip, TchTag, tick } from "./parts";
 import { Pics } from "./Pics";
+import { Voice } from "./Voice";
 
 export { RX };
 const RX_KEYS = Object.keys(RX);
@@ -104,10 +105,10 @@ export const Bubble = memo(function Bubble(p: Props) {
   );
   const quote = m.re ? (
     <Pressable onPress={p.onQuote} style={[s.quote, mine && s.quoteMine]}>
-      <Txt w="bold" size={12} color={mine ? "#ffffff" : C.brand} numberOfLines={1}>
+      <Txt w="bold" size={12} color={C.brand2} numberOfLines={1}>
         ↩ {p.quote ? p.quote.n : "…"}
       </Txt>
-      <Txt size={12.5} color={mine ? "rgba(255,255,255,0.86)" : C.ink2} numberOfLines={2}>
+      <Txt size={12.5} color={C.ink2} numberOfLines={2}>
         {p.quote ? p.quote.t || (p.quote.ph ? "📷" : "") : "இந்தச் செய்தி இப்போது இல்லை."}
       </Txt>
     </Pressable>
@@ -115,14 +116,20 @@ export const Bubble = memo(function Bubble(p: Props) {
   const body = (
     <>
       {quote}
-      {!!m.t && <Words t={m.t} mt={m.mt} color={mine || ai ? "#ffffff" : C.ink} size={ai ? 16 : 15.5} onMate={p.onMate} />}
+      {!!m.pt && (
+        <Txt w="heavy" size={11.5} color={C.ink2} style={{ letterSpacing: 0.4 }}>
+          ({m.pt})
+        </Txt>
+      )}
+      {!!m.t && <Words t={m.t} mt={m.mt} color={ai ? "#ffffff" : C.ink} size={ai ? 16 : 15.5} onMate={p.onMate} />}
+      {m.au && <Voice u={m.au.u} d={m.au.d} light={ai} />}
       {m.ph && <Pics ph={m.ph} max={ai ? 280 : 220} />}
       {m.hid && (
         <Txt size={13} color={C.ink3}>
           🙈 படம் மறைக்கப்பட்டுள்ளது
         </Txt>
       )}
-      <Txt size={11} color={mine || ai ? "rgba(255,255,255,0.7)" : C.ink3} style={s.time}>
+      <Txt size={11} color={ai ? "rgba(255,255,255,0.7)" : C.ink3} style={s.time}>
         {m.wait ? "…" : timeOf(m.at)}
       </Txt>
     </>
@@ -245,14 +252,15 @@ const s = StyleSheet.create({
   theirsRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   faceCol: { width: 32 },
   bubble: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 5, borderRadius: 18, maxWidth: "100%" },
-  mine: { backgroundColor: C.brand, borderBottomRightRadius: 6, maxWidth: "84%" },
+  // His own: a soft tint and dark words, WhatsApp's way (8 Dec 2026: no big purple; it was violet with white words).
+  mine: { backgroundColor: C.brandSoft, borderBottomRightRadius: 6, maxWidth: "84%" },
   theirs: { backgroundColor: "#ffffff", borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.line },
   tch: { backgroundColor: C.brandSoft, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.brandMid },
   ring: { borderWidth: 2, borderColor: C.gold },
   ai: { backgroundColor: "#16213e", borderRadius: 18, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 },
   aiHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 4 },
   quote: { borderLeftWidth: 3, borderLeftColor: C.brand, backgroundColor: C.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 5 },
-  quoteMine: { borderLeftColor: "#ffffff", backgroundColor: "rgba(255,255,255,0.16)" },
+  quoteMine: { borderLeftColor: C.brand2, backgroundColor: "rgba(255,255,255,0.6)" },
   time: { alignSelf: "flex-end", marginTop: 2 },
   rxRow: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 4 },
   rx: { flexDirection: "row", alignItems: "center", gap: 3, height: 26, paddingHorizontal: 8, borderRadius: 13, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line },

@@ -14,13 +14,14 @@ import { sound } from "../lib/sound";
 import { Txt } from "./kit";
 import { C } from "./theme";
 
-export type TabId = "learn" | "us" | "race" | "chat";
+// Since 8 Dec 2026 Learn · Us · Race: Chats joined Us (us/UsHome.tsx, his "combine the us page and chat page into one"),
+// and Us carries the number Chats had.
+export type TabId = "learn" | "us" | "race";
 
 const TABS: { id: TabId; name: string; on: number; off: number }[] = [
   { id: "learn", name: "Learn", on: require("../../assets/tabs/learn-on.png"), off: require("../../assets/tabs/learn-off.png") },
   { id: "us", name: "Us", on: require("../../assets/tabs/us-on.png"), off: require("../../assets/tabs/us-off.png") },
   { id: "race", name: "Race", on: require("../../assets/tabs/race-on.png"), off: require("../../assets/tabs/race-off.png") },
-  { id: "chat", name: "Chats", on: require("../../assets/tabs/chat-on.png"), off: require("../../assets/tabs/chat-off.png") },
 ];
 
 /** The bar's height above the phone's own bottom edge (the pages leave this much room). */
@@ -30,7 +31,7 @@ type Props = { tab: TabId; us: boolean; n: number; onTab: (t: TabId) => void };
 
 export function TabBar({ tab, us, n, onTab }: Props) {
   const insets = useSafeAreaInsets();
-  const shown = TABS.filter((t) => (t.id !== "us" && t.id !== "chat") || us);
+  const shown = TABS.filter((t) => t.id !== "us" || us);
   return (
     <View style={[s.bar, { bottom: insets.bottom + 10 }]} accessibilityRole="tablist" testID="tabbar">
       {shown.map((t) => (
@@ -41,7 +42,7 @@ export function TabBar({ tab, us, n, onTab }: Props) {
           off={t.off}
           active={tab === t.id}
           wide={shown.length >= 4 ? 2.0 : 2.2}
-          count={t.id === "chat" ? n : 0}
+          count={t.id === "us" ? n : 0}
           onPress={() => {
             // The tab he is on: its screen decides (Us: back to its top, or Me over it closes; Learn: the map again).
             if (tab === t.id) return onTab(t.id);

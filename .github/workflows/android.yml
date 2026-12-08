@@ -461,7 +461,7 @@ jobs:
       - name: Pictures in the log
         if: always()
         env:
-          PICS: "06* 99-last-screen"
+          PICS: "15* 99-last-screen"
         run: |
           for p in $PICS; do
             for f in $(find mobile/e2e -name "$p.png" 2>/dev/null | sort | head -10); do

@@ -49,7 +49,7 @@ export const MARK: Record<UsItem["k"], string> = {
   goat: "🏅",
 };
 /** What a line is, in a word or two (under the name). */
-const KIND: Record<UsItem["k"], string> = {
+export const KIND: Record<UsItem["k"], string> = {
   bday: "பிறந்தநாள்",
   home1: "வீட்டிலிருந்து முதல் Level",
   back: "மீண்டும் வகுப்பில்",
@@ -100,6 +100,8 @@ const OWL_MOOD: Partial<Record<UsItem["k"], keyof typeof OWL_FACES>> = {
   gift: "party",
   goat: "cheer",
 };
+/** The owl's face for a line of this kind (the status viewer's big picture, 8 Dec 2026). */
+export const owlFaceOf = (k: UsItem["k"]): number => OWL_FACES[OWL_MOOD[k] ?? "cheer"];
 
 /** A student's name: a tap opens his profile; his grade beside it. */
 function Name({ id, n, g, onMate }: { id?: string; n: string; g?: number; onMate: Mate }) {
@@ -253,7 +255,7 @@ function CardFace({ m, onMate }: { m: UsItem; onMate: Mate }) {
       {teacher ? (
         <Face name={m.by ?? "?"} pic={m.bp} size={FACE} />
       ) : person ? (
-        <Pressable disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
+        <Pressable testID={`face-${m.id}`} disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
           <Face name={m.n!} pic={m.pic} size={FACE} />
         </Pressable>
       ) : (
@@ -294,7 +296,7 @@ function Win({ m }: { m: UsItem }) {
 }
 
 /** A line's words (us.tsx LineWords): the owl's and shout-outs' with his face first; a find-the-mistake's parts. */
-function Words({ m, onMate }: { m: UsItem; onMate: Mate }) {
+export function Words({ m, onMate }: { m: UsItem; onMate: Mate }) {
   if (m.spot) {
     return (
       <View style={{ gap: 8, marginTop: 8 }}>
@@ -322,7 +324,7 @@ function Words({ m, onMate }: { m: UsItem; onMate: Mate }) {
   if (m.n && !m.ppl && (byOwl(m) || m.k === "shout")) {
     return (
       <View style={s.about}>
-        <Pressable disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
+        <Pressable testID={`face-${m.id}`} disabled={!m.sid} onPress={() => m.sid && (tick(), onMate(m.sid))} accessibilityLabel="Profile">
           <Face name={m.n} pic={m.pic} size={30} />
         </Pressable>
         <Text style={[s.words, { flex: 1, marginTop: 0, paddingTop: 3 }]} allowFontScaling={false}>{say(m, onMate)}</Text>

@@ -4,7 +4,7 @@
 // his on the right. A tap on a message: 😊 ↩ ⚑; a hold: the reactions. ↑ Earlier for older messages (60 at a time).
 // A private chat with a student: ⛔ blocks him (two taps), 🔓 opens again; the chat says ARISTORA can read it.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, FlatList, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChatHead, ChatPeople, ChatRoom } from "../../../convex/chat";
@@ -19,10 +19,12 @@ import { toast } from "../ui/Toast";
 import type { UsApi } from "./api";
 import { Bubble, RX, RxBar, Words, type Msg } from "./Bubble";
 import { continues, dayNo, dayWords, isAi, reacted } from "./logic";
-import { Empty, Face, Head, Round, Sheet, tick } from "./parts";
+import { Empty, Face, Head, Round, Sheet, Sign, tick } from "./parts";
 import { usePics } from "./pics";
 import { sendPicked } from "./photos";
 import { WriteBar, type Taggable } from "./WriteBar";
+import { HelpTop } from "./HelpTop";
+import { mmss, useRecorder } from "./Voice";
 
 /** An open chat reads again this often (only what is new). */
 const ROOM_MS = 4000;
@@ -32,7 +34,11 @@ const SLOW_MS = 5000;
 const CHAT_MAX = 500;
 
 type Kept = { head: ChatHead; msgs: Msg[]; more: boolean };
-type Row = { k: "day"; id: string; at: number } | { k: "m"; id: string; m: Msg; prev?: Msg };
+/** A card among the messages (8 Dec 2026: his grade's room shows its doubts, 💡 and ❓ there, by their time). */
+/** A student's voice note in a question's thread: a minute (convex/lib/help.ts VOICE_STUDENT_S). */
+const VOICE_S = 60;
+export type RoomCard = { id: string; at: number; node: ReactNode };
+type Row = { k: "day"; id: string; at: number } | { k: "m"; id: string; m: Msg; prev?: Msg } | { k: "c"; id: string; c: RoomCard };
 
 /** A chat's picture: a group's emoji (a grade's own group: its number; Everyone: the owl), or the other person's face. */
 export function RoomFace({ r, size = 40 }: { r: { k: "g" | "d" | "h"; emo?: string; gg?: number; name: string; pic?: string; tch?: boolean }; size?: number }) {
@@ -61,7 +67,31 @@ export function OwlMark({ size }: { size: number }) {
   return <Image source={OWL} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} />;
 }
 
-export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: string; id: string; onBack: () => void; onMate: (sid: string) => void }) {
+export function Room({
+  api,
+  kidId,
+  id,
+  onBack,
+  onMate,
+  cards,
+  lead,
+  title,
+  above,
+}: {
+  api: UsApi;
+  kidId: string;
+  id: string;
+  onBack: () => void;
+  onMate: (sid: string) => void;
+  /** Cards among the messages, by time (his grade's room). */
+  cards?: RoomCard[];
+  /** First in the write bar (his grade's room: its +). */
+  lead?: ReactNode;
+  /** The room's own name over the chat's (his grade's room: "Grade 8"). */
+  title?: string;
+  /** A strip over the bar (his grade's room: no Level today, ▶ his Level; the skeleton's own). */
+  above?: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   const [was] = useState(() => keep<Kept>(kidId, `room.${id}`));
   const [head, setHead] = useState<ChatHead | null>(was?.head ?? null);
@@ -216,6 +246,30 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  // A voice note in a question's thread (8 Dec 2026, native): a student's up to a minute (the server: 5 a day there).
+  const voice = !!head && head.k === "h" && head.can.write && !head.hl;
+  const mic = useRecorder(VOICE_S);
+  const startVoice = async () => {
+    tick();
+    if (!(await mic.start().catch(() => false))) toast("Microphone அனுமதி இல்லை: Settings → Apps → ARISTORA → Permissions.");
+  };
+  const sendVoice = async () => {
+    const r = await mic.stop();
+    if (!r) return;
+    try {
+      const f = await api.voice(r.uri);
+      await api.send({ id, au: { f, d: r.d } });
+      sound("send");
+      await load(true);
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+    } catch (e) {
+      toast(problemWords(e));
+    }
+  };
+  useEffect(() => {
+    if (mic.full) void sendVoice();
+  }, [mic.full]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const report = (m: Msg) => {
     setTapped(null);
     setTold((x) => [...x, m.id]);
@@ -250,19 +304,30 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
     setTimeout(() => setFlash(null), 1400);
   };
 
-  // Chronological rows (a day's line before its first message), then newest first for the list that grows upward.
+  // Chronological rows: the messages and the room's cards by time (a day's line before its first), then newest first for
+  // the list that grows upward. A card breaks a run of one person's messages (his name shows again after it).
   const chrono: Row[] = [];
-  msgs.forEach((m, i) => {
-    const prev = msgs[i - 1];
-    if (!prev || dayNo(prev.at) !== dayNo(m.at)) chrono.push({ k: "day", id: `d${dayNo(m.at)}`, at: m.at });
-    chrono.push({ k: "m", id: m.k ?? m.id, m, ...(prev ? { prev } : {}) });
+  const items = [...msgs.map((m) => ({ at: m.at, m })), ...(cards ?? []).map((c) => ({ at: c.at, c }))].sort((a, b) => a.at - b.at);
+  let prev: Msg | undefined;
+  items.forEach((x, i) => {
+    const before = items[i - 1];
+    if (!before || dayNo(before.at) !== dayNo(x.at)) chrono.push({ k: "day", id: `d${dayNo(x.at)}`, at: x.at });
+    if ("c" in x) {
+      chrono.push({ k: "c", id: `c:${x.c.id}`, c: x.c });
+      prev = undefined;
+      return;
+    }
+    chrono.push({ k: "m", id: x.m.k ?? x.m.id, m: x.m, ...(prev ? { prev } : {}) });
+    prev = x.m;
   });
   const rows = chrono.reverse();
 
   const sid = head?.w?.startsWith("s:") ? head.w.slice(2) : undefined;
   const sub = !head
     ? ""
-    : head.k === "g"
+    : head.k === "h" && head.help
+      ? `Level ${head.help.n} · 👩‍🏫 ${head.help.tname}`
+      : head.k === "g"
       ? `${head.members ? `${head.members} மாணவர்கள் + ஆசிரியர்கள்` : "மாணவர்கள் + ஆசிரியர்கள்"}${head.ro ? " · 📣 ஆசிரியர்கள் மட்டும் எழுதுவார்கள்" : ""}`
       : head.tch
         ? "ஆசிரியர்"
@@ -271,6 +336,7 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
           : "";
 
   const renderRow = ({ item }: { item: Row }) => {
+    if (item.k === "c") return <View style={s.card}>{item.c.node}</View>;
     if (item.k === "day")
       return (
         <View style={s.day}>
@@ -307,10 +373,19 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
   return (
     <KeyboardAvoidingView style={s.page} behavior="padding">
       <Head
-        title={head?.name ?? ""}
+        title={title ?? head?.name ?? ""}
         sub={sub}
         onBack={onBack}
-        face={head ? <Pressable disabled={!sid} onPress={() => sid && onMate(sid)}><RoomFace r={head} size={38} /></Pressable> : undefined}
+        face={
+          head?.k === "h" && head.help ? (
+            // A question's thread: its number on a tile, as the skeleton drew it.
+            <Sign glyph={<Txt w="heavy" size={13}>{`Q${head.help.q}`}</Txt>} />
+          ) : head ? (
+            <Pressable disabled={!sid} onPress={() => sid && onMate(sid)}>
+              <RoomFace r={head} size={38} />
+            </Pressable>
+          ) : undefined
+        }
         right={head?.k === "d" && sid ? <Round glyph={head.blk ? "🔓" : "⛔"} label={head.blk ? "Unblock" : "Block"} onPress={block} /> : undefined}
       />
       {!head ? (
@@ -329,7 +404,8 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
               🛡️ ARISTORA பாதுகாப்புக்காக chats ஐப் பார்க்கலாம். நல்ல வார்த்தைகள் மட்டும்.
             </Txt>
           )}
-          {msgs.length === 0 ? (
+          {head.k === "h" && head.help && <HelpTop api={api} kidId={kidId} id={id} h={head.help} onMate={onMate} onDone={() => void load(true)} />}
+          {msgs.length === 0 && !cards?.length ? (
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Empty emoji="👋" text={head.k === "g" ? "இன்னும் யாரும் எழுதவில்லை. முதலில் நீ: வணக்கம் சொல்! 👋" : "வணக்கம் சொல் 👋"} />
             </View>
@@ -360,7 +436,21 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
               <RxBar my={bar.my} onPick={(e) => react(bar, e)} onClose={() => setBar(null)} />
             </View>
           )}
-          {head.can.write ? (
+          {above}
+          {voice && mic.on ? (
+            <View style={[s.recBar, { paddingBottom: insets.bottom + 10 }]} testID="room-rec">
+              <Pressable accessibilityRole="button" accessibilityLabel="Throw it away" hitSlop={8} onPress={() => void mic.stop()} style={s.recX}>
+                <Icon name="bin" size={20} color={C.ink2} />
+              </Pressable>
+              <View style={s.recDot} />
+              <Txt w="heavy" size={15} style={{ flex: 1 }}>
+                {mmss(mic.secs)} / {mmss(VOICE_S)}
+              </Txt>
+              <Pressable testID="room-rec-send" accessibilityRole="button" accessibilityLabel="Send the voice note" onPress={() => void sendVoice()} style={s.recSend}>
+                <Icon name="next" size={20} color="#ffffff" width={2.6} />
+              </Pressable>
+            </View>
+          ) : head.can.write ? (
             <WriteBar
               max={CHAT_MAX}
               hint="எழுது…"
@@ -372,11 +462,22 @@ export function Room({ api, kidId, id, onBack, onMate }: { api: UsApi; kidId: st
               onSend={send}
               fast
               bottom={insets.bottom}
+              lead={
+                lead ??
+                (voice ? (
+                  <Pressable testID="room-mic" accessibilityRole="button" accessibilityLabel="Record a voice note" hitSlop={6} onPress={() => void startVoice()} style={s.mic}>
+                    <Icon name="mic" size={21} color={C.ink2} />
+                  </Pressable>
+                ) : undefined)
+              }
             />
           ) : (
-            <Txt w="semi" size={14} color={C.ink2} style={[s.cant, { paddingBottom: insets.bottom + 14 }]}>
-              {head.look ? "👁 Only the two of them write here." : (head.can.why ?? "இங்கே இப்போது எழுத முடியாது.")}
-            </Txt>
+            <View style={[s.cantRow, { paddingBottom: insets.bottom + 12 }]}>
+              {lead}
+              <Txt w="semi" size={14} color={C.ink2} style={{ flex: 1, textAlign: lead ? "left" : "center" }}>
+                {head.look ? "👁 Only the two of them write here." : (head.can.why ?? "இங்கே இப்போது எழுத முடியாது.")}
+              </Txt>
+            </View>
           )}
         </>
       )}
@@ -446,6 +547,13 @@ const s = StyleSheet.create({
   cant: { textAlign: "center", backgroundColor: "#ffffff", paddingTop: 14, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: C.line },
   gface: { backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   flash: { backgroundColor: C.goldSoft },
+  card: { paddingHorizontal: 12, paddingVertical: 4 },
+  cantRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 10, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line },
+  mic: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  recBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingTop: 10, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line },
+  recX: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  recDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.wrong },
+  recSend: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
   reactor: { flexDirection: "row", alignItems: "center", gap: 10, height: 50 },
   read: { flex: 1, backgroundColor: "#16213e", paddingHorizontal: 18 },
   readHead: { flexDirection: "row", alignItems: "center", gap: 10 },

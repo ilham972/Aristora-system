@@ -3,7 +3,7 @@
 // ➤ send. Words alone show in the chat the moment he sends them (14 Nov 2026, his "like WhatsApp"): the box empties at
 // once; refused or no signal, his words come back into the box. Photos upload first.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import { feel } from "../lib/feel";
 import { NetError, problemWords } from "../lib/net";
@@ -39,6 +39,8 @@ type Props = {
   /** Words alone show at once in the chat (the chat draws them itself). */
   fast?: boolean;
   bottom: number;
+  /** First in the row (8 Dec 2026: his grade's room puts its + there: a doubt, a 💡, a wrong question). */
+  lead?: ReactNode;
 };
 
 export function WriteBar(p: Props) {
@@ -178,6 +180,7 @@ export function WriteBar(p: Props) {
         </View>
       )}
       <View style={s.row}>
+        {p.lead}
         <Pressable accessibilityRole="button" accessibilityLabel="Emoji" accessibilityState={{ selected: emo }} onPress={() => (tick(), setEmo(!emo))} style={[s.tool, emo && s.toolOn]}>
           <Icon name="smile" size={22} color={emo ? "#ffffff" : C.ink2} />
         </Pressable>
@@ -263,9 +266,9 @@ const s = StyleSheet.create({
   bar: { backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8, paddingHorizontal: 8 },
   row: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
   tool: { width: 40, height: 44, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  toolOn: { backgroundColor: C.brand },
+  toolOn: { backgroundColor: C.ink },
   input: { flex: 1, minHeight: 44, maxHeight: 110, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, backgroundColor: C.bg, fontFamily: FONT, fontWeight: W.body, fontSize: 15.5, color: C.ink },
-  go: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  go: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
   re: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: C.brandSoft, borderLeftWidth: 3, borderLeftColor: C.brand },
   thumbs: { flexDirection: "row", gap: 8, marginBottom: 6, paddingLeft: 4 },
   thumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: C.lav },

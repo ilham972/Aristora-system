@@ -51,7 +51,7 @@ export function ForYou({ me, level, onBook, onLine }: { me: FamilyMe | null; lev
       const b = x.b;
       const l = level(b.unitId, b.n);
       return (
-        <Pressable key={`${b.unitId}.${b.n}.${b.q}.${b.what}.${b.at}`} accessibilityRole="button" onPress={() => (tick(), onBook(b.unitId, b.n))} style={[s.item, b.fresh && s.fresh]}>
+        <Pressable key={`${b.unitId}.${b.n}.${b.q}.${b.what}.${b.at}`} testID={`you-${b.what}-${b.n}-${b.q}`} accessibilityRole="button" onPress={() => (tick(), onBook(b.unitId, b.n))} style={[s.item, b.fresh && s.fresh]}>
           <View>
             <Face name={b.by || "?"} size={38} />
             <Mark t={MARKS[b.what]} />
@@ -70,7 +70,7 @@ export function ForYou({ me, level, onBook, onLine }: { me: FamilyMe | null; lev
     }
     const u = x.u!;
     return (
-      <Pressable key={u.id} accessibilityRole="button" onPress={() => (tick(), onLine(u.mid))} style={[s.item, u.fresh && s.fresh]}>
+      <Pressable key={u.id} testID={`you-${u.id}`} accessibilityRole="button" onPress={() => (tick(), onLine(u.mid))} style={[s.item, u.fresh && s.fresh]}>
         <View>
           <Face name={u.n || "?"} pic={u.pic} size={38} tch={u.tch} />
           <Mark t={u.k === "l" && u.t ? u.t : MARKS[u.k]} />

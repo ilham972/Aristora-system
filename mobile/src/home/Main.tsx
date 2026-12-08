@@ -1,7 +1,7 @@
 // The app's main screen. Learn is Home (5 Dec 2026, his ask: "remove the home page ... make the learn page as the home
-// page"): the bottom bar is Learn · Us · Race · Chats, all four native: Learn (learn/LearnHome.tsx), Us (us/UsPage.tsx),
-// Race (race/RacePage.tsx, 6 Dec 2026: "make race page as a native page") and Chats (us/ChatsPage.tsx, 6 Dec 2026:
-// Thread made native, "like a whatsapp"); the family app's own screens (one WebView, web/Family.tsx) only over them. A Stage opens
+// page"): the bottom bar is Learn · Us · Race, all native: Learn (learn/LearnHome.tsx), Us (us/UsHome.tsx: since 8 Dec
+// 2026 the old Us and Chats as one WhatsApp-style page, his "combine the us page and chat page into one") and Race
+// (race/RacePage.tsx, 6 Dec 2026: "make race page as a native page"); the family app's own screens (one WebView, web/Family.tsx) only over them. A Stage opens
 // natively over Learn (stage/StageMap.tsx: no bar). What is still the family app's own (a Level, its book, a video, the
 // certificate, the pay sheet, Me, the Shop, the bell, feedback) is the page, shown over the native page that asked for
 // it while it is open; its Back returns there. The WebView is made quietly two seconds after Learn draws (so Learn
@@ -40,10 +40,12 @@ import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
 import { keep, prefs } from "../lib/store";
-import { ChatsPage, type ChatsHandle } from "../us/ChatsPage";
 import { chatsCount } from "../us/logic";
-import { adoptUsKeeps, UsPage, type UsPageHandle } from "../us/UsPage";
+import { adoptUsKeeps, UsHome, type UsHomeHandle } from "../us/UsHome";
 import { RacePage, type RacePageHandle } from "../race/RacePage";
+import { keptOk, type Board } from "../race/rules";
+import { MatePage } from "../mate/MatePage";
+import { BellPage } from "../bell/BellPage";
 import { ClassSheet, FlameSheet } from "./sheets";
 import { useHome } from "./useHome";
 
@@ -92,6 +94,18 @@ export function Main({ kid }: { kid: Account }) {
   }, [kid.id]);
   const stageRef = useRef<StageHandle>(null);
   const [sheet, setSheet] = useState<"flame" | "class" | null>(null);
+  // A classmate's profile, native (8 Dec 2026): over Us or Race, Back returns there (it was the page's, purple on top).
+  const [mate, setMate] = useState<{ id: string; board: Board | null } | null>(null);
+  // The bell, native (8 Dec 2026): over any tab, Back returns there.
+  const [bell, setBell] = useState(false);
+  // 💬 from a profile, a line from the bell, before Us was ever opened: it opens once Us is there.
+  const usNext = useRef<((h: UsHomeHandle) => void) | null>(null);
+  const onUs = (f: (h: UsHomeHandle) => void) => {
+    setTab("us");
+    setUsSeen(true);
+    if (usRef.current) f(usRef.current);
+    else usNext.current = f;
+  };
   const [tools, setTools] = useState(() => prefs.getString(TOOLS) === "on");
   // What the page shows over Learn (and whether it did open: its close brings Learn back).
   const [learnWeb, setLearnWebNow] = useState<Over | null>(null);
@@ -100,11 +114,9 @@ export function Main({ kid }: { kid: Account }) {
   // Us (native since 5 Dec 2026): made on its first visit; `usWeb` = a screen of the page it opened is (or is about to
   // be) over it; `usShown` = that screen did open (its close brings Us back).
   const [usSeen, setUsSeen] = useState(false);
-  // Chats (native since 6 Dec 2026): made on its first visit; `chatsDeep` = a chat or Members open over its list (no
-  // bar). The page's screens it opens (a question's thread, a profile) go over it as over Us (`usWeb`).
-  const [chatsSeen, setChatsSeen] = useState(false);
-  const [chatsDeep, setChatsDeep] = useState(false);
-  const chatsRef = useRef<ChatsHandle>(null);
+  // Us is one page since 8 Dec 2026 (us/UsHome.tsx: the old Us and Chats together); `usDeep` = a room, a chat, Members or
+  // a status open over its list (no bar). The page's screens it opens (a line, a thread, a profile) go over it (`usWeb`).
+  const [usDeep, setUsDeep] = useState(false);
   // Race (native since 6 Dec 2026): made on its first visit; a classmate's profile, Me, the Shop... over it as over Us.
   const [raceSeen, setRaceSeen] = useState(false);
   const raceRef = useRef<RacePageHandle>(null);
@@ -114,7 +126,7 @@ export function Main({ kid }: { kid: Account }) {
   const usShown = useRef(false);
   const miss = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const usRef = useRef<UsPageHandle>(null);
+  const usRef = useRef<UsHomeHandle>(null);
   const depthRef = useRef<WebDepth>({ f: 0, sheet: false });
   const fam = useRef<FamilyHandle>(null);
   const making = useRef(false);
@@ -150,7 +162,7 @@ export function Main({ kid }: { kid: Account }) {
   tabRef.current = tab;
   const deep = depth.f > 0 || depth.sheet;
   // A screen of the page over a native page (Us, Chats or Race) that asked for it.
-  const overUs = (tab === "us" || tab === "chat" || tab === "race") && usWeb && (deep || !!depth.me);
+  const overUs = (tab === "us" || tab === "race") && usWeb && (deep || !!depth.me);
   const overLearn = tab === "learn" && learnWeb !== null && (learnWeb === "stage" ? depth.f >= 2 || depth.sheet : deep || !!depth.me);
   const setUsWeb = (v: boolean) => {
     usWebRef.current = v;
@@ -171,23 +183,21 @@ export function Main({ kid }: { kid: Account }) {
       } else if (overLearn) fam.current?.back();
       return;
     }
-    // Us, Chats or Race again: the page's screen over it closes (Me), else the top of the page (Chats: its chat or
-    // Members closes).
-    if (t === tab && (t === "us" || t === "chat" || t === "race")) {
+    // Us or Race again: the page's screen over it closes (Me), else the top of the page (Us: what is open over its list
+    // closes first).
+    if (t === tab && (t === "us" || t === "race")) {
       feel.tap();
       if (overUs) fam.current?.back();
       else if (t === "us") usRef.current?.top();
-      else if (t === "race") raceRef.current?.top();
-      else chatsRef.current?.top();
+      else raceRef.current?.top();
       return;
     }
     if (t === tab) return;
     setTab(t);
     setPageLearn(false);
-    if (t === "us" || t === "chat" || t === "race") {
+    if (t === "us" || t === "race") {
       if (t === "us") setUsSeen(true);
-      else if (t === "race") setRaceSeen(true);
-      else setChatsSeen(true);
+      else setRaceSeen(true);
       // Me left open in the page from another tab's top row: the native page shows itself.
       if (depth.me) fam.current?.back();
       return;
@@ -294,11 +304,10 @@ export function Main({ kid }: { kid: Account }) {
       if (d.f > 0 || d.sheet || d.me) {
         usShown.current = true;
       } else if (usShown.current) {
-        // Back on Us (or Chats): what the screen may have changed (his answer, a comment, the bell read, a coin spent).
+        // Back on Us (or Race): what the screen may have changed (his answer, a comment, the bell read, a coin spent).
         setUsWeb(false);
         usShown.current = false;
-        if (tabRef.current === "chat") chatsRef.current?.cameBack();
-        else if (tabRef.current === "race") raceRef.current?.cameBack();
+        if (tabRef.current === "race") raceRef.current?.cameBack();
         else usRef.current?.cameBack();
         reloadSoon(10_000);
         return;
@@ -413,6 +422,11 @@ export function Main({ kid }: { kid: Account }) {
     if (k === "flame") return setSheet("flame");
     // 💎 XP: Race (on Race itself: its top).
     if (k === "xp") return from === "race" ? raceRef.current?.top() : go("race");
+    // 🔔 The bell, native (8 Dec 2026).
+    if (k === "bell") {
+      feel.tap();
+      return setBell(true);
+    }
     const press = (h: FamilyHandle) => h.press(k as TopPress);
     if (from === "learn") fromLearn("top", press);
     else fromUs(press);
@@ -435,13 +449,21 @@ export function Main({ kid }: { kid: Account }) {
           endReward();
           return true;
         }
+        if (bell) {
+          setBell(false);
+          return true;
+        }
+        if (mate) {
+          setMate(null);
+          return true;
+        }
         if (web && fam.current?.back()) return true;
         if (stage) {
           stageRef.current?.close();
           return true;
         }
-        // Chats: a chat or Members open closes first.
-        if (tab === "chat" && chatsRef.current?.back()) return true;
+        // Us: a status, a unit, a room, a chat or Members open closes first.
+        if (tab === "us" && usRef.current?.back()) return true;
         if (tab !== "learn" && !lone) {
           setTab("learn");
           return true;
@@ -449,7 +471,7 @@ export function Main({ kid }: { kid: Account }) {
         return false;
       });
       return () => sub.remove();
-    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, lone, reward, depth, pageLearn, lesson, level, usWeb, learnWeb, stage, mate, bell]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /** The page changed the children on the phone (added one in Me, switched, signed one out): the app follows. */
@@ -482,7 +504,7 @@ export function Main({ kid }: { kid: Account }) {
   useEffect(() => {
     if (ready) fam.current?.shown(pageBeats);
   }, [ready, pageBeats]);
-  const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "chat" && chatsDeep);
+  const bar = !lone && !lesson && !level && !stageW && !(web && deep) && !(tab === "us" && usDeep) && !mate && !bell;
   const offer = live.kind && !reward && !lesson && !level && !stageW && !(web && deep) ? live : null;
   const above = insets.bottom + (bar ? BAR_SPACE : 16);
   return (
@@ -525,20 +547,28 @@ export function Main({ kid }: { kid: Account }) {
       {usSeen && (
         // Under the page's screen while one is open (so Us keeps its place in the list).
         <View style={[StyleSheet.absoluteFill, tab !== "us" && s.hidden]}>
-          <UsPage
-            ref={usRef}
+          <UsHome
+            ref={(h) => {
+              usRef.current = h;
+              if (h && usNext.current) {
+                usNext.current(h);
+                usNext.current = null;
+              }
+            }}
             kid={kid}
             me={me}
-            visible={tab === "us" && !overUs}
+            visible={tab === "us" && !overUs && !mate}
             bar={!lone}
-            onWeb={(k, id, n) => fromUs((h) => h.openPage(k, id, n))}
+            onWeb={(k, id, n) => (k === "mate" ? setMate({ id, board: null }) : fromUs((h) => h.openPage(k, id, n)))}
             onStage={(unitId) => {
-              // A blurred help post: its Stage on Learn, to finish that Level (5 Dec 2026).
+              // A blurred question: its Stage on Learn, to finish that Level (5 Dec 2026).
               setTab("learn");
               setStage({ unitId, from: null });
             }}
             onTop={(k) => top(k, "us")}
             onPlay={playFromUs}
+            onDeep={setUsDeep}
+            onRead={() => reloadSoon(0)}
           />
         </View>
       )}
@@ -549,31 +579,44 @@ export function Main({ kid }: { kid: Account }) {
             ref={raceRef}
             kid={kid}
             me={me}
-            visible={tab === "race" && !overUs}
+            visible={tab === "race" && !overUs && !mate}
             bar={!lone}
-            onMate={(id, board) =>
-              fromUs((h) => {
-                // The profile shows his places from the race the app just read (the page's own race no longer runs).
-                if (board) h.keepBoard(board);
-                h.openPage("mate", id);
-              })
-            }
+            onMate={(id, board) => setMate({ id, board: keptOk(board) ? board : null })}
             onTop={(k) => top(k, "race")}
           />
         </View>
       )}
-      {chatsSeen && (
-        // Under the page's screen while one is open (so Chats keeps its place), as Us.
-        <View style={[StyleSheet.absoluteFill, tab !== "chat" && s.hidden]}>
-          <ChatsPage
-            ref={chatsRef}
+      {mate && kid && (tab === "us" || tab === "race") && (
+        <View style={StyleSheet.absoluteFill}>
+          <MatePage
+            key={mate.id}
+            kid={kid}
+            id={mate.id}
+            board={mate.board}
+            onBack={() => setMate(null)}
+            onRoom={(rid) => {
+              setMate(null);
+              onUs((h) => h.chat(rid));
+            }}
+          />
+        </View>
+      )}
+      {bell && kid && (
+        <View style={StyleSheet.absoluteFill}>
+          <BellPage
             kid={kid}
             me={me}
-            visible={tab === "chat" && !overUs}
-            bar={!lone}
-            onWeb={(k, id) => fromUs((h) => h.openPage(k, id))}
-            onTop={(k) => top(k, "us")}
-            onDeep={setChatsDeep}
+            onBack={() => setBell(false)}
+            onBook={(unitId, n) => {
+              setBell(false);
+              // A teacher's answer: that Level's book (the page's, over the tab he is on).
+              if (tab === "learn") fromLearn("stage", (h) => h.openPage("book", unitId, n));
+              else fromUs((h) => h.openPage("book", unitId, n));
+            }}
+            onLine={(id) => {
+              setBell(false);
+              onUs((h) => h.line(id));
+            }}
             onRead={() => reloadSoon(0)}
           />
         </View>
@@ -608,7 +651,7 @@ export function Main({ kid }: { kid: Account }) {
       {bar && <TabBar tab={tab} us={!!me?.us} n={chatsCount(me?.chat)} onTab={go} />}
       {offer && <UpdateBar live={offer} bottom={above} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
-      {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "us" || tab === "chat" ? "us" : tab === "race" ? "race" : "learn")} />}
+      {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "us" ? "us" : tab === "race" ? "race" : "learn")} />}
       {sheet === "class" && (
         <ClassSheet
           cls={data.cls}
