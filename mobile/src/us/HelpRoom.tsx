@@ -19,11 +19,14 @@ import { agoShort, cardState, stateOf, toneOf, whoWords } from "./logic";
 import { StatePill, TONE_LOOK } from "./MineTree";
 import { Face, Head, Sign, tick } from "./parts";
 import { TypeBar } from "./TypeBar";
+import { AskButton, AskHelp } from "./AskHelp";
 
 type Acts = {
   onThread: (id: string) => void;
   onJoin: (unitId: string, n: number) => void;
   onLevel: (unitId: string) => void;
+  /** His Stages and Levels (family:me): Ask help lists the Levels he lost marks in. */
+  worlds: Parameters<typeof AskHelp>[0]["worlds"];
 };
 
 type Props = Acts & {
@@ -44,6 +47,7 @@ type Props = Acts & {
 export function HelpRoom(p: Props) {
   const insets = useSafeAreaInsets();
   const [solvedOpen, setSolvedOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const mine = mineByUnit(p.lines);
   const turn = mine.reduce((n, u) => n + u.turn, 0);
   const asked = mine.reduce((n, u) => n + u.qs.length, 0);
@@ -163,10 +167,14 @@ export function HelpRoom(p: Props) {
         )}
 
         <Txt size={12.5} color={C.ink2} style={s.hint}>
-          தவறிய கேள்விக்கு: அந்த Level ஐத் திறந்து 🙋 உதவி கேள் ஐத் தொடு.
+          தவறிய கேள்விக்கு 🙋 உதவி கேள்: ஆசிரியர் உன் வழிமுறையைப் பார்த்து விளக்குவார். வேறு எந்தச் சந்தேகமும் கீழே எழுது.
         </Txt>
       </ScrollView>
+      <View style={s.askWrap}>
+        <AskButton label="🙋 தவறிய கேள்விக்கு உதவி கேள்" testID="help-ask" onPress={() => setAsking(true)} />
+      </View>
       <TypeBar api={p.api} mode="ask" grade={p.grade} bottom={insets.bottom} onSent={p.onSent} />
+      {asking && <AskHelp api={p.api} worlds={p.worlds} onThread={p.onThread} onClose={() => setAsking(false)} />}
     </View>
   );
 }
@@ -262,8 +270,9 @@ function Faces({ pics }: { pics: string[] }) {
 type UnitProps = Acts & { api: UsApi; grade: number | null; u: UnitSum; cards: HelpCardT[]; lines: HelpLine[]; onSent: () => void; onBack: () => void };
 
 /** One unit: its Levels in order, each Level's questions on L-lines, how each stands, the faces, his button. */
-export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread, onJoin, onLevel }: UnitProps) {
+export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread, onJoin, onLevel, worlds }: UnitProps) {
   const insets = useSafeAreaInsets();
+  const [asking, setAsking] = useState(false);
   const levels = unitQs(u.unitId, cards, lines);
   return (
     <View style={s.page} testID="room-unit">
@@ -306,7 +315,11 @@ export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread
           );
         })}
       </ScrollView>
+      <View style={s.askWrap}>
+        <AskButton label="🙋 இந்த அலகில் உதவி கேள்" testID="unit-ask" onPress={() => setAsking(true)} />
+      </View>
       <TypeBar api={api} mode="ask" grade={grade} bottom={insets.bottom} onSent={onSent} />
+      {asking && <AskHelp api={api} worlds={worlds} unitId={u.unitId} onThread={onThread} onClose={() => setAsking(false)} />}
     </View>
   );
 }
@@ -372,6 +385,8 @@ const s = StyleSheet.create({
   junior: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 12, minHeight: 52, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.line2, backgroundColor: "#ffffff" },
   fold: { marginTop: 14, marginHorizontal: 16, height: 36, justifyContent: "center" },
   hint: { marginTop: 16, marginHorizontal: 20, textAlign: "center", lineHeight: 19 },
+  // The skeleton's button at the bottom of Help and of a unit (Ask help on a wrong question), over the doubt box.
+  askWrap: { backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2 },
   lv: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, marginBottom: 2 },
   lvLine: { flex: 1, height: 1, backgroundColor: C.line2 },
   q: { flexDirection: "row", alignItems: "center", gap: 8, height: 50, paddingLeft: 22 },

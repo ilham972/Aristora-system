@@ -44,7 +44,10 @@ import { Card } from "./Card";
 import { ChatRow, Members, SAFE, ThreadRow } from "./Chats";
 import { helpUnits, lineText, playOrder, rings, roomLines, roomNews, type Piece, type RoomId, type RoomSeen, type Ring, type UnitSum } from "./home";
 import { HelpRoom, UnitRoom } from "./HelpRoom";
-import { agoShort, cardState, CHATS_CHIPS, chatsKey, chatsRows, stateOf, threadName, whoWords, type ChatsRow, type ChatsShow } from "./logic";
+import { agoShort, cardState, CHATS_CHIPS, chatsKey, chatsRows, dayNo, stateOf, threadName, whoWords, type ChatsRow, type ChatsShow } from "./logic";
+
+/** Today, a Sri Lanka day number. */
+const todayNo = () => dayNo(Date.now());
 import { Face, Head, SearchGlyph, Sheet, tick } from "./parts";
 import { picSource, usePics } from "./pics";
 import { Room } from "./Room";
@@ -154,6 +157,13 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   const [write, setWrite] = useState<"ask" | "learn" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // The grade room's no-Level strip hidden for a day (its Sri Lanka day number).
+  const [nudgeOff, setNudgeOff] = useState<number | null>(() => keep<number>(kid.id, "usNudgeOff"));
+  const hideNudge = () => {
+    const d = todayNo();
+    setNudgeOff(d);
+    keep(kid.id, "usNudgeOff", d);
+  };
   const openRef = useRef<Open | null>(null);
   const findBox = useRef<TextInputInstance>(null);
   const deep = !!open || !!viewer || !!over;
@@ -632,6 +642,24 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
             onBack={close}
             onMate={mate}
             cards={split.grade.map((m) => ({ id: m.id, at: m.at, node: cardOf(m) }))}
+            above={
+              // The skeleton's strip (8 Dec 2026): no Level today → ▶ his Level, ✕ hides it until tomorrow.
+              me && !me.streak.today && nudgeOff !== todayNo() ? (
+                <View style={s.nudge} testID="grade-nudge">
+                  <Txt w="bold" size={13} style={{ flex: 1 }} numberOfLines={1}>
+                    🦉 இன்று இன்னும் Level இல்லை
+                  </Txt>
+                  <Pressable testID="grade-nudge-play" accessibilityRole="button" onPress={() => (tick(), onPlay())} style={s.nudgeGo}>
+                    <Txt w="heavy" size={13}>
+                      ▶ Level
+                    </Txt>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Hide until tomorrow" hitSlop={10} onPress={() => (tick(), hideNudge())}>
+                    <Icon name="close" size={14} color={C.ink3} />
+                  </Pressable>
+                </View>
+              ) : undefined
+            }
             lead={
               <Pressable testID="us-plus" accessibilityRole="button" accessibilityLabel="A doubt, what you learned, a wrong question" onPress={() => (tick(), setTray(true))} style={s.lead}>
                 <Icon name="plus" size={22} color="#ffffff" width={2.6} />
@@ -657,11 +685,12 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
               onLine={openLine}
               onSent={() => load(true)}
               onBack={close}
+              worlds={me?.worlds ?? []}
             />
           )}
           {unit && api && (
             <Animated.View {...slide}>
-              <UnitRoom api={api} grade={grade} u={unit} cards={help} lines={lines} onSent={() => load(true)} onBack={() => setUnit(null)} onThread={openThread} onJoin={(unitId, n) => onWeb("book", unitId, n)} onLevel={onStage} />
+              <UnitRoom api={api} grade={grade} u={unit} cards={help} lines={lines} onSent={() => load(true)} onBack={() => setUnit(null)} onThread={openThread} onJoin={(unitId, n) => onWeb("book", unitId, n)} onLevel={onStage} worlds={me?.worlds ?? []} />
             </Animated.View>
           )}
         </Animated.View>
@@ -858,6 +887,8 @@ const s = StyleSheet.create({
   safe: { marginTop: 14, marginHorizontal: 4, textAlign: "center", lineHeight: 19 },
   end: { alignItems: "center", marginTop: 18 },
   lead: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
+  nudge: { flexDirection: "row", alignItems: "center", gap: 8, height: 42, marginHorizontal: 10, marginBottom: 6, paddingLeft: 12, paddingRight: 10, borderRadius: 14, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
+  nudgeGo: { height: 30, paddingHorizontal: 12, borderRadius: 11, borderWidth: 2, borderColor: C.ink, backgroundColor: "#ffffff", justifyContent: "center" },
   tray: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   trayIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
 });

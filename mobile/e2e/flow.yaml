@@ -837,6 +837,43 @@ appId: org.aristora.app
 - assertVisible:
     id: "typebar-ask"
 - takeScreenshot: shots/15h-us-help
+# Ask help on a wrong question, native (8 Dec 2026, the skeleton's button; his "inside the help, I can't ask help"): his
+# Levels with marks lost, a Level's lost questions (Q5 asked: its thread; Q6: 🙋), then the sheet (his photo first, who
+# sees it, the teacher). The camera can't be reached here: the sheet is seen, then closed.
+- tapOn:
+    id: "help-ask"
+- extendedWaitUntil:
+    visible:
+      id: "ask-help"
+    timeout: 30000
+- tapOn:
+    id: "ask-level-4-2"
+- extendedWaitUntil:
+    visible:
+      id: "ask-q-6"
+    timeout: 30000
+- assertVisible:
+    id: "ask-open-5"
+- takeScreenshot: shots/15h1-us-ask-pick
+- tapOn:
+    id: "ask-q-6"
+- extendedWaitUntil:
+    visible:
+      id: "ask-who-all"
+    timeout: 30000
+- assertVisible:
+    id: "ask-photo"
+- takeScreenshot: shots/15h1b-us-ask-sheet
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "ask-help"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "room-help"
+    timeout: 30000
 - tapOn:
     id: "mine-q-fa1"
 - extendedWaitUntil:
@@ -883,6 +920,8 @@ appId: org.aristora.app
     visible:
       id: "help-level-3"
     timeout: 30000
+- assertVisible:
+    id: "unit-ask"
 - takeScreenshot: shots/15i-us-unit
 - tapOn:
     id: "help-q-3"

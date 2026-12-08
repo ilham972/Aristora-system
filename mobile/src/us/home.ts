@@ -252,3 +252,52 @@ export function paperOf(parts: { ok: boolean | null; typed: string[] }[]): { val
     }
   return { vals, marks };
 }
+
+// ---- Ask help on a wrong question (8 Dec 2026, native; the skeleton's "🙋 தவறிய கேள்விக்கு உதவி கேள்") ----
+
+type AskWorld = { unitId: string; no: number; ta: string; levels: { n: number; max: number; got?: number; s: string; nm?: string; d?: number }[] };
+export type AskLevel = { unitId: string; no: number; ta: string; n: number; name: string; got: number; max: number };
+
+/**
+ * The Levels he can ask about: marked (in class, or at home and checked by the phone) with marks lost, a unit's own
+ * (`unitId`) or every unit's, the highest Stage and Level first (what he did last is what he still remembers).
+ */
+export function askLevels(worlds: AskWorld[], unitId?: string | null): AskLevel[] {
+  const out: AskLevel[] = [];
+  for (const w of worlds) {
+    if (unitId && w.unitId !== unitId) continue;
+    for (const l of w.levels) {
+      if ((l.s === "done" || l.s === "check") && l.got !== undefined && l.got < l.max) out.push({ unitId: w.unitId, no: w.no, ta: w.ta, n: l.n, name: String(l.nm ?? l.d ?? l.n), got: l.got, max: l.max });
+    }
+  }
+  return out.sort((a, b) => b.no - a.no || b.n - a.n);
+}
+
+/** A Level's questions he lost marks on (never a free one, nor one a teacher still has to mark). */
+export function lostQs<Q extends { got: number | null; max: number; free?: true }>(qs: Q[]): Q[] {
+  return qs.filter((q) => !q.free && q.got !== null && q.got < q.max);
+}
+
+/** Who sees his question (help.tsx WHO, 5 Dec 2026): everyone with his name, without it, the teachers, one teacher. */
+export type AskWho = "all" | "anon" | "t" | "one";
+export const ASK_WHO: [AskWho, string, string][] = [
+  ["all", "எல்லோரும், என் பெயருடன்", "ஆசிரியர்கள், மூத்தவர்கள், இந்த Level முடித்த தோழர்கள் · +2 coins"],
+  ["anon", "எல்லோரும், பெயர் இல்லாமல்", "தோழர்கள் \"மாணவர்\" என்று மட்டும் பார்ப்பார்கள்"],
+  ["t", "ஆசிரியர்கள் மட்டும்", "Us இல் வராது"],
+  ["one", "ஒரு ஆசிரியர் மட்டும்", "நீ தேர்ந்தெடுப்பவர் மட்டும் பார்ப்பார்"],
+];
+export const ASK_TOLD: Record<AskWho, string> = {
+  all: "👀 உன் கேள்வி Us இல் வரும்: இந்த Level முடித்த மற்ற மாணவர்களும் மூத்தவர்களும் உதவலாம். ✓ எனக்குப் புரிந்தது அழுத்தியதும் +2 coins.",
+  anon: "🙈 மற்ற மாணவர்களுக்கு உன் பெயரும் முகமும் தெரியாது: ஆசிரியர்கள் மட்டும் பார்ப்பார்கள். உன் தாளில் பெயர் எழுதாதே.",
+  t: "🔒 Us இல் வராது: ஆசிரியர்களும் இதே கேள்வியைக் கேட்ட மற்ற மாணவர்களும் மட்டும் பார்ப்பார்கள்.",
+  one: "🔐 Us இல் வராது: நீ தேர்ந்தெடுக்கும் ஆசிரியர் மட்டும் பார்த்து விளக்குவார். மற்ற ஆசிரியர்களுக்கும் மாணவர்களுக்கும் தெரியாது.",
+};
+/** What he chose when he sent it before (his question still waits). help.tsx whoOf. */
+export const askWhoOf = (m: { one?: true; pub?: true; hn?: true }): AskWho => (m.one ? "one" : m.pub ? (m.hn ? "anon" : "all") : "t");
+/** The ask's choices as the server takes them (help.tsx send): his own thread's stay as they are. */
+export function askChose(who: AskWho, own: boolean): { pub?: boolean; hide?: boolean; one?: boolean } {
+  if (own) return {};
+  return who === "one" ? { one: true } : { pub: who !== "t", hide: who === "anon" };
+}
+/** A thread's state on a question's row (book.tsx HELP_ST). */
+export const ASK_ST: Record<"open" | "done" | "class" | "skip", string> = { open: "⏳ காத்திருக்கிறது", done: "✓ விளக்கப்பட்டது", class: "✓ வகுப்பில்", skip: "📚 வகுப்பில்" };

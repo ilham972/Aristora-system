@@ -1,7 +1,7 @@
 // The one Us page's rules (mobile/src/us/home.ts): rooms, rings, Help's units. Made-up lines only.
 import type { HelpCard, HelpLine } from "../../convex/help";
 import type { UsItem } from "../../convex/lib/us";
-import { helpUnits, lineText, mineByUnit, paperOf, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
+import { askChose, askLevels, askWhoOf, helpUnits, lineText, lostQs, mineByUnit, paperOf, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
 
 const NOW = 1_800_000_000_000;
 const line = (x: Partial<UsItem> & Pick<UsItem, "id" | "k">): UsItem => ({ at: NOW - 60_000, c: 0, ...x }) as UsItem;
@@ -107,4 +107,34 @@ describe("Help's small rows and a thread's blanks", () => {
   it("puts each part's answer in its blanks, marked as the part", () => {
     expect(paperOf([{ ok: true, typed: ["3/4"] }, { ok: null, typed: [] }, { ok: false, typed: ["5", "8"] }])).toEqual({ vals: ["3/4", "5", "8"], marks: [true, false, false] });
   });
+});
+
+test("Ask help: the Levels he lost marks in (the last first), their lost questions, who sees it", () => {
+  const lv = (n: number, s: string, got: number | undefined, max = 10, nm?: string) => ({ n, s, got, max, ...(nm ? { nm } : {}) });
+  const worlds = [
+    { unitId: "u3", no: 3, ta: "எண்கள்", levels: [lv(1, "done", 10), lv(2, "done", 7), lv(3, "check", 4, 10, "3·1"), lv(4, "class", 2), lv(5, "play", undefined)] },
+    { unitId: "u4", no: 4, ta: "திசைகொண்ட எண்கள்", levels: [lv(1, "done", 9), lv(2, "pre", 3)] },
+  ];
+  // Marked (done, or checked by the phone) and short of full marks; in class or not played: not yet.
+  expect(askLevels(worlds).map((l) => `${l.no}.${l.n}`)).toEqual(["4.1", "3.3", "3.2"]);
+  expect(askLevels(worlds, "u3").map((l) => l.name)).toEqual(["3·1", "2"]);
+  expect(askLevels(worlds, "u9")).toEqual([]);
+  const qs = [
+    { q: 1, got: 2, max: 2 },
+    { q: 2, got: 0, max: 2 },
+    { q: 3, got: null, max: 3 },
+    { q: 4, got: 1, max: 3, free: true as const },
+    { q: 5, got: 1, max: 2 },
+  ];
+  expect(lostQs(qs).map((q) => q.q)).toEqual([2, 5]);
+  expect(askChose("all", false)).toEqual({ pub: true, hide: false });
+  expect(askChose("anon", false)).toEqual({ pub: true, hide: true });
+  expect(askChose("t", false)).toEqual({ pub: false, hide: false });
+  expect(askChose("one", false)).toEqual({ one: true });
+  // His own thread with one teacher keeps what he chose.
+  expect(askChose("all", true)).toEqual({});
+  expect(askWhoOf({ one: true })).toBe("one");
+  expect(askWhoOf({ pub: true, hn: true })).toBe("anon");
+  expect(askWhoOf({ pub: true })).toBe("all");
+  expect(askWhoOf({})).toBe("t");
 });

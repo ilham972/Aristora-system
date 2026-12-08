@@ -117,11 +117,16 @@ export function HelpTop({ api, kidId, id, h, onMate, onDone }: { api: UsApi; kid
         </Txt>
       )}
       {mine && !mine.su && mine.st !== "done" && (
-        <Pressable testID="help-understood" accessibilityRole="button" disabled={busy} onPress={() => void understood()} style={s.ok}>
-          <Txt w="heavy" size={14.5}>
-            ✓ எனக்குப் புரிந்தது
+        <>
+          <Pressable testID="help-understood" accessibilityRole="button" disabled={busy} onPress={() => void understood()} style={s.ok}>
+            <Txt w="heavy" size={14.5}>
+              ✓ எனக்குப் புரிந்தது
+            </Txt>
+          </Pressable>
+          <Txt size={11.5} color={C.ink3} style={{ textAlign: "center", marginTop: -4, paddingBottom: 8 }}>
+            நீயும் ஆசிரியரும் தொட்டதும் மூடும்
           </Txt>
-        </Pressable>
+        </>
       )}
       {mine?.su && !mine.tu && (
         <Txt size={12.5} color={C.ink2} style={{ textAlign: "center", paddingBottom: 8 }}>

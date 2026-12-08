@@ -224,6 +224,14 @@ function hub(kind, path, a) {
   }
   if (path === "us:comment" || path === "us:reply" || path === "us:answer" || path === "us:like" || path === "us:report" || path === "us:doubt" || path === "us:learn") return null;
   if (path === "help:question") return { html: null, css: null };
+  // Ask help on a wrong question, native (8 Dec 2026): a Level's book (Q5 asked already: its thread; Q6 to ask), the
+  // sheet's start (two teachers, 3 left today), the ask (it opens a thread that is here).
+  if (path === "family:book") {
+    const bq = (q, got, hp) => ({ q, max: 2, got, teach: 0, typed: ["1"], ok: [[got === 2]], sol: null, back: false, photos: [], owe: [], ...(hp ? { hp } : {}) });
+    return { unitId: a.unitId, n: a.n, max: 20, got: 17, required: false, qs: [bq(1, 2), bq(5, 1, { id: "fake_thread_1", st: "open" }), bq(6, 0, "can")] };
+  }
+  if (path === "help:start") return { teachers: [{ id: "fake_t1", n: "Nila" }, { id: "fake_t2", n: "Raj" }], left: 3 };
+  if (path === "help:ask") return { id: "fake_thread_9" };
   if (path === "help:understood") return { closed: false };
   if (path === "help:mine") return THREADS;
   if (path === "help:feed") return HELP;

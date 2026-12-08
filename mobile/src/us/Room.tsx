@@ -76,6 +76,7 @@ export function Room({
   cards,
   lead,
   title,
+  above,
 }: {
   api: UsApi;
   kidId: string;
@@ -88,6 +89,8 @@ export function Room({
   lead?: ReactNode;
   /** The room's own name over the chat's (his grade's room: "Grade 8"). */
   title?: string;
+  /** A strip over the bar (his grade's room: no Level today, ▶ his Level; the skeleton's own). */
+  above?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const [was] = useState(() => keep<Kept>(kidId, `room.${id}`));
@@ -422,6 +425,7 @@ export function Room({
               <RxBar my={bar.my} onPick={(e) => react(bar, e)} onClose={() => setBar(null)} />
             </View>
           )}
+          {above}
           {voice && mic.on ? (
             <View style={[s.recBar, { paddingBottom: insets.bottom + 10 }]} testID="room-rec">
               <Pressable accessibilityRole="button" accessibilityLabel="Throw it away" hitSlop={8} onPress={() => void mic.stop()} style={s.recX}>

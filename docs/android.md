@@ -98,6 +98,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
 | **Race, native** (6 Dec 2026; the medal's picture made by `mobile/scripts/goatMedal.py`): the page (top row, header with the race's owl, the three lists, podium or GOAT card, the weekly coins, the pass line, the rows, the end); its pieces (the sliding pills, the 3D podium boxes, the crown, the GOAT medal and card, the row tiles, Studying now / Online, not started, the grade cup, the race's owl); its reads (`family:board` kept per child, `online:beat` while it shows); its rules (the server's list rules copied letter for letter, the page's words: pure, tested); the class badge and the cup's trophy | `mobile/src/race/RacePage.tsx`, `parts.tsx`, `data.ts`, `rules.ts`; `mobile/tests/race.test.ts`; `mobile/assets/race/` (`hall.webp` from `public/static/icon.svg`, `trophy.webp` from `design/look-v2/png/`) |
 | **A classmate's profile, native** (8 Dec 2026, his "remove that purple color card above in all pages"): the page over Us or Race (white head, his face with online / studying, name, class badge, 🎂, grade, last seen, all time or the GOAT, weeks won; flame and week; Total XP, best streak, Levels; 👏 family:cheer; 💬 chat:dm; race places; trophies; the 12 weeks; study time (online:usage, week / month); class; questions; Stages); its rules (the web's words, appTime's three word rules copied letter for letter, the trophies in the server's order: pure, tested) | `mobile/src/mate/MatePage.tsx`, `rules.ts`; `mobile/tests/mate.test.ts` |
+| **Ask help on a wrong question, native** (8 Dec 2026, the skeleton's button in Help and a unit): the Levels he lost marks in, a Level's lost questions (family:book), the sheet (photo, who sees it, the teacher: help:start, help:ask); its rules (`askLevels`, `lostQs`, `ASK_WHO`, `askChose`: pure, tested) | `mobile/src/us/AskHelp.tsx`, `mobile/src/us/home.ts`; `mobile/tests/usHome.test.ts` |
 | **The bell, native** (8 Dec 2026, the same ask): the page over any tab (white head with the count he opened it with, For you's list: his teachers' answers → that Level's book on the page, Us's lines → the line on Us; us:seen on open); no alerts card (phone alerts come with the foundation APK) | `mobile/src/bell/BellPage.tsx` (the list: `mobile/src/us/ForYou.tsx`, `logic.ts` `youRows`) |
 | The page's screens opened from a native page: a Level's book (`openPage`; a line, a thread and a profile are native since 8 Dec 2026), the top row's Me, the Shop and feedback (`pressTop`; the bell is native), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`, no longer called); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
@@ -331,7 +332,16 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     native** (`mate/MatePage.tsx`, over Us or Race from `Main.tsx` `mate`: every part of the web profile on white, Back
     returns; 💬 opens the chat on Us through `UsHomeHandle.chat`, even before Us was ever opened: `Main.tsx` `onUs`).
     **The bell, native** (`bell/BellPage.tsx`, from the top row on every tab: For you's list; a Us line opens on Us
-    through `UsHomeHandle.line`; a teacher's answer opens that Level's book on the page). Still the page's: a Level's
+    through `UsHomeHandle.line`; a teacher's answer opens that Level's book on the page). **Ask help on a wrong
+    question, native** (`AskHelp.tsx`; the skeleton's "🙋 தவறிய கேள்விக்கு உதவி கேள்" at the bottom of Help and "🙋 இந்த
+    அலகில் உதவி கேள்" in a unit, over the doubt box; his "if I go inside the help, I can't ask help"): his marked Levels
+    with marks lost (`home.ts` `askLevels`: done or checked by the phone, short of full marks; the unit's or every
+    unit's, the last first), a Level opens its lost questions (family:book, `lostQs`): 🙋 where nobody explained it yet
+    (`hp` "can"), else how its thread stands (a tap opens it); then the family app's sheet (help.tsx AskSheet): his
+    photo first (one or two), who sees it (`ASK_WHO`: everyone with his name, without it, the teachers, one teacher;
+    `ASK_TOLD`), the teacher or the thread it already has (help:start), send (help:ask) → its thread opens over Help.
+    **His grade's room** gets the skeleton's strip over its bar: no Level today (`me.streak.today`) → ▶ Level (Continue),
+    ✕ hides it until tomorrow (`usNudgeOff`). Under ✓ எனக்குப் புரிந்தது: "நீயும் ஆசிரியரும் தொட்டதும் மூடும்". Still the page's: a Level's
     book (நானும், Ask help on a wrong question), Me, the Shop and feedback (the top row, on every tab).
 - **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
   page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab
@@ -854,10 +864,12 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Us, Part 1b** (8 Dec 2026, about 14:00; his report on Preview): white heads, a box in every room, Help as the
   skeleton, a line and a question's thread native, voice notes, a classmate's profile and the bell native (above). The
   run-through: the line (`15e2`), the thread (`15h2`), a doubt with its reply box (`15h3`), the boxes asserted
-  (`typebar-ask`, `typebar-learn`), a profile from a win's face with 👏 and 💬 (`15d2`, `15d3`), the GOAT's profile over
+  (`typebar-ask`, `typebar-learn`), Ask help's Levels and sheet (`15h1`, `15h1b`; the camera can't be reached, so it is
+  closed), a unit's button (`unit-ask`), a profile from a win's face with 👏 and 💬 (`15d2`, `15d3`), the GOAT's profile over
   Race (`06f`), the bell with a Us line opened on Us (`15n2`); the page's sign-in now checked on the first page screen
   (the Level from the map, `16d`). Its fake server serves us:thread, help:question, help:understood, two threads' rooms
-  (k "h" with their heads), family:mate (anyone in the race), family:cheer and online:usage.
+  (k "h" with their heads), family:mate (anyone in the race), family:cheer, online:usage, family:book (Q5 asked, Q6 to
+  ask), help:start and help:ask.
 - **Us, one page** (8 Dec 2026, about 03:00; a design chat built it the same night, his "let's build completely ... I
   agree with all the standards"): above. JavaScript only (a live update; no new native library). The run-through's Us
   part replaced the old Chats (`09*`) and Us (`15*`) parts: `15a` the guide, `15b` the list, `15c` a status and its 👏,

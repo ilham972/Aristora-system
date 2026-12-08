@@ -2,7 +2,8 @@
 // app.aristora.org/f/: src/family/chat.tsx, us.tsx, help.tsx, bellSheet.tsx). Nothing here decides anything.
 
 import type { ChatLine, ChatPeople, ChatRoom } from "../../../convex/chat";
-import type { HelpCard, HelpLine } from "../../../convex/help";
+import type { HelpCard, HelpLine, HelpStart } from "../../../convex/help";
+import type { LevelBook } from "../../../convex/lib/homeWork";
 import type { UsFeed } from "../../../convex/us";
 import type { UsThread } from "../../../convex/lib/us";
 import { uploadVoice } from "./Voice";
@@ -41,6 +42,10 @@ export function usApi(token: string) {
     // A question's thread (8 Dec 2026, native): its question as printed, and his "I understood".
     question: (id: string) => query<{ html: string | null; css: string | null }>("help:question", { token, id }),
     understood: (id: string) => mutation<{ closed: boolean; coins?: number }>("help:understood", { token, id }),
+    // Ask help on a wrong question (8 Dec 2026, native): a Level's book (its lost questions), the sheet's start, the ask.
+    book: (unitId: string, n: number) => query<LevelBook>("family:book", { token, unitId, n }),
+    start: (unitId: string, q: number) => query<HelpStart>("help:start", { token, unitId, q }),
+    ask: (a: { unitId: string; q: number; tid?: string; ph: Sent[]; pub?: boolean; hide?: boolean; one?: boolean }) => mutation<{ id: string }>("help:ask", { token, ...a }),
     // A line of Us opened (8 Dec 2026, native): its answers and talk, and what he writes there.
     line: (id: string) => query<UsThread>("us:thread", { token, id }),
     answer: (id: string, text: string, ph: Sent[]) => mutation<unknown>("us:answer", { token, id, ...(text ? { text } : {}), ...(ph.length ? { ph } : {}) }),
