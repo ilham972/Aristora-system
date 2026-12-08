@@ -4,7 +4,7 @@
 // turn), his grade's doubts (the asker is never named), his grade's units (home.ts helpUnits: his turn first, then the
 // most waiting, faces; a blurred unit last), juniors to help (a senior's), the solved folded; at the bottom the box: a
 // doubt (TypeBar.tsx, us:doubt). A unit opens its Levels and questions (UnitRoom); a question its thread (natively,
-// Room.tsx), a doubt its replies (LineRoom.tsx); a blurred one his Level on Learn; நானும் the Level's book.
+// Room.tsx), a doubt its replies (LineRoom.tsx); a blurred one his Level on Learn; நானும் the Ask sheet (AskHelp.tsx).
 
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -19,11 +19,10 @@ import { agoShort, cardState, stateOf, toneOf, whoWords } from "./logic";
 import { StatePill, TONE_LOOK } from "./MineTree";
 import { Face, Head, Sign, tick } from "./parts";
 import { TypeBar } from "./TypeBar";
-import { AskButton, AskHelp } from "./AskHelp";
+import { AskButton, AskHelp, AskSheet } from "./AskHelp";
 
 type Acts = {
   onThread: (id: string) => void;
-  onJoin: (unitId: string, n: number) => void;
   onLevel: (unitId: string) => void;
   /** His Stages and Levels (family:me): Ask help lists the Levels he lost marks in. */
   worlds: Parameters<typeof AskHelp>[0]["worlds"];
@@ -270,9 +269,15 @@ function Faces({ pics }: { pics: string[] }) {
 type UnitProps = Acts & { api: UsApi; grade: number | null; u: UnitSum; cards: HelpCardT[]; lines: HelpLine[]; onSent: () => void; onBack: () => void };
 
 /** One unit: its Levels in order, each Level's questions on L-lines, how each stands, the faces, his button. */
-export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread, onJoin, onLevel, worlds }: UnitProps) {
+export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread, onLevel, worlds }: UnitProps) {
   const insets = useSafeAreaInsets();
   const [asking, setAsking] = useState(false);
+  // நானும் (8 Dec 2026, native; it opened the Level's book on the page): the Ask sheet for that question at once.
+  const [join, setJoin] = useState<{ n: number; q: number } | null>(null);
+  const lvName = (n: number) => {
+    const l = worlds.find((w) => w.unitId === u.unitId)?.levels.find((x) => x.n === n);
+    return String(l?.nm ?? l?.d ?? n);
+  };
   const levels = unitQs(u.unitId, cards, lines);
   return (
     <View style={s.page} testID="room-unit">
@@ -293,7 +298,7 @@ export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread
                 </Txt>
               </View>
               {open.map((x, i) => (
-                <QLine key={x.key} x={x} first={i === 0} last={i === open.length - 1 && !blurred.length} onThread={onThread} onJoin={() => onJoin(u.unitId, x.n)} />
+                <QLine key={x.key} x={x} first={i === 0} last={i === open.length - 1 && !blurred.length} onThread={onThread} onJoin={() => setJoin({ n: x.n, q: x.q })} />
               ))}
               {blurred.length > 0 && (
                 <View style={s.blur}>
@@ -320,6 +325,18 @@ export function UnitRoom({ api, grade, u, cards, lines, onSent, onBack, onThread
       </View>
       <TypeBar api={api} mode="ask" grade={grade} bottom={insets.bottom} onSent={onSent} />
       {asking && <AskHelp api={api} worlds={worlds} unitId={u.unitId} onThread={onThread} onClose={() => setAsking(false)} />}
+      {join && (
+        <AskSheet
+          api={api}
+          l={{ unitId: u.unitId, no: u.no, ta: u.unit, n: join.n, name: lvName(join.n), got: 0, max: 0 }}
+          q={join.q}
+          onClose={() => setJoin(null)}
+          onDone={(id) => {
+            setJoin(null);
+            onThread(id);
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -349,7 +366,7 @@ function QLine({ x, first, last, onThread, onJoin }: { x: UnitQ; first: boolean;
           </Txt>
         </View>
       ) : c?.me === "metoo" && !l ? (
-        <Pressable accessibilityRole="button" onPress={() => (tick(), onJoin())} style={s.act} hitSlop={6}>
+        <Pressable testID={`help-metoo-${x.q}`} accessibilityRole="button" onPress={() => (tick(), onJoin())} style={s.act} hitSlop={6}>
           <Txt w="heavy" size={12.5}>
             நானும்
           </Txt>

@@ -680,7 +680,6 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
               juniors={split.junior}
               onUnit={(u) => (tick(), setUnit(u))}
               onThread={openThread}
-              onJoin={(unitId, n) => onWeb("book", unitId, n)}
               onLevel={onStage}
               onLine={openLine}
               onSent={() => load(true)}
@@ -690,7 +689,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
           )}
           {unit && api && (
             <Animated.View {...slide}>
-              <UnitRoom api={api} grade={grade} u={unit} cards={help} lines={lines} onSent={() => load(true)} onBack={() => setUnit(null)} onThread={openThread} onJoin={(unitId, n) => onWeb("book", unitId, n)} onLevel={onStage} worlds={me?.worlds ?? []} />
+              <UnitRoom api={api} grade={grade} u={unit} cards={help} lines={lines} onSent={() => load(true)} onBack={() => setUnit(null)} onThread={openThread} onLevel={onStage} worlds={me?.worlds ?? []} />
             </Animated.View>
           )}
         </Animated.View>

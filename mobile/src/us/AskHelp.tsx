@@ -163,8 +163,8 @@ export function AskHelp({ api, worlds, unitId, onThread, onClose }: Props) {
   );
 }
 
-/** His photo first, who sees it, the teacher; then help:ask. */
-function AskSheet({ api, l, q, onClose, onDone }: { api: UsApi; l: AskLevel; q: number; onClose: () => void; onDone: (id: string) => void }) {
+/** His photo first, who sees it, the teacher; then help:ask. Also a unit's நானும் (he got the same question wrong). */
+export function AskSheet({ api, l, q, onClose, onDone }: { api: UsApi; l: AskLevel; q: number; onClose: () => void; onDone: (id: string) => void }) {
   const [d, setD] = useState<HelpStart | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tid, setTid] = useState<string | null>(null);

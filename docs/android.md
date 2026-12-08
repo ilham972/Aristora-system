@@ -302,7 +302,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     (opens Help)); **Help** (`HelpRoom.tsx`: Mine's tree (MineTree.tsx), his grade's units (`helpUnits`, his own and a
     senior's posts left out), juniors to help (help posts `sr`, juniors' doubts), the solved folded (`help-solved`), a
     hint for Ask help in a Level); **a unit** (`UnitRoom`: its Levels, each question on an L-line with its state pill,
-    faces and his button: ➜ his turn, நானும் (the Level's book), உதவு; a Level he is on now blurred with ▶ Level N, his
+    faces and his button: ➜ his turn, நானும் (the Level's book; since Part 1b the native Ask sheet), உதவு; a Level he is on now blurred with ▶ Level N, his
     Stage on Learn); a chat; Members. A line's talk, a profile, a question's thread and a Level's book are still the page's
     (`onWeb` → `Main.tsx` `fromUs`).
   - Kept, imported by nothing: `UsPage.tsx`, `ChatsPage.tsx` (as the hub was). The web family app's Us and Chat are
@@ -345,7 +345,9 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     question's thread has the skeleton's head: its number on a tile (Q5), "Level N · 👩‍🏫 her name" under it. The + tray
     says where each kind lands (a doubt in Help, a 💡 in Wins). The boxes' hints fit one line (the promise shows when it
     opens). The profile's cards have no Android shadow (under a fade-in it showed as a grey frame). Still the page's: a Level's
-    book (நானும், Ask help on a wrong question), Me, the Shop and feedback (the top row, on every tab).
+    book from the bell (a teacher's answer), Me, the Shop and feedback (the top row, on every tab). A unit's நானும்
+    opens the native Ask sheet for that question at once (`AskHelp.tsx` `AskSheet`); Us opens no page screen of its
+    own any more.
 - **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
   page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab
   (`src/family/us.tsx` `UsTab`) with every part, in that look:
