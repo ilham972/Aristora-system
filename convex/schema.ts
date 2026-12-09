@@ -2151,6 +2151,9 @@ export default defineSchema({
     by: v.union(v.literal("me"), v.literal("owl")),
     ta: v.string(),
     ref: v.optional(v.object({ u: v.id("units"), q: v.number() })),
+    /** What the owl heard him say, in English, and what kind of message it was (9 Dec 2026; the owner's only). */
+    hd: v.optional(v.string()),
+    kd: v.optional(v.string()),
     m: v.optional(v.string()),
     sh: v.optional(v.string()),
     go: v.optional(v.array(v.object({ u: v.id("units"), no: v.number(), n: v.number(), l: v.string() }))),
@@ -2185,6 +2188,35 @@ export default defineSchema({
   }).index("by_s", ["s"]),
   /** The owl's clips by hash (lib/owlVoice.ts `voiceKey`): a line two students hear is made once. */
   owlVoices: defineTable({ h: v.string(), f: v.id("_storage"), sec: v.number(), at: v.number() }).index("by_h", ["h"]).index("by_at", ["at"]),
+  /**
+   * The owl's understanding test (9 Dec 2026; the owner's Settings → Owl): lines his students really write (`t`, no
+   * names), what each means (`mean`), and the owl's line before it when it came from a real chat (`before`).
+   */
+  owlTests: defineTable({ t: v.string(), mean: v.string(), before: v.optional(v.string()), at: v.number() }).index("by_at", ["at"]),
+  /**
+   * One brain's answer to one test line in one run (`run`: meta `owl.tests`): what it heard (English), the kind, its
+   * reply, what it cost, the AI judge's verdict (`judge` y / n, `why`), the owner's own tap (`ok` wins over the judge), or why it failed.
+   */
+  owlTestRes: defineTable({
+    run: v.string(),
+    line: v.id("owlTests"),
+    model: v.string(),
+    heard: v.string(),
+    kind: v.string(),
+    say: v.string(),
+    mood: v.optional(v.string()),
+    go: v.optional(v.string()),
+    ms: v.number(),
+    /** What it cost in rupees (its tokens at Anthropic's prices), when known. */
+    lkr: v.optional(v.number()),
+    err: v.optional(v.string()),
+    judge: v.optional(v.union(v.literal("y"), v.literal("n"))),
+    why: v.optional(v.string()),
+    ok: v.optional(v.boolean()),
+    at: v.number(),
+  })
+    .index("by_run", ["run", "line"])
+    .index("by_line", ["line"]),
   /**
    * The AI check (14 Nov 2026): one question of one student, checked by the AI from the corrector's photo of his
    * answer (or, from the ⌂ lane, the photos and words he sent from home), then a thread in Tamil. `state`: work (the AI is on it) / done / fail (`err` says why). `g`, `pm` = the AI's

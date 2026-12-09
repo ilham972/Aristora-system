@@ -110,6 +110,10 @@ describe("the owl's rules", () => {
       ["reply", true],
       ["look", true],
     ]);
+    // It listens first (9 Dec 2026): what it heard, in English, and the kind of message, before its words.
+    const reply = (s.tools as { input_schema: { properties: Record<string, unknown>; required: string[] } }[])[0].input_schema;
+    expect(Object.keys(reply.properties).slice(0, 3)).toEqual(["heard", "kind", "say"]);
+    expect(reply.required.slice(0, 2)).toEqual(["heard", "kind"]);
     // A thinking model (the owner's OWL_MODEL) gets room to think, at low effort.
     expect(owlSettings("claude-sonnet-5-5")).toMatchObject({ max_tokens: 6000, output_config: { effort: "low" } });
   });
@@ -125,11 +129,14 @@ describe("the owl's rules", () => {
       ask: [],
       flag: "yes",
     });
-    expect(r).toEqual({ say: "சூப்பர் Hana! 🔥", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
+    expect(r).toEqual({ heard: "", kind: "chat", say: "சூப்பர் Hana! 🔥", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
     expect(readReply({ say: "ok", mood: "cheer", goal: 300, flag: true })).toMatchObject({ mood: "cheer", goal: 300, flag: true, go: [] });
     expect(readReply({ say: "  ", mood: "happy" })).toBeNull();
+    // What it heard (9 Dec 2026): plain words, cut; a kind it doesn't know is "chat".
+    expect(readReply({ heard: "  He says the owl talks **like a crazy person**; teasing. ", kind: "banter", say: "என்னது?!" })).toMatchObject({ heard: "He says the owl talks like a crazy person; teasing.", kind: "banter" });
+    expect(readReply({ heard: "x".repeat(500), kind: "angry", say: "சரி" })).toMatchObject({ heard: "x".repeat(240), kind: "chat" });
     // Words instead of the tool: a calm reply; nothing at all: null.
-    expect(readReply(null, "வணக்கம்")).toEqual({ say: "வணக்கம்", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
+    expect(readReply(null, "வணக்கம்")).toEqual({ heard: "", kind: "chat", say: "வணக்கம்", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
     expect(readReply(null, "")).toBeNull();
     // Too long for the voice: cut at a sentence's end.
     const long = readReply({ say: `${"நல்லம். ".repeat(60)}` })!;
@@ -491,7 +498,7 @@ describe("the owl on the server", () => {
   test("his words → Haiku's reply: the request as built, its buttons checked against his map, his goal kept", async () => {
     await fam().mutation(api.owl.hello, {});
     await run();
-    ai.push(replyOf({ say: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 1 · Level 1 செய்வம்.", mood: "cheer", go: [{ stage: 1, level: 1 }, { stage: 9, level: 1 }], goal: 300 }));
+    ai.push(replyOf({ heard: "He sets his weekly goal at 300 XP.", kind: "plan", say: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 1 · Level 1 செய்வம்.", mood: "cheer", go: [{ stage: 1, level: 1 }, { stage: 9, level: 1 }], goal: 300 }));
     expect(await fam().mutation(api.owl.say, { text: "  goal    300  " })).toEqual({ ok: true });
     expect(await fam().query(api.owl.talk, {})).toMatchObject({ busy: true, left: 14 });
     expect(await fam().mutation(api.owl.say, { text: "again" })).toEqual({ ok: false, why: expect.stringMatching(/யோசிக்குது/) });
@@ -516,6 +523,11 @@ describe("the owl on the server", () => {
     const ls = await lines();
     expect(ls.map((x) => x.by)).toEqual(["owl", "me", "owl"]);
     expect(ls[2]).toMatchObject({ ta: "ஓம்! இந்தக் கிழமை goal 300 XP 🎯 இப்ப Stage 1 · Level 1 செய்வம்.", m: "cheer", go: [{ u: u01, no: 1, n: 1, l: "1" }], vs: 1 });
+    // What it heard stays on the server (the owner's understanding test): never on his phone.
+    const row = await raw.run(async (ctx) => await ctx.db.get(ls[2].id));
+    expect(row).toMatchObject({ hd: "He sets his weekly goal at 300 XP.", kd: "plan" });
+    expect(Object.keys(ls[2])).not.toContain("hd");
+    expect(JSON.stringify(await lines())).not.toContain("He sets his weekly goal");
     expect(toGoogle()[1].body.input[0].content[0].annotations[0].style).toMatch(/proud/);
     expect(await fam().query(api.owl.talk, {})).toMatchObject({ busy: false, left: 14 });
     // His goal is kept for this week and checked by code.

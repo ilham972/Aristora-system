@@ -560,6 +560,15 @@ and words, so changing the voice makes new clips (the old ones go after 60 days)
   `lib/owlDb`, `lib/owlVoice` are in it.
 - The model's examples (`OWL_EXAMPLES`) are Sri Lankan spoken Tamil; the owner's own lines (Settings → Owl) win. Never
   Tamil Nadu forms (இன்னைக்கு, ஆமா, பண்ணலாம், புரியல).
+- **The understanding test** (9 Dec 2026, `convex/owlTest.ts`) must ask exactly as a student's reply does: both build
+  the request with `owlBody` (lib/owl.ts) and read it with `readReply`; a new field or setting goes there, never in one
+  of them only. **Raise `OWL_VERSION`** (and name it) whenever the owl's character or rules change, so his runs before
+  and after are told apart (its prompt's hash changes by itself too, with his own lines). His test lines are his
+  students' words: they live in Convex (`owlTests`), never in the repo, a test or a commit (the tests use made-up
+  lines). The page must not import `convex/lib/owl.ts` or `lib/owlTest.ts` (the whole prompt into the class app: its
+  `[...OWL_KINDS]` spreads are not tree-shaken): names come from `src/owlNames.ts`, types are `import type`.
+- A test run's `post` waits and asks again after a 429 or 5xx (Anthropic's `retry-after`): the unit tests stub only
+  answers that are never asked again (fake timers would hold the wait).
 
 ## Online students: what to keep in mind (28 Nov 2026)
 

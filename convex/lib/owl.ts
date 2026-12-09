@@ -93,6 +93,23 @@ export const OWL_MOODS = ["happy", "cheer", "talk", "oops", "strong", "cool"] as
 export type OwlMood = (typeof OWL_MOODS)[number];
 export const isMood = (m: unknown): m is OwlMood => typeof m === "string" && (OWL_MOODS as readonly string[]).includes(m);
 
+// ---- Listening first (9 Dec 2026, his test: "Ya loosu madhiri kadhekkira", said TO the owl, was read as about
+// himself). Before replying, the model writes in English what he said, to whom and his tone (`heard`: models answer
+// better after putting a non-English message into English themselves), and what kind of message it is (`kind`).
+// Both stay on the server (the owner's understanding test and his Settings → Owl), never on a phone.
+
+export const OWL_KINDS = ["banter", "rude", "feelings", "worry", "question", "plan", "help", "chat"] as const;
+export type OwlKind = (typeof OWL_KINDS)[number];
+export const isKind = (k: unknown): k is OwlKind => typeof k === "string" && (OWL_KINDS as readonly string[]).includes(k);
+/** What `heard` says, at most. */
+export const OWL_HEARD_MAX = 240;
+
+/**
+ * Which owl this is (the understanding test keeps each run's version, to compare before and after). Raise `n` and
+ * name it whenever its character or rules change.
+ */
+export const OWL_VERSION = { n: 1, name: "the first owl" } as const;
+
 // ---- What the model reads about him ----
 
 /** One open Stage of his map. */
@@ -210,6 +227,17 @@ export const REPLY_TOOL = {
   input_schema: {
     type: "object",
     properties: {
+      heard: {
+        type: "string",
+        description:
+          "FIRST, listen. One short English line: what he just said, TO WHOM (to you the owl, about himself, about someone else) and his tone (teasing, angry, sad, bored, joking, serious...). Read Tanglish and Sri Lankan slang with care. A paraphrase in English, not your reasoning.",
+      },
+      kind: {
+        type: "string",
+        enum: [...OWL_KINDS],
+        description:
+          "What his message is: banter (teasing or joking with you, a playful roast), rude (insulting or swearing at you, not playful), feelings (his mood: bored, tired, sad, stressed, happy, proud), worry (he may be unsafe: hurt, abuse, bullying, self-harm, hopeless), question (a maths or study question, or one of his questions), plan (what to study, today's plan, his goal or progress), help (how the app works, other help), chat (anything else, small talk about his life).",
+      },
       say: { type: "string", description: "What you say aloud: Sri Lankan spoken Tamil, 1-3 short sentences, at most 40 words." },
       mood: { type: "string", enum: [...OWL_MOODS], description: "Your face and voice: happy (glad), cheer (proud, celebrating a win), talk (calm, explaining), oops (a little sad: missed days, a loss), strong (coach, push), cool (playful joke)." },
       show: { type: "string", description: "Numbers, an equation or 2-3 tiny steps to SHOW on screen with your words. Empty string when nothing to show." },
@@ -231,7 +259,7 @@ export const REPLY_TOOL = {
       },
       flag: { type: "boolean", description: "True only when he said something worrying (hurt, abuse, very sad, unsafe)." },
     },
-    required: ["say", "mood", "show", "go", "goal", "hint", "ask", "flag"],
+    required: ["heard", "kind", "say", "mood", "show", "go", "goal", "hint", "ask", "flag"],
     additionalProperties: false,
   },
 } as const;
@@ -264,6 +292,9 @@ export function owlSettings(model: string): Record<string, unknown> {
 
 export type QRef = { no: number; q: number };
 export type OwlReply = {
+  /** What it heard him say, in English (the server's only). */
+  heard: string;
+  kind: OwlKind;
   say: string;
   mood: OwlMood;
   show: string;
@@ -315,6 +346,8 @@ export function readReply(input: unknown, text = ""): OwlReply | null {
       .slice(0, 2);
     const goal = num(x.goal);
     return {
+      heard: typeof x.heard === "string" ? plain(x.heard, OWL_HEARD_MAX) : "",
+      kind: isKind(x.kind) ? x.kind : "chat",
       say,
       mood: isMood(x.mood) ? x.mood : "talk",
       show: typeof x.show === "string" ? plain(x.show, OWL_SHOW_MAX) : "",
@@ -326,7 +359,12 @@ export function readReply(input: unknown, text = ""): OwlReply | null {
     };
   }
   const say = plain(text, OWL_SAY_MAX);
-  return say ? { say, mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false } : null;
+  return say ? { heard: "", kind: "chat", say, mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false } : null;
+}
+
+/** One request to the owl's brain, as every call sends it (his chats and the owner's understanding test alike). */
+export function owlBody(model: string, system: string, messages: ChatTurn[]): Record<string, unknown> {
+  return { model, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages, ...owlSettings(model) };
 }
 
 /** A button the phone may show: one of his open Stages, and a Level of it he can play now (else the Stage's map). */

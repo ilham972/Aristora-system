@@ -42,7 +42,7 @@ import {
   OWL_MODEL_DEFAULT,
   OWL_SHOWN,
   OWL_TEXT_MAX,
-  owlSettings,
+  owlBody,
   owlSystem,
   questionWords,
   readReply,
@@ -409,7 +409,7 @@ export const think = internalAction({
     const model = env("OWL_MODEL") || OWL_MODEL_DEFAULT;
     const now = Date.now();
     const messages: ChatTurn[] = turnsOf(j.chat, j.st, j.qx, now);
-    const system = [{ type: "text", text: owlSystem(j.cfg.style), cache_control: { type: "ephemeral" } }];
+    const system = owlSystem(j.cfg.style);
     let looked: Job["qx"] = j.qx;
     let reply: OwlReply | null = null;
     for (let round = 0; round < 3 && !reply; round++) {
@@ -418,7 +418,7 @@ export const think = internalAction({
         res = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
           headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-          body: JSON.stringify({ model, system, messages, ...owlSettings(model) }),
+          body: JSON.stringify(owlBody(model, system, messages)),
         });
       } catch {
         return await fail("The AI couldn't be reached.");
@@ -475,6 +475,8 @@ export const think = internalAction({
       s: args.s,
       me: args.me,
       ta: reply.say,
+      ...(reply.heard ? { hd: reply.heard } : {}),
+      kd: reply.kind,
       m: reply.mood,
       ...(reply.show ? { sh: reply.show } : {}),
       ...(go.length ? { go } : {}),
@@ -495,6 +497,8 @@ export const save = internalMutation({
     s: v.id("students"),
     me: v.id("owlTalk"),
     ta: v.optional(v.string()),
+    hd: v.optional(v.string()),
+    kd: v.optional(v.string()),
     m: v.optional(v.string()),
     sh: v.optional(v.string()),
     go: v.optional(goV),
@@ -526,6 +530,8 @@ export const save = internalMutation({
       s: args.s,
       by: "owl",
       ta: args.ta,
+      ...(args.hd ? { hd: args.hd } : {}),
+      ...(args.kd ? { kd: args.kd } : {}),
       ...(args.m ? { m: args.m } : {}),
       ...(args.sh ? { sh: args.sh } : {}),
       ...(args.go?.length ? { go: args.go } : {}),

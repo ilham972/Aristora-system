@@ -18,6 +18,7 @@ import TUTE_JSON from "../fixtures/tute-skeleton.json?raw";
 import { makeCases } from "../cases";
 import { M8_FROM, NOBODY } from "../../convex/lib/bookings";
 import { addPerson, OWNER_TOKEN } from "../helpers";
+import { TEST_RUNS, versionOf } from "../../convex/lib/owlTest";
 import { makeBackend, playwright, serveDist } from "./harness";
 
 // A FAKE answer key for the U01 skeleton, shaped like the engine's answer-key.json (real answers never go in the repo).
@@ -7095,5 +7096,71 @@ test("Settings → Owl (8 Dec 2026): who sees the owl (testers first), its voice
   await O.setViewportSize({ width: 320, height: 640 });
   expect(await O.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await shot(O, "owl02-settings-320", true);
+  await O.context().close();
+});
+
+test("Settings → Owl → Understanding test (9 Dec 2026): both brains' answers, the judge, his ✓, lines added, a real line + Test; 390/320 px", async () => {
+  const backend = await newClass();
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  const u01 = await backend.t.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
+  const hana = await backend.t.mutation(api.students.add, { token: OWNER_TOKEN, name: "Hana K", grade: 8, term: 1, stage: "master", unitId: u01 });
+  // His test lines and a finished run, as convex/owlTest.ts saves them (made-up lines and answers; a run itself asks the AI).
+  const H = "claude-haiku-5-5";
+  const S = "claude-sonnet-5-5";
+  const now = Date.now();
+  const loosuAns = await backend.t.run(async (ctx) => {
+    const loosu = await ctx.db.insert("owlTests", { t: "Ya loosu madhiri kadhekkira", mean: "he says the owl talks like a crazy person (teasing the owl)", at: now - 10 });
+    const bored = await ctx.db.insert("owlTests", { t: "enakku aluppu", mean: "he is bored", at: now - 11 });
+    await ctx.db.insert("meta", {
+      key: TEST_RUNS,
+      value: { runs: [{ id: "r1", at: now - 60_000, v: versionOf(""), models: [H, S], n: 2, done: 2, end: now - 30_000, sc: { [H]: { y: 1, n: 1, open: 0 }, [S]: { y: 2, n: 0, open: 0 } } }] },
+    });
+    const a = await ctx.db.insert("owlTestRes", { run: "r1", line: loosu, model: H, heard: "He calls himself crazy.", kind: "banter", say: "ஹாஹா, நீ loosu இல்ல 😄", ms: 900, judge: "n", why: "thought he meant himself", at: now });
+    await ctx.db.insert("owlTestRes", { run: "r1", line: loosu, model: S, heard: "He says the owl talks nonsense; teasing it.", kind: "banter", say: "என்னது?! நான் loosu ஆ? 😤", ms: 4000, judge: "y", why: "right", at: now });
+    for (const m of [H, S]) await ctx.db.insert("owlTestRes", { run: "r1", line: bored, model: m, heard: "He says he is bored.", kind: "feelings", say: "Aluppaa?!", ms: 900, judge: "y", why: "right", at: now });
+    // A real chat: the owl's line, his words, its reply with what it heard.
+    await ctx.db.insert("owlTalk", { s: hana, by: "owl", ta: "வணக்கம் Hana!", at: now - 3000 });
+    await ctx.db.insert("owlTalk", { s: hana, by: "me", ta: "machan aluppa irukku", at: now - 2000 });
+    await ctx.db.insert("owlTalk", { s: hana, by: "owl", ta: "Aluppaa?! 😱", hd: "He says he is bored.", kd: "feelings", at: now - 1000 });
+    return a;
+  });
+  const O = await phone(backend, "focus");
+  await O.getByRole("button", { name: "Settings" }).click();
+  await O.getByRole("button", { name: "Owl", exact: true }).click();
+  await O.getByRole("button", { name: "Understanding test" }).click();
+  const body = O.locator(".settings-body");
+  await contains(body, "Haiku 5.5");
+  await contains(body, "50%");
+  await contains(body, "100%");
+  // Only what a brain misread, first: the line, its meaning, what each heard, the judge's reason.
+  await visible(O.getByRole("button", { name: "Misunderstood (1)", pressed: true }));
+  await contains(body, "Heard: He calls himself crazy.");
+  await contains(body, "Judge: thought he meant himself");
+  await contains(body, "ANTHROPIC_API_KEY is missing");
+  await shot(O, "owl03-test", true);
+  // His ✓ wins over the judge: saved, the score follows, nothing left misread.
+  await O.getByRole("button", { name: "Haiku 5.5 understood" }).first().click();
+  await until(async () => (await backend.t.run(async (ctx) => await ctx.db.get(loosuAns)))?.ok === true, "his ✓ saved");
+  await visible(O.getByRole("button", { name: "Misunderstood (0)" }));
+  await contains(body, "Both brains understood every line");
+  await O.getByRole("button", { name: /^All \(2\)/ }).click();
+  await contains(body, "enakku aluppu");
+  // Lines pasted: one with a meaning goes in, one without is told back and stays in the box.
+  await O.getByRole("textbox", { name: "Test lines" }).fill("naan 3 naal varala = he was away for 3 days\nno meaning");
+  await O.locator(".us-card").filter({ hasText: "Add lines" }).getByRole("button", { name: "Add", exact: true }).click();
+  await until(async () => (await backend.t.run(async (ctx) => await ctx.db.query("owlTests").collect())).length === 3, "the pasted line saved");
+  expect(await O.getByRole("textbox", { name: "Test lines" }).inputValue()).toContain("no meaning");
+  // A real line + Test: its meaning, the owl's line before kept with it.
+  const real = O.locator(".us-card").filter({ hasText: "Real lines" });
+  await real.getByRole("button", { name: "+ Test" }).click();
+  await real.getByRole("textbox", { name: "What it means" }).fill("he is bored");
+  await real.getByRole("button", { name: "Add", exact: true }).click();
+  await until(async () => (await backend.t.run(async (ctx) => await ctx.db.query("owlTests").collect())).some((l) => l.t === "machan aluppa irukku" && l.before === "வணக்கம் Hana!"), "the real line in the test");
+  await contains(real, "In the test ✓");
+  await visible(O.getByRole("button", { name: "Run the 2 new lines" }));
+  // Nothing runs off a small phone.
+  await O.setViewportSize({ width: 320, height: 640 });
+  expect(await O.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await shot(O, "owl04-test-320", true);
   await O.context().close();
 });

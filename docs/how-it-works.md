@@ -4267,8 +4267,9 @@ no faces on `road`), and a student who left (`archived`, not online) on none eit
 
 ## The owl that talks (8 Dec 2026; the Android app)
 
-**Next (9 Dec 2026): its character.** His test found that it misreads Tanglish, has no personality and pushes study in
-every reply; the plan, the research and the order to build it are in `docs/owl-character.md`.
+**Its character (9 Dec 2026).** His test found that it misreads Tanglish, has no personality and pushes study in
+every reply; the plan, the research, his picks (the dramatic owl, Tanglish back, study only when he asks) and the
+order are in `docs/owl-character.md`. Built so far: **listening first** and **the understanding test** (below).
 
 His ask (7 Dec 2026): an AI that is the student's accountable mentor, friend and pet, in spoken Tamil, that plans with
 him, sets his weekly goal and sends him to the exact Stage and Level; "build with haiku ... voice with emotions ...
@@ -4296,6 +4297,10 @@ owl with the mood of what it says.
   tool (`reply`: what it says, its mood, what to show, buttons, a goal, which question a hint is for, his teacher
   offered, a flag) and may first read one of his questions with its key (`look`: on the server only; the key never
   reaches a phone).
+- **Listening first** (9 Dec 2026): before its words the model writes, in English, what he said, to whom (the owl,
+  himself, someone else) and his tone (`heard`), and what kind of message it is (`kind`: banter, rude, feelings, worry,
+  question, plan, help, chat). Both are kept on the owl's line (`owlTalk.hd`, `kd`) for the owner only (the
+  understanding test's real lines); a phone never gets them.
 - **What the phone gets**: the words (shown under **Aa**), its mood, what must be seen (`sh`: numbers, an equation, 2–3
   tiny steps, always shown), buttons checked against his map (`checkGo`: only his open Stages, a Level only when he can
   play it, else that Stage's map; at most 2), and its voice. ▶ Stage · Level opens that Level (the app's own, else the
@@ -4328,6 +4333,22 @@ owl with the mood of what it says.
 - **Settings → Owl** also shows today's replies, voices and students, about what they cost at full prices, which
   model and voice run and whether their keys are set, and **Hear the owl**: any line in any mood, made as a student's
   would be, played on the owner's phone.
+- **The understanding test** (9 Dec 2026; Settings → Owl → the second button at the top, the owner only): his students'
+  real lines, one a line as "what he wrote = what it means" (no names; kept in Convex, never in the public repo; 300 at
+  most; a line twice is kept once; lines without "=" are told back and stay in the box). **Run the test** sends every
+  line through the owl exactly as a student's reply is made (its prompt with his own example lines, its tools, its
+  settings) to a made-up student (Kavin, Grade 8, a Level to play, a lost question), on two brains: the one the owl
+  uses now (`OWL_MODEL`, Haiku 5.5) and the other (Sonnet 5.5); a line from a real chat carries the owl's line before
+  it. Each brain's answer: what it heard (English), the kind, its reply, a button it would show. **The AI judge**
+  (Sonnet 5.5) compares what each heard with his meaning (who it is about, what, the tone) and marks ✓ or ✗ with a
+  short reason; **his own ✓ / ✗ wins** (a second tap gives it back to the judge). A refusal, an error or words without
+  the reply tool count as ✗. Each brain's score per run (✓ of what is known), the last run on top and the 11 before it
+  as one line each, every run with the owl's version (`OWL_VERSION` and its prompt's hash: "1 · the first owl · 1f59"),
+  so the owl before and after a change can be compared. **Run the N new lines** answers only the lines the last run
+  hasn't, in the same run, while the owl hasn't changed. About LKR 6 a line a run (said under the button); a run works
+  three lines at once and can be stopped; it needs `ANTHROPIC_API_KEY`. **The lines**: Misunderstood (any ✗) or All.
+  **Real lines**: the last 20 lines students sent the owl (the grade only), the owl's line before, what it heard and
+  said; **+ Test** puts one in the test with its meaning.
 
 ## Accounts and security (built 2026-10-28)
 

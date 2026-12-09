@@ -53,6 +53,36 @@ order. His rule still holds: the owl's **drawing** is his, done later; this is o
 - California's SB 243 (in force 1 Jan 2026; not Sri Lankan law, a good bar): tell a minor it is an AI, remind him to
   take a break, have a self-harm protocol, no sexual content.
 
+**What the companion apps do** (checked 9 Dec 2026, the second chat; his ask: "research about Tolan or other AI
+personality apps")
+- **Tolan** (Portola; OpenAI's case study, 7 Jan 2026; the founders on Every's podcast): each character starts from a
+  scaffold written by an in-house science-fiction writer and refined by a behavioural researcher; the model is taught
+  to *improvise* (scripted story paths "totally failed"); writers plant "lore seeds" and small situations the character
+  later calls back; "their memories become their character sheet"; it shares its own small troubles and asks the user
+  for advice (mutual disclosure), comes with things it wants to do today, and pushes back ("this is the third time you've
+  told me about…"); an older-sibling tone. Every turn rebuilds the whole context (a summary, the last messages, the
+  persona card, memories, tone guidance, the app's signals); a parallel step tracks the conversation's emotional tone;
+  memories (facts, preferences and "vibe" signals) are extracted after each message and compressed every night; replies
+  must land in about two seconds (a self-review step that added half a second "tanked every metric"); quality is checked
+  by judge prompts tuned on examples the team labelled. 200,000+ monthly users, next-day retention +20 % after the new
+  personas. It began with 10–14-year-old playtesters, then moved to adults 18–25.
+- **Pi** (Inflection): a personality team listed traits, then trained the model on comparisons of good and bad examples
+  of each (RLHF), later with feedback from 26,000 teachers and professors; short replies, asks questions back, brings up
+  what you said last time; always says it is an AI.
+- **Character.AI** trains its own models; users rate replies 1–4 stars; since 25 Nov 2025 no open-ended chat for
+  under-18s (lawsuits, regulators). **Replika**: a memory store of facts, a diary in the character's voice, attachment by
+  design (criticised for it). **Sesame** (voice): "voice presence" = emotional intelligence, natural timing and pauses,
+  context, a consistent personality. **Duolingo's Lily**: a sarcastic character works for learners ("super helpful and
+  super nice = super bland"), the prompt gives her personality, backstory and a facts list about the learner to call back.
+- **The 2026 laws for children's chatbots** (not Sri Lankan law; where Google Play and parents go): New York (signed
+  28 Oct 2026): no pretending to be human, alive or **capable of feeling emotions**, no implied personal relationship
+  for under-18s. California SB 1119 "Adam's Law" (signed 10 Sep 2026; from 1 Jan 2027, most of it 1 Jul 2027): no
+  claiming to be sentient or capable of emotion, no excessive praise or flattery, no discouraging breaks or suggesting he
+  must come back often, no romance, no "special understanding" from a unique relationship, no encouraging reliance for
+  emotional support, never discouraging him from telling a trusted adult; break reminders; one hour in a row and two a
+  day by default. So the owl **acts** its moods openly, like a cartoon character, and never claims they are real; it
+  never guilt-trips him for days away; serious feelings go to real people.
+
 ## 3. My view (said to him; build it this way unless he decides otherwise)
 
 - He is right on all four points. The fix is not "a smarter prompt" alone: it is **listen first, a real character,
@@ -74,6 +104,12 @@ order. His rule still holds: the owl's **drawing** is his, done later; this is o
 2. **Mirror his script**: he writes Tanglish, the owl's words on screen are Tanglish; the voice always reads Tamil script.
 3. **The brain**: Haiku at `high` effort, or Sonnet for some/all messages: decided by the understanding test (§5.1).
 4. **How often it may mention study**: my default: only when he asks, agrees, or once a day at most.
+
+**His picks (9 Dec 2026, 22:0x, the second chat; the three owls shown with the same 4 lines each):**
+1. **A · the dramatic owl** (proud, theatrical, sulks one line when teased, celebrates wildly, jokes about itself).
+2. **Tanglish back**: Latin letters in → Tanglish on screen; Tamil letters in → Tamil; the voice always reads Tamil.
+3. **Study only when he asks or agrees**: the greeting asks about him first; a study button only after 2+ days away or
+   when he asks.
 
 ## 5. The build, in order (one part at a time, told to him before each part)
 

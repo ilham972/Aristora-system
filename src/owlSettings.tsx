@@ -1,7 +1,8 @@
 // Settings → Owl (8 Dec 2026), the owner's: the owl that talks in the Android app (convex/owl.ts). Who sees it (nobody,
 // the lesson testers, everyone), its voice, the day's limits (the money's brake), how his students talk (lines sent with
 // every reply), a voice to hear before students do, today's numbers and the last problems, and the worrying messages
-// it flagged. The student's side is native in the Android app (mobile/src/owlTalk/).
+// it flagged. The student's side is native in the Android app (mobile/src/owlTalk/). Its second view (9 Dec 2026):
+// the understanding test (src/owlTest.tsx).
 
 import { useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
@@ -9,6 +10,7 @@ import type { OwlOwner } from "../convex/owl";
 import { adpcmDecode } from "../convex/lib/owlVoice";
 import { mutate } from "./backend";
 import { useQuery } from "./live";
+import { OwlTest } from "./owlTest";
 import { act, toast } from "./store";
 
 const MODES: [OwlOwner["mode"], string, string][] = [
@@ -47,7 +49,25 @@ async function playClip(url: string) {
   src.start();
 }
 
+/** Settings → Owl: its settings, or the understanding test (two buttons at the top). */
 export function OwlSettings() {
+  const [view, setView] = useState<"set" | "test">("set");
+  return (
+    <div class="settings-body us">
+      <div class="row-actions wrap">
+        <button type="button" class={`btn small ${view === "set" ? "primary" : "ghost"}`} aria-pressed={view === "set"} onClick={() => setView("set")}>
+          Settings
+        </button>
+        <button type="button" class={`btn small ${view === "test" ? "primary" : "ghost"}`} aria-pressed={view === "test"} onClick={() => setView("test")}>
+          Understanding test
+        </button>
+      </div>
+      {view === "set" ? <OwlSet /> : <OwlTest />}
+    </div>
+  );
+}
+
+function OwlSet() {
   const o = useQuery<OwlOwner>(api.owl.cfg, {});
   const [busy, setBusy] = useState(false);
   const [style, setStyle] = useState<string | null>(null);
@@ -83,7 +103,7 @@ export function OwlSettings() {
     </div>
   );
   return (
-    <div class="settings-body us">
+    <>
       <section class="us-card">
         <b>Who sees the owl</b>
         <div class="row-actions wrap">
@@ -220,6 +240,6 @@ export function OwlSettings() {
           ))
         )}
       </section>
-    </div>
+    </>
   );
 }

@@ -11714,6 +11714,123 @@ body.tm-on .toasts {
   display: grid;
   gap: 2px;
 }
+/* Settings → Owl → Understanding test (9 Dec 2026, src/owlTest.tsx): his students' lines, each brain's answer. */
+.ot-run,
+.ot-runs {
+  display: grid;
+  gap: 4px;
+}
+.ot-score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+}
+.ot-pct {
+  font: 700 20px/1 var(--font);
+  color: var(--ink);
+}
+.ot-line {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1.5px solid var(--line-2);
+}
+.ot-t {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ot-mean,
+.ot-heard,
+.ot-say,
+.ot-err {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ot-mean {
+  color: var(--ink-2);
+}
+.ot-say {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.ot-err {
+  color: var(--red-ink);
+}
+.ot-a {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+}
+.ot-a.y {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.ot-a.n {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+.ot-ah {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.ot-v {
+  margin-left: auto;
+  font-weight: 700;
+}
+.ot-v small {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.ot-kind,
+.ot-g {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--line-2);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ot-go {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-style: normal;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ot-taps {
+  display: flex;
+  gap: 6px;
+}
+.ot-rm {
+  justify-self: start;
+}
+.ot-add {
+  display: flex;
+  gap: 6px;
+}
+.ot-in {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font: inherit;
+}
 
 /* ---------- The Us tab (7 Nov 2026): the students' community inside the class app ---------- */
 /* The family app's own screens (an iframe of /f/?staff) fill the page between the top bar and the bottom bar. */
