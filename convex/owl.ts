@@ -71,12 +71,15 @@ const TA_DAYS = ["திங்கள்", "செவ்வாய்", "புத
 
 // ---- Settings and today's numbers ----
 
-type DayNumbers = { day: string; n: number; v: number; err?: string; errAt?: number; verr?: string; verrAt?: number };
+/** The centre's day (meta `owl.day`): replies, voices made, the last problems, the last voice made (`vok`, any day). */
+type DayNumbers = { day: string; n: number; v: number; err?: string; errAt?: number; verr?: string; verrAt?: number; vok?: number };
 
 async function dayNumbers(ctx: QueryCtx, now: number): Promise<DayNumbers> {
   const v = (await metaRow(ctx, OWL_DAY))?.value as DayNumbers | undefined;
   const day = slDay(now);
-  return v && v.day === day ? v : { ...(v?.err ? { err: v.err, errAt: v.errAt } : {}), ...(v?.verr ? { verr: v.verr, verrAt: v.verrAt } : {}), day, n: 0, v: 0 };
+  return v && v.day === day
+    ? v
+    : { ...(v?.err ? { err: v.err, errAt: v.errAt } : {}), ...(v?.verr ? { verr: v.verr, verrAt: v.verrAt } : {}), ...(v?.vok ? { vok: v.vok } : {}), day, n: 0, v: 0 };
 }
 async function putMeta(ctx: MutationCtx, key: string, value: unknown) {
   const row = await metaRow(ctx, key);
@@ -624,6 +627,15 @@ async function makeClip(ctx: ActionCtx, words: string, mood: string): Promise<Ma
   }
 }
 
+/** makeClip, and anything that breaks inside it said in words (a voice never fails without a reason on Settings → Owl). */
+async function madeOrWhy(ctx: ActionCtx, words: string, mood: string): Promise<Made & { h: string; fresh: boolean }> {
+  try {
+    return await makeClip(ctx, words, mood);
+  } catch (e) {
+    return { err: `The voice broke: ${String((e as Error)?.message ?? e).slice(0, 200)}`, h: "", fresh: false };
+  }
+}
+
 export const speak = internalAction({
   args: { id: v.id("owlTalk") },
   handler: async (ctx, args): Promise<void> => {
@@ -634,7 +646,7 @@ export const speak = internalAction({
       await ctx.runMutation(internal.owl.voiced, { id: args.id, err: "" });
       return;
     }
-    const made = await makeClip(ctx, words, line.m);
+    const made = await madeOrWhy(ctx, words, line.m);
     if ("err" in made) await ctx.runMutation(internal.owl.voiced, { id: args.id, err: made.err });
     else await ctx.runMutation(internal.owl.voiced, { id: args.id, f: made.f, sec: made.sec, ...(made.fresh ? { h: made.h } : {}) });
   },
@@ -648,8 +660,10 @@ export const voiced = internalMutation({
     const line = await ctx.db.get(args.id);
     if (args.f && args.h) await ctx.db.insert("owlVoices", { h: args.h, f: args.f, sec: args.sec ?? 0, at: now });
     if (!line) return;
-    if (args.f) await ctx.db.patch(line._id, { v: args.f, vs: args.sec ?? 0 });
-    else {
+    if (args.f) {
+      await ctx.db.patch(line._id, { v: args.f, vs: args.sec ?? 0 });
+      await bump(ctx, now, (d) => ({ ...d, vok: now }));
+    } else {
       // No voice: words only, and the day's count gives it back (Today shows the voices that were made).
       await ctx.db.patch(line._id, { vx: true });
       await bump(ctx, now, (d) => ({ ...d, v: Math.max(0, d.v - 1), ...(args.err ? { verr: args.err, verrAt: now } : {}) }));
@@ -668,6 +682,8 @@ export type OwlOwner = OwlCfg & {
   today: { replies: number; voices: number; students: number };
   err: { text: string; at: number } | null;
   verr: { text: string; at: number } | null;
+  /** When the last voice was made (a student's or the owner's test). */
+  vok: number | null;
   test: { url: string | null; err: string | null; at: number; words: string; mood: string } | null;
   flags: OwlFlag[];
 };
@@ -709,6 +725,7 @@ export const cfg = query({
       today: { replies: d.n, voices: d.v, students: students.filter((x) => x.n > 0).length },
       err: d.err ? { text: d.err, at: d.errAt ?? 0 } : null,
       verr: d.verr ? { text: d.verr, at: d.verrAt ?? 0 } : null,
+      vok: d.vok ?? null,
       test: t ? { url: t.f ? await ctx.storage.getUrl(t.f) : null, err: t.err ?? null, at: t.at, words: t.words, mood: t.mood } : null,
       flags,
     };
@@ -750,7 +767,7 @@ export const voiceTest = mutation({
 export const testSpeak = internalAction({
   args: { words: v.string(), mood: v.string() },
   handler: async (ctx, args): Promise<void> => {
-    const made = await makeClip(ctx, spoken(args.words), args.mood);
+    const made = await madeOrWhy(ctx, spoken(args.words), args.mood);
     await ctx.runMutation(internal.owl.tested, "err" in made ? { err: made.err } : { f: made.f, ...(made.fresh ? { h: made.h, sec: made.sec } : {}) });
   },
 });
@@ -760,8 +777,11 @@ export const tested = internalMutation({
   handler: async (ctx, args) => {
     const row = await metaRow(ctx, "owl.test");
     const t = (row?.value ?? {}) as Record<string, unknown>;
-    if (args.f && args.h) await ctx.db.insert("owlVoices", { h: args.h, f: args.f, sec: args.sec ?? 0, at: Date.now() });
+    const now = Date.now();
+    if (args.f && args.h) await ctx.db.insert("owlVoices", { h: args.h, f: args.f, sec: args.sec ?? 0, at: now });
     await putMeta(ctx, "owl.test", { ...t, ...(args.f ? { f: args.f, err: undefined } : { err: args.err ?? "No sound came." }) });
+    // On Today too: the last voice made, or the last problem.
+    await bump(ctx, now, (d) => (args.f ? { ...d, vok: now } : { ...d, verr: args.err ?? "No sound came.", verrAt: now }));
   },
 });
 

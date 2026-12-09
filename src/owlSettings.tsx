@@ -120,13 +120,18 @@ export function OwlSettings() {
         <small class="muted">
           Brain: {o.model} {o.keys.ai ? "✓" : "✗ ANTHROPIC_API_KEY is missing in Convex"} · Voice: {o.voiceModel}, {o.voiceName} {o.keys.voice ? "✓" : "✗ GEMINI_API_KEY is missing in Convex"}
         </small>
+        {o.vok && (!o.verr || o.vok > o.verr.at) && (
+          <p class="us-who">
+            <b>Last voice made: {when(o.vok)} ✓</b>
+          </p>
+        )}
         {o.err && (
           <p class="us-who red">
             <b>Last AI problem ({when(o.err.at)})</b>
             {o.err.text}
           </p>
         )}
-        {o.verr && (
+        {o.verr && (!o.vok || o.verr.at > o.vok) && (
           <p class="us-who amber">
             <b>Last voice problem ({when(o.verr.at)})</b>
             {o.verr.text}
@@ -167,7 +172,13 @@ export function OwlSettings() {
             </button>
           )}
         </div>
-        {o.test?.err && <p class="us-who amber">{o.test.err}</p>}
+        {o.test && !o.test.url && !o.test.err && <p class="us-who">Making the voice… ({when(o.test.at)})</p>}
+        {o.test?.err && (
+          <p class="us-who amber">
+            <b>No voice ({when(o.test.at)})</b>
+            {o.test.err}
+          </p>
+        )}
       </section>
 
       <section class="us-card">

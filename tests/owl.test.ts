@@ -407,6 +407,7 @@ describe("the owl on the server", () => {
       today: { replies: 0, voices: 0, students: 0 },
       err: null,
       verr: null,
+      vok: null,
       test: null,
       flags: [],
     });
@@ -648,6 +649,17 @@ describe("the owl on the server", () => {
     await run();
     expect(toGoogle()).toHaveLength(calls);
     expect((await t.query(api.owl.cfg, {})).test?.url).toBe(test1.url);
+    // Today says when the last voice was made; a failed test says why there too, and under the test.
+    expect((await t.query(api.owl.cfg, {})).vok).toEqual(expect.any(Number));
+    voice = { status: 429, text: JSON.stringify({ error: { message: "Quota exceeded for metric: x_free_tier_requests, limit: 0" } }) };
+    vi.setSystemTime(new Date(NOW + 60_000));
+    await t.mutation(api.owl.voiceTest, { words: "இன்னொரு வரி", mood: "oops" });
+    expect((await t.query(api.owl.cfg, {})).test).toMatchObject({ url: null, err: null, words: "இன்னொரு வரி" });
+    await run();
+    const failed = await t.query(api.owl.cfg, {});
+    expect(failed.test?.err).toMatch(/Turn on billing/);
+    expect(failed.verr).toEqual({ text: failed.test?.err, at: expect.any(Number) });
+    expect(failed.verr!.at).toBeGreaterThan(failed.vok!);
     await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["correction"] });
     await expect(asPhone(raw, RAJ).mutation(api.owl.voiceTest, { words: "x", mood: "happy" })).rejects.toThrow();
   });
