@@ -23,29 +23,34 @@ import { slDay, slDayStart } from "./lib/day";
 import { bestStreak, levelDays, masterRows, streakOf, usualDays, weekXp, worldsOf, xpRows, type World } from "./lib/family";
 import { internalMutation, mutation } from "./lib/fn";
 import {
+  allowGo,
   checkGo,
   chipsOf,
   cleanCfg,
   helloOf,
+  hasTamil,
   leaks,
   nextOf,
-  NO_ANSWER_SAY,
+  NO_ANSWER,
   OWL_BUSY_MS,
   OWL_CFG,
   OWL_CFG_DEFAULT,
   OWL_CHAT_SENT,
   OWL_DAY,
-  OWL_FAIL_SAY,
+  OWL_FAIL,
   OWL_HINTS_MAX,
   OWL_KEEP_MS,
-  OWL_LIMIT_SAY,
+  OWL_LIMIT,
   OWL_MODEL_DEFAULT,
+  OWL_REFUSED,
   OWL_SHOWN,
   OWL_TEXT_MAX,
   owlBody,
   owlSystem,
   questionWords,
   readReply,
+  saidIn,
+  scriptOf,
   seesOwl,
   turnsOf,
   weekKey,
@@ -178,6 +183,8 @@ async function buildState(ctx: QueryCtx, s: Doc<"students">, row: Doc<"owlState"
   const st: OwlState = {
     name: s.name,
     grade: s.grade ?? null,
+    sex: s.sex ?? null,
+    today: row && row.day === slDay(now) ? row.n : 0,
     flame: { days: streak.days, today: streak.today, best: bestStreak(new Set([...levelDays(rows), ...kept])) },
     xp: weekXp(rows, now) + us.xp,
     goal,
@@ -322,7 +329,7 @@ export const say = mutation({
     await ctx.db.patch(row._id, { last: now, seen: now });
     if (row.n >= cfg.day || day.n >= cfg.all) {
       // Over his day's (or the centre's): the owl says so in code, no model call.
-      await ctx.db.insert("owlTalk", { s: s._id, by: "owl", ta: OWL_LIMIT_SAY, m: "cool", k: "limit", vx: true, at: now + 1 });
+      await ctx.db.insert("owlTalk", { s: s._id, by: "owl", ...saidIn(OWL_LIMIT, scriptOf(text)), m: "cool", k: "limit", vx: true, at: now + 1 });
       return { ok: true };
     }
     await ctx.db.patch(row._id, { busy: now, n: row.n + 1 });
@@ -405,6 +412,8 @@ export const think = internalAction({
     const fail = async (err: string): Promise<void> => {
       await ctx.runMutation(internal.owl.save, { s: args.s, me: args.me, err });
     };
+    // His letters (Tanglish back): the words the owl says in code follow them too.
+    const script = scriptOf(j.chat[j.chat.length - 1]?.ta ?? "");
     if (!key) return await fail("The owl isn't switched on: ANTHROPIC_API_KEY is missing in Convex.");
     const model = env("OWL_MODEL") || OWL_MODEL_DEFAULT;
     const now = Date.now();
@@ -426,10 +435,29 @@ export const think = internalAction({
       const body = await res.text();
       if (!res.ok) return await fail(`The AI said ${res.status}: ${body.slice(0, 300)}`);
       let content: { type: string; id?: string; name?: string; input?: unknown; text?: string }[] = [];
+      let stop = "";
+      let why = "";
       try {
-        content = (JSON.parse(body) as { content?: typeof content }).content ?? [];
+        const parsed = JSON.parse(body) as { content?: typeof content; stop_reason?: string; stop_details?: { category?: string } };
+        content = parsed.content ?? [];
+        stop = parsed.stop_reason ?? "";
+        why = parsed.stop_details?.category ?? "";
       } catch {
         return await fail("The AI's answer wasn't readable.");
+      }
+      // Its safety check declined (Haiku 5.5 has no fallback; asking again usually declines again): kind words in his
+      // letters, a trusted adult, and the owner sees it with the worrying lines.
+      if (stop === "refusal") {
+        await ctx.runMutation(internal.owl.save, {
+          s: args.s,
+          me: args.me,
+          ...saidIn(OWL_REFUSED, script),
+          hd: `(Declined by the AI's safety check${why ? `: ${why}` : ""}.)`,
+          kd: "worry",
+          m: "soft",
+          flag: true,
+        });
+        return;
       }
       const r = content.find((c) => c.type === "tool_use" && c.name === "reply");
       if (r) {
@@ -459,9 +487,13 @@ export const think = internalAction({
     }
     if (!reply) return await fail("The AI gave no answer.");
     // A hint must never give the final answer away (his owl brief): the key's values in its words or screen.
-    if (looked && leaks(reply, looked.key)) reply = { ...reply, say: NO_ANSWER_SAY, show: "", mood: "cool" };
+    if (looked && leaks(reply, looked.key)) {
+      const no = saidIn(NO_ANSWER, script);
+      reply = { ...reply, say: no.ta, speak: no.sp ?? "", show: "", mood: "cool" };
+    }
     const st = { stages: j.st.stages };
-    const go = checkGo(reply.go, st, new Map(j.levels)).map((g) => ({ u: g.unitId as Id<"units">, no: g.no, n: g.n, l: g.label }));
+    // Study buttons only when he opened the door (his rule, 9 Dec 2026): never on banter, feelings, rudeness, worry, chat.
+    const go = checkGo(allowGo(reply.kind, reply.go), st, new Map(j.levels)).map((g) => ({ u: g.unitId as Id<"units">, no: g.no, n: g.n, l: g.label }));
     const byNo = (no: number) => j.st.stages.find((x) => x.no === no);
     const qOf = (r: { no: number; q: number } | null) => {
       if (!r) return null;
@@ -475,6 +507,7 @@ export const think = internalAction({
       s: args.s,
       me: args.me,
       ta: reply.say,
+      ...(reply.speak && reply.speak !== reply.say ? { sp: reply.speak } : {}),
       ...(reply.heard ? { hd: reply.heard } : {}),
       kd: reply.kind,
       m: reply.mood,
@@ -497,6 +530,7 @@ export const save = internalMutation({
     s: v.id("students"),
     me: v.id("owlTalk"),
     ta: v.optional(v.string()),
+    sp: v.optional(v.string()),
     hd: v.optional(v.string()),
     kd: v.optional(v.string()),
     m: v.optional(v.string()),
@@ -513,7 +547,8 @@ export const save = internalMutation({
     const row = await todayRow(ctx, args.s, now);
     await ctx.db.patch(row._id, { busy: undefined });
     if (args.err || !args.ta) {
-      await ctx.db.insert("owlTalk", { s: args.s, by: "owl", ta: OWL_FAIL_SAY, m: "oops", k: "fail", vx: true, at: now });
+      const his = await ctx.db.get(args.me);
+      await ctx.db.insert("owlTalk", { s: args.s, by: "owl", ...saidIn(OWL_FAIL, scriptOf(his?.ta ?? "")), m: "oops", k: "fail", vx: true, at: now });
       await bump(ctx, now, (d) => ({ ...d, err: args.err ?? "No words came back.", errAt: now }));
       return;
     }
@@ -530,6 +565,7 @@ export const save = internalMutation({
       s: args.s,
       by: "owl",
       ta: args.ta,
+      ...(args.sp ? { sp: args.sp } : {}),
       ...(args.hd ? { hd: args.hd } : {}),
       ...(args.kd ? { kd: args.kd } : {}),
       ...(args.m ? { m: args.m } : {}),
@@ -544,7 +580,9 @@ export const save = internalMutation({
       ...(args.hq ? { h } : {}),
       ...(args.goal ? { goal: { xp: args.goal, wk: weekKey(now), at: now } } : {}),
     });
-    await voiceFor(ctx, id, { ...row, busy: undefined }, cfg, now);
+    // The voice reads Tamil letters: Tanglish with no Tamil for it stays words only.
+    if (!args.sp && !hasTamil(args.ta)) await ctx.db.patch(id, { vx: true });
+    else await voiceFor(ctx, id, { ...row, busy: undefined }, cfg, now);
   },
 });
 
@@ -575,7 +613,7 @@ export const lineOf = internalQuery({
   args: { id: v.id("owlTalk") },
   handler: async (ctx, args) => {
     const line = await ctx.db.get(args.id);
-    return line ? { ta: line.ta, m: line.m ?? "talk" } : null;
+    return line ? { ta: line.sp || line.ta, m: line.m ?? "talk" } : null;
   },
 });
 

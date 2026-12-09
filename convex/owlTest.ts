@@ -16,7 +16,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { actor, viewer } from "./lib/auth";
 import { internalMutation, mutation } from "./lib/fn";
-import { OWL_MODEL_DEFAULT, OWL_SAY_MAX, OWL_TEXT_MAX, owlBody, owlSystem, readReply, turnsOf, type ChatTurn } from "./lib/owl";
+import { allowGo, OWL_MODEL_DEFAULT, OWL_SAY_MAX, OWL_TEXT_MAX, owlBody, owlSystem, readReply, turnsOf, type ChatTurn } from "./lib/owl";
 import { metaRow, owlCfg } from "./lib/owlDb";
 import {
   emptyScore,
@@ -388,13 +388,15 @@ async function hearOne(key: string, model: string, system: string, l: Job["lines
     if (r) {
       const rep = readReply(r.input);
       if (!rep) return fail("Its reply was empty.");
+      // The button a student would see (the server's rule: study buttons only when he opened the door).
+      const go = allowGo(rep.kind, rep.go);
       return {
         model,
         heard: rep.heard,
         kind: rep.kind,
         say: rep.say,
         mood: rep.mood,
-        ...(rep.go.length ? { go: rep.go.map((g) => (g.n > 0 ? `Stage ${g.no} · Level ${g.n}` : `Stage ${g.no}`)).join(", ") } : {}),
+        ...(go.length ? { go: go.map((g) => (g.n > 0 ? `Stage ${g.no} · Level ${g.n}` : `Stage ${g.no}`)).join(", ") } : {}),
         ms: Date.now() - t0,
         ...spentNow(),
       };

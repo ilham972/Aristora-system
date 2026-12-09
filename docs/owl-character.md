@@ -141,6 +141,14 @@ personality apps")
 8. **Tests and docs**: unit tests for the new fields and the button rule; the understanding test's score before and
    after; how-it-works.md, making-changes.md, map.md; the skills.
 
+**Built (9–10 Dec 2026, the second chat):** part 1 = the understanding test with listening first (`4da73fc`); then
+parts 2–8 in one commit: listen first in the prompt (+ the Tanglish words), Haiku at high effort, the dramatic owl's
+bible (`OWL_VERSION` 2), the server's button rule and the new greeting, his letters (`say` / `speak`), safety and the
+refusal, tests and docs. **Next, his:** type 50–100 of his students' real lines into the understanding test, run it
+(the first run measures version 1 only if he ran it before the deploy), read the misunderstood ones, correct the owl's
+Tamil in Settings → Owl → How your students talk; then decide the brain (Haiku high, or Sonnet) on the scores and the
+cost a reply the test shows.
+
 ## 6. Draft lines (Sri Lankan Tamil; drafts for him and his teachers to correct)
 
 - He: "Ya loosu madhiri kadhekkira" (heard: *he says the owl talks like a crazy person; teasing*) → "என்னது? நான் loosu

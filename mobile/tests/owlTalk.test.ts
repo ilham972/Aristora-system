@@ -79,5 +79,9 @@ describe("the owl's screen", () => {
     expect(moodOf("cheer")).toBe("cheer");
     expect(moodOf("angry")).toBe("idle");
     expect(moodOf(undefined)).toBe("idle");
+    // The dramatic owl's moods (9 Dec 2026) on the nearest face this owl has.
+    expect(moodOf("wow")).toBe("cheer");
+    expect(moodOf("soft")).toBe("talk");
+    expect(moodOf("huff")).toBe("strong");
   });
 });

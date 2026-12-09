@@ -155,7 +155,7 @@ describe("the understanding test on the server", () => {
   const lastWords = (body: Record<string, any>) => {
     const m = body.messages as { role: string; content: unknown }[];
     const last = m[m.length - 1].content;
-    return typeof last === "string" ? (/\[He says\]\n([\s\S]*)$/.exec(last)?.[1] ?? "") : "";
+    return typeof last === "string" ? (/\[He says\]\n([\s\S]*?)(?:\n\n\[He wrote|$)/.exec(last)?.[1] ?? "") : "";
   };
 
   beforeEach(async () => {

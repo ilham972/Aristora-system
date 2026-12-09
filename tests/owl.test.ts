@@ -11,17 +11,23 @@ import { wipeStudent } from "../convex/lib/backend";
 import { outOf } from "../convex/lib/book";
 import type { KeyAnswer } from "../convex/lib/key";
 import {
+  allowGo,
   answerBits,
   checkGo,
   chipsOf,
   cleanCfg,
   helloOf,
   leaks,
-  NO_ANSWER_SAY,
+  NO_ANSWER,
   OWL_CFG_DEFAULT,
-  OWL_FAIL_SAY,
+  OWL_FAIL,
   OWL_KEEP_MS,
-  OWL_LIMIT_SAY,
+  OWL_LIMIT,
+  OWL_REFUSED,
+  owlSystem,
+  OWL_VERSION,
+  saidIn,
+  scriptOf,
   owlSettings,
   readReply,
   seesOwl,
@@ -103,8 +109,9 @@ describe("the owl's rules", () => {
 
   test("the request: Haiku with short answers, both tools strict, never a forced tool", () => {
     const s = owlSettings("claude-haiku-5-5");
-    expect(s.max_tokens).toBe(1500);
-    expect(s.output_config).toBeUndefined();
+    // 9 Dec 2026: Haiku thinks at high effort (strict instruction following), with room for its thinking.
+    expect(s.max_tokens).toBe(4000);
+    expect(s.output_config).toEqual({ effort: "high" });
     expect(s.tool_choice).toEqual({ type: "auto" });
     expect((s.tools as { name: string; strict: boolean }[]).map((x) => [x.name, x.strict])).toEqual([
       ["reply", true],
@@ -112,7 +119,7 @@ describe("the owl's rules", () => {
     ]);
     // It listens first (9 Dec 2026): what it heard, in English, and the kind of message, before its words.
     const reply = (s.tools as { input_schema: { properties: Record<string, unknown>; required: string[] } }[])[0].input_schema;
-    expect(Object.keys(reply.properties).slice(0, 3)).toEqual(["heard", "kind", "say"]);
+    expect(Object.keys(reply.properties).slice(0, 4)).toEqual(["heard", "kind", "say", "speak"]);
     expect(reply.required.slice(0, 2)).toEqual(["heard", "kind"]);
     // A thinking model (the owner's OWL_MODEL) gets room to think, at low effort.
     expect(owlSettings("claude-sonnet-5-5")).toMatchObject({ max_tokens: 6000, output_config: { effort: "low" } });
@@ -129,18 +136,22 @@ describe("the owl's rules", () => {
       ask: [],
       flag: "yes",
     });
-    expect(r).toEqual({ heard: "", kind: "chat", say: "சூப்பர் Hana! 🔥", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
+    expect(r).toEqual({ heard: "", kind: "chat", say: "சூப்பர் Hana! 🔥", speak: "", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
     expect(readReply({ say: "ok", mood: "cheer", goal: 300, flag: true })).toMatchObject({ mood: "cheer", goal: 300, flag: true, go: [] });
     expect(readReply({ say: "  ", mood: "happy" })).toBeNull();
     // What it heard (9 Dec 2026): plain words, cut; a kind it doesn't know is "chat".
     expect(readReply({ heard: "  He says the owl talks **like a crazy person**; teasing. ", kind: "banter", say: "என்னது?!" })).toMatchObject({ heard: "He says the owl talks like a crazy person; teasing.", kind: "banter" });
     expect(readReply({ heard: "x".repeat(500), kind: "angry", say: "சரி" })).toMatchObject({ heard: "x".repeat(240), kind: "chat" });
     // Words instead of the tool: a calm reply; nothing at all: null.
-    expect(readReply(null, "வணக்கம்")).toEqual({ heard: "", kind: "chat", say: "வணக்கம்", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
+    expect(readReply(null, "வணக்கம்")).toEqual({ heard: "", kind: "chat", say: "வணக்கம்", speak: "", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
+    // Tanglish back (9 Dec 2026): his letters in say, the Tamil for the voice in speak; the dramatic owl's moods.
+    expect(readReply({ say: "Ennathu?! Naan loosu-aa?! 😤", speak: "என்னது?! நான் loosu ஆ?!", mood: "huff", kind: "banter" })).toMatchObject({ say: "Ennathu?! Naan loosu-aa?! 😤", speak: "என்னது?! நான் loosu ஆ?!", mood: "huff", kind: "banter" });
+    expect(readReply({ say: "சரி", mood: "soft" })!.mood).toBe("soft");
+    expect(readReply({ say: "wow", mood: "wow" })!.mood).toBe("wow");
     expect(readReply(null, "")).toBeNull();
     // Too long for the voice: cut at a sentence's end.
     const long = readReply({ say: `${"நல்லம். ".repeat(60)}` })!;
-    expect(long.say.length).toBeLessThanOrEqual(260);
+    expect(long.say.length).toBeLessThanOrEqual(320);
     expect(long.say.endsWith(".")).toBe(true);
   });
 
@@ -168,31 +179,86 @@ describe("the owl's rules", () => {
     expect(leaks({ say: "இது -5 ஆ?", show: "" }, "−5")).toBe(true);
   });
 
-  test("today's greeting, in code: the first time, the flame lit, the flame alive, back after days, a plain day", () => {
+  test("today's greeting, in code (the dramatic owl, 9 Dec 2026): about HIM first, no guilt; a Level button only after 2+ days without one", () => {
+    const lastAt = (days: number): OwlState["last"] => [{ no: 4, n: 1, got: 8, max: 10, at: NOW - days * DAY, home: true }];
+    // The first time: who the owl is, then about him; no button.
     const first = helloOf(ST, { lastDay: null, now: NOW, first: true });
-    expect(first).toMatchObject({ mood: "happy", go: [{ no: 4, n: 2 }] });
-    expect(first.say).toMatch(/^வணக்கம் Hana! நான் ARISTORA ஆந்தை/);
-    expect(first.say).toContain("Stage 4 · Level 2");
-    const lit = helloOf({ ...ST, flame: { days: 3, today: true, best: 3 }, goal: 100, xp: 120 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    expect(first).toMatchObject({ mood: "cheer", go: [] });
+    expect(first.say).toMatch(/^வணக்கம் Hana! 🦉 நான் ARISTORA வின் ஆந்தை/);
+    expect(first.say).toContain("நீ எப்பிடி இருக்கிறாய்?");
+    // A Level today: celebrates, asks about his day; the goal reached; no button.
+    const lit = helloOf({ ...ST, last: lastAt(0), flame: { days: 3, today: true, best: 3 }, goal: 100, xp: 120 }, { lastDay: NOW - DAY, now: NOW, first: false });
     expect(lit.mood).toBe("cheer");
-    expect(lit.say).toContain("goal முடிஞ்சுது");
-    const alive = helloOf({ ...ST, flame: { days: 3, today: false, best: 3 }, goal: 100, xp: 40 }, { lastDay: NOW - DAY, now: NOW, first: false });
-    expect(alive.mood).toBe("strong");
-    expect(alive.say).toContain("3 நாள் flame");
-    expect(alive.say).toContain("Goal: 100 XP, இப்ப 40.");
-    expect(helloOf({ ...ST, flame: { days: 0, today: false, best: 5 } }, { lastDay: NOW - 3 * DAY, now: NOW, first: false }).mood).toBe("oops");
-    const plainDay = helloOf(ST, { lastDay: NOW - DAY, now: NOW, first: false });
-    expect(plainDay.mood).toBe("happy");
-    expect(plainDay.say).toContain("பத்து நிமிஷம் தான்");
-    expect(helloOf({ ...ST, next: null }, { lastDay: NOW - DAY, now: NOW, first: false })).toMatchObject({ go: [] });
+    expect(lit.say).toContain("goal-ஐயும் முடிச்சிட்டாய்");
+    expect(lit.go).toEqual([]);
+    // A Level yesterday, not today: about him, no study, no button (his pick: study only when he asks).
+    const plainDay = helloOf({ ...ST, last: lastAt(1), flame: { days: 3, today: false, best: 3 }, goal: 100, xp: 40 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    expect(plainDay.go).toEqual([]);
+    expect(plainDay.say).not.toMatch(/Level|goal|flame/);
+    // Two days or more without a Level (or none yet): a warm welcome back and one small offer with its button.
+    for (const st of [{ ...ST, last: lastAt(3) }, ST]) {
+      const back = helloOf(st, { lastDay: NOW - 3 * DAY, now: NOW, first: false });
+      expect(back.go).toEqual([{ no: 4, n: 2 }]);
+      expect(back.say).toContain("Stage 4 · Level 2");
+    }
+    expect(helloOf({ ...ST, next: null }, { lastDay: NOW - 3 * DAY, now: NOW, first: false }).go).toEqual([]);
+    // Never guilt (California's 2027 rules and his "make feel good first"): no "I missed you", no sad face, no "you must".
+    for (let d = 0; d < 6; d++)
+      for (const st of [ST, { ...ST, last: lastAt(1) }, { ...ST, last: lastAt(0), flame: { days: 1, today: true, best: 1 } }]) {
+        const h = helloOf(st, { lastDay: NOW - 5 * DAY, now: NOW + d * DAY, first: false });
+        expect(h.say).not.toMatch(/காணேல்லை|😢|கவலை|வேணும்!/);
+        expect(h.mood).not.toBe("oops");
+      }
+    // Not the same words every day.
+    const days = new Set(Array.from({ length: 6 }, (_, d) => helloOf({ ...ST, last: lastAt(1) }, { lastDay: null, now: NOW + d * DAY, first: false }).say));
+    expect(days.size).toBeGreaterThan(1);
   });
 
-  test("the quick replies: the plan, the goal, his newest wrong questions (3 at most), a push", () => {
-    expect(chipsOf({ goal: null, wrong: [] }).map((c) => c.t)).toEqual(["இண்டைக்கு என்ன செய்வம்?", "🎯 இந்தக் கிழமை goal வைப்பம்", "Motivation வேணும் 💪"]);
+  test("the quick replies: just chat first, the plan, the goal only when he has one, 2 of his wrong questions, a joke; no push", () => {
+    expect(chipsOf({ goal: null, wrong: [] }).map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
     const c = chipsOf({ goal: 200, wrong: [wrongQ(8), wrongQ(9), wrongQ(12), wrongQ(15)] });
     expect(c).toHaveLength(6);
-    expect(c[1].t).toBe("என்ர goal எப்பிடி போகுது?");
-    expect(c[2]).toEqual({ t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "u4", q: 8 } });
+    expect(c[2].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect(c[3]).toEqual({ t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "u4", q: 8 } });
+    expect(c.map((x) => x.t).join(" ")).not.toMatch(/Motivation/);
+  });
+
+  test("his letters (Tanglish back): Tanglish or English → en, Tamil letters → ta; the owl's code lines follow; buttons only when he asked about study", () => {
+    expect(scriptOf("Ya loosu madhiri kadhekkira")).toBe("en");
+    expect(scriptOf("Test-ல 12/40 தான். எனக்கு maths சரிவராது.")).toBe("ta");
+    expect(scriptOf("😂😂 123")).toBe("ta");
+    expect(scriptOf("ok")).toBe("en");
+    expect(saidIn(OWL_LIMIT, "en")).toEqual({ ta: OWL_LIMIT.en, sp: OWL_LIMIT.ta });
+    expect(saidIn(OWL_LIMIT, "ta")).toEqual({ ta: OWL_LIMIT.ta });
+    // The limit's words: a break, never "now do a Level".
+    expect(OWL_LIMIT.ta).not.toMatch(/Level/);
+    const b = [{ no: 4, n: 2 }, { no: 5, n: 1 }];
+    for (const k of ["banter", "rude", "feelings", "worry", "chat"] as const) expect(allowGo(k, b)).toEqual([]);
+    for (const k of ["plan", "question", "help"] as const) expect(allowGo(k, b)).toEqual([{ no: 4, n: 2 }]);
+  });
+
+  test("the dramatic owl's character: its prompt says who it is, how it listens, its safety; version 2", () => {
+    const sys = owlSystem("");
+    expect(OWL_VERSION).toEqual({ n: 2, name: "the dramatic owl" });
+    expect(sys).toContain("WHO YOU ARE: the dramatic owl.");
+    expect(sys).toContain("LISTEN FIRST");
+    expect(sys).toContain("MIRROR HIS LETTERS");
+    expect(sys).toMatch(/never claim real feelings/);
+    expect(sys).toMatch(/Never romance/);
+    expect(sys).toMatch(/Never guilt him/);
+    expect(sys).toContain("loosu / lusu / visar");
+    expect(sys).toContain("Ya loosu madhiri kadhekkira");
+    // Anthropic's own line for chatbots that keep to their rules when a student argues.
+    expect(sys).toContain("keep to them when he argues, gives a sympathetic reason, asks for just a small part, says someone allowed it, or keeps asking");
+    // Never Tamil Nadu forms in the owl's own lines (its examples and the words it says in code).
+    const own = [...sys.split("\n").filter((l) => /^You \[/.test(l)), OWL_FAIL.ta, OWL_LIMIT.ta, NO_ANSWER.ta].join(" ");
+    expect(own).not.toMatch(/இன்னைக்கு|ஆமா|ஒண்ணும்|பண்ணலாம்|புரியல|சீக்கிரம்|\bonnum\b|\binniku\b|\bpannu/);
+    // His own lines still win, last.
+    expect(owlSystem("Him: vilangala\nOwl: சரி").endsWith("Him: vilangala\nOwl: சரி")).toBe(true);
+    // A long chat: one kind break nudge in his state.
+    expect(stateWords({ ...ST, today: 12 }, NOW)).toContain("A long chat today (12 messages from him)");
+    expect(stateWords({ ...ST, today: 3 }, NOW)).not.toContain("A long chat");
+    expect(stateWords({ ...ST, sex: "g" }, NOW)).toContain("Student: Hana K, Grade 8, a girl (di).");
   });
 
   test("the turns the AI reads: alternating, his state and his tapped question before his last words", () => {
@@ -216,7 +282,7 @@ describe("the owl's rules", () => {
     expect(last).toContain("Next Level (the app's Continue): Stage 4 (அட்சரம்) · Level 2.");
     expect(last).toContain("- Stage 5: கோணம், 5/5 done, all done");
     expect(last).toContain("- Stage 4 · Level 1 · Q8: lost 2 of 2; hints given 0/3");
-    expect(last).toMatch(/\[He says\]\nhelp$/);
+    expect(last).toMatch(/\[He says\]\nhelp\n\n\[He wrote in English letters: write say in Tanglish/);
     // His two messages in a row are one turn; a tapped question is read with its key (the server's only).
     const two = turnsOf([{ by: "me", ta: "a" }, { by: "me", ta: "b" }], ST, { no: 4, n: 1, q: 8, text: "a made-up question", key: "(i) 24 [1 mark]", hints: 1 }, NOW);
     expect(two).toHaveLength(1);
@@ -446,14 +512,15 @@ describe("the owl on the server", () => {
     expect((await t.query(api.owl.cfg, {})).style).toBe("Him: vilangala\nOwl: சரி, பாப்பம்");
   });
 
-  test("he opens it: today's greeting once (code, no AI), its voice from Google as a small file, a button to his Level", async () => {
+  test("he opens it: today's greeting once (code, no AI, about him first), its voice from Google as a small file; a button when he has no Level for days", async () => {
     const h = await fam().mutation(api.owl.hello, {});
     expect(h).toMatchObject({ on: true, goal: null, xp: 0, flame: 0 });
-    expect(h.chips.map((c) => c.t)).toEqual(["இண்டைக்கு என்ன செய்வம்?", "🎯 இந்தக் கிழமை goal வைப்பம்", "Motivation வேணும் 💪"]);
+    expect(h.chips.map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
     let ls = await lines();
     expect(ls).toHaveLength(1);
-    expect(ls[0]).toMatchObject({ by: "owl", m: "happy", k: "hello", go: [{ u: u01, no: 1, n: 1, l: "1" }] });
-    expect(ls[0].ta).toMatch(/^வணக்கம் Hana! நான் ARISTORA ஆந்தை/);
+    expect(ls[0]).toMatchObject({ by: "owl", m: "cheer", k: "hello" });
+    expect(ls[0].go).toBeUndefined();
+    expect(ls[0].ta).toMatch(/^வணக்கம் Hana! 🦉 நான் ARISTORA வின் ஆந்தை/);
     expect(ls[0].vu).toBeUndefined();
     expect(toAi()).toHaveLength(0);
     // Its voice: one request to Google's Interactions API, the words without emojis, the mood's style.
@@ -467,8 +534,8 @@ describe("the owl on the server", () => {
     expect(g.body.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
     const said = g.body.input[0].content[0];
     expect(said.text).not.toMatch(/🦉/);
-    expect(said.text).toContain("Stage 1 Level 1");
-    expect(said.annotations[0].style).toMatch(/Sri Lankan Tamil[\s\S]*happy and warm/);
+    expect(said.text).toMatch(/^வணக்கம் Hana! நான் ARISTORA வின் ஆந்தை/);
+    expect(said.annotations[0].style).toMatch(/Sri Lankan Tamil[\s\S]*theatrical, excited and proud/);
     ls = await lines();
     expect(ls[0].vu).toMatch(/^https?:\/\//);
     expect(ls[0].vs).toBe(1);
@@ -490,7 +557,10 @@ describe("the owl on the server", () => {
     await fam().mutation(api.owl.hello, {});
     ls = await lines();
     expect(ls).toHaveLength(2);
-    expect(ls[1].ta).toMatch(/^வணக்கம் Hana! இண்டைக்கு Stage 1 · Level 1 செய்வமா\?/);
+    // No Level yet: a warm welcome and one small offer, with its button.
+    expect(ls[1].ta).toContain("Hana");
+    expect(ls[1].ta).toContain("Stage 1 · Level 1");
+    expect(ls[1].go).toEqual([{ u: u01, no: 1, n: 1, l: "1" }]);
     const c = await t.query(api.owl.cfg, {});
     expect(c.today).toEqual({ replies: 0, voices: 1, students: 0 });
   });
@@ -509,7 +579,7 @@ describe("the owl on the server", () => {
     expect(a.url).toBe("https://api.anthropic.com/v1/messages");
     expect(a.headers["x-api-key"]).toBe("test-key-not-real");
     expect(a.headers["anthropic-version"]).toBe("2023-06-01");
-    expect(a.body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 1500, tool_choice: { type: "auto" } });
+    expect(a.body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 4000, output_config: { effort: "high" }, tool_choice: { type: "auto" } });
     expect(a.body.system[0].cache_control).toEqual({ type: "ephemeral" });
     expect(a.body.system[0].text).toMatch(/Sri Lankan SPOKEN Tamil/);
     const msgs = a.body.messages as { role: string; content: string }[];
@@ -518,7 +588,7 @@ describe("the owl on the server", () => {
     expect(msgs[1].content).toMatch(/^வணக்கம் Hana!/);
     expect(msgs[2].content).toContain("Student: Hana K, Grade 8.");
     expect(msgs[2].content).toContain("Next Level (the app's Continue): Stage 1");
-    expect(msgs[2].content).toMatch(/\[He says\]\ngoal 300$/);
+    expect(msgs[2].content).toMatch(/\[He says\]\ngoal 300\n\n\[He wrote in English letters/);
     // The reply: Stage 9 isn't his (dropped), Stage 1 · Level 1 is; its voice as "cheer".
     const ls = await lines();
     expect(ls.map((x) => x.by)).toEqual(["owl", "me", "owl"]);
@@ -533,7 +603,7 @@ describe("the owl on the server", () => {
     // His goal is kept for this week and checked by code.
     const h = await fam().mutation(api.owl.hello, {});
     expect(h.goal).toEqual({ xp: 300, got: 0 });
-    expect(h.chips[1].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect(h.chips[2].t).toBe("என்ர goal எப்பிடி போகுது?");
     expect((await t.query(api.owl.cfg, {})).today).toEqual({ replies: 1, voices: 2, students: 1 });
     // The owner's model, without a deploy.
     env().OWL_MODEL = "claude-sonnet-5-5";
@@ -541,6 +611,53 @@ describe("the owl on the server", () => {
     await fam().mutation(api.owl.say, { text: "ok" });
     await run();
     expect(toAi()[1].body).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 6000, output_config: { effort: "low" } });
+  });
+
+  test("the dramatic owl (9 Dec 2026): Tanglish back with the Tamil for the voice; no study button on banter; one when he asks; a refusal answered kindly and flagged", async () => {
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    // Tanglish in: Tanglish on his screen, its Tamil read by the voice; the button the model put on banter is dropped.
+    ai.push(replyOf({ heard: "He says the owl talks like a crazy person; teasing it.", kind: "banter", say: "Ennathu?! Naan loosu-aa?! 😤", speak: "என்னது?! நான் loosu ஆ?!", mood: "huff", go: [{ stage: 1, level: 1 }] }));
+    await fam().mutation(api.owl.say, { text: "Ya loosu madhiri kadhekkira" });
+    await run();
+    const asked = toAi()[0].body.messages as { content: string }[];
+    expect(asked[asked.length - 1].content).toContain("[He wrote in English letters: write say in Tanglish");
+    let ls = await lines();
+    let r = ls[ls.length - 1];
+    expect(r).toMatchObject({ ta: "Ennathu?! Naan loosu-aa?! 😤", m: "huff" });
+    expect(r.go).toBeUndefined();
+    expect(Object.keys(r)).not.toContain("sp");
+    const g = toGoogle()[toGoogle().length - 1];
+    expect(g.body.input[0].content[0].text).toBe("என்னது?! நான் loosu ஆ?!");
+    expect(g.body.input[0].content[0].annotations[0].style).toMatch(/mock-offended/);
+    expect(r.vu).toMatch(/^https?:\/\//);
+    // Tanglish with no Tamil for the voice: words only, nothing asked of Google.
+    const voicesBefore = toGoogle().length;
+    ai.push(replyOf({ kind: "chat", say: "Seri seri 😄", speak: "" }));
+    await fam().mutation(api.owl.say, { text: "ok" });
+    await run();
+    ls = await lines();
+    expect(ls[ls.length - 1]).toMatchObject({ ta: "Seri seri 😄", vx: true });
+    expect(toGoogle()).toHaveLength(voicesBefore);
+    // He asks what to do: one button, never two.
+    ai.push(replyOf({ kind: "plan", say: "Stage 1 · Level 1, poi kalakku!", speak: "Stage 1 · Level 1, போய் கலக்கு!", mood: "cheer", go: [{ stage: 1, level: 1 }, { stage: 1, level: 0 }] }));
+    await fam().mutation(api.owl.say, { text: "indaikku enna seiyalaam" });
+    await run();
+    ls = await lines();
+    expect(ls[ls.length - 1].go).toEqual([{ u: u01, no: 1, n: 1, l: "1" }]);
+    // The AI's safety check declines: kind words in his letters (the Tamil spoken), flagged for the owner with the reason.
+    ai.push({ status: 200, text: JSON.stringify({ stop_reason: "refusal", stop_details: { category: "general_harms" }, content: [] }) });
+    await fam().mutation(api.owl.say, { text: "something bad" });
+    vi.setSystemTime(new Date(NOW + 5000));
+    await run();
+    ls = await lines();
+    r = ls[ls.length - 1];
+    expect(r).toMatchObject({ ta: OWL_REFUSED.en, m: "soft" });
+    expect(r.k).toBeUndefined();
+    const row = await raw.run(async (ctx) => await ctx.db.get(r.id));
+    expect(row).toMatchObject({ sp: OWL_REFUSED.ta, flag: true, kd: "worry", hd: "(Declined by the AI's safety check: general_harms.)" });
+    expect((await t.query(api.owl.cfg, {})).flags[0]).toMatchObject({ his: "something bad", owl: OWL_REFUSED.en });
+    expect(toGoogle()[toGoogle().length - 1].body.input[0].content[0].text).toBe(OWL_REFUSED.ta.replace(/\s*🦉/u, "").replace(/\s+([.,!?])/g, "$1"));
   });
 
   test("a question he lost: the owl reads it on the server, never says its answer; after 3 hints, his teacher", async () => {
@@ -561,7 +678,7 @@ describe("the owl on the server", () => {
     expect(his).toContain("24");
     expect(his).toContain("- Stage 1 · Level 1 · Q8: lost 2 of 2; hints given 0/3");
     let ls = await lines();
-    expect(ls[ls.length - 1]).toMatchObject({ by: "owl", ta: NO_ANSWER_SAY, m: "cool" });
+    expect(ls[ls.length - 1]).toMatchObject({ by: "owl", ta: NO_ANSWER.ta, m: "cool" });
     expect(JSON.stringify(await fam().query(api.owl.talk, {}))).not.toMatch(/answer key|விடை 24/);
     expect((await owlState())!.h).toEqual({ [`${u01}:8`]: 1 });
     // Hint 2: the AI reads the question first (the look tool), then hints without the answer.
@@ -606,7 +723,8 @@ describe("the owl on the server", () => {
       ["me", null],
       ["owl", "limit"],
     ]);
-    expect(ls[3]).toMatchObject({ ta: OWL_LIMIT_SAY, vx: true });
+    // He wrote in English letters: the owl's own words come back in Tanglish (a break, never "now do a Level").
+    expect(ls[3]).toMatchObject({ ta: OWL_LIMIT.en, vx: true });
     expect(ls[1].vx).toBe(true); // the voice is off
     expect(toAi()).toHaveLength(1);
     expect(toGoogle()).toHaveLength(0);
@@ -627,7 +745,7 @@ describe("the owl on the server", () => {
     await fam().mutation(api.owl.say, { text: "three" });
     await run();
     ls = await lines();
-    expect(ls[ls.length - 1]).toMatchObject({ ta: OWL_FAIL_SAY, k: "fail", m: "oops", vx: true });
+    expect(ls[ls.length - 1]).toMatchObject({ ta: OWL_FAIL.en, k: "fail", m: "oops", vx: true });
     expect((await t.query(api.owl.cfg, {})).err?.text).toMatch(/^The AI said 529/);
     expect((await fam().query(api.owl.talk, {})).busy).toBe(false);
     // No key in Convex.

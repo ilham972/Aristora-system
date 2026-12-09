@@ -8,8 +8,13 @@ import type { Mood } from "../ui/Owl";
 import type { OwlLine, OwlTalk } from "./api";
 
 const MOODS: readonly Mood[] = ["idle", "cheer", "talk", "think", "oops", "happy", "cool", "strong"];
+/**
+ * The dramatic owl's moods (9 Dec 2026) that this owl has no face for yet, shown with the nearest one: amazed = cheer,
+ * gentle = talk (calm, eyes on him), acted offence = strong (brows down). His own owl (OwlSlot) gets the real one.
+ */
+const NEAREST: Record<string, Mood> = { wow: "cheer", soft: "talk", huff: "strong" };
 /** A mood from the server (lib/owl.ts OWL_MOODS) as the owl's face, or idle. */
-export const moodOf = (m: string | undefined): Mood => (m && (MOODS as readonly string[]).includes(m) ? (m as Mood) : "idle");
+export const moodOf = (m: string | undefined): Mood => (m && (MOODS as readonly string[]).includes(m) ? (m as Mood) : (m && NEAREST[m]) || "idle");
 
 /** How often the screen asks again while a reply or a voice is on its way. */
 export const POLL_MS = 1500;

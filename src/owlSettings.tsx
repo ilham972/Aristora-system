@@ -21,10 +21,13 @@ const MODES: [OwlOwner["mode"], string, string][] = [
 const MOODS: [string, string][] = [
   ["happy", "Happy"],
   ["cheer", "Proud"],
+  ["wow", "Amazed"],
   ["talk", "Calm"],
-  ["oops", "A little sad"],
+  ["soft", "Gentle"],
+  ["oops", "A little sorry"],
   ["strong", "Coach"],
   ["cool", "Joking"],
+  ["huff", "Offended"],
 ];
 /** About what one costs at full prices (Haiku 5.5: LKR 0.22–0.33 a reply; Gemini's voice: about LKR 1.5 for 15 s). */
 const LKR_REPLY = 0.33;
@@ -71,8 +74,8 @@ function OwlSet() {
   const o = useQuery<OwlOwner>(api.owl.cfg, {});
   const [busy, setBusy] = useState(false);
   const [style, setStyle] = useState<string | null>(null);
-  const [line, setLine] = useState("ஹாய்! இண்டைக்கு ஒரு Level செய்வமா? பத்து நிமிஷம் தான் 🔥");
-  const [mood, setMood] = useState("happy");
+  const [line, setLine] = useState("என்னது?! நான் loosu ஆ?! ஆந்தைக்கு இந்த நாட்டில மரியாதையே இல்லை… சரி சரி, மன்னிச்சிட்டன் 😏");
+  const [mood, setMood] = useState("huff");
   const run = (args: Partial<Pick<OwlOwner, "mode" | "voice" | "day" | "vday" | "all" | "style">>, said: string) => {
     setBusy(true);
     void act(async () => {

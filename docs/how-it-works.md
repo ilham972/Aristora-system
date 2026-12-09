@@ -4269,7 +4269,8 @@ no faces on `road`), and a student who left (`archived`, not online) on none eit
 
 **Its character (9 Dec 2026).** His test found that it misreads Tanglish, has no personality and pushes study in
 every reply; the plan, the research, his picks (the dramatic owl, Tanglish back, study only when he asks) and the
-order are in `docs/owl-character.md`. Built so far: **listening first** and **the understanding test** (below).
+order are in `docs/owl-character.md`. Built: **listening first**, **the understanding test** and **the dramatic owl**
+(below).
 
 His ask (7 Dec 2026): an AI that is the student's accountable mentor, friend and pet, in spoken Tamil, that plans with
 him, sets his weekly goal and sends him to the exact Stage and Level; "build with haiku ... voice with emotions ...
@@ -4283,20 +4284,46 @@ owl with the mood of what it says.
 - **Where**: a round owl button beside Learn's World chips, a red dot when it has something new (today's greeting not
   opened, or an owl line newer than the last time he closed the screen: `family.me` `owl`). The screen opens over
   everything, like a lesson; Back closes it.
-- **Opening it** (`owl.hello`): the first time each Sri Lanka day the owl greets him in code, no AI (`helloOf`: the
-  first time ever an introduction; his flame lit today = proud; his flame alive = coach; back after days = a little
-  sad, then one small step; else happy), always with a button to the Level Continue would open (`nextOf`: his Stage
-  now, then the newest book given, then the map's order). Then his goal this week and the quick replies (`chipsOf`:
-  today's plan, the goal, up to 3 of his newest lost questions, a push).
+- **Opening it** (`owl.hello`): the first time each Sri Lanka day the owl greets him in code, no AI (`helloOf`, the
+  dramatic owl since 9 Dec 2026: **about him first**, a few lines a case that change by the day; the first time ever: who
+  the owl is (awake all night, its cap, scared of crows) and "tell me about you"; a Level today: it celebrates; a Level
+  yesterday: how his day is going, no study; **2+ days without a Level, or none yet**: a warm welcome back, no blame,
+  and one small offer with its button to the Level Continue would open (`nextOf`: his Stage now, then the newest book
+  given, then the map's order); the goal reached is cheered; never a sad face or "I missed you"). Then his goal this
+  week and the quick replies (`chipsOf`: just chat, today's plan, the goal when he has one, 2 of his newest lost
+  questions, a joke).
 - **His words** (`owl.say`, at most 300 letters; or a quick reply, a lost question's chip carrying that question):
-  Claude Haiku 5.5 (`OWL_MODEL` changes it) reads the owl's character and rules (`owlSystem`: Sri Lankan spoken Tamil
-  with its words and the Tamil Nadu words it never uses, at most 40 words because they are spoken, the app's words
-  World / Stage / Level / XP, never the answer, safety), the owner's own example lines (Settings → Owl → How your
-  students talk), the last 12 lines of the chat and his state now (`stateWords`: flame, XP this week, goal, next Level,
-  open Stages, last Levels, lost questions with the hints given, usual class days, replies left). It answers with one
-  tool (`reply`: what it says, its mood, what to show, buttons, a goal, which question a hint is for, his teacher
-  offered, a flag) and may first read one of his questions with its key (`look`: on the server only; the key never
-  reaches a phone).
+  Claude Haiku 5.5 (`OWL_MODEL` changes it; **high effort** since 9 Dec 2026, 4000 tokens with its thinking) reads the
+  owl's character and rules (`owlSystem`, below), the owner's own example lines (Settings → Owl → How your students
+  talk), the last 12 lines of the chat and his state now (`stateWords`: boy or girl for "da" / "di", flame, XP this
+  week, goal, next Level, open Stages, last Levels, lost questions with the hints given, usual class days, replies
+  left, a long chat today), and which letters he wrote in. It answers with one tool (`reply`: what it heard and the
+  kind first, what it says in his letters and the same in Tamil for the voice, its mood, what to show, a button, a goal,
+  which question a hint is for, his teacher offered, a flag) and may first read one of his questions with its key
+  (`look`: on the server only; the key never reaches a phone).
+- **The dramatic owl** (his pick, 9 Dec 2026; `owlSystem`, `OWL_WORDS`, `OWL_EXAMPLES`, `OWL_VERSION` 2): proud and
+  theatrical, acts every mood big, sulks one line when teased and makes up, celebrates wildly, jokes about itself (its
+  own little life: the beam above the whiteboard, awake all night, its cap falls off when excited, the crows steal its
+  seat, the ceiling fan scares it), may ask his advice about it. It listens first (who a word like "loosu" is aimed at;
+  a list of Sri Lankan Tanglish words), puts feelings first (no Level, no lecture), roasts back only about itself
+  (never his looks, family, marks, intelligence, caste or religion), keeps its self-respect when he is truly rude (calm,
+  then "what happened today?"), praises effort specifically, gives wise feedback on a bad mark, and never cringes.
+  It is an AI owl and says so: it acts its moods openly, like a cartoon, never claims real feelings; no romance; never
+  his only friend (it turns him to real people); no secrets that hide danger; never guilt about days away; one kind
+  break nudge in a long chat (his 10th message of the day). About 28 example chats in Sri Lankan Tamil and Tanglish
+  (drafts for him and his teachers to correct; their own lines win). Moods: happy, cheer, wow (amazed), talk, soft
+  (gentle), oops, strong, cool, huff (acted offence); each its own voice style (`MOOD_STYLE`); the phone shows wow,
+  soft and huff with the nearest face it has until his own owl comes (`OwlSlot` gets the real one as `feel`).
+- **Study only when he opens the door** (his pick): the server shows a study button only when the message's kind is
+  plan, question or help (`allowGo`), and never more than one, whatever the model put; banter, rudeness, feelings,
+  worry and chat get none.
+- **Tanglish back** (his pick): he writes English letters → the owl's words on his screen are Tanglish (`scriptOf`, the
+  note in the model's turn), and the voice reads the same words in Tamil letters (`speak` → `owlTalk.sp`, never sent to
+  a phone); Tamil letters in → Tamil out. Tanglish that came with no Tamil for the voice stays words only. The owl's own
+  lines in code (the day's limit, a failure, "I won't say the answer", a refusal) follow his letters too (`saidIn`).
+- **A refusal** (the AI's safety check, `stop_reason: "refusal"`): kind words in his letters ("I can't talk about that…
+  are you okay? tell your teacher or someone at home you trust today", `OWL_REFUSED`), flagged for the owner with the
+  check's reason in what it heard.
 - **Listening first** (9 Dec 2026): before its words the model writes, in English, what he said, to whom (the owl,
   himself, someone else) and his tone (`heard`), and what kind of message it is (`kind`: banter, rude, feelings, worry,
   question, plan, help, chat). Both are kept on the owl's line (`owlTalk.hd`, `kd`) for the owner only (the
@@ -4319,8 +4346,8 @@ owl with the mood of what it says.
   IMA ADPCM (about 8 KB a second on mobile data), decoded on the phone itself (no new APK). The same words, style and
   voice are made once (`owlVoices` by hash). The newest owl line he hasn't heard plays by itself once its voice comes;
   a tap plays any line again.
-- **Limits** (the money's brake, the owner's): replies a student a day (15; then the owl says "tomorrow" in code, no
-  AI), spoken replies a student a day (8, the day's greeting counted; counted from his lines with a clip, so a voice
+- **Limits** (the money's brake, the owner's): replies a student a day (15; then the owl says, in code, no AI, that
+  its throat is dry: go and play, talk tomorrow), spoken replies a student a day (8, the day's greeting counted; counted from his lines with a clip, so a voice
   that didn't come (no key yet, Google refused) never eats his day; then words only), replies a day for the whole
   centre (4000). The defaults fit his price (9 Dec 2026, LKR 500 a month a student): a written reply ≈ LKR 0.3, a
   spoken one ≈ LKR 1.2, so a student at the limits every day ≈ LKR 430 a month, the class's average ≈ LKR 215. One reply at a

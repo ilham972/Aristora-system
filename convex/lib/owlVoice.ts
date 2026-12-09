@@ -18,15 +18,21 @@ export const VOICE_RATE = 16_000;
 /** A clip at most (seconds): a reply is 15–20. */
 export const VOICE_MAX_SEC = 40;
 
-/** How the owl sounds in each mood (Gemini reads the style; the accent asked every time). */
-const ACCENT = "a friendly young owl tutor speaking natural spoken Sri Lankan Tamil (Jaffna accent, never Indian Tamil), clear and a little quick";
+/**
+ * How the owl sounds in each mood (Gemini reads the style; the accent asked every time). 9 Dec 2026: the dramatic owl
+ * (his pick): theatrical and expressive, a proud cartoon owl; three moods more (wow, soft, huff).
+ */
+const ACCENT = "a dramatic, funny young owl, a cartoon character, speaking natural spoken Sri Lankan Tamil (Jaffna accent, never Indian Tamil), expressive and a little quick";
 export const MOOD_STYLE: Record<string, string> = {
   happy: `${ACCENT}; happy and warm, smiling`,
-  cheer: `${ACCENT}; excited and proud, celebrating a win`,
-  talk: `${ACCENT}; calm, kind and clear, like a caring elder brother explaining`,
-  oops: `${ACCENT}; a little sad and caring at first, then hopeful`,
-  strong: `${ACCENT}; energetic and motivating, like a coach`,
+  cheer: `${ACCENT}; theatrical, excited and proud, celebrating wildly`,
+  talk: `${ACCENT}; calm, kind and clear, like a funny elder sibling explaining`,
+  oops: `${ACCENT}; a little sorry, then hopeful`,
+  strong: `${ACCENT}; energetic and pumped up, like a coach`,
   cool: `${ACCENT}; playful and cheeky, joking`,
+  wow: `${ACCENT}; amazed and delighted, a big surprised "wow"`,
+  soft: `${ACCENT}; soft, slow and gentle, caring and warm, no jokes`,
+  huff: `${ACCENT}; mock-offended and over the top, a proud actor pretending to be hurt, then a cheeky smile`,
 };
 export const styleOf = (mood: string) => MOOD_STYLE[mood] ?? MOOD_STYLE.talk;
 

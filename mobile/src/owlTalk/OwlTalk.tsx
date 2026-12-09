@@ -201,7 +201,8 @@ export const OwlTalkScreen = forwardRef<OwlTalkHandle, Props>(function OwlTalkSc
   const busy = !!t?.busy;
   const newestOwl = t?.lines.filter((x) => x.by === "owl").pop();
   const speakingLine = playing ? t?.lines.find((x) => x.id === playing) : undefined;
-  const mood = busy ? "think" : speakingLine ? moodOf(speakingLine.m) : newestOwl && now - newestOwl.at < 120_000 ? moodOf(newestOwl.m) : "idle";
+  const owlFeel = busy ? "think" : speakingLine ? speakingLine.m : newestOwl && now - newestOwl.at < 120_000 ? newestOwl.m : undefined;
+  const mood = busy ? "think" : moodOf(owlFeel);
   const goal = goalBar(h?.goal ?? null);
   const voiceOn = t?.voice ?? true;
   const off = (t && !t.on) || (h && !h.on);
@@ -212,7 +213,7 @@ export const OwlTalkScreen = forwardRef<OwlTalkHandle, Props>(function OwlTalkSc
         <Pressable onPress={close} hitSlop={12} style={s.round} accessibilityRole="button" accessibilityLabel="Back" testID="owl-back">
           <Icon name="back" size={22} color={C.ink} />
         </Pressable>
-        <OwlSlot mood={mood} speaking={!!playing} size={64} />
+        <OwlSlot mood={mood} feel={owlFeel} speaking={!!playing} size={64} />
         <View style={{ flex: 1 }}>
           <Txt w="heavy" size={18}>
             ஆந்தை

@@ -2151,6 +2151,8 @@ export default defineSchema({
     by: v.union(v.literal("me"), v.literal("owl")),
     ta: v.string(),
     ref: v.optional(v.object({ u: v.id("units"), q: v.number() })),
+    /** The owl's words in Tamil letters for its voice when `ta` (shown) is Tanglish (9 Dec 2026: Tanglish back). */
+    sp: v.optional(v.string()),
     /** What the owl heard him say, in English, and what kind of message it was (9 Dec 2026; the owner's only). */
     hd: v.optional(v.string()),
     kd: v.optional(v.string()),

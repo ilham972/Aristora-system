@@ -567,6 +567,14 @@ and words, so changing the voice makes new clips (the old ones go after 60 days)
   students' words: they live in Convex (`owlTests`), never in the repo, a test or a commit (the tests use made-up
   lines). The page must not import `convex/lib/owl.ts` or `lib/owlTest.ts` (the whole prompt into the class app: its
   `[...OWL_KINDS]` spreads are not tree-shaken): names come from `src/owlNames.ts`, types are `import type`.
+- **The owl's character** (9 Dec 2026): the server, not the prompt, decides the study buttons (`allowGo`: plan,
+  question, help; one at most) and the greeting's (`helloOf`: only after 2+ days without a Level). Keep the owl's lines
+  in Sri Lankan forms (the test in `tests/owl.test.ts` refuses இன்னைக்கு, ஆமா, ஒண்ணும், பண்ணலாம், புரியல, சீக்கிரம்,
+  onnum, inniku, pannu in its examples and code lines) and never guilt (no "I missed you", no sad face for days away:
+  California's Adam's Law from 2027 and New York's 2026 law forbid it for children; not Sri Lankan law, his trust bar).
+  A Tanglish line's voice reads `sp` (Tamil letters); a new code line is a `Said` with both letters.
+- Haiku 5.5: thinking counts toward `max_tokens` (4000 now); a prompt or tool that asks it to write out its reasoning
+  can be refused (`reasoning_extraction`): `heard` is a paraphrase of HIS words, never the model's reasoning.
 - A test run's `post` waits and asks again after a 429 or 5xx (Anthropic's `retry-after`): the unit tests stub only
   answers that are never asked again (fake timers would hold the wait).
 
