@@ -1,0 +1,14 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+ [32m✓[39m tests/e2e/class.e2e.ts [2m([22m[2m39 tests[22m[2m | [22m[33m38 skipped[39m[2m)[22m[33m 4548[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings → Owl (8 Dec 2026): who sees the owl (testers first), its voice, the limits, today's numbers, a worrying line; 390/320 px[33m 2239[2mms[22m[39m
+ [2m[90m↓[39m[22m tests/e2e/family.e2e.ts [2m([22m[2m38 tests[22m[2m | [22m[33m38 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/e2e/online.e2e.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/e2e/familyOpen.e2e.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (4)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[2m | [22m[33m79 skipped[39m[90m (80)[39m
+[2m   Start at [22m 21:03:08
+[2m   Duration [22m 6.85s[2m (tests 70%, import 17%, transform 13%)[22m
+
