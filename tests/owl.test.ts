@@ -286,6 +286,11 @@ describe("the owl's voice: its words and its small file", () => {
     expect(voiceFail(403, "{}")).toMatch(/refused the key \(403\)/);
     expect(voiceFail(404, JSON.stringify({ error: { message: "voice not found" } }))).toMatch(/OWL_VOICE_MODEL and OWL_VOICE/);
     expect(voiceFail(429, "")).toMatch(/busy/);
+    // A key whose project has no billing (made-up messages in Google's shapes): what to do, said.
+    const free = JSON.stringify({ error: { message: "You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: x-tts" } });
+    expect(voiceFail(429, free)).toMatch(/^Google says this key can't use the voice yet \(429: [\s\S]*Turn on billing/);
+    expect(voiceFail(403, JSON.stringify({ error: { message: "This API method requires billing to be enabled." } }))).toMatch(/Turn on billing/);
+    expect(voiceFail(429, JSON.stringify({ error: { message: "Quota exceeded for metric: requests per minute, limit: 60" } }))).toMatch(/^Google's voice is busy or over its limit right now \(429: Quota exceeded/);
     expect(voiceFail(500, "oops")).toBe("Google's voice didn't answer (500).");
   });
 });
@@ -616,7 +621,21 @@ describe("the owl on the server", () => {
     expect((await lines())[0]).toMatchObject({ vx: true });
     expect((await lines())[0].vu).toBeUndefined();
     expect((await t.query(api.owl.cfg, {})).verr?.text).toMatch(/refused the key \(403: Permission denied\)/);
+    expect((await t.query(api.owl.cfg, {})).today.voices).toBe(0);
+    // A voice that didn't come doesn't eat his day: with 1 spoken a day, the next line still speaks once Google does.
     voice = VOICE_OK;
+    await t.mutation(api.owl.setCfg, { vday: 1 });
+    ai.push(replyOf({ say: "சரி, பாப்பம்" }));
+    await fam().mutation(api.owl.say, { text: "hi" });
+    await run();
+    expect((await lines()).at(-1)).toMatchObject({ by: "owl", ta: "சரி, பாப்பம்", vs: 1 });
+    expect((await t.query(api.owl.cfg, {})).today.voices).toBe(1);
+    // And that one used it: the next is words only.
+    ai.push(replyOf({ say: "ஓம்" }));
+    await fam().mutation(api.owl.say, { text: "again" });
+    await run();
+    expect((await lines()).at(-1)).toMatchObject({ by: "owl", ta: "ஓம்", vx: true });
+    await t.mutation(api.owl.setCfg, { vday: 8 });
     await expect(t.mutation(api.owl.voiceTest, { words: "  ", mood: "happy" })).rejects.toThrow(/Type a line/);
     await t.mutation(api.owl.voiceTest, { words: "ஹாய்! இண்டைக்கு ஒரு Level செய்வமா? 🔥", mood: "cheer" });
     await run();

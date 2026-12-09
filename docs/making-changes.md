@@ -537,8 +537,8 @@ Settings → Environment Variables. `OWL_MODEL` (optional) changes the model wit
 
 **Its voice** (once, the owner; nothing in the repo): https://aistudio.google.com/apikey → Create API key (in a Google
 Cloud project with billing on) → copy it → Convex → Environment Variables
-→ `GEMINI_API_KEY`. Settings → Owl → Hear the owl makes a line at once; the reason shows there when Google refuses
-(`voiceFail`). `OWL_VOICE_MODEL` (default `gemini-3.8-flash-lite-tts`; `gemini-3.8-flash-tts` = better, dearer; the
+→ `GEMINI_API_KEY` (on **Production**: the dashboard opens on Development). Settings → Owl → Hear the owl makes a line
+at once; the reason shows there when Google refuses (`voiceFail`: a key whose project has no billing says so). `OWL_VOICE_MODEL` (default `gemini-3.8-flash-lite-tts`; `gemini-3.8-flash-tts` = better, dearer; the
 2.5 and 3.1 speech models work too, through `generateContent`: `usesInteractions`). `OWL_VOICE` = one of Google's
 voices (default `Puck`) or **his own voice**: Google AI Studio → voice replication → record its consent line and a sample
 of his voice → it gives a `voice_…` id → `OWL_VOICE`. Every clip is kept by a hash of model, voice, style

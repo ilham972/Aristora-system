@@ -19,7 +19,7 @@ import { actor, familyActor, familyViewer, ONLINE_OK, viewer } from "./lib/auth"
 import { asMaster, bookFor, keyRow } from "./lib/backend";
 import { levelOfQ } from "./lib/book";
 import { walletOf } from "./lib/coins";
-import { slDay } from "./lib/day";
+import { slDay, slDayStart } from "./lib/day";
 import { bestStreak, levelDays, masterRows, streakOf, usualDays, weekXp, worldsOf, xpRows, type World } from "./lib/family";
 import { internalMutation, mutation } from "./lib/fn";
 import {
@@ -541,14 +541,22 @@ export const save = internalMutation({
 
 // ---- The voice (Gemini) ----
 
-/** The voice of one owl line, when the owner's switch is on and his day's voices aren't used up (else words only). */
+/**
+ * The voice of one owl line, when the owner's switch is on and his day's voices aren't used up (else words only). His
+ * day's voices are counted from his lines (9 Dec 2026): a line with its clip, or one being made, counts; one that got
+ * no voice (no key yet, Google refused) doesn't, so a failure never eats his day.
+ */
 async function voiceFor(ctx: MutationCtx, id: Id<"owlTalk">, row: Doc<"owlState">, cfg: OwlCfg, now: number) {
-  const fresh = (await ctx.db.get(row._id)) ?? row;
-  if (!cfg.voice || fresh.vn >= cfg.vday) {
+  const today = await ctx.db
+    .query("owlTalk")
+    .withIndex("by_s", (q) => q.eq("s", row.s).gte("at", slDayStart(now)))
+    .collect();
+  const spokenToday = today.filter((x) => x.by === "owl" && x._id !== id && (x.v || !x.vx)).length;
+  if (!cfg.voice || spokenToday >= cfg.vday) {
     await ctx.db.patch(id, { vx: true });
     return;
   }
-  await ctx.db.patch(row._id, { vn: fresh.vn + 1 });
+  await ctx.db.patch(row._id, { vn: spokenToday + 1 });
   await bump(ctx, now, (d) => ({ ...d, v: d.v + 1 }));
   await ctx.scheduler.runAfter(0, internal.owl.speak, { id });
 }
@@ -642,8 +650,9 @@ export const voiced = internalMutation({
     if (!line) return;
     if (args.f) await ctx.db.patch(line._id, { v: args.f, vs: args.sec ?? 0 });
     else {
+      // No voice: words only, and the day's count gives it back (Today shows the voices that were made).
       await ctx.db.patch(line._id, { vx: true });
-      if (args.err) await bump(ctx, now, (d) => ({ ...d, verr: args.err, verrAt: now }));
+      await bump(ctx, now, (d) => ({ ...d, v: Math.max(0, d.v - 1), ...(args.err ? { verr: args.err, verrAt: now } : {}) }));
     }
   },
 });

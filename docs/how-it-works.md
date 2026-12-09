@@ -4312,7 +4312,8 @@ owl with the mood of what it says.
   voice are made once (`owlVoices` by hash). The newest owl line he hasn't heard plays by itself once its voice comes;
   a tap plays any line again.
 - **Limits** (the money's brake, the owner's): replies a student a day (15; then the owl says "tomorrow" in code, no
-  AI), spoken replies a student a day (8, the day's greeting counted; then words only), replies a day for the whole
+  AI), spoken replies a student a day (8, the day's greeting counted; counted from his lines with a clip, so a voice
+  that didn't come (no key yet, Google refused) never eats his day; then words only), replies a day for the whole
   centre (4000). The defaults fit his price (9 Dec 2026, LKR 500 a month a student): a written reply ≈ LKR 0.3, a
   spoken one ≈ LKR 1.2, so a student at the limits every day ≈ LKR 430 a month, the class's average ≈ LKR 215. One reply at a
   time: 90 s, then he may ask again. A failure says sorry in his chat (`OWL_FAIL_SAY`) and the reason shows on

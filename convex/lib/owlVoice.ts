@@ -317,8 +317,11 @@ export function voiceFail(status: number, body: string): string {
     /* not JSON */
   }
   if (status === 400 && /API key/i.test(m)) return "The Google key is wrong. Check GEMINI_API_KEY in Convex.";
+  // A key whose project has no billing: Google answers 429 (no quota: "limit: 0") or 400 / 403 about billing.
+  if (/limit: 0\b|free[ _]tier|requires billing|enable billing|billing (?:is |to be )?(?:not )?(?:enabled|required|disabled)|BILLING_DISABLED/i.test(m) && status !== 404)
+    return `Google says this key can't use the voice yet (${status}: ${m}). Turn on billing for the key's project: aistudio.google.com → API keys → Set up billing.`;
   if (status === 401 || status === 403) return `Google refused the key (${status}${m ? `: ${m}` : ""}). Check GEMINI_API_KEY and that billing is on.`;
   if (status === 404) return `Google doesn't know that voice model or voice (${m || status}). Check OWL_VOICE_MODEL and OWL_VOICE.`;
-  if (status === 429) return "Google's voice is busy or over its limit right now.";
+  if (status === 429) return `Google's voice is busy or over its limit right now (429${m ? `: ${m}` : ""}).`;
   return `Google's voice didn't answer (${status}${m ? `: ${m}` : ""}).`;
 }
