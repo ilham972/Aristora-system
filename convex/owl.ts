@@ -58,7 +58,7 @@ import {
   type OwlStage,
   type OwlState,
 } from "./lib/owl";
-import { bytesOfB64, audioIn, clipOf, geminiBody, legacyBody, spoken, styleOf, usesInteractions, VOICE_MODEL_DEFAULT, VOICE_NAME_DEFAULT, voiceFail, voiceKey } from "./lib/owlVoice";
+import { bytesOfB64, audioIn, clipOf, geminiBody, legacyBody, spoken, styleOf, usesInteractions, VOICE_MODEL_DEFAULT, VOICE_NAME_DEFAULT, voiceFail, voiceKey, voiceWays } from "./lib/owlVoice";
 import { metaRow, owlCfg, owlRow } from "./lib/owlDb";
 import { shieldDays } from "./lib/quests";
 import { sha256Hex } from "./lib/sha256";
@@ -585,9 +585,12 @@ export const clipByHash = internalQuery({
   },
 });
 
-type Made = { f: Id<"_storage">; sec: number } | { err: string };
+type Made = { f: Id<"_storage">; sec: number; note?: string } | { err: string };
 
-/** One clip from Gemini (kept by its hash; the same words, style and voice reuse it). */
+/**
+ * One clip from Gemini (kept by its hash; the same words, style and voice reuse it). Google refusing a way of asking
+ * (400) moves to the next way (`voiceWays`); the way that spoke is told to the owner (`note`).
+ */
 async function makeClip(ctx: ActionCtx, words: string, mood: string): Promise<Made & { h: string; fresh: boolean }> {
   const model = env("OWL_VOICE_MODEL") || VOICE_MODEL_DEFAULT;
   const voice = env("OWL_VOICE") || VOICE_NAME_DEFAULT;
@@ -598,33 +601,55 @@ async function makeClip(ctx: ActionCtx, words: string, mood: string): Promise<Ma
   const key = env("GEMINI_API_KEY");
   if (!key) return { err: "No voice yet: GEMINI_API_KEY is missing in Convex.", h, fresh: false };
   const inter = usesInteractions(model);
-  let res: Response;
-  try {
-    res = await fetch(inter ? "https://generativelanguage.googleapis.com/v1beta/interactions" : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(inter ? geminiBody(model, voice, style, words) : legacyBody(voice, style, words)),
-    });
-  } catch {
-    return { err: "Google's voice couldn't be reached.", h, fresh: false };
+  const ways = inter ? voiceWays(model, voice, style) : [{ model, voice, style, wav: true }];
+  let first = "";
+  for (let i = 0; i < ways.length; i++) {
+    const w = ways[i];
+    const wh = i === 0 ? h : sha256Hex(voiceKey(w.model, w.voice, w.style, words));
+    const note = w.note ? `Spoken ${w.note}. Google refused the usual way: ${first}` : undefined;
+    if (i > 0) {
+      const old: { f: Id<"_storage">; sec: number } | null = await ctx.runQuery(internal.owl.clipByHash, { h: wh });
+      if (old) return { ...old, h: wh, fresh: false, ...(note ? { note } : {}) };
+    }
+    const wInter = usesInteractions(w.model);
+    let res: Response;
+    try {
+      res = await fetch(wInter ? "https://generativelanguage.googleapis.com/v1beta/interactions" : `https://generativelanguage.googleapis.com/v1beta/models/${w.model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(wInter ? geminiBody(w.model, w.voice, w.style, words, w.wav) : legacyBody(w.voice, w.style, words)),
+      });
+    } catch {
+      return { err: "Google's voice couldn't be reached.", h, fresh: false };
+    }
+    const body = await res.text();
+    if (!res.ok) {
+      const why = voiceFail(res.status, body);
+      // Only "this way of asking is refused" tries the next way (a wrong key, billing or a busy Google won't change).
+      if (res.status === 400 && inter && !/API key/i.test(body) && i < ways.length - 1) {
+        first ||= why;
+        continue;
+      }
+      const err = i === 0 ? why : res.status === 400 ? `${why} Google refused all ${ways.length} ways of asking.` : `${first} Then: ${why}`;
+      return { err, h, fresh: false };
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return { err: "Google's voice answer wasn't readable.", h, fresh: false };
+    }
+    const a = audioIn(parsed);
+    if (!a) return { err: `Google's answer had no sound in it: ${body.slice(0, 200)}`, h, fresh: false };
+    try {
+      const { wav, sec } = clipOf(bytesOfB64(a.b64), a.mime);
+      const f = await ctx.storage.store(new Blob([wav], { type: "audio/wav" }));
+      return { f, sec, h: wh, fresh: true, ...(note ? { note } : {}) };
+    } catch (e) {
+      return { err: `The voice couldn't be read: ${String((e as Error).message ?? e)}`, h, fresh: false };
+    }
   }
-  const body = await res.text();
-  if (!res.ok) return { err: voiceFail(res.status, body), h, fresh: false };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return { err: "Google's voice answer wasn't readable.", h, fresh: false };
-  }
-  const a = audioIn(parsed);
-  if (!a) return { err: `Google's answer had no sound in it: ${body.slice(0, 200)}`, h, fresh: false };
-  try {
-    const { wav, sec } = clipOf(bytesOfB64(a.b64), a.mime);
-    const f = await ctx.storage.store(new Blob([wav], { type: "audio/wav" }));
-    return { f, sec, h, fresh: true };
-  } catch (e) {
-    return { err: `The voice couldn't be read: ${String((e as Error).message ?? e)}`, h, fresh: false };
-  }
+  return { err: first || "Google gave no voice.", h, fresh: false };
 }
 
 /** makeClip, and anything that breaks inside it said in words (a voice never fails without a reason on Settings → Owl). */
@@ -648,13 +673,13 @@ export const speak = internalAction({
     }
     const made = await madeOrWhy(ctx, words, line.m);
     if ("err" in made) await ctx.runMutation(internal.owl.voiced, { id: args.id, err: made.err });
-    else await ctx.runMutation(internal.owl.voiced, { id: args.id, f: made.f, sec: made.sec, ...(made.fresh ? { h: made.h } : {}) });
+    else await ctx.runMutation(internal.owl.voiced, { id: args.id, f: made.f, sec: made.sec, ...(made.fresh ? { h: made.h } : {}), ...(made.note ? { note: made.note } : {}) });
   },
 });
 
 /** A clip came (or why not): onto its line; kept by its hash for the next student. */
 export const voiced = internalMutation({
-  args: { id: v.id("owlTalk"), f: v.optional(v.id("_storage")), sec: v.optional(v.number()), h: v.optional(v.string()), err: v.optional(v.string()) },
+  args: { id: v.id("owlTalk"), f: v.optional(v.id("_storage")), sec: v.optional(v.number()), h: v.optional(v.string()), err: v.optional(v.string()), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const now = Date.now();
     const line = await ctx.db.get(args.id);
@@ -662,7 +687,7 @@ export const voiced = internalMutation({
     if (!line) return;
     if (args.f) {
       await ctx.db.patch(line._id, { v: args.f, vs: args.sec ?? 0 });
-      await bump(ctx, now, (d) => ({ ...d, vok: now }));
+      await bump(ctx, now, (d) => ({ ...d, vok: now, ...(args.note ? { verr: args.note, verrAt: now } : {}) }));
     } else {
       // No voice: words only, and the day's count gives it back (Today shows the voices that were made).
       await ctx.db.patch(line._id, { vx: true });
@@ -684,7 +709,7 @@ export type OwlOwner = OwlCfg & {
   verr: { text: string; at: number } | null;
   /** When the last voice was made (a student's or the owner's test). */
   vok: number | null;
-  test: { url: string | null; err: string | null; at: number; words: string; mood: string } | null;
+  test: { url: string | null; err: string | null; note: string | null; at: number; words: string; mood: string } | null;
   flags: OwlFlag[];
 };
 
@@ -699,7 +724,7 @@ export const cfg = query({
       .query("owlState")
       .filter((q) => q.eq(q.field("day"), slDay(now)))
       .collect();
-    const t = (await metaRow(ctx, "owl.test"))?.value as { f?: Id<"_storage">; err?: string; at: number; words: string; mood: string } | undefined;
+    const t = (await metaRow(ctx, "owl.test"))?.value as { f?: Id<"_storage">; err?: string; note?: string; at: number; words: string; mood: string } | undefined;
     const flagged = await ctx.db
       .query("owlTalk")
       .withIndex("by_flag", (q) => q.eq("flag", true).gt("at", now - 14 * 86_400_000))
@@ -726,7 +751,7 @@ export const cfg = query({
       err: d.err ? { text: d.err, at: d.errAt ?? 0 } : null,
       verr: d.verr ? { text: d.verr, at: d.verrAt ?? 0 } : null,
       vok: d.vok ?? null,
-      test: t ? { url: t.f ? await ctx.storage.getUrl(t.f) : null, err: t.err ?? null, at: t.at, words: t.words, mood: t.mood } : null,
+      test: t ? { url: t.f ? await ctx.storage.getUrl(t.f) : null, err: t.err ?? null, note: t.note ?? null, at: t.at, words: t.words, mood: t.mood } : null,
       flags,
     };
   },
@@ -768,20 +793,22 @@ export const testSpeak = internalAction({
   args: { words: v.string(), mood: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const made = await madeOrWhy(ctx, spoken(args.words), args.mood);
-    await ctx.runMutation(internal.owl.tested, "err" in made ? { err: made.err } : { f: made.f, ...(made.fresh ? { h: made.h, sec: made.sec } : {}) });
+    await ctx.runMutation(internal.owl.tested, "err" in made ? { err: made.err } : { f: made.f, ...(made.fresh ? { h: made.h, sec: made.sec } : {}), ...(made.note ? { note: made.note } : {}) });
   },
 });
 
 export const tested = internalMutation({
-  args: { f: v.optional(v.id("_storage")), h: v.optional(v.string()), sec: v.optional(v.number()), err: v.optional(v.string()) },
+  args: { f: v.optional(v.id("_storage")), h: v.optional(v.string()), sec: v.optional(v.number()), err: v.optional(v.string()), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const row = await metaRow(ctx, "owl.test");
     const t = (row?.value ?? {}) as Record<string, unknown>;
     const now = Date.now();
     if (args.f && args.h) await ctx.db.insert("owlVoices", { h: args.h, f: args.f, sec: args.sec ?? 0, at: now });
-    await putMeta(ctx, "owl.test", { ...t, ...(args.f ? { f: args.f, err: undefined } : { err: args.err ?? "No sound came." }) });
-    // On Today too: the last voice made, or the last problem.
-    await bump(ctx, now, (d) => (args.f ? { ...d, vok: now } : { ...d, verr: args.err ?? "No sound came.", verrAt: now }));
+    await putMeta(ctx, "owl.test", { ...t, ...(args.f ? { f: args.f, err: undefined, note: args.note } : { err: args.err ?? "No sound came.", note: undefined }) });
+    // On Today too: the last voice made (and how, when Google refused the usual way), or the last problem.
+    await bump(ctx, now, (d) =>
+      args.f ? { ...d, vok: now, ...(args.note ? { verr: args.note, verrAt: now } : {}) } : { ...d, verr: args.err ?? "No sound came.", verrAt: now },
+    );
   },
 });
 

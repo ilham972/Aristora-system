@@ -234,6 +234,9 @@ describe("the owl's voice: its words and its small file", () => {
     expect(audioIn({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data } }] } }] })).toEqual({ b64: data, mime: "audio/L16;codec=pcm;rate=24000" });
     expect(audioIn({ steps: [{ content: [{ type: "text", data: "x".repeat(300), mime_type: "text/plain" }] }] })).toBeNull();
     expect(audioIn({ outputs: [{ data: "short" }] })).toBeNull();
+    // Google's own sound with its rate beside it; a compressed format is refused when read, never played as noise.
+    expect(audioIn({ steps: [{ content: [{ type: "audio", data, mime_type: "audio/l16", sample_rate: 24000 }] }] })).toEqual({ b64: data, mime: "audio/l16;rate=24000" });
+    expect(() => pcmOf(new Uint8Array(400), "audio/mp3")).toThrow(/only WAV or plain 16-bit/);
   });
 
   test("a WAV read (its chunks skipped), headerless sound at its rate; another rate; another WAV kind refused", () => {
@@ -292,6 +295,9 @@ describe("the owl's voice: its words and its small file", () => {
     expect(voiceFail(403, JSON.stringify({ error: { message: "This API method requires billing to be enabled." } }))).toMatch(/Turn on billing/);
     expect(voiceFail(429, JSON.stringify({ error: { message: "Quota exceeded for metric: requests per minute, limit: 60" } }))).toMatch(/^Google's voice is busy or over its limit right now \(429: Quota exceeded/);
     expect(voiceFail(500, "oops")).toBe("Google's voice didn't answer (500).");
+    // Google's pointer to the field it refused, when it gives one (made-up, in Google's shape).
+    const field = JSON.stringify({ error: { code: 400, message: "Request contains an invalid argument.", details: [{ fieldViolations: [{ field: "response_format.sample_rate", description: "Unsupported value" }] }] } });
+    expect(voiceFail(400, field)).toBe("Google's voice didn't answer (400: Request contains an invalid argument. response_format.sample_rate: Unsupported value).");
   });
 });
 
@@ -336,6 +342,8 @@ describe("the owl on the server", () => {
   const sent: Sent[] = [];
   let ai: Reply[] = [];
   let voice: Reply = VOICE_OK;
+  /** Google's answer by what it was asked (when set). */
+  let voiceBy: ((body: Record<string, any>) => Reply) | null = null;
   const env = () => {
     const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
     g.process ??= {};
@@ -360,6 +368,7 @@ describe("the owl on the server", () => {
     sent.length = 0;
     ai = [];
     voice = VOICE_OK;
+    voiceBy = null;
     vi.stubGlobal("fetch", async (url: string, init: { body: string; headers: Record<string, string> }) => {
       sent.push({ url, body: JSON.parse(init.body) as Record<string, any>, headers: init.headers });
       if (url.includes("api.anthropic.com")) {
@@ -367,7 +376,8 @@ describe("the owl on the server", () => {
         if (!r) throw new Error("no AI reply queued");
         return new Response(r.text, { status: r.status });
       }
-      return new Response(voice.text, { status: voice.status });
+      const r = voiceBy ? voiceBy(JSON.parse(init.body) as Record<string, any>) : voice;
+      return new Response(r.text, { status: r.status });
     });
     env().ANTHROPIC_API_KEY = "test-key-not-real";
     env().GEMINI_API_KEY = "test-google-key-not-real";
@@ -447,7 +457,7 @@ describe("the owl on the server", () => {
     expect(g.headers["x-goog-api-key"]).toBe("test-google-key-not-real");
     expect(g.body.model).toBe("gemini-3.8-flash-lite-tts");
     expect(g.body.generation_config).toEqual({ speech_config: [{ voice: "Puck" }] });
-    expect(g.body.response_format).toEqual({ type: "audio", mime_type: "audio/wav", sample_rate: 16_000 });
+    expect(g.body.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
     const said = g.body.input[0].content[0];
     expect(said.text).not.toMatch(/🦉/);
     expect(said.text).toContain("Stage 1 Level 1");
@@ -693,5 +703,51 @@ describe("the owl on the server", () => {
     await run();
     await raw.run(async (ctx) => await wipeStudent(ctx, (await ctx.db.get(hana))!));
     expect(await raw.run(async (ctx) => [(await ctx.db.query("owlTalk").collect()).length, (await ctx.db.query("owlState").collect()).length])).toEqual([0, 0]);
+  });
+  test("Google refuses a way of asking (400): the next way is tried, the one that spoke is told to the owner", async () => {
+    const BAD: Reply = { status: 400, text: JSON.stringify({ error: { code: 400, message: "Request contains an invalid argument.", status: "INVALID_ARGUMENT" } }) };
+    // Refused while asked for a WAV: the next way (Google's own audio) speaks, with its feeling: nothing to tell.
+    voiceBy = (b) => (b.response_format?.mime_type ? BAD : VOICE_OK);
+    await t.mutation(api.owl.voiceTest, { words: "ஒண்டு", mood: "happy" });
+    await run();
+    let c = await t.query(api.owl.cfg, {});
+    expect(c.test).toMatchObject({ err: null, note: null });
+    expect(c.test?.url).toMatch(/^https?:\/\//);
+    expect(toGoogle().map((x) => x.body.response_format)).toEqual([{ type: "audio", mime_type: "audio/wav" }, { type: "audio" }]);
+    expect(toGoogle()[1].body.input[0].content[0].annotations[0].style).toMatch(/happy/);
+    // Refused with a feeling: spoken without it, and the owner is told.
+    sent.length = 0;
+    voiceBy = (b) => (b.input[0].content[0].annotations ? BAD : VOICE_OK);
+    await t.mutation(api.owl.voiceTest, { words: "ரெண்டு", mood: "cheer" });
+    await run();
+    c = await t.query(api.owl.cfg, {});
+    expect(c.test?.url).toMatch(/^https?:\/\//);
+    expect(c.test?.note).toBe("Spoken without its feeling. Google refused the usual way: Google's voice didn't answer (400: Request contains an invalid argument.).");
+    expect(c.verr?.text).toBe(c.test?.note);
+    expect(toGoogle()).toHaveLength(3);
+    expect(toGoogle()[2].body.generation_config).toEqual({ speech_config: [{ voice: "Puck" }] });
+    // A student's line the same way: it speaks, and Today says how.
+    sent.length = 0;
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    expect((await lines())[0]).toMatchObject({ vs: 1 });
+    expect((await t.query(api.owl.cfg, {})).verr?.text).toMatch(/^Spoken without its feeling/);
+    // Refused every way: words only, and why.
+    sent.length = 0;
+    voiceBy = () => BAD;
+    await t.mutation(api.owl.voiceTest, { words: "மூண்டு", mood: "talk" });
+    await run();
+    c = await t.query(api.owl.cfg, {});
+    expect(toGoogle().map((x) => x.body.model)).toEqual(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]);
+    expect(toGoogle()[3].body.generation_config).toBeUndefined();
+    expect(c.test?.url).toBeNull();
+    expect(c.test?.err).toBe("Google's voice didn't answer (400: Request contains an invalid argument.). Google refused all 5 ways of asking.");
+    // A wrong key never tries the other ways.
+    sent.length = 0;
+    voiceBy = () => ({ status: 400, text: JSON.stringify({ error: { message: "API key not valid. Please pass a valid API key." } }) });
+    await t.mutation(api.owl.voiceTest, { words: "நாலு", mood: "talk" });
+    await run();
+    expect(toGoogle()).toHaveLength(1);
+    expect((await t.query(api.owl.cfg, {})).test?.err).toMatch(/key is wrong/);
   });
 });

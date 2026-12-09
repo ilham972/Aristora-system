@@ -48,14 +48,39 @@ export const voiceKey = (model: string, voice: string, style: string, words: str
 
 // ---- Gemini's speech ----
 
-/** The request for one clip (the Interactions API: Gemini 3.8 speech; a plain WAV at 16 kHz). */
-export function geminiBody(model: string, voice: string, style: string, words: string): Record<string, unknown> {
+/**
+ * The request for one clip (the Interactions API: Gemini 3.8 speech), as Google's own example asks: the words with
+ * their style (`speech_metadata`), audio out (a WAV, `wav`; Google's own rate: the server makes it 16 kHz), the voice.
+ * An empty style or voice is left out (Google's default). 9 Dec 2026: asking for 16 kHz here was refused (400).
+ */
+export function geminiBody(model: string, voice: string, style: string, words: string, wav = true): Record<string, unknown> {
   return {
     model,
-    input: [{ type: "user_input", content: [{ type: "text", text: words, annotations: [{ type: "speech_metadata", style }] }] }],
-    response_format: { type: "audio", mime_type: "audio/wav", sample_rate: VOICE_RATE },
-    generation_config: { speech_config: [{ voice }] },
+    input: [{ type: "user_input", content: [{ type: "text", text: words, ...(style ? { annotations: [{ type: "speech_metadata", style }] } : {}) }] }],
+    response_format: wav ? { type: "audio", mime_type: "audio/wav" } : { type: "audio" },
+    ...(voice ? { generation_config: { speech_config: [{ voice }] } } : {}),
   };
+}
+
+/** One way of asking Google for a clip; `note` = what the owner is told when this way had to be used. */
+export type VoiceWay = { model: string; voice: string; style: string; wav: boolean; note?: string };
+/** The model to fall back to when the lite one refuses every way (dearer, said on Settings → Owl). */
+export const VOICE_MODEL_FALLBACK = "gemini-3.8-flash-tts";
+
+/**
+ * The ways to ask, in order (9 Dec 2026: Google answered "400: Request contains an invalid argument" and the owl stayed
+ * silent): as configured; without asking for WAV; without the feeling; in Google's default voice; then the dearer model.
+ * Only a 400 moves to the next way; the first one that speaks wins, and its note is shown to the owner.
+ */
+export function voiceWays(model: string, voice: string, style: string): VoiceWay[] {
+  const ways: VoiceWay[] = [
+    { model, voice, style, wav: true },
+    { model, voice, style, wav: false },
+    { model, voice, style: "", wav: false, note: "without its feeling" },
+    { model, voice: "", style: "", wav: false, note: "in Google's default voice, without its feeling" },
+  ];
+  if (model !== VOICE_MODEL_FALLBACK) ways.push({ model: VOICE_MODEL_FALLBACK, voice, style, wav: true, note: `with ${VOICE_MODEL_FALLBACK} (dearer)` });
+  return ways;
 }
 
 /** The older speech models (2.5, 3.1): generateContent, the style said before the words; 16-bit sound at 24 kHz. */
@@ -85,7 +110,8 @@ export function audioIn(body: unknown): { b64: string; mime: string } | null {
     const data = o.data;
     const mime = (o.mime_type ?? o.mimeType ?? o.media_type ?? "") as string;
     if (typeof data === "string" && data.length > 200 && (!mime || /audio|wav|l16|pcm/i.test(mime))) {
-      best = { b64: data, mime: mime || "audio/wav" };
+      const rate = Number(o.sample_rate ?? o.sampleRate ?? 0);
+      best = { b64: data, mime: (mime || "audio/wav") + (rate > 0 && !/rate=/i.test(mime) ? `;rate=${rate}` : "") };
       return;
     }
     for (const k of Object.keys(o)) walk(o[k], depth + 1);
@@ -137,6 +163,7 @@ export function pcmOf(bytes: Uint8Array, mime = ""): { rate: number; pcm: Int16A
     }
     throw new Error("The voice's WAV had no sound in it.");
   }
+  if (/mp3|mpeg|ogg|opus|alaw|mulaw/i.test(mime)) throw new Error(`The voice came as ${mime}: only WAV or plain 16-bit sound is read.`);
   const m = /rate=(\d+)/i.exec(mime);
   const rate = m ? Number(m[1]) : 24_000;
   const n = Math.floor(bytes.length / 2);
@@ -311,8 +338,15 @@ export function clipOf(bytes: Uint8Array, mime: string): { wav: Uint8Array<Array
 export function voiceFail(status: number, body: string): string {
   let m = "";
   try {
-    const e = (JSON.parse(body) as { error?: { message?: string } }).error?.message;
-    if (typeof e === "string") m = e.slice(0, 200);
+    const e = (JSON.parse(body) as { error?: { message?: string; details?: { fieldViolations?: { field?: string; description?: string }[]; reason?: string }[] } }).error;
+    if (typeof e?.message === "string") m = e.message.slice(0, 200);
+    // Google's own pointer to what it refused (a field and why), when it gives one.
+    const why = (e?.details ?? [])
+      .flatMap((d) => [...(d.fieldViolations ?? []).map((f) => [f.field, f.description].filter(Boolean).join(": ")), ...(d.reason ? [d.reason] : [])])
+      .filter(Boolean)
+      .join("; ")
+      .slice(0, 200);
+    if (why) m = m ? `${m} ${why}` : why;
   } catch {
     /* not JSON */
   }
