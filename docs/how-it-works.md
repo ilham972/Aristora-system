@@ -4267,6 +4267,9 @@ no faces on `road`), and a student who left (`archived`, not online) on none eit
 
 ## The owl that talks (8 Dec 2026; the Android app)
 
+**Next (9 Dec 2026): its character.** His test found that it misreads Tanglish, has no personality and pushes study in
+every reply; the plan, the research and the order to build it are in `docs/owl-character.md`.
+
 His ask (7 Dec 2026): an AI that is the student's accountable mentor, friend and pet, in spoken Tamil, that plans with
 him, sets his weekly goal and sends him to the exact Stage and Level; "build with haiku ... voice with emotions ...
 they students just listen". The owl's drawing is his, later ("Don't put effort to create owl, I will create that
