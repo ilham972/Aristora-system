@@ -1,7 +1,7 @@
 # Renders the unit pictures for the app: `python3 design/units/render.py [key ...]` (all when no key).
 # Each picture: units.py draws it, kit.py frames it (the same weight for every unit) and renders it with Cycles at twice
 # the size, then it is made small (780 x 660, three times the 260 x 220 points it is shown at) and saved as WebP
-# (lossy colour, lossless edges' transparency) in mobile/assets/units/. Then mobile/src/learn/artFiles.ts is written
+# (lossy colour, lossless edges' transparency) in mobile/assets/units/. Then mobile/src/home/artFiles.ts is written
 # again from the files there (the app's list of pictures).
 # Needs Blender as a Python module (pip install bpy==5.3.0 --target <dir>; BPY_PATH=<dir>) and Pillow: README.md.
 
@@ -16,7 +16,7 @@ from units import ARTS  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "mobile", "assets", "units")
-LIST = os.path.join(ROOT, "mobile", "src", "learn", "artFiles.ts")
+LIST = os.path.join(ROOT, "mobile", "src", "home", "artFiles.ts")
 
 
 def one(key: str) -> str:

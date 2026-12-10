@@ -1,7 +1,7 @@
 // The app's main screen. Learn is Home (5 Dec 2026, his ask: "remove the home page ... make the learn page as the home
-// page"): the bottom bar is Learn · Us · Race, all native: Learn (learn/LearnHome.tsx), Us (us/UsHome.tsx: since 8 Dec
+// page"): the bottom bar is Learn · Us · Race, all native: Learn (home/HomePage.tsx), Us (chat/ChatPage.tsx: since 8 Dec
 // 2026 the old Us and Chats as one WhatsApp-style page, his "combine the us page and chat page into one") and Race
-// (race/RacePage.tsx, 6 Dec 2026: "make race page as a native page"); the family app's own screens (one WebView, web/Family.tsx) only over them. A Stage opens
+// (leaderboard/LeaderboardPage.tsx, 6 Dec 2026: "make race page as a native page"); the family app's own screens (one WebView, web/Family.tsx) only over them. A Stage opens
 // natively over Learn (stage/StageMap.tsx: no bar). What is still the family app's own (a Level, its book, a video, the
 // certificate, the pay sheet, Me, the Shop, the bell, feedback) is the page, shown over the native page that asked for
 // it while it is open; its Back returns there. The WebView is made quietly two seconds after Learn draws (so Learn
@@ -17,10 +17,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
 import { planOf, type Checked, type RewardPlan } from "../reward/plan";
 import { RewardMoment } from "../reward/RewardMoment";
-import { lvName, type Act } from "../learn/home";
-import { LearnHome } from "../learn/LearnHome";
-import { stageLabel } from "../learn/map";
-import type { Rect } from "../learn/Units";
+import { lvName, type Act } from "../home/home";
+import { HomePage } from "../home/HomePage";
+import { stageLabel } from "../home/map";
+import type { Rect } from "../home/Units";
 import { StageMap, type StageAct, type StageHandle } from "../stage/StageMap";
 import { Family, type FamilyHandle, type LessonAsk, type StageDo, type TopPress, type WebChildren, type WebDepth, type WebTab } from "../web/Family";
 import { forgetLessons, lessonFor } from "../lesson/data";
@@ -40,17 +40,17 @@ import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
 import { keep, prefs } from "../lib/store";
-import { usCount } from "../us/logic";
-import { adoptUsKeeps, UsHome, type UsHomeHandle } from "../us/UsHome";
-import { RacePage, type RacePageHandle } from "../race/RacePage";
-import { keptOk, type Board } from "../race/rules";
+import { usCount } from "../chat/logic";
+import { adoptUsKeeps, ChatPage, type ChatPageHandle } from "../chat/ChatPage";
+import { LeaderboardPage, type LeaderboardPageHandle } from "../leaderboard/LeaderboardPage";
+import { keptOk, type Board } from "../leaderboard/rules";
 import { MatePage } from "../mate/MatePage";
 import { BellPage } from "../bell/BellPage";
 import { OwlTalkScreen, type OwlTalkHandle } from "../owlTalk/OwlTalk";
-import { AskSheet } from "../us/AskHelp";
-import { usApi } from "../us/api";
+import { AskSheet } from "../chat/AskHelp";
+import { usApi } from "../chat/api";
 import { ClassSheet, FlameSheet } from "./sheets";
-import { useHome } from "./useHome";
+import { useHome } from "../home/useHome";
 
 /** How long after Learn appears the family app's page is made in the background. */
 const WARM_MS = 2000;
@@ -109,8 +109,8 @@ export function Main({ kid }: { kid: Account }) {
   // The bell, native (8 Dec 2026): over any tab, Back returns there.
   const [bell, setBell] = useState(false);
   // 💬 from a profile, a line from the bell, before Us was ever opened: it opens once Us is there.
-  const usNext = useRef<((h: UsHomeHandle) => void) | null>(null);
-  const onUs = (f: (h: UsHomeHandle) => void) => {
+  const usNext = useRef<((h: ChatPageHandle) => void) | null>(null);
+  const onUs = (f: (h: ChatPageHandle) => void) => {
     setTab("us");
     setUsSeen(true);
     if (usRef.current) f(usRef.current);
@@ -131,19 +131,19 @@ export function Main({ kid }: { kid: Account }) {
   // be) over it; `usShown` = that screen did open (its close brings Us back).
   const [usSeen, setUsSeen] = useState(back === "us");
   const [usWriting, setUsWriting] = useState(false);
-  // Us is one page since 8 Dec 2026 (us/UsHome.tsx: the old Us and Chats together); `usDeep` = a room, a chat, Members or
+  // Us is one page since 8 Dec 2026 (chat/ChatPage.tsx: the old Us and Chats together); `usDeep` = a room, a chat, Members or
   // a status open over its list (no bar). The page's screens it opens (a line, a thread, a profile) go over it (`usWeb`).
   const [usDeep, setUsDeep] = useState(false);
   // Race (native since 6 Dec 2026): made on its first visit; a classmate's profile, Me, the Shop... over it as over Us.
   const [raceSeen, setRaceSeen] = useState(back === "race");
-  const raceRef = useRef<RacePageHandle>(null);
+  const raceRef = useRef<LeaderboardPageHandle>(null);
   const tabRef = useRef<TabId>(back);
   const [usWeb, setUsWebNow] = useState(false);
   const usWebRef = useRef(false);
   const usShown = useRef(false);
   const miss = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const usRef = useRef<UsHomeHandle>(null);
+  const usRef = useRef<ChatPageHandle>(null);
   const depthRef = useRef<WebDepth>({ f: 0, sheet: false });
   const fam = useRef<FamilyHandle>(null);
   const making = useRef(false);
@@ -540,7 +540,7 @@ export function Main({ kid }: { kid: Account }) {
     <View style={s.page}>
       <StatusBar style={web ? "light" : "dark"} />
       <View style={[StyleSheet.absoluteFill, tab !== "learn" && s.hidden]}>
-        <LearnHome
+        <HomePage
           {...data}
           kid={kid}
           bar={!lone}
@@ -578,7 +578,7 @@ export function Main({ kid }: { kid: Account }) {
       {usSeen && (
         // Under the page's screen while one is open (so Us keeps its place in the list).
         <View style={[StyleSheet.absoluteFill, tab !== "us" && s.hidden]}>
-          <UsHome
+          <ChatPage
             ref={(h) => {
               usRef.current = h;
               if (h && usNext.current) {
@@ -608,7 +608,7 @@ export function Main({ kid }: { kid: Account }) {
       {raceSeen && (
         // Race (6 Dec 2026), under the page's screen while one is open (a profile, Me): it keeps its place in the list.
         <View style={[StyleSheet.absoluteFill, tab !== "race" && s.hidden]}>
-          <RacePage
+          <LeaderboardPage
             ref={raceRef}
             kid={kid}
             me={me}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The GOAT medal as a picture (6 Dec 2026): the family app's own drawing (src/family/goat.tsx: the laurel, the gold coin
 with depth, its ring, the violet star, the ribbon), without its word and its light, which the app draws over it
-(mobile/src/race/parts.tsx GoatMedal). A picture mounts at once; the live drawing (react-native-svg) made the GOAT card
+(mobile/src/leaderboard/parts.tsx GoatMedal). A picture mounts at once; the live drawing (react-native-svg) made the GOAT card
 come late when he switched to the GOAT list (his report: "lagging").
 
 Run: python3 mobile/scripts/goatMedal.py  (needs rsvg-convert and Pillow) → mobile/assets/race/goat-medal.webp

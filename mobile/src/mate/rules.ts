@@ -9,7 +9,7 @@ import type { Seen } from "../../../convex/online";
 import type { DayBar } from "../../../convex/lib/appTime";
 import type { Trophy } from "../../../convex/lib/family";
 import type { QCounts, StageLine } from "../../../convex/lib/profile";
-import { placed, placedEver, type RaceRow } from "../race/rules";
+import { placed, placedEver, type RaceRow } from "../leaderboard/rules";
 
 /**
  * The trophies: names (game words: English), the medal's mark, how to win one (a sentence: Tamil), in the server's

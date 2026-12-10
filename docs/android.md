@@ -5,6 +5,21 @@ and the session list are in the skill **aristora-android-app**). Started 3 Dec 2
 updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026; Race
 native on 6 Dec 2026.
 
+## The pages' names (10 Dec 2026, his words: "I will say like homepage each time when I speak with you")
+
+The bar's four pages have his names, in his words and in the code. Older notes below keep the names of their day.
+
+| He says | It was | The code |
+|---|---|---|
+| the **home page** | Learn (the map of Worlds and Stages, Home since 5 Dec 2026) | `mobile/src/home/` (`HomePage.tsx`; its data `useHome.ts`), tab `home` |
+| the **chat page** | Us (Us and Chats as one page since 8 Dec 2026) | `mobile/src/chat/` (`ChatPage.tsx`), tab `chat` |
+| the **leaderboard page** | Race | `mobile/src/leaderboard/` (`LeaderboardPage.tsx`), tab `leaderboard` |
+| the **profile page** | Me (his face in the top row until 10 Dec 2026) | the family app's own Me inside the app (`web/`), tab `profile` |
+
+The main screen that holds them (the bar, the pages sliding, the family app's page, Back) is `mobile/src/main/Main.tsx`
+(with `SignIn.tsx` and the flame and class sheets, `sheets.tsx`). The server's names don't change (`us:*`, `chat:*`,
+`family:board`), nor the family app's (its tabs Learn, Us, Race), nor the pictures' folders (`assets/us/`, `assets/race/`).
+
 ## The speed rule (9 Dec 2026, his words: "I have to wait for one hour to see the output ... I want to see the changes immediately, like a web app")
 
 **Never wait for the emulator run-through, and never make him wait for it.** The hour was chats waiting for it (about
@@ -76,18 +91,18 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 |---|---|
 | Configuration (package, name, icon, splash, font, permissions, plugins) | `mobile/app.config.ts` |
 | The frame (no headers, the native splash held until the first layout) | `mobile/src/app/_layout.tsx` |
-| Sign in (index + code, `family:signIn`) | `mobile/src/home/SignIn.tsx` |
-| The main screen: the bar, Learn, a Stage's map, the family app's page, Back, the reward and a lesson over it | `mobile/src/home/Main.tsx` (route `src/app/index.tsx`) |
+| Sign in (index + code, `family:signIn`) | `mobile/src/main/SignIn.tsx` |
+| The main screen: the bar, Learn, a Stage's map, the family app's page, Back, the reward and a lesson over it | `mobile/src/main/Main.tsx` (route `src/app/index.tsx`) |
 | Learn's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
-| **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/learn/LearnHome.tsx`, `mobile/src/learn/home.ts`, `mobile/src/learn/Units.tsx`, `mobile/src/learn/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
-| The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/home/sheets.tsx` |
-| The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/learn/topics.ts`, `mobile/src/learn/art.ts`, `mobile/src/learn/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
+| **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/home/HomePage.tsx`, `mobile/src/home/home.ts`, `mobile/src/home/Units.tsx`, `mobile/src/home/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
+| The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/main/sheets.tsx` |
+| The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/home/topics.ts`, `mobile/src/home/art.ts`, `mobile/src/home/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
 | **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks and the lesson's sign (`LESSON_GLYPH`); the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` (`SCROLLS=`) |
 | **A Level, native** (5 Dec 2026, part 1): the screen (✕, the 3D bar, his XP so far, the owl, the question, the pad, the verdict, the end); the bar; the pad; the printed question's WebView; its page as strings (made by `mobile/scripts/paperJs.ts`: the family app's font, its paper CSS read from `src/family/play.tsx`, `src/questionView.ts` bundled); the rules (pure, tested: which Levels the app plays, the bar's curve, the XP so far, the keys, his answer for the eye) | `mobile/src/level/Level.tsx`, `Bar3D.tsx`, `Pad.tsx`, `Paper.tsx`, `paperJs.ts` (generated), `paper/entry.ts`, `logic.ts`; `mobile/tests/level.test.ts` |
-| **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/learn/home.ts` (`cardLesson`), `mobile/src/learn/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/learn/StageCard.tsx` (`LessonRow`) |
+| **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/home/home.ts` (`cardLesson`), `mobile/src/home/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/home/StageCard.tsx` (`LessonRow`) |
 | The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
-| The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/learn/map.ts` |
+| The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/home/map.ts` |
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
 | Today's class words, the next Level, Sri Lanka's day and time (pure, tested) | `mobile/src/lib/today.ts` |
 | The reward moment: the component, its script from the server's answer (pure, tested), its pieces, the demo | `mobile/src/reward/RewardMoment.tsx`, `mobile/src/reward/plan.ts`, `mobile/src/reward/parts.tsx`, `mobile/src/reward/Reveal.tsx` (route `/reveal`) |
@@ -100,7 +115,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The children on the phone and their keys | `mobile/src/lib/accounts.ts`; what the phone keeps: `mobile/src/lib/store.ts` |
 | The server's calls | `mobile/src/lib/net.ts` |
 | Sounds, the buzz | `mobile/src/lib/sound.ts`, `mobile/src/lib/feel.ts` |
-| Online and studying: the app's one beat (6 Dec 2026), the faces for Race (`useOnlineNow`), what the screen says (`Main.tsx` `setBeat`, `pageBeats`), the page's beat kept in while out of sight | `mobile/src/lib/beat.ts`; `mobile/src/home/Main.tsx`; `mobile/src/web/scripts.ts` (`hooks` fetch hook, `pageShown`); tests `mobile/tests/beat.test.ts`, `mobile/tests/scripts.test.ts` |
+| Online and studying: the app's one beat (6 Dec 2026), the faces for Race (`useOnlineNow`), what the screen says (`Main.tsx` `setBeat`, `pageBeats`), the page's beat kept in while out of sight | `mobile/src/lib/beat.ts`; `mobile/src/main/Main.tsx`; `mobile/src/web/scripts.ts` (`hooks` fetch hook, `pageShown`); tests `mobile/tests/beat.test.ts`, `mobile/tests/scripts.test.ts` |
 | The font (four weights from the family app's own) | `mobile/assets/fonts/`, made by `mobile/scripts/fonts.py` |
 | The icon, the splash owl | `mobile/assets/*.png`, made by `mobile/scripts/icons.ts`; flame and gem `mobile/assets/icons/` |
 | Unit tests | `mobile/tests/` (owl in sync, today's words, frame counting, Learn's cards, the topics, the 3D camera, the page's scripts) |
@@ -109,20 +124,20 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Live updates: the rules (pure, tested), the bar and the version line, the restart screen's owl | `mobile/src/lib/live.ts`, `mobile/src/ui/UpdateBar.tsx`, `mobile/src/owl/splashPng.ts` (made by `mobile/scripts/splashPng.ts`) |
 | The Expo project and the permanent key (make once, sign an APK) | `mobile/scripts/expo-key.cjs`, its job `.github/workflows/expo.yml` |
 | The build machine | `.github/workflows/android.yml` |
-| **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the Help chip (doubts + help posts) | `mobile/src/us/HelpCard.tsx`, `UsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `home/Main.tsx` (`onStage`) |
-| **👤 Mine, the chips' numbers, Help's order, the six states** (6 Dec 2026, his prototype on the canvas's page "6 Dec · Mine, Help, numbers"): Mine's tree (Stage → Level → question, L-lines, faces only) and his own lines; grey numbers (new since he opened the chip), Mine's yellow (his turn); Help the most urgent first, the solved folded; each student's state on a help post; no For-you card | `mobile/src/us/MineTree.tsx` (`StatePill`, `TONE_LOOK`, `UnitRow`, `LevelRow`, `QuestionRow`, `FoldRow`), `logic.ts` (`stateOf`, `toneOf`, `whoWords`, `mineRows`, `mineCount`, `chipCounts`, `helpRows`, `cardState`), `UsPage.tsx` (`pick`, `ListRow`), `HelpCard.tsx`; server `convex/lib/helpUs.ts` (`askState`), `convex/help.ts` (`mine` `hs` / `faces`, `feed` `wait` / `old` / `open` / who's `hs`) |
-| **Us, one page** (8 Dec 2026, his "combine the us page and chat page into one ... like a WhatsApp"; the skeleton https://claude.ai/artifact/QVziNirP89U4zQ269zwGmd): the list (top row, status rings, search with the old Chats chips, the four rooms Notices · Wins · Grade N · Help with its busiest units on L-lines, his chats, ＋ Members, 🛡️, Continue) and what opens over it; the rules (pure, tested: which room a line lives in, the rings, Help's units and a unit's questions, what is new, the previews); the rings and the full-screen viewer; Notices and Wins as card rooms; Help as a forum and a unit's Levels; his grade's room is `Room.tsx` with `cards` (its doubts, 💡, ❓ by time) and `lead` (its +); the bar Learn · Us · Race | `mobile/src/us/UsHome.tsx`, `home.ts`, `Status.tsx`, `Stream.tsx`, `HelpRoom.tsx`, `Room.tsx` (`cards`, `lead`, `title`), `WriteBar.tsx` (`lead`), `Chats.tsx` (`ThreadRow`, moved), `Card.tsx` (`KIND`, `Words`, `owlFaceOf` exported); `mobile/tests/usHome.test.ts`; `ui/TabBar.tsx`, `home/Main.tsx` (`usDeep`) |
-| **Chats, the 4th tab** (parked 8 Dec 2026: merged into Us; 6 Dec 2026, "like a whatsapp"): the list (search, All · Unread · 🙋 Help · Groups, groups but Everyone, private chats, his threads), + → Members, a group or private chat native, a thread in the page; the bar Learn · Us · Race · Chats and its count | `mobile/src/us/ChatsPage.tsx`, `Chats.tsx` (`ChatRow`, `Members`, `SAFE`), `Room.tsx`, `logic.ts` (`chatsRows`, `CHATS_CHIPS`, `chatsCount`, `threadName`), `ui/TabBar.tsx`, `home/Main.tsx` (`chatsRef`, `chatsDeep`), `convex/lib/chat.ts` (`chatNew` `e`) |
-| **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/us/UsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
-| **Race, native** (6 Dec 2026; the medal's picture made by `mobile/scripts/goatMedal.py`): the page (top row, header with the race's owl, the three lists, podium or GOAT card, the weekly coins, the pass line, the rows, the end); its pieces (the sliding pills, the 3D podium boxes, the crown, the GOAT medal and card, the row tiles, Studying now / Online, not started, the grade cup, the race's owl); its reads (`family:board` kept per child, `online:beat` while it shows); its rules (the server's list rules copied letter for letter, the page's words: pure, tested); the class badge and the cup's trophy | `mobile/src/race/RacePage.tsx`, `parts.tsx`, `data.ts`, `rules.ts`; `mobile/tests/race.test.ts`; `mobile/assets/race/` (`hall.webp` from `public/static/icon.svg`, `trophy.webp` from `design/look-v2/png/`) |
+| **Ask help in Us** (5 Dec 2026, night): help posts as cards among Us's lines (one per question, its students on a line, the teacher's last word, his place: திற / உதவு / நானும் / blurred ▶ Level N), the Help chip (doubts + help posts) | `mobile/src/chat/HelpCard.tsx`, `OldUsPage.tsx`, `logic.ts` (`usRows`, `helpInAll`), `Card.tsx` (`cardLook`), `api.ts` (`help`: `help:feed`), `main/Main.tsx` (`onStage`) |
+| **👤 Mine, the chips' numbers, Help's order, the six states** (6 Dec 2026, his prototype on the canvas's page "6 Dec · Mine, Help, numbers"): Mine's tree (Stage → Level → question, L-lines, faces only) and his own lines; grey numbers (new since he opened the chip), Mine's yellow (his turn); Help the most urgent first, the solved folded; each student's state on a help post; no For-you card | `mobile/src/chat/MineTree.tsx` (`StatePill`, `TONE_LOOK`, `UnitRow`, `LevelRow`, `QuestionRow`, `FoldRow`), `logic.ts` (`stateOf`, `toneOf`, `whoWords`, `mineRows`, `mineCount`, `chipCounts`, `helpRows`, `cardState`), `OldUsPage.tsx` (`pick`, `ListRow`), `HelpCard.tsx`; server `convex/lib/helpUs.ts` (`askState`), `convex/help.ts` (`mine` `hs` / `faces`, `feed` `wait` / `old` / `open` / who's `hs`) |
+| **Us, one page** (8 Dec 2026, his "combine the us page and chat page into one ... like a WhatsApp"; the skeleton https://claude.ai/artifact/QVziNirP89U4zQ269zwGmd): the list (top row, status rings, search with the old Chats chips, the four rooms Notices · Wins · Grade N · Help with its busiest units on L-lines, his chats, ＋ Members, 🛡️, Continue) and what opens over it; the rules (pure, tested: which room a line lives in, the rings, Help's units and a unit's questions, what is new, the previews); the rings and the full-screen viewer; Notices and Wins as card rooms; Help as a forum and a unit's Levels; his grade's room is `Room.tsx` with `cards` (its doubts, 💡, ❓ by time) and `lead` (its +); the bar Learn · Us · Race | `mobile/src/chat/ChatPage.tsx`, `home.ts`, `Status.tsx`, `Stream.tsx`, `HelpRoom.tsx`, `Room.tsx` (`cards`, `lead`, `title`), `WriteBar.tsx` (`lead`), `Chats.tsx` (`ThreadRow`, moved), `Card.tsx` (`KIND`, `Words`, `owlFaceOf` exported); `mobile/tests/chatPage.test.ts`; `ui/TabBar.tsx`, `main/Main.tsx` (`usDeep`) |
+| **Chats, the 4th tab** (parked 8 Dec 2026: merged into Us; 6 Dec 2026, "like a whatsapp"): the list (search, All · Unread · 🙋 Help · Groups, groups but Everyone, private chats, his threads), + → Members, a group or private chat native, a thread in the page; the bar Learn · Us · Race · Chats and its count | `mobile/src/chat/OldChatsTab.tsx`, `Chats.tsx` (`ChatRow`, `Members`, `SAFE`), `Room.tsx`, `logic.ts` (`chatsRows`, `CHATS_CHIPS`, `chatsCount`, `threadName`), `ui/TabBar.tsx`, `main/Main.tsx` (`chatsRef`, `chatsDeep`), `convex/lib/chat.ts` (`chatNew` `e`) |
+| **Us, native** (5 Dec 2026, his "Unified" design): the page (top row, header, guide, welcome, 💡 and 🙋 கேள், chips, cards, Continue), the page's Us keeps carried over; its card; its chips' rules (pure, tested); the coin; the owl's sunglasses | `mobile/src/chat/OldUsPage.tsx`, `Card.tsx`, `logic.ts` (`usShows`, `US_CHIPS`, `topNum`), `parts.tsx` (`Coin`), `mobile/src/ui/Owl.tsx` (`shades`), `mobile/assets/owl-purple.png` |
+| **Race, native** (6 Dec 2026; the medal's picture made by `mobile/scripts/goatMedal.py`): the page (top row, header with the race's owl, the three lists, podium or GOAT card, the weekly coins, the pass line, the rows, the end); its pieces (the sliding pills, the 3D podium boxes, the crown, the GOAT medal and card, the row tiles, Studying now / Online, not started, the grade cup, the race's owl); its reads (`family:board` kept per child, `online:beat` while it shows); its rules (the server's list rules copied letter for letter, the page's words: pure, tested); the class badge and the cup's trophy | `mobile/src/leaderboard/LeaderboardPage.tsx`, `parts.tsx`, `data.ts`, `rules.ts`; `mobile/tests/leaderboard.test.ts`; `mobile/assets/race/` (`hall.webp` from `public/static/icon.svg`, `trophy.webp` from `design/look-v2/png/`) |
 | **A classmate's profile, native** (8 Dec 2026, his "remove that purple color card above in all pages"): the page over Us or Race (white head, his face with online / studying, name, class badge, 🎂, grade, last seen, all time or the GOAT, weeks won; flame and week; Total XP, best streak, Levels; 👏 family:cheer; 💬 chat:dm; race places; trophies; the 12 weeks; study time (online:usage, week / month); class; questions; Stages); its rules (the web's words, appTime's three word rules copied letter for letter, the trophies in the server's order: pure, tested) | `mobile/src/mate/MatePage.tsx`, `rules.ts`; `mobile/tests/mate.test.ts` |
-| **Ask help on a wrong question, native** (8 Dec 2026, the skeleton's button in Help and a unit): the Levels he lost marks in, a Level's lost questions (family:book), the sheet (photo, who sees it, the teacher: help:start, help:ask); its rules (`askLevels`, `lostQs`, `ASK_WHO`, `askChose`: pure, tested) | `mobile/src/us/AskHelp.tsx`, `mobile/src/us/home.ts`; `mobile/tests/usHome.test.ts` |
-| **The bell, native** (8 Dec 2026, the same ask): the page over any tab (white head with the count he opened it with, For you's list: his teachers' answers → that Level's book on the page, Us's lines → the line on Us; us:seen on open); no alerts card (phone alerts come with the foundation APK) | `mobile/src/bell/BellPage.tsx` (the list: `mobile/src/us/ForYou.tsx`, `logic.ts` `youRows`) |
-| The page's screens opened from a native page: a Level's book (`openPage`; a line, a thread and a profile are native since 8 Dec 2026), the top row's Me, the Shop and feedback (`pressTop`; the bell is native), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`, no longer called); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/home/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
-| **The owl that talks: Aristoo** (8 Dec 2026; the server `convex/owl.ts`, how-it-works.md "The owl that talks"): since 10 Dec 2026 its row, the first chat on Us's list (`us-aristoo`, its 1 `us-aristoo-dot`, its newest line: `me.owl` `dot`, `wait`, `last`; the Us tab counts it), its button beside Learn's World chips only while Us is closed (`owl-open`, the dot `me.owl.dot`), its screen over everything (Back, the owl's slot, replies left, Aa; his goal's bar; the chat: voice cards ▶ / ■, the words under Aa, what to see, ▶ Stage · Level, 🙋 his teacher; the quick replies; his box and ➤), its voice (16 kHz IMA ADPCM decoded here into the lessons' engine: no new APK), its rules (pure, tested), its calls | `mobile/src/owlTalk/OwlTalk.tsx`, `OwlSlot.tsx` (**his own owl goes here**: it gets `mood`, `speaking` and, since 9 Dec 2026, `feel` = the server's own mood: the dramatic owl's wow, soft and huff too), `logic.ts` (`showWords`, `voiceComing`, `shouldPoll`, `autoPlay`, `goWords`, `clock`, `goalBar`, `moodOf`: wow → cheer, soft → talk, huff → strong (`NEAREST`) until his owl draws them), `player.ts` (`clipFor`, `play`), `adpcm.ts` (a copy of the server's decoder), `api.ts` (`owl:hello`, `owl:talk`, `owl:say`, `owl:seen`); `us/Chats.tsx` (`AristooRow`), `us/UsHome.tsx` (`onOwl`, the list's `Row` kind "a"), `us/logic.ts` (`aristooFits`, `aristooText`, `usCount`), `learn/LearnHome.tsx` (`owl`, `onOwl`), `home/Main.tsx` (`owl`, `owlRef`, `usCount` for the tab, Learn's button only while `!me.us`: Back, `onGo` → `playLevel` / `setStage`, `onAsk` → `ask`: Us's `AskSheet`, then `UsHomeHandle.thread`) |
-| The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/us/Hub.tsx`, `mobile/src/us/logic.ts`, `mobile/src/us/api.ts` |
-| For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/us/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
-| Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/us/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
+| **Ask help on a wrong question, native** (8 Dec 2026, the skeleton's button in Help and a unit): the Levels he lost marks in, a Level's lost questions (family:book), the sheet (photo, who sees it, the teacher: help:start, help:ask); its rules (`askLevels`, `lostQs`, `ASK_WHO`, `askChose`: pure, tested) | `mobile/src/chat/AskHelp.tsx`, `mobile/src/chat/home.ts`; `mobile/tests/chatPage.test.ts` |
+| **The bell, native** (8 Dec 2026, the same ask): the page over any tab (white head with the count he opened it with, For you's list: his teachers' answers → that Level's book on the page, Us's lines → the line on Us; us:seen on open); no alerts card (phone alerts come with the foundation APK) | `mobile/src/bell/BellPage.tsx` (the list: `mobile/src/chat/ForYou.tsx`, `logic.ts` `youRows`) |
+| The page's screens opened from a native page: a Level's book (`openPage`; a line, a thread and a profile are native since 8 Dec 2026), the top row's Me, the Shop and feedback (`pressTop`; the bell is native), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`, no longer called); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/main/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
+| **The owl that talks: Aristoo** (8 Dec 2026; the server `convex/owl.ts`, how-it-works.md "The owl that talks"): since 10 Dec 2026 its row, the first chat on Us's list (`us-aristoo`, its 1 `us-aristoo-dot`, its newest line: `me.owl` `dot`, `wait`, `last`; the Us tab counts it), its button beside Learn's World chips only while Us is closed (`owl-open`, the dot `me.owl.dot`), its screen over everything (Back, the owl's slot, replies left, Aa; his goal's bar; the chat: voice cards ▶ / ■, the words under Aa, what to see, ▶ Stage · Level, 🙋 his teacher; the quick replies; his box and ➤), its voice (16 kHz IMA ADPCM decoded here into the lessons' engine: no new APK), its rules (pure, tested), its calls | `mobile/src/owlTalk/OwlTalk.tsx`, `OwlSlot.tsx` (**his own owl goes here**: it gets `mood`, `speaking` and, since 9 Dec 2026, `feel` = the server's own mood: the dramatic owl's wow, soft and huff too), `logic.ts` (`showWords`, `voiceComing`, `shouldPoll`, `autoPlay`, `goWords`, `clock`, `goalBar`, `moodOf`: wow → cheer, soft → talk, huff → strong (`NEAREST`) until his owl draws them), `player.ts` (`clipFor`, `play`), `adpcm.ts` (a copy of the server's decoder), `api.ts` (`owl:hello`, `owl:talk`, `owl:say`, `owl:seen`); `chat/Chats.tsx` (`AristooRow`), `chat/ChatPage.tsx` (`onOwl`, the list's `Row` kind "a"), `chat/logic.ts` (`aristooFits`, `aristooText`, `usCount`), `home/HomePage.tsx` (`owl`, `onOwl`), `main/Main.tsx` (`owl`, `owlRef`, `usCount` for the tab, Learn's button only while `!me.us`: Back, `onGo` → `playLevel` / `setStage`, `onAsk` → `ask`: Us's `AskSheet`, then `ChatPageHandle.thread`) |
+| The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/chat/Hub.tsx`, `mobile/src/chat/logic.ts`, `mobile/src/chat/api.ts` |
+| For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/chat/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
+| Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/chat/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
 | The line icons (the family app's paths) | `mobile/src/ui/Icon.tsx`, `mobile/src/ui/iconPaths.ts` |
 
 ## How it works
@@ -179,30 +194,30 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 - **Learn is Home** (5 Dec 2026, his voice note with 8 of Brilliant's screenshots: "remove the home page ... make the
   learn page as the home page", the units "with illustration ... each unit is different", the terms as a filter
   defaulting to "what is lastly they did", "the small card below ... so they don't have to press again inside the map",
-  no purple bar, nothing bouncing). The bar is **Learn · Us · Race · Chats** (Thread until 6 Dec 2026). `learn/LearnHome.tsx`, top to bottom:
+  no purple bar, nothing bouncing). The bar is **Learn · Us · Race · Chats** (Thread until 6 Dec 2026). `home/HomePage.tsx`, top to bottom:
   - **The top row** (`ui/TopRow.tsx`, the same as Us's): his face → Me, the flame → the flame's sheet, 💎 XP → Race,
     🪙 → the Shop, the bell, the smile → feedback (Me, the Shop, the bell and feedback are the page's, `pressTop`).
   - **A gift** he won or bought (the old Home's card).
   - **The World chips** (a grade's terms "World 1 · 2 · 3", the O/L map's "1A 1B 2A 2B", "Prediction", the other
     syllabus): the chosen one black, a gold ✓ when every Stage with a workbook is done (`chipOf`, `worldDone`).
-  - **His World's Stages, one picture a page** (`learn/Units.tsx`): a horizontal list that pages; each page's picture
+  - **His World's Stages, one picture a page** (`home/Units.tsx`): a horizontal list that pages; each page's picture
     moves slower than its page (the next one peeks in at the edge, smaller), its name, English name and label
     ("STAGE 4 · NOW", "· DONE ✓", "· 3/7", "· SOON", "· 🔒": `tagOf`) fade as it leaves; a shut Stage's picture is
     half see-through; the dots under them (a window of 11). Everything moves on the UI thread; the card under them
     follows as soon as a page passes half way. A tap on the picture opens that Stage's map (its place on the screen
     goes with it: the picture flies into the map's header); a Stage still to come only says so (the card).
-  - **The card** (`learn/StageCard.tsx`, `cardOf`, Brilliant's "small card"): **the lesson before his Level now** when
+  - **The card** (`home/StageCard.tsx`, `cardOf`, Brilliant's "small card"): **the lesson before his Level now** when
     there is one he hasn't finished (5 Dec 2026, `cardLesson`: its sign on a gold puck, its title, "Lesson ·
     விரும்பினால் முதலில் இதைச் செய்"; a tap plays it, its START at the end opens the Level; then the row's place is the
     next Level's again), his Level now (the owl on its gold puck)
     and the next (or "FINAL 🏆"), **START straight into that Level** (no map in between: the lesson stays optional); the
     card's lesson comes from the Stage's own stops (`familyLessons:stage`, kept as the map keeps them, asked again at
-    most every 2 minutes a Stage and after a lesson closes: `learn/cardLesson.ts`); a done Stage: its XP and
+    most every 2 minutes a Stage and after a lesson closes: `home/cardLesson.ts`); a done Stage: its XP and
     percentage and 🏅 its certificate, or below the gate's 75 % the note and ↻ Redo; a shut Stage: why, and the Stage
     to finish first (a tap goes to its page); soon; pay (Rs 500); on paper only; waiting on his teacher (his Level's
     book when it was done at home). A flag for photos still to send or a teacher's answer (→ that Level's book). The
     owl's line about today's flame shows in the Level's row while today's flame isn't lit.
-  - **Today's class** in one line (`todayLine`; live: a red dot) → **the class sheet** (`home/sheets.tsx`: the week
+  - **Today's class** in one line (`todayLine`; live: a red dot) → **the class sheet** (`main/sheets.tsx`: the week
     with his class days, the hours, the last classes; a long press on its owl = the speed tools on/off).
   - The speed tools' card (when on) and the version line (a long press: the update bar on the run-throughs' copy).
   - **Where it opens** (`startOf`, his rule): the Stage he last played or opened (kept per child, `lastStage`, set by
@@ -235,7 +250,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **A lesson's stop** (5 Dec 2026, his ask: "each button need to show the different icon ... a play button, not a
     video play button, little bit different"): its own sign, a play triangle inside the owl's speech bubble
     (`look.ts` `LESSON_GLYPH`: the bubble a line, the triangle filled; never one of the family app's icons, so
-    `mobile/tests/us.test.ts`'s icon check is untouched), on a small puck: **gold** before a Level he has reached (his
+    `mobile/tests/chat.test.ts`'s icon check is untouched), on a small puck: **gold** before a Level he has reached (his
     Level now, one done or with the teacher), **white with a gold edge** before a Level still to come or in a shut Stage
     (it opens all the same: a lesson is never locked), a soft gold **✓** once finished. Its name "Lesson" with the same
     sign (`ui/LessonIcon.tsx`), its title under it. Levels keep their numbers, a video its ▶ on a white puck. **Optional**
@@ -286,7 +301,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   typing space ... before they send the message, they can select [doubt, learned] ... status above the search bar ...
   threads with unit names and students' icons"; the skeleton https://claude.ai/artifact/QVziNirP89U4zQ269zwGmd; his
   answers: 4 rooms, the ring = big wins + one 'today' piece, students' own threads open to the grade: Part 2). The bar is
-  **Learn · Us · Race** (`ui/TabBar.tsx`; Us carries the number Chats had, `chatsCount`). `us/UsHome.tsx`, top to bottom:
+  **Learn · Us · Race** (`ui/TabBar.tsx`; Us carries the number Chats had, `chatsCount`). `chat/ChatPage.tsx`, top to bottom:
   - **The top row** (`ui/TopRow.tsx`, ids `us-…`) as before.
   - **The status rings** (`Status.tsx` `StatusRow`; `home.ts` `rings`): nobody posts; each owl win of the last 24 h
     (Stage, flame, birthday, back, home1, up, champions, the month's most improved, a gift, GOAT, a shout-out) is a piece
@@ -324,7 +339,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     faces and his button: ➜ his turn, நானும் (the Level's book; since Part 1b the native Ask sheet), உதவு; a Level he is on now blurred with ▶ Level N, his
     Stage on Learn); a chat; Members. A line's talk, a profile, a question's thread and a Level's book are still the page's
     (`onWeb` → `Main.tsx` `fromUs`).
-  - Kept, imported by nothing: `UsPage.tsx`, `ChatsPage.tsx` (as the hub was). The web family app's Us and Chat are
+  - Kept, imported by nothing: `OldUsPage.tsx`, `OldChatsTab.tsx` (as the hub was). The web family app's Us and Chat are
     unchanged (his rule).
   - **Part 1b, the same night** (his report on Preview, 11:33: "the prototype is more beautiful ... efficient ... above
     we can see purple color ... remove that ... every single component ... native ... if I go inside the help, I can't
@@ -347,11 +362,11 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     APK: a teacher's play in every bubble (`Bubble.tsx` `au`, a sub-question's `pt`); a student records up to a minute in
     his thread (🎤 in the bar, a strip with 🗑 and ➤, it sends itself at the minute; uploaded to the photo storage as
     audio/mp4, chat:send `au`). His own bubbles a soft tint with dark words (no violet), send buttons black. A line and a
-    thread open over the room they came from (`UsHome.tsx` `over`), Back comes back to it. **A classmate's profile,
+    thread open over the room they came from (`ChatPage.tsx` `over`), Back comes back to it. **A classmate's profile,
     native** (`mate/MatePage.tsx`, over Us or Race from `Main.tsx` `mate`: every part of the web profile on white, Back
-    returns; 💬 opens the chat on Us through `UsHomeHandle.chat`, even before Us was ever opened: `Main.tsx` `onUs`).
+    returns; 💬 opens the chat on Us through `ChatPageHandle.chat`, even before Us was ever opened: `Main.tsx` `onUs`).
     **The bell, native** (`bell/BellPage.tsx`, from the top row on every tab: For you's list; a Us line opens on Us
-    through `UsHomeHandle.line`; a teacher's answer opens that Level's book on the page). **Ask help on a wrong
+    through `ChatPageHandle.line`; a teacher's answer opens that Level's book on the page). **Ask help on a wrong
     question, native** (`AskHelp.tsx`; the skeleton's "🙋 தவறிய கேள்விக்கு உதவி கேள்" at the bottom of Help and "🙋 இந்த
     அலகில் உதவி கேள்" in a unit, over the doubt box; his "if I go inside the help, I can't ask help"): his marked Levels
     with marks lost (`home.ts` `askLevels`: done or checked by the phone, short of full marks; the unit's or every
@@ -368,7 +383,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     opens the native Ask sheet for that question at once (`AskHelp.tsx` `AskSheet`); Us opens no page screen of its
     own any more.
 - **Us, native** (5 Dec 2026, about 03:00; his screenshot of the "Unified" design: "I want this UI in the community
-  page"). The bar stays Home · Learn · Us · Race · Thread; Us is `us/UsPage.tsx`, the family app's Us tab
+  page"). The bar stays Home · Learn · Us · Race · Thread; Us is `chat/OldUsPage.tsx`, the family app's Us tab
   (`src/family/us.tsx` `UsTab`) with every part, in that look:
   - **The top row**: his face and the flame → Me; 💎 XP ever (`total`, as the web's top row) → the Race tab; 🪙 coins →
     the Shop; the bell (its red count: the bell's fresh + `inboxNew`); the smile → feedback. Me, the Shop, the bell
@@ -443,7 +458,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     - The Chats tab's thread rows take the same colours.
   - **Chats, the 4th tab, native** (6 Dec 2026, his WhatsApp screenshot and the old Thread page's people: "the last
     thread page become the chat page that's looks like a whatsapp ... the plus icon ... we can search any members ... 4
-    tabs ... make everything native in the us page and chat page"): `us/ChatsPage.tsx`, in Us's look (the top row, the
+    tabs ... make everything native in the us page and chat page"): `chat/OldChatsTab.tsx`, in Us's look (the top row, the
     black chip, white rows on the lavender), the WhatsApp way: ARISTORA • உரையாடல், **Chats**; a search (a name, a
     question number, a unit, a teacher); the chips **All · Unread · 🙋 Help · Groups**; every chat of his on one list,
     newest first (`chatsRows`): his groups but the Everyone group (his "we don't need everyone group"), his private
@@ -461,7 +476,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 - **Race, native** (6 Dec 2026, his ask: "make race page as a native page ... so that will become very fast ... remove
   the purple color that above we have as a card ... I want exactly like this page ... keep already existing owl ... 3
   tabs ... Week, grade and goat"; then "Don't spend too much time on owl we have to build that using rail later": the
-  owl comes with Rive later). The bar's Race is `race/RacePage.tsx`, the family app's race tab (`src/family/raceTab.tsx`)
+  owl comes with Rive later). The bar's Race is `leaderboard/LeaderboardPage.tsx`, the family app's race tab (`src/family/raceTab.tsx`)
   with every part, on the page's light colour as Us (no violet band):
   - **The top**: the top row (`ui/TopRow.tsx`, ids `race-…`; 💎 XP = the top of Race), "THIS WEEK · GRADE 8" / "ALL TIME
     · ARISTORA" / "ALL TIME · GRADE 8" (violet capitals), a big "Race", "Ends in 4d 6h" / "XP ever · never resets" /
@@ -501,7 +516,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     list's last line (`footOf`). Pull to read again (the spinner only for a pull: the reads when it shows are quiet).
   - **Its reads** (`data.ts` `useRace`): `family:board`, kept per child (`board`, `boardAt`): drawn at once, read again
     when the page shows and the last read is older than 30 s, or 5 s when his XP ever (`family:me` `total`) differs from
-    his row (a Level checked), or on a pull. Faces through `family:photos` (`us/pics.ts`).
+    his row (a Level checked), or on a pull. Faces through `family:photos` (`chat/pics.ts`).
   - **A tap on anyone** (podium, GOAT card, a row, a name not started, an online face): his profile, the family app's own
     screen over Race (`Main.tsx` `fromUs`), its Back returns (Race keeps its place under it); his own: Me.
     Before the profile opens, the race just read is written where the page keeps its own (`scripts.ts` `keepBoard`:
@@ -522,7 +537,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   `AudioBuffer` of the lessons' engine (`voiceEngine(0).createBuffer` + `copyToChannel`; the engine resamples) and
   played by `lesson/voice.ts` `play` (one voice at a time). ▶ Stage · Level closes the screen and opens that Level
   (`playLevel`) or the Stage's map (n = 0); 🙋 opens Us's own Ask sheet for that question over the app (`AskSheet`
-  from `us/AskHelp.tsx` in `Main.tsx`, `ask`), and once sent its thread opens in Us (`UsHomeHandle.thread`). Back (or ‹) stops the voice, calls `owl:seen` (the dot goes) and reads `me` again. The owl itself is
+  from `chat/AskHelp.tsx` in `Main.tsx`, `ask`), and once sent its thread opens in Us (`ChatPageHandle.thread`). Back (or ‹) stops the voice, calls `owl:seen` (the dot goes) and reads `me` again. The owl itself is
   `OwlSlot`: today `ui/Owl.tsx` with the line's mood (think while a reply comes); his new owl replaces that one file.
 - **Online and studying** (6 Dec 2026, his words after Race shipped: "online and studying now, these both are different.
   Online mean they are staying in the app. Studying mean they are inside the [Level] or inside the map. They are
@@ -546,7 +561,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   back no: the old Us page is the one students didn't use; my plan: a rail of 4 with one Grade room like the WhatsApp
   class group, and a test with 5 students) and his pick: **"Go back to the old Us"**. So the app shows the bar Home ·
   Learn · Us · Race · Thread again, Us and Thread the family app's own screens inside, exactly as before (`Main.tsx`,
-  `TabBar.tsx`, `e2e/flow.yaml` as at `f2a389e`). The hub's code stays in `mobile/src/us/` (and `ui/Icon.tsx`,
+  `TabBar.tsx`, `e2e/flow.yaml` as at `f2a389e`). The hub's code stays in `mobile/src/chat/` (and `ui/Icon.tsx`,
   `web/scripts.ts` `openPage`, the page's `aristora-open` listener), imported by nothing, so it isn't in the app;
   its tests still run. Bringing it back = revert the commit that parked it; the one-room version = the same pieces
   (`Room.tsx`, `Card.tsx`, `photos.ts`). As it was built:
@@ -554,7 +569,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   ... rebuild that in the Discord UI ... they never see the bottom bar ... a proper community that feels like community
   for them, so they want to come again and again"; his answers: the door is the bar's Us, the bell moves inside as For
   you, his grade and ARISTORA are two places, the photo and voice parts in this build, today's look). The bar is Home ·
-  Learn · Us · Race; Us opens `us/Hub.tsx` full screen (no bar; ‹ and the phone's Back go out to the tab before it).
+  Learn · Us · Race; Us opens `chat/Hub.tsx` full screen (no bar; ‹ and the phone's Back go out to the tab before it).
   - **The rail** (violet, on the left): ‹ · For you · Thread · Chats | Grade N · ARISTORA, labels under the icons. **The
     honest number** (`hubCounts`, `usBadge`): red only for what is for him (the bell's fresh answers + Us's
     `inboxNew` = For you; `chat.h` = Thread; `chat.d` = Chats); a place with only new chatter has a dot (its groups'
@@ -565,19 +580,19 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **Thread** = `help:mine` (every 15 s while shown): Pending · Follow-up · Understood · Closed (`openStage`: what
     waits on him first), his Stages as chips, one row a thread (`stageRows`, `threadWords`). A thread itself: the page.
   - **Chats** = his private chats (`chat:rooms` dms) and Members (`chat:people`: the rule line, search, grades, 💬 =
-    `chat:dm`, a name = his profile). **A chat room** (`us/Room.tsx`, the family app's RoomScreen): kept per child
+    `chat:dm`, a name = his profile). **A chat room** (`chat/Room.tsx`, the family app's RoomScreen): kept per child
     (`room.<id>`), read every 4 s (`since` / `rv`), his words shown at once (pale until sent), by day, a tap = 😊 ↩ ⚑,
     a hold = the reactions bar, reactions under it (a hold = who reacted), ↩ the quote (a tap goes there), @tags
-    (`typingTag`, `tagsIn`; a group's members on the first @), photos where allowed (`us/photos.ts`: Android's picker
+    (`typingTag`, `tagsIn`; a group's members on the first @), photos where allowed (`chat/photos.ts`: Android's picker
     and crop, two copies 1280 / 560 px made again on the phone, the 6 × 6 blurred squares by Skia, `family:photoUrl`
     uploads), ⚑ report, ⛔ / 🔓 block (two taps), ↑ Earlier, the AI's navy card and full screen, "slow connection".
     Not native yet: a swipe to reply (↩ on a tap does it).
-  - **Grade N and ARISTORA** (`us/Feed.tsx`): each place's group chats (`groupPlace`: his grade's own and a teacher's
+  - **Grade N and ARISTORA** (`chat/Feed.tsx`): each place's group chats (`groupPlace`: his grade's own and a teacher's
     in his; Everyone and other grades' in ARISTORA's) and the family app's chips as rooms of lines (`placeOf`,
     `roomOf`, `placeRooms`: 📣 Notices, ❓ Questions, 🎉 Wins, 🙋 Doubts, 💡 Learned; a teacher's post for his grade in
     his place, for everyone in ARISTORA's; a classmate's win in his, another grade's or several grades' in ARISTORA's).
-    A room of lines: the family app's cards (`us/Card.tsx`: the one tap `us:clap`, kept as `usClapped`; 💬 the count, 🔒
-    before his answer; the faces; the button it asks for), 🙋 a doubt and 💡 what he learned (`us/Write.tsx`:
+    A room of lines: the family app's cards (`chat/Card.tsx`: the one tap `us:clap`, kept as `usClapped`; 💬 the count, 🔒
+    before his answer; the faces; the button it asks for), 🙋 a doubt and 💡 what he learned (`chat/Write.tsx`:
     `us:doubt`, `us:learn`, photos), "new" since his last visit (`usLast`, `usSeen`), ▶ Continue at the end (his next
     Level, from Learn). ARISTORA's place shows the owner's welcome (two lines, a tap shows it whole).
   - **Still the family app's own screens, over the hub** (`Main.tsx` `openWeb`): a line with its talk (answers, the
@@ -652,9 +667,9 @@ until an iPhone build of this same code. The server stays one: the same function
 old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
-(`ui/TabBar.tsx`: Learn, Us, Race since 8 Dec 2026 (Chats joined Us); the Us hub of 4 Dec 2026 and the pages `us/UsPage.tsx`, `us/ChatsPage.tsx` are parked), **Us** (`us/UsHome.tsx`, 8 Dec
-2026: the old Us and Chats as one WhatsApp-style page, status rings, four rooms, Help as a forum; a line, a thread and a profile opened are still the page's), **Race** (`race/`, 6 Dec 2026: the three lists, the
-podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`learn/`, 5 Dec 2026: the World chips,
+(`ui/TabBar.tsx`: Learn, Us, Race since 8 Dec 2026 (Chats joined Us); the Us hub of 4 Dec 2026 and the pages `chat/OldUsPage.tsx`, `chat/OldChatsTab.tsx` are parked), **Us** (`chat/ChatPage.tsx`, 8 Dec
+2026: the old Us and Chats as one WhatsApp-style page, status rings, four rooms, Help as a forum; a line, a thread and a profile opened are still the page's), **Race** (`leaderboard/`, 6 Dec 2026: the three lists, the
+podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`home/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
 flame and class sheets), **the owl that talks** (`owlTalk/`, 8 Dec 2026; no web screen at all), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
 chests, faces, the owl, the trophy, its notes; a Level's sheet), **a Level** (`level/`, 5 Dec 2026, part 1: box answers
@@ -810,8 +825,8 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   their real places empty below. The podium and the GOAT card (in the header, above anything that grows) keep theirs.
 - **No `getItemLayout` under a header that changes height** (Race's podium, pass line, online faces): its offsets count
   from the list's top, header included, so a wrong guess makes the list mount the wrong rows; let it measure.
-- **The server's rules on the phone are a copy** (Metro can't reach files outside `mobile/`): `race/rules.ts` between
-  its `---- copied from … ----` lines, block for block as in `convex/lib/race.ts`; `tests/race.test.ts` fails when one
+- **The server's rules on the phone are a copy** (Metro can't reach files outside `mobile/`): `leaderboard/rules.ts` between
+  its `---- copied from … ----` lines, block for block as in `convex/lib/race.ts`; `tests/leaderboard.test.ts` fails when one
   changes on the server: copy it again.
 - **A press the app makes on a Stage's own button happens only on the Stage screen that press opened** (`stageThen`'s
   `opened`): while the page is still stepping back from a Level, the last Stage's screen (with the same title) is
@@ -850,9 +865,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   `src/family/app.tsx`): anything the Android app needs from the page goes in as few bytes as possible, in the listener
   that exists; measure with `CONVEX_URL=https://qualified-fish-602.convex.cloud node scripts/build.mjs` (the build stops
   over budget). The same listener opens every hub screen that is still the page's.
-- **Constants a test reads live in plain files** (`us/logic.ts` `RX`, `ui/iconPaths.ts`): a file that imports
+- **Constants a test reads live in plain files** (`chat/logic.ts` `RX`, `ui/iconPaths.ts`): a file that imports
   `ui/kit.tsx` loads Reanimated, which Jest can't start (`loadUnpackersWithCode`).
-- **A gesture inside a Modal needs its own `GestureHandlerRootView`** (`us/Pics.tsx` Viewer: a Modal is another window).
+- **A gesture inside a Modal needs its own `GestureHandlerRootView`** (`chat/Pics.tsx` Viewer: a Modal is another window).
   Gesture handler 3's hooks (`usePinchGesture`, `usePanGesture`, `useTapGesture`, `useSimultaneousGestures`) with a
   `"worklet"` in each callback.
 - **A chat list that grows upward**: `FlatList` `inverted` with the rows newest first (a day's line after its first
@@ -934,7 +949,7 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   `15j` the solved, `15k` the search, `15l` Members, `15m` the chats, `15n` a private chat, `15o` Me over Us, `15p` the
   end; the e2e job prints `15*`. Part 2 (the server: 8 reactions on wins and statuses, students' threads with a host,
   polls, the 'today' piece, 3 cheer 💎 a day) next.
-- **Race native** (6 Dec 2026, about 06:00, after Chats): `race/` in the bar's Race (above), the purple header gone as on
+- **Race native** (6 Dec 2026, about 06:00, after Chats): `leaderboard/` in the bar's Race (above), the purple header gone as on
   Us; the owl's race moods in `ui/Owl.tsx`; Race joins Us and Chats in `Main.tsx`'s `usWeb` / `fromUs` (a profile, Me,
   the Shop, the bell and feedback the page's, over it); the bar is all native now. A live update (fingerprint
   unchanged, `e9dc4ce`). The run-through `06`–`06f` (green on `ci-android-race` before the rebase onto Chats; the
@@ -947,7 +962,7 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   its shots, the same day: "his turn" says ➜ (a yellow hand on the gold pill was hard to see), Mine's head on two
   lines (one was too wide in Tamil), his own pills without the hours (the line beside says them), a solved post's
   button opens it.
-- **Chats, the 4th tab** (6 Dec 2026, about 02:00): `us/ChatsPage.tsx` (above), the bar Learn · Us · Race · Chats, Us
+- **Chats, the 4th tab** (6 Dec 2026, about 02:00): `chat/OldChatsTab.tsx` (above), the bar Learn · Us · Race · Chats, Us
   without the group card and the people button of the night before. The server and the Ask help sheet (4 choices) went
   to main first (`f3f658e`, web only). A live update (no new native library). The run-through: `09a`–`09g` (the list,
   🙋 Help, a group natively and Back with the bar, + Members, 💬 a private chat natively, a thread in the page and
@@ -955,7 +970,7 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   cut off at 75 while passing).
 - **Ask help in Us** (5 Dec 2026, night): the server's help posts (`help:feed`), the Ask help sheet's choices (web),
   and the native Us's new parts in its own design. Shipped with Chats (above), never alone.
-- **Us native, his "Unified" design** (5 Dec 2026, about 03:00): `us/UsPage.tsx` in the bar's Us (above); a line, a
+- **Us native, his "Unified" design** (5 Dec 2026, about 03:00): `chat/OldUsPage.tsx` in the bar's Us (above); a line, a
   profile, Me, the Shop, the bell and feedback the page's, over it. A live update to build 31 (same fingerprint).
 - **The Us hub parked** (5 Dec 2026, about 01:30): his answer after trying it, "Go back to the old Us"; the bar and
   the web Us and Thread as before, the hub's code kept unused (above). A live update: the APK of build 31 keeps its

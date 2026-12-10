@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { Main } from "../home/Main";
+import { Main } from "../main/Main";
 import { current } from "../lib/accounts";
 
 /** The child on this phone (his Home, the tabs); nobody signed in yet: Sign in. */

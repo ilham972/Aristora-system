@@ -20,15 +20,15 @@ import { feel } from "../lib/feel";
 import { mutation, problemWords, query } from "../lib/net";
 import { sound } from "../lib/sound";
 import { keep } from "../lib/store";
-import { GoatMedal, Hall } from "../race/parts";
-import { keptOk, type Board } from "../race/rules";
+import { GoatMedal, Hall } from "../leaderboard/parts";
+import { keptOk, type Board } from "../leaderboard/rules";
 import { Icon } from "../ui/Icon";
 import { Flame, Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
-import { Face, Head, tick } from "../us/parts";
-import { picSource, usePics } from "../us/pics";
+import { Face, Head, tick } from "../chat/parts";
+import { picSource, usePics } from "../chat/pics";
 import {
   barsOf,
   DAY_S,

@@ -91,7 +91,7 @@ export function adoptUsKeeps(kidId: string, w: WebUsKeeps): void {
   keep(kidId, "usWebKeeps", true);
 }
 
-export type UsHomeHandle = {
+export type ChatPageHandle = {
   /** Android's Back: a status, a unit, a room or Members open closes (true), else nothing here. */
   back(): boolean;
   /** Us tapped again: what is open closes, else the top of the list. */
@@ -133,7 +133,7 @@ type Row = ChatsRow | { k: "a" };
 
 type Open = { k: RoomId } | { k: "room"; id: string } | { k: "people" };
 
-export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead, onOwl }, ref) {
+export const ChatPage = forwardRef<ChatPageHandle, Props>(function ChatPage({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead, onOwl }, ref) {
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<Row>>(null);
   const [api, setApi] = useState<UsApi | null>(null);

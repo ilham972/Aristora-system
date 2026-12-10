@@ -1,8 +1,8 @@
 // Learn as Home (5 Dec 2026): what the World chips say, where Learn opens, each Stage's label and its card, from the
 // server's answer only (made-up Stages; the rules are the family app's).
 
-import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, tagOf, worldDone } from "../src/learn/home";
-import { worldGroups } from "../src/learn/map";
+import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, tagOf, worldDone } from "../src/home/home";
+import { worldGroups } from "../src/home/map";
 import type { FamilyMe, World } from "../src/lib/today";
 
 type Lv = World["levels"][number];

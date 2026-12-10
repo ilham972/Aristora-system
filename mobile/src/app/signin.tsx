@@ -1,3 +1,3 @@
-import { SignIn } from "../home/SignIn";
+import { SignIn } from "../main/SignIn";
 
 export default SignIn;

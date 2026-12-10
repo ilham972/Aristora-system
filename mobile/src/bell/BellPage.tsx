@@ -1,6 +1,6 @@
 // The bell, native (8 Dec 2026; it was the family app's page over the app, with its purple card on top: his "please
 // remove that purple color card above in all pages ... every single component ... native"). Everything for him, newest
-// first, by day (For you, us/ForYou.tsx: the parked hub's list, the web bell's own words): his teachers' answers,
+// first, by day (For you, chat/ForYou.tsx: the parked hub's list, the web bell's own words): his teachers' answers,
 // retakes and messages on his photos (a tap opens that Level's book) and Us's lines for him (a comment, a reply, @ his
 // name, reactions, a teacher's ✓, her correction, a new question, a shout-out: a tap opens that line, native, on Us).
 // Opening it reads Us's lines (us:seen): the red number goes; a Level's lines are read when its book opens, as before.
@@ -13,8 +13,8 @@ import { tokenOf, type Account } from "../lib/accounts";
 import { mutation } from "../lib/net";
 import { C } from "../ui/theme";
 import { bellCount } from "../ui/TopRow";
-import { ForYou } from "../us/ForYou";
-import { Head, Sign } from "../us/parts";
+import { ForYou } from "../chat/ForYou";
+import { Head, Sign } from "../chat/parts";
 
 type Props = {
   kid: Account;

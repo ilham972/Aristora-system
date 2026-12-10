@@ -16,9 +16,9 @@ import { history, onSpeed, reveal, secs, speed } from "../lib/speed";
 import { feel } from "../lib/feel";
 import { keep } from "../lib/store";
 import { todayLine, type World } from "../lib/today";
-import type { HomeData } from "../home/useHome";
-import { LiveDot } from "../home/sheets";
-import { tick } from "../us/parts";
+import type { HomeData } from "./useHome";
+import { LiveDot } from "../main/sheets";
+import { tick } from "../chat/parts";
 import { DebugStrip } from "../ui/DebugStrip";
 import { Icon } from "../ui/Icon";
 import { Press, Txt } from "../ui/kit";
@@ -56,7 +56,7 @@ type Props = HomeData & {
   onOwl: () => void;
 };
 
-export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
+export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();

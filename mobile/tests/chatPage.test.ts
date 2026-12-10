@@ -1,7 +1,7 @@
-// The one Us page's rules (mobile/src/us/home.ts): rooms, rings, Help's units. Made-up lines only.
+// The one Us page's rules (mobile/src/chat/home.ts): rooms, rings, Help's units. Made-up lines only.
 import type { HelpCard, HelpLine } from "../../convex/help";
 import type { UsItem } from "../../convex/lib/us";
-import { askChose, askLevels, askWhoOf, helpUnits, lineText, lostQs, mineByUnit, paperOf, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/us/home";
+import { askChose, askLevels, askWhoOf, helpUnits, lineText, lostQs, mineByUnit, paperOf, playOrder, RING_MS, rings, roomLines, roomNews, roomOf, unitQs } from "../src/chat/home";
 
 const NOW = 1_800_000_000_000;
 const line = (x: Partial<UsItem> & Pick<UsItem, "id" | "k">): UsItem => ({ at: NOW - 60_000, c: 0, ...x }) as UsItem;

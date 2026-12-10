@@ -12,7 +12,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { DAY_EN, flameAtRisk, todayLine, type FamilyClasses, type FamilyMe } from "../lib/today";
-import { Sheet } from "../us/parts";
+import { Sheet } from "../chat/parts";
 import { Flame, Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";

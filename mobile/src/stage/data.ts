@@ -7,7 +7,7 @@ import type { FamilyRoad } from "../../../convex/family";
 import { tokenOf } from "../lib/accounts";
 import { mutation, query } from "../lib/net";
 import { keep } from "../lib/store";
-import { picSource } from "../us/pics";
+import { picSource } from "../chat/pics";
 import type { StageLessons, StageVideos } from "./layout";
 
 export type { FamilyRoad };

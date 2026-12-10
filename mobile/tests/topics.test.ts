@@ -3,8 +3,8 @@
 // and every key always has a picture to wear.
 
 import { OL_TOPICS, SYLLABUS } from "../../convex/lib/syllabus";
-import { ART } from "../src/learn/artFiles";
-import { ALIAS, artKey, topicOf } from "../src/learn/topics";
+import { ART } from "../src/home/artFiles";
+import { ALIAS, artKey, topicOf } from "../src/home/topics";
 
 const worlds = () => {
   const m = new Map<string, { en: string; key: string }[]>();

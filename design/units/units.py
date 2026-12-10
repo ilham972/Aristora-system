@@ -1,5 +1,5 @@
 # Every unit's picture (5 Dec 2026, his ask: "custom illustration for each unit, exactly like Brilliant, in a consistent
-# way of design"): one function a topic key (mobile/src/learn/topics.ts gives each unit its key). Each draws with the
+# way of design"): one function a topic key (mobile/src/home/topics.ts gives each unit its key). Each draws with the
 # toolkit (kit.py) into an empty scene; render.py frames, renders and saves it for the app. Keep to the look: one to
 # three objects, violet and lavender with one gold thing, the same camera and light, pale arcs behind.
 

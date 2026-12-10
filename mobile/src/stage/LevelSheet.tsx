@@ -5,13 +5,13 @@
 
 import { StyleSheet, View } from "react-native";
 import type { FamilyMe, World } from "../lib/today";
-import { Sheet } from "../us/parts";
+import { Sheet } from "../chat/parts";
 import { Icon } from "../ui/Icon";
 import { Press, Txt } from "../ui/kit";
 import { LessonIcon } from "../ui/LessonIcon";
 import { C } from "../ui/theme";
-import { shutBy } from "../learn/map";
-import { STATE_WORDS } from "../learn/home";
+import { shutBy } from "../home/map";
+import { STATE_WORDS } from "../home/home";
 import type { Placed } from "./layout";
 import { liveLevel } from "./look";
 

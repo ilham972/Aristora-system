@@ -4,8 +4,8 @@
 
 import { Pressable, StyleSheet, View } from "react-native";
 import type { FamilyMe } from "../lib/today";
-import { Coin, Face, tick } from "../us/parts";
-import { topNum } from "../us/logic";
+import { Coin, Face, tick } from "../chat/parts";
+import { topNum } from "../chat/logic";
 import { Icon } from "./Icon";
 import { Flame, Gem, Txt } from "./kit";
 import { C } from "./theme";

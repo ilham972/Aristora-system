@@ -2,12 +2,12 @@
 
 Learn's big pictures (5 Dec 2026, his ask with Brilliant's screenshots: "each unit is different ... create that custom
 illustration for each unit ... in a consistent way of design"). One picture a **topic**, not a unit: Fractions in Grade 6
-and Grade 9 wear the same one; `mobile/src/learn/topics.ts` gives every unit (by its English name, so a renamed unit
+and Grade 9 wear the same one; `mobile/src/home/topics.ts` gives every unit (by its English name, so a renamed unit
 still finds its topic) and every O/L topic its key, and `mobile/tests/topics.test.ts` checks that none falls to the
 generic picture and that no two Stages of one World share a topic.
 
 The files: `kit.py` (the toolkit: palette, toon material, shapes, the camera and framing), `units.py` (one function a
-key: what is drawn), `render.py` (renders, saves `mobile/assets/units/<key>.webp`, writes `mobile/src/learn/artFiles.ts`).
+key: what is drawn), `render.py` (renders, saves `mobile/assets/units/<key>.webp`, writes `mobile/src/home/artFiles.ts`).
 They ship with the app's JavaScript (live update, no new APK).
 
 ## The look (keep every new picture to it)

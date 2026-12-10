@@ -1,9 +1,9 @@
 // The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Learn ·
 // Us · Race · Chats (Us and Chats once the owner opened Us); Learn is Home since 5 Dec 2026 (his ask: "remove the home
-// page"); Thread became Chats on 6 Dec 2026 (his "4 tabs ... 4th one going to be like whatsapp": us/ChatsPage.tsx); Me
+// page"); Thread became Chats on 6 Dec 2026 (his "4 tabs ... 4th one going to be like whatsapp": chat/OldChatsTab.tsx); Me
 // is his face in each page's top row (12 Nov 2026). The open tab grows into a black pill with its name (his black
 // chips, 5 Dec 2026: "sometime you can use the black color also"); its icon pops on a spring; Chats shows what is new
-// on its list (us/logic.ts chatsCount). Every change runs on the UI thread.
+// on its list (chat/logic.ts chatsCount). Every change runs on the UI thread.
 
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -14,7 +14,7 @@ import { sound } from "../lib/sound";
 import { Txt } from "./kit";
 import { C } from "./theme";
 
-// Since 8 Dec 2026 Learn · Us · Race: Chats joined Us (us/UsHome.tsx, his "combine the us page and chat page into one"),
+// Since 8 Dec 2026 Learn · Us · Race: Chats joined Us (chat/ChatPage.tsx, his "combine the us page and chat page into one"),
 // and Us carries the number Chats had.
 export type TabId = "learn" | "us" | "race";
 

@@ -30,7 +30,7 @@ import { Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
 import { scheduleOnRN } from "react-native-worklets";
-import { Face, tick } from "../us/parts";
+import { Face, tick } from "../chat/parts";
 import { cupOf, cupPct, firstName, moveOf, num, ONLINE_MAX, RACE_LISTS, type Placed, type RaceList, type RaceRow } from "./rules";
 
 const HALL = require("../../assets/race/hall.webp") as number;

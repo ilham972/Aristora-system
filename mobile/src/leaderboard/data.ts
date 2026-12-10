@@ -9,7 +9,7 @@ import { useOnlineNow } from "../lib/beat";
 import { problemWords, query } from "../lib/net";
 import { keep } from "../lib/store";
 import { toast } from "../ui/Toast";
-import { picSource } from "../us/pics";
+import { picSource } from "../chat/pics";
 import { keptOk, type Board, type Live } from "./rules";
 
 /** The race is read again when the page shows and its last read is older than this (a pull reads it at once). */

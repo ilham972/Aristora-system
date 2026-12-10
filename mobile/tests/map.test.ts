@@ -1,6 +1,6 @@
 // Learn's map draws what the family app draws (src/family/map.tsx), from the server's answer only.
 
-import { coachWords, focusOf, stateOf, tapOf, worldGroups } from "../src/learn/map";
+import { coachWords, focusOf, stateOf, tapOf, worldGroups } from "../src/home/map";
 import { nextPlay, type FamilyMe, type World } from "../src/lib/today";
 
 const lv = (n: number, s: World["levels"][number]["s"]) => ({ n, max: 20, s });

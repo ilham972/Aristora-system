@@ -26,7 +26,7 @@ import {
   subOf,
   viewOf,
   type Board,
-} from "../src/race/rules";
+} from "../src/leaderboard/rules";
 import { keepBoard } from "../src/web/scripts";
 
 const read = (p: string) => readFileSync(join(__dirname, p), "utf8");
@@ -48,7 +48,7 @@ const copied = (mine: string, original: string) => {
 };
 
 test("the list rules are the server's own, letter for letter (and endsIn the family app's)", () => {
-  const mine = read("../src/race/rules.ts");
+  const mine = read("../src/leaderboard/rules.ts");
   expect(copied(between(mine, "// ---- copied from convex/lib/race.ts, letter for letter ----", "// ---- end of the copy ----"), read("../../convex/lib/race.ts"))).toBeGreaterThanOrEqual(10);
   expect(copied(between(mine, "// ---- copied from src/family/board.tsx, letter for letter ----", "// ---- end of the copy ----"), read("../../src/family/board.tsx"))).toBe(2);
 });
@@ -152,7 +152,7 @@ test("the last line: the crown and Monday's coins only this week", () => {
 
 test("every sentence on the page is the family app's own (raceTab.tsx)", () => {
   const web = read("../../src/family/raceTab.tsx");
-  const mine = read("../src/race/rules.ts") + read("../src/race/parts.tsx") + read("../src/race/RacePage.tsx");
+  const mine = read("../src/leaderboard/rules.ts") + read("../src/leaderboard/parts.tsx") + read("../src/leaderboard/LeaderboardPage.tsx");
   const tamil = [
     "ஒரு Level செய்: நீயும் இந்த வார race இல் சேர்வாய்!",
     "ஒரு Level செய்: உன் முதல் XP இங்கே என்றும் இருக்கும்!",

@@ -1,4 +1,4 @@
-// Us's rules (src/us/logic.ts: the parked hub's and the native Us page's) and the copies they keep of the server's and the
+// Us's rules (src/chat/logic.ts: the parked hub's and the native Us page's) and the copies they keep of the server's and the
 // family app's (the reactions, the line icons, the chips' wins, the page's listener and top row). Made-up students only:
 // the repo is public.
 
@@ -52,7 +52,7 @@ import {
   usShows,
   whoWords,
   youRows,
-} from "../src/us/logic";
+} from "../src/chat/logic";
 import { PATHS } from "../src/ui/iconPaths";
 import { openPage, pressTop, TOP_SEL, usKeeps } from "../src/web/scripts";
 

@@ -8,7 +8,7 @@
 // - the podium (or the GOAT's own card), the weekly coins, what passes the one above him, Studying now and Online, every
 //   other student with his moves since yesterday, the ones not started (no number), the grade cup, the list's last line.
 // A tap on anyone opens his profile: the family app's own screen over this page (Main.tsx), its Back comes back here;
-// his own row opens Me. The race is read from family:board, kept per child (race/data.ts); who is online by the beat.
+// his own row opens Me. The race is read from family:board, kept per child (leaderboard/data.ts); who is online by the beat.
 
 import { forwardRef, startTransition, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
@@ -23,13 +23,13 @@ import { Owl } from "../ui/Owl";
 import { BAR_SPACE } from "../ui/TabBar";
 import { C } from "../ui/theme";
 import { TopRow, type TopKey } from "../ui/TopRow";
-import { Coin } from "../us/parts";
-import { usePics } from "../us/pics";
+import { Coin } from "../chat/parts";
+import { usePics } from "../chat/pics";
 import { useRace } from "./data";
 import { Card, GoatCard, GradeCup, NotYetCard, OnlineCard, Pills, Podium, RaceOwl, Row, type Marks } from "./parts";
 import { footOf, kickerOf, listOf, noneWords, num, onlineOf, owlOf, passLine, subOf, viewOf, type Placed, type RaceList, type RaceRow } from "./rules";
 
-export type RacePageHandle = {
+export type LeaderboardPageHandle = {
   /** A screen he opened from here closed: the race is read again if it is older than 10 s. */
   cameBack(): void;
   /** Race tapped again: the top of the page. */
@@ -49,7 +49,7 @@ type Props = {
   onTop: (k: TopKey) => void;
 };
 
-export const RacePage = forwardRef<RacePageHandle, Props>(function RacePage({ kid, me, visible, bar, onMate, onTop }, ref) {
+export const LeaderboardPage = forwardRef<LeaderboardPageHandle, Props>(function LeaderboardPage({ kid, me, visible, bar, onMate, onTop }, ref) {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Placed>>(null);
   const race = useRace(kid.id, visible, me?.total ?? null);

@@ -1,6 +1,6 @@
 // Learn's Worlds and Stages as the family app has them (src/family/map.tsx), in pure functions the tests can check: the
 // Worlds (each school term, each O/L paper part, the Prediction Paper, the other syllabus's books), each Stage's state,
-// the owl's line. (Learn is Home since 5 Dec 2026: learn/home.ts; a Stage's road: stage/layout.ts.) Everything here is drawing from the server's answer (family:me): what is open, played or
+// the owl's line. (Learn is Home since 5 Dec 2026: home/home.ts; a Stage's road: stage/layout.ts.) Everything here is drawing from the server's answer (family:me): what is open, played or
 // finished is the server's; nothing here decides it.
 
 import type { FamilyMe, World } from "../lib/today";

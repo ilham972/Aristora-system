@@ -7,7 +7,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import type { World } from "../lib/today";
-import { tick } from "../us/parts";
+import { tick } from "../chat/parts";
 import { Icon } from "../ui/Icon";
 import { Flame, Press, Txt } from "../ui/kit";
 import { LessonIcon } from "../ui/LessonIcon";
