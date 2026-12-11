@@ -112,7 +112,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The rolling number (an odometer on the UI thread) | `mobile/src/ui/Roll.tsx` |
 | Text, the 3D button, the flame and gem icons, pills | `mobile/src/ui/kit.tsx`, colours `mobile/src/ui/theme.ts` |
 | The speed strip, the speed numbers, the frame meter | `mobile/src/ui/DebugStrip.tsx`, `mobile/src/lib/speed.ts`, `mobile/src/lib/frames.ts`, `mobile/src/lib/frameStats.ts` |
-| The process start time and refresh rate (Kotlin) | `mobile/modules/aristora-speed/` |
+| The process start time and refresh rate (Kotlin); the window's wish for the screen's top refresh rate (11 Dec 2026) | `mobile/modules/aristora-speed/` |
 | The children on the phone and their keys | `mobile/src/lib/accounts.ts`; what the phone keeps: `mobile/src/lib/store.ts` |
 | The server's calls | `mobile/src/lib/net.ts` |
 | Sounds, the buzz | `mobile/src/lib/sound.ts`, `mobile/src/lib/feel.ts` |
@@ -867,7 +867,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   Stage's map, sheets. Only with every such place checked, if the speed card still shows dropped frames.
 - **Xiaomi keeps an app at 60 Hz unless it asks** (HyperOS; Xiaomi's own help page for the Redmi Note 13: "Not all
   third-party applications support high refresh rates"): Telegram asks (`AndroidUtilities.setPreferredMaxRefreshRate`).
-  The speed card's "Screen … Hz now" and each slide's fps say what his phone does.
+  The app asks too since the APK of 11 Dec 2026 (`modules/aristora-speed`: `preferredDisplayModeId` and
+  `preferredRefreshRate` = the fastest mode at the screen's size, at its start and every return). The speed card's
+  "Screen … Hz now · best … Hz" and each slide's fps say what his phone does.
 
 - **Maestro looks slowly on this emulator** (9 Dec 2026, the owl): a tap or a check takes 5–20 s while the owl and
   Skia keep drawing, so a state that lasts a few seconds (the owl thinking, a 3-second clip's ■) is gone before it
@@ -1022,7 +1024,11 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   and Reanimated 4.7.1's (the per-frame commit, its pause while React commits, the settled sync every 500 ms):
   the same speed and curve as ours; the difference is frames. Built (above: the slide): a tap draws nothing with React,
   the pages sleep off the screen, whole pixels, 320 ms, the page switch's frames on Home's speed card. JavaScript only
-  (the fingerprint unchanged, `e9dc4ce…`): a live update. Part 2 (the screen's top refresh rate) is a new APK.
+  (the fingerprint unchanged, `e9dc4ce…`): a live update. **Part 2** (a new APK: the fingerprint `f5fa2a4…`): the app
+  asks for the screen's top refresh rate, as Telegram does (`modules/aristora-speed`: at its start and each time it
+  comes back, the window's `preferredDisplayModeId` and `preferredRefreshRate` = the fastest mode at the screen's own
+  size; Android, Xiaomi's battery saver and low power may still choose less). The speed card's "Screen … Hz now · best …
+  Hz" comes with it (`maxRefreshRate`). Not built: Reanimated's fast path (Gotchas).
 
 - **The bar like Telegram's, the pages sliding, the profile page** (10–11 Dec 2026; his voice note and two Telegram
   screenshots, then "look at outline and shadow ... side margin ... same like that in a size wise"): first the pages
