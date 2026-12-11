@@ -26,6 +26,7 @@ import Animated, {
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
+import { useLoop } from "../ui/awake";
 import { Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
@@ -272,10 +273,15 @@ function Box({ rank }: { rank: number }) {
 function Crown() {
   const reduce = useReducedMotion();
   const y = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    y.set(withRepeat(withTiming(-4, { duration: 1000, easing: Easing.inOut(Easing.quad) }), -1, true));
-  }, [reduce, y]);
+  // It bobs only while the leaderboard is on the screen (ui/awake.ts).
+  useLoop(
+    y,
+    () => {
+      "worklet";
+      return withRepeat(withTiming(-4, { duration: 1000, easing: Easing.inOut(Easing.quad) }), -1, true);
+    },
+    !reduce,
+  );
   const bob = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
   return (
     <Animated.View style={[s.crown, bob]} pointerEvents="none" importantForAccessibility="no-hide-descendants">
@@ -346,12 +352,24 @@ export const GoatMedal = memo(function GoatMedal({ size = 104, hero = false }: {
   const k = size / 120;
   const sweep = useSharedValue(0);
   const float = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    // The shine waits (0–60 % of 4 s), crosses the coin (60–90 %), waits again.
-    sweep.set(withRepeat(withSequence(withDelay(2400, withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) })), withDelay(400, withTiming(0, { duration: 0 }))), -1));
-    if (hero) float.set(withRepeat(withTiming(-4, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true));
-  }, [reduce, hero, sweep, float]);
+  // The shine waits (0–60 % of 4 s), crosses the coin (60–90 %), waits again; the big one floats. Only while its page is
+  // on the screen (ui/awake.ts).
+  useLoop(
+    sweep,
+    () => {
+      "worklet";
+      return withRepeat(withSequence(withDelay(2400, withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) })), withDelay(400, withTiming(0, { duration: 0 }))), -1);
+    },
+    !reduce,
+  );
+  useLoop(
+    float,
+    () => {
+      "worklet";
+      return withRepeat(withTiming(-4, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true);
+    },
+    !reduce && hero,
+  );
   const shine = useAnimatedStyle(() => ({ transform: [{ translateX: sweep.get() * 160 * k }, { rotate: "20deg" }] }));
   const up = useAnimatedStyle(() => ({ transform: [{ translateY: float.get() }] }));
   return (
@@ -470,9 +488,14 @@ export const Row = memo(function Row({ x, m }: { x: Placed; m: Marks }) {
 function LiveDot() {
   const reduce = useReducedMotion();
   const p = useSharedValue(0);
-  useEffect(() => {
-    if (!reduce) p.set(withRepeat(withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.quad) }), -1, true));
-  }, [reduce, p]);
+  useLoop(
+    p,
+    () => {
+      "worklet";
+      return withRepeat(withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.quad) }), -1, true);
+    },
+    !reduce,
+  );
   const pulse = useAnimatedStyle(() => ({ opacity: 0.22 - 0.14 * p.get(), transform: [{ scale: 1 + 0.27 * p.get() }] }));
   return (
     <View style={s.liveDot} importantForAccessibility="no-hide-descendants">

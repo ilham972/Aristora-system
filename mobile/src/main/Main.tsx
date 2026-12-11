@@ -12,9 +12,13 @@
 // the home page draws and stays for the visit; out of sight it is not drawn at all (the page knows it is hidden).
 // Back: the lesson, the reward, the page's own Back, the Stage, the home page, out of the app. A trial student (an
 // online family that hasn't paid) has the home page only, as in the family app.
+// Telegram's smoothness (11 Dec 2026, main/tabMotion.tsx): the finger's touch on an icon gets that page ready
+// (`prepare`: the profile page's layer, a page not made yet); the tap only starts the slide on the UI thread (the
+// buzz, the sound, the status bar); React draws once, when the slide has ended (`onSettled`: the page's touches, the
+// chat and leaderboard pages' reads). The pages are memo: that drawing redraws only the pages whose props changed.
 
 import { useFocusEffect, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
+import { setStatusBarStyle } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -45,7 +49,10 @@ import { UPDATE_BAR_SPACE, UpdateBar, useAutoStart, useLive } from "../ui/Update
 import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
+import { useFrameMeter } from "../lib/frames";
+import { noteSwitch } from "../lib/speed";
 import { keep, prefs } from "../lib/store";
+import { useStable } from "../lib/useStable";
 import { usCount } from "../chat/logic";
 import { adoptUsKeeps, ChatPage, type ChatPageHandle } from "../chat/ChatPage";
 import { LeaderboardPage, type LeaderboardPageHandle } from "../leaderboard/LeaderboardPage";
@@ -58,6 +65,7 @@ import { usApi } from "../chat/api";
 import { ClassSheet, FlameSheet } from "./sheets";
 import { ProfileCover } from "./ProfileCover";
 import { moveTo, pillAt, TabSlot, useTabMotion } from "./tabMotion";
+import { wholePx } from "../ui/awake";
 import { useHome } from "../home/useHome";
 
 /** How long after the home page appears the family app's page is made in the background. */
@@ -88,11 +96,33 @@ export function Main({ kid }: { kid: Account }) {
     const id = t ? (OLD_TAB[t] ?? t) : "home";
     return id === "chat" || id === "leaderboard" || id === "profile" ? id : "home";
   });
-  const tabs = barTabs(!!me?.us);
+  const tabsKey = barTabs(!!me?.us).join(",");
+  // One array while the bar's pages stay the same (the bar is memo).
+  const tabs = useMemo(() => tabsKey.split(",") as TabId[], [tabsKey]);
   const motion = useTabMotion(back, Math.max(0, tabs.indexOf(back)));
+  // The page on the screen: set when its slide has ended (`tabRef` is where the app is going, from the tap on).
   const [tab, setTab] = useState<TabId>(back);
-  // The page whose slide last ended (the chat and leaderboard pages read the server once they are there).
-  const [settled, setSettled] = useState<TabId>(back);
+  // The page a finger is on (its icon touched, the slide not ended): the profile page's layer is made for it.
+  const [prep, setPrepNow] = useState<TabId | null>(null);
+  const prepRef = useRef<TabId | null>(null);
+  const prepWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Each slide's frames (Home's speed strip: lib/speed.ts `noteSwitch`); the first one carries the wait before it.
+  const meter = useFrameMeter(1);
+  const measuring = useRef(false);
+  // While the pages slide, what the page tells the app (its depth, Me drawn) waits for the slide's end, as Telegram holds
+  // its updates while its pages move: no React drawing in the middle of a slide.
+  const sliding = useRef(false);
+  const held = useRef<(() => void)[]>([]);
+  const later = (f: () => void) => {
+    if (sliding.current) held.current.push(f);
+    else f();
+  };
+  const slideOver = () => {
+    sliding.current = false;
+    const h = held.current;
+    held.current = [];
+    for (const f of h) f();
+  };
   const [kids, setKids] = useState<WebChildren | null>(null);
   const [start, setStart] = useState<WebTab>("learn");
   const [ready, setReady] = useState(false);
@@ -205,35 +235,84 @@ export function Main({ kid }: { kid: Account }) {
   // slide away from it has ended; over another page it shows only while that page asked for a screen (`overOn`).
   const asProfile = useSharedValue(back === "profile" ? 1 : 0);
   const overOn = useSharedValue(0);
-  /** A slide ended (or a jump): the page is there. */
-  const onSettled = useCallback(
-    (i: number) => {
-      const t = TAB_ORDER[i] ?? "home";
-      if (t !== "profile") asProfile.set(0);
-      setSettled(t);
-    },
-    [asProfile],
-  );
-  /** Shows a page: sliding with the pill (a tap on the bar, Back), or at once (something opens over it right away). */
-  const switchTab = (t: TabId, animate: boolean) => {
-    if (t === tabRef.current) return;
-    if (t === "profile") asProfile.set(1);
-    moveTo(motion, t, tabs.indexOf(t), animate, onSettled);
+  const setPrep = (t: TabId | null) => {
+    prepRef.current = t;
+    setPrepNow(t);
+  };
+  /**
+   * The finger touched a page's icon (or something asked for a page): what that page needs, made now, before the slide
+   * (Telegram makes its next page before it moves it): the chat or leaderboard page if not made yet; the profile page's
+   * layer, its cover, and Me asked of the page. A touch that never became a tap: the layer rests again.
+   */
+  const prepare = (t: TabId) => {
+    if ((lone && t !== "home") || t === tabRef.current) return;
     if (t === "chat") setChatSeen(true);
     if (t === "leaderboard") setBoardSeen(true);
-    if (t === "profile") {
+    if (t === "profile" && prepRef.current !== "profile") {
+      setPrep("profile");
       setMeDrawn(false);
       setMeVisit((n) => n + 1);
     }
-    tabRef.current = t;
+    if (prepWait.current) clearTimeout(prepWait.current);
+    prepWait.current = setTimeout(() => {
+      prepWait.current = null;
+      if (prepRef.current && prepRef.current !== tabRef.current) setPrep(null);
+    }, 1500);
+  };
+  /** A slide ended (or a jump): the page is there. One drawing for all it waited for. */
+  const onSettled = useStable((i: number) => {
+    const t = TAB_ORDER[i] ?? "home";
+    // A newer tap is on its way (its own end comes).
+    if (t !== tabRef.current) return;
+    slideOver();
+    if (t !== "profile") asProfile.set(0);
+    if (measuring.current) {
+      measuring.current = false;
+      noteSwitch(meter.stop().ui);
+    }
+    if (prepRef.current) setPrep(null);
     setTab(t);
     setPageHome(false);
+  });
+  /** The status bar's words: white over a violet top (the profile page, the page's screens), else dark. */
+  const barLight = useRef<boolean | null>(null);
+  const barStyle = (light: boolean) => {
+    if (barLight.current === light) return;
+    barLight.current = light;
+    setStatusBarStyle(light ? "light" : "dark");
+  };
+  /**
+   * Shows a page: sliding with the pill (a tap on the bar, Back), or at once (something opens over it right away). A
+   * slide is the UI thread's alone: no React drawing until it has ended (`onSettled`).
+   */
+  const switchTab = (t: TabId, animate: boolean) => {
+    if (t === tabRef.current) return;
+    prepare(t);
+    tabRef.current = t;
+    if (t === "profile") asProfile.set(1);
+    // A screen of the page over the page he leaves goes with it, at once.
+    overOn.set(0);
+    barStyle(t === "profile");
+    if (animate) {
+      measuring.current = true;
+      meter.start();
+      sliding.current = true;
+      // Never held for good (a slide that didn't report its end).
+      setTimeout(() => {
+        if (sliding.current && tabRef.current === t) slideOver();
+      }, 1200);
+    }
+    moveTo(motion, t, tabs.indexOf(t), animate, onSettled);
+    if (!animate) {
+      // At once: what opens over it right after needs the page there now.
+      setTab(t);
+      setPageHome(false);
+    }
   };
   useEffect(() => {
     if (lone) switchTab("home", false);
   }, [lone]); // eslint-disable-line react-hooks/exhaustive-deps
   // The bar's pages changed (the owner opened Us: the chat page came): the pill to its page's new place.
-  const tabsKey = tabs.join(",");
   useEffect(() => {
     const k = tabs.indexOf(tabRef.current);
     if (k >= 0) pillAt(motion, k);
@@ -246,8 +325,10 @@ export function Main({ kid }: { kid: Account }) {
   const pageOver = overSide || overHome || (tab === "home" && pageHome);
   const onProfile = tab === "profile";
   const web = pageOver || onProfile;
-  // The page stays laid out while the profile page slides away (it slides with it), then rests out of sight.
-  const webOn = web || settled === "profile";
+  // The page stays laid out while the profile page slides in (made at the finger's touch) and away (it slides with it:
+  // `tab` changes when the slide has ended), then rests out of sight.
+  const meWanted = onProfile || prep === "profile";
+  const webOn = web || meWanted;
   const setSideWeb = (v: boolean) => {
     sideWebRef.current = v;
     setSideWebNow(v);
@@ -259,7 +340,7 @@ export function Main({ kid }: { kid: Account }) {
   const go = (t: TabId) => {
     // A trial student has the home page only (the top row's 💎 would otherwise open the leaderboard).
     if (lone && t !== "home") return;
-    if (t === tab) {
+    if (t === tabRef.current) {
       // The home page again: a screen of the page over it closes; the page's own Learn (after a miss) leaves for the app's.
       if (t === "home") {
         if (pageHome) {
@@ -275,6 +356,15 @@ export function Main({ kid }: { kid: Account }) {
       if (overSide) return void fam.current?.back();
       if (t === "chat") chatRef.current?.top();
       else boardRef.current?.top();
+      return;
+    }
+    // Asked without a touch on its icon first (his face on a page's top row): its layer is made now, and the slide
+    // starts once React has drawn it.
+    if (t === "profile" && prepRef.current !== "profile") {
+      prepare("profile");
+      setTimeout(() => {
+        if (tabRef.current !== "profile") switchTab("profile", true);
+      }, 0);
       return;
     }
     switchTab(t, true);
@@ -308,17 +398,18 @@ export function Main({ kid }: { kid: Account }) {
     f(fam.current);
   }, [ready, kids]);
   // The profile page: the page's own Me, asked at every visit (the page made first if it wasn't yet).
+  // Asked at the finger's touch on its icon (`prepare`): the page opens Me while the slide waits for the finger.
   useEffect(() => {
-    if (!onProfile) return;
+    if (!meWanted) return;
     if (!kids) return void makeWeb("learn");
     if (ready) fam.current?.openMe();
-  }, [onProfile, meVisit, kids, ready, makeWeb]);
+  }, [meWanted, meVisit, kids, ready, makeWeb]);
   // Never his profile page hidden for good behind its cover (a page that never says "me"): it goes after 6 s anyway.
   useEffect(() => {
-    if (!onProfile || meDrawn || !ready) return;
+    if (!meWanted || meDrawn || !ready) return;
     const t = setTimeout(() => setMeDrawn(true), 6000);
     return () => clearTimeout(t);
-  }, [onProfile, meDrawn, ready, meVisit]);
+  }, [meWanted, meDrawn, ready, meVisit]);
   // The page's own Us keeps, once per child: the native chat page carries on from them (the guide seen, his 👏).
   useEffect(() => {
     if (ready && fam.current && !keep<boolean>(kid.id, "usWebKeeps")) fam.current.usKeeps();
@@ -572,8 +663,8 @@ export function Main({ kid }: { kid: Account }) {
           return true;
         }
         // The chat page: a status, a unit, a room, a chat or Members open closes first.
-        if (tab === "chat" && chatRef.current?.back()) return true;
-        if (tab !== "home" && !lone) {
+        if (tabRef.current === "chat" && chatRef.current?.back()) return true;
+        if (tabRef.current !== "home" && !lone) {
           switchTab("home", true);
           return true;
         }
@@ -618,7 +709,7 @@ export function Main({ kid }: { kid: Account }) {
   const above = bar ? barRoom(insets.bottom) : insets.bottom + 16;
   // ⚡ instant updates (ui/UpdateBar.tsx): restart by itself only with nothing open and nothing being written.
   const calm = !!offer && !web && !opening && !sheet && !mate && !bell && !chatDeep && !chatWriting && !sideWeb && !homeWeb;
-  useAutoStart(live, calm, () => prefs.set(BACK_TAB, tab));
+  useAutoStart(live, calm, () => prefs.set(BACK_TAB, tabRef.current));
   // The page's layer follows the profile page's place while that page is on the screen or sliding; over the other pages
   // (a Level's book, the Shop) it sits still.
   const meOff = motion.off[tabIndex("profile")];
@@ -628,27 +719,59 @@ export function Main({ kid }: { kid: Account }) {
   const webSlide = useAnimatedStyle(() => {
     if (asProfile.get() === 1) {
       const x = meOff.get();
-      return { opacity: Math.abs(x) >= 0.999 ? 0 : 1, transform: [{ translateX: x * width }] };
+      return { opacity: Math.abs(x) >= 0.999 ? 0 : 1, transform: [{ translateX: wholePx(x * width) }] };
     }
     return { opacity: overOn.get(), transform: [{ translateX: 0 }] };
   });
+  // The status bar follows what is on the screen (a slide sets it at the tap, `switchTab`).
+  useEffect(() => barStyle(web), [web]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The pages' props stay the same objects while what they show doesn't change: a page draws again only for its own
+  // news (the pages are memo), so the drawing at a slide's end stays small.
+  const onTab = useStable(go);
+  const onPrep = useStable(prepare);
+  const homeTop = useStable((k: TopKey) => top(k, "home"));
+  const chatTop = useStable((k: TopKey) => top(k, "chat"));
+  const boardTop = useStable((k: TopKey) => top(k, "leaderboard"));
+  const openClass = useStable(() => setSheet("class"));
+  const openStage = useStable((w: World, from: Rect) => setStage({ unitId: w.unitId, from }));
+  const onAct = useStable((w: World, a: Act) => act(w, a));
+  const onLessonTap = useStable((a: LessonAsk) => void openLesson(a));
+  const openOwl = useStable(() => setOwl(true));
+  const readSoon = useStable(() => reloadSoon(0));
+  const chatWeb = useStable((k: "us" | "mate" | "chat" | "book", id: string, n?: number) => (k === "mate" ? setMate({ id, board: null }) : fromSide((h) => h.openPage(k, id, n))));
+  const chatStage = useStable((unitId: string) => {
+    // A blurred question: its Stage on the home page, to finish that Level (5 Dec 2026).
+    switchTab("home", false);
+    setStage({ unitId, from: null });
+  });
+  const chatPlay = useStable(playFromChat);
+  const chatRefTo = useCallback((h: ChatPageHandle | null) => {
+    chatRef.current = h;
+    if (h && chatNext.current) {
+      chatNext.current(h);
+      chatNext.current = null;
+    }
+  }, []);
+  const boardMate = useStable((id: string, board: unknown) => setMate({ id, board: keptOk(board) ? board : null }));
+  const owlDot = me?.owl && !me.us ? me.owl.dot : null;
+  const homeOwl = useMemo(() => (owlDot === null ? null : { dot: owlDot }), [owlDot]);
   return (
     <View style={s.page}>
-      <StatusBar style={web ? "light" : "dark"} />
       <TabSlot m={motion} id="home" width={width} active={tab === "home"}>
         <HomePage
           {...data}
           kid={kid}
           bar={!lone}
           tools={tools}
-          onTop={(k) => top(k, "home")}
-          onClass={() => setSheet("class")}
-          onOpen={(w, from) => setStage({ unitId: w.unitId, from })}
-          onAct={act}
-          onLesson={(a) => void openLesson(a)}
+          onTop={homeTop}
+          onClass={openClass}
+          onOpen={openStage}
+          onAct={onAct}
+          onLesson={onLessonTap}
           stamp={stamp}
-          owl={me?.owl && !me.us ? { dot: me.owl.dot } : null}
-          onOwl={() => setOwl(true)}
+          owl={homeOwl}
+          onOwl={openOwl}
         />
         {stageW && me && (
           // Over the home page while it is open (the page's screens go over it in their turn).
@@ -675,29 +798,19 @@ export function Main({ kid }: { kid: Account }) {
         // Under the page's screen while one is open (so the chat page keeps its place in the list).
         <TabSlot m={motion} id="chat" width={width} active={tab === "chat"}>
           <ChatPage
-            ref={(h) => {
-              chatRef.current = h;
-              if (h && chatNext.current) {
-                chatNext.current(h);
-                chatNext.current = null;
-              }
-            }}
+            ref={chatRefTo}
             kid={kid}
             me={me}
-            visible={tab === "chat" && settled === "chat" && !overSide && !mate}
+            visible={tab === "chat" && !overSide && !mate}
             bar={!lone}
-            onWeb={(k, id, n) => (k === "mate" ? setMate({ id, board: null }) : fromSide((h) => h.openPage(k, id, n)))}
-            onStage={(unitId) => {
-              // A blurred question: its Stage on the home page, to finish that Level (5 Dec 2026).
-              switchTab("home", false);
-              setStage({ unitId, from: null });
-            }}
-            onTop={(k) => top(k, "chat")}
-            onPlay={playFromChat}
+            onWeb={chatWeb}
+            onStage={chatStage}
+            onTop={chatTop}
+            onPlay={chatPlay}
             onDeep={setChatDeep}
             onWriting={setChatWriting}
-            onRead={() => reloadSoon(0)}
-            onOwl={() => setOwl(true)}
+            onRead={readSoon}
+            onOwl={openOwl}
           />
         </TabSlot>
       )}
@@ -708,10 +821,10 @@ export function Main({ kid }: { kid: Account }) {
             ref={boardRef}
             kid={kid}
             me={me}
-            visible={tab === "leaderboard" && settled === "leaderboard" && !overSide && !mate}
+            visible={tab === "leaderboard" && !overSide && !mate}
             bar={!lone}
-            onMate={(id, board) => setMate({ id, board: keptOk(board) ? board : null })}
-            onTop={(k) => top(k, "leaderboard")}
+            onMate={boardMate}
+            onTop={boardTop}
           />
         </TabSlot>
       )}
@@ -768,15 +881,15 @@ export function Main({ kid }: { kid: Account }) {
             onChildren={(c) => void onChildren(c)}
             onChecked={onChecked}
             onLoaded={() => setReady(true)}
-            onDepth={onDepth}
+            onDepth={(d) => later(() => onDepth(d))}
             onMiss={() => setPageHome(true)}
             onLesson={(a) => void openLesson(a)}
             onLessons={lessonsAhead}
             onUsKeeps={(k) => adoptUsKeeps(kid.id, k)}
-            onMe={() => setMeDrawn(true)}
+            onMe={() => later(() => setMeDrawn(true))}
           />
         )}
-        {(onProfile || settled === "profile") && <ProfileCover me={me} name={kid.name} drawn={meDrawn && !!kids && ready} />}
+        {meWanted && <ProfileCover me={me} name={kid.name} drawn={meDrawn && !!kids && ready} />}
       </Animated.View>
       {(pageOver || opening) && !ready && (
         <View style={[StyleSheet.absoluteFill, s.wait]} testID="web-wait">
@@ -826,7 +939,7 @@ export function Main({ kid }: { kid: Account }) {
           }}
         />
       )}
-      {bar && <TabBar tab={tab} tabs={tabs} count={usCount(me?.chat, me?.owl)} pic={me?.photo?.key} name={me?.name ?? kid.name} m={motion} onTab={go} />}
+      {bar && <TabBar tab={tab} cur={tabRef} tabs={tabs} count={usCount(me?.chat, me?.owl)} pic={me?.photo?.key} name={me?.name ?? kid.name} m={motion} onTab={onTab} onPrep={onPrep} />}
       {offer && <UpdateBar live={offer} bottom={above} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
       {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "chat" ? "chat" : tab === "leaderboard" ? "leaderboard" : "home")} />}

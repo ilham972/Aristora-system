@@ -47,6 +47,15 @@ export function pillWidth(n: number, barW: number): number {
 }
 
 /** The pill stretches a little while it moves (most at the middle of its way), and is itself again when it stops. */
+/**
+ * A place in points at a whole pixel of a screen with `px` pixels per point (11 Dec 2026: Telegram moves its pages by
+ * whole pixels, `setTranslationX(Math.round(...))`, so words stay sharp while they move). A worklet.
+ */
+export function atPixel(dp: number, px: number): number {
+  "worklet";
+  return Math.round(dp * px) / px;
+}
+
 export function pillStretch(at: number, from: number, to: number): number {
   "worklet";
   const way = to - from;

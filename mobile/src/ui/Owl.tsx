@@ -17,6 +17,7 @@ import { useEffect } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
 import { Easing, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { OWL } from "../owl/drawing";
+import { useAwake } from "./awake";
 import { C } from "./theme";
 
 export type Mood = "idle" | "cheer" | "talk" | "think" | "oops" | "happy" | "cool" | "strong";
@@ -205,9 +206,13 @@ export function Owl({ size, mood = "idle", tone = "light", still = false, shades
       shadesIn.set(withTiming(1, { duration: 500, easing: SHADES_IN }));
     } else shadesIn.set(1);
   }, [mood, moving, cheer, moodN, shadesIn]);
+  // On a page of the bar, the owl rests while its page is off the screen or sliding (ui/awake.ts):
+  // its clock stops, so Skia draws nothing, and it carries on from the same pose when the page is back.
+  const awake = useAwake();
   const ticking = useFrameCallback((f) => {
     "worklet";
-    clock.set(f.timeSinceFirstFrame);
+    if (awake !== null && awake.get() < 0.5) return;
+    clock.set(clock.get() + (f.timeSincePreviousFrame ?? 0));
   }, moving);
   useEffect(() => {
     ticking.setActive(moving);

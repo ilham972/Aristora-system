@@ -8,16 +8,20 @@
 // little on its way; each icon is filled white while the pill is under it and an outline elsewhere, so an icon is never
 // lost on the pill or the white. The pages slide with it (main/tabMotion.tsx). Under the bar the page fades away
 // (Telegram's fade: clear above the bar, about 80 % hidden below it). The chat page's number on its icon.
+// Telegram's smoothness (11 Dec 2026, main/tabMotion.tsx): the finger's touch on an icon gets its page ready
+// (`onPrep`), the tap only starts the slide; the chosen icon's pop starts on the UI thread with the pill (no React
+// drawing at the tap); an icon's layers change only while the pill is near it; the pill moves by whole pixels.
 
-import { useEffect, useRef } from "react";
+import { memo, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import type { TabMotion } from "../main/tabMotion";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { Face } from "../chat/parts";
+import { wholePx } from "./awake";
 import { BAR_H, barBottom, barFade, barSide, PILL_H, PILL_IN, pillStretch, pillWidth, type TabId } from "./barLook";
 import { Txt } from "./kit";
 import { TAB_ICONS } from "./tabIcons";
@@ -31,7 +35,10 @@ const ICON = 27;
 const PHOTO = 29;
 
 type Props = {
+  /** The page on the screen (its slide ended): what TalkBack calls selected. */
   tab: TabId;
+  /** The page on the screen or on its way (Main's own): a tap on it is the page again, no buzz. */
+  cur: RefObject<TabId>;
   /** The pages in the bar, left to right (barTabs). */
   tabs: TabId[];
   /** The chat page's number (chatsCount). */
@@ -41,9 +48,11 @@ type Props = {
   name: string;
   m: TabMotion;
   onTab: (t: TabId) => void;
+  /** The finger touched an icon: its page is made ready before the finger lifts (the slide then has nothing to wait for). */
+  onPrep: (t: TabId) => void;
 };
 
-export function TabBar({ tab, tabs, count, pic, name, m, onTab }: Props) {
+export const TabBar = memo(function TabBar({ tab, cur, tabs, count, pic, name, m, onTab, onPrep }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const side = barSide(width);
@@ -52,7 +61,7 @@ export function TabBar({ tab, tabs, count, pic, name, m, onTab }: Props) {
   const pill = useAnimatedStyle(() => {
     const at = m.pill.get();
     const k = pillStretch(at, m.pillFrom.get(), m.pillTo.get());
-    return { transform: [{ translateX: PILL_IN + at * pw }, { scaleX: k }, { scaleY: 1 - (k - 1) * 0.4 }] };
+    return { transform: [{ translateX: wholePx(PILL_IN + at * pw) }, { scaleX: k }, { scaleY: 1 - (k - 1) * 0.4 }] };
   });
   return (
     <>
@@ -69,8 +78,10 @@ export function TabBar({ tab, tabs, count, pic, name, m, onTab }: Props) {
             pic={pic}
             name={name}
             at={m.pill}
+            to={m.pillTo}
+            onPressIn={() => onPrep(t)}
             onPress={() => {
-              if (tab !== t) {
+              if (cur.current !== t) {
                 feel.tap();
                 sound("tap");
               }
@@ -82,30 +93,43 @@ export function TabBar({ tab, tabs, count, pic, name, m, onTab }: Props) {
       </View>
     </>
   );
-}
+});
 
-function Tab(props: { id: TabId; slot: number; active: boolean; count: number; pic?: string | null; name: string; at: SharedValue<number>; onPress: () => void }) {
-  const { id, slot, at } = props;
+function Tab(props: {
+  id: TabId;
+  slot: number;
+  active: boolean;
+  count: number;
+  pic?: string | null;
+  name: string;
+  at: SharedValue<number>;
+  to: SharedValue<number>;
+  onPressIn: () => void;
+  onPress: () => void;
+}) {
+  const { id, slot, at, to } = props;
   const pop = useSharedValue(1);
-  // Chosen: a small pop as the pill arrives (not when the app opens on it).
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) return void (first.current = false);
-    if (props.active) pop.set(withSequence(withTiming(0.84, { duration: 70 }), withSpring(1, { damping: 9, stiffness: 340 })));
-  }, [props.active, pop]);
+  // Chosen: a small pop as the pill sets off for it, on the UI thread, the same frame as the slide (not when the app
+  // opens on it: the first value only sets where it is).
+  useAnimatedReaction(
+    () => to.get(),
+    (now, was) => {
+      if (was === null || now === was || now !== slot) return;
+      pop.set(withSequence(withTiming(0.84, { duration: 70 }), withSpring(1, { damping: 9, stiffness: 340 })));
+    },
+    [slot],
+  );
   // How much of the pill is under this icon (1 = all of it): the filled white icon shows that much, the outline the rest.
-  const on = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6), transform: [{ scale: pop.get() }] }));
-  const off = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(at.get() - slot) * 1.6), transform: [{ scale: pop.get() }] }));
-  const ring = useAnimatedStyle(() => {
-    const k = Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6);
-    return { opacity: k, transform: [{ scale: pop.get() * (1 + 0.06 * k) }] };
-  });
-  const photo = useAnimatedStyle(() => {
-    const k = Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6);
-    return { transform: [{ scale: pop.get() * (1 + 0.06 * k) }] };
-  });
+  // A number that stays the same (the pill far away) moves nothing: its layers change only while the pill is near.
+  const k = useDerivedValue(() => Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6));
+  const popped = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
+  const on = useAnimatedStyle(() => ({ opacity: k.get() }));
+  const off = useAnimatedStyle(() => ({ opacity: 1 - k.get() }));
+  const ring = useAnimatedStyle(() => ({ opacity: k.get(), transform: [{ scale: 1 + 0.06 * k.get() }] }));
+  const photo = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.06 * k.get() }] }));
   return (
     <Pressable
+      onPressIn={props.onPressIn}
       onPress={props.onPress}
       style={s.tab}
       accessibilityRole="tab"
@@ -114,14 +138,14 @@ function Tab(props: { id: TabId; slot: number; active: boolean; count: number; p
       testID={`tab-${id}`}
     >
       {id === "profile" ? (
-        <View style={s.photoBox}>
+        <Animated.View style={[s.photoBox, popped]}>
           <Animated.View style={[s.photoRing, ring]} />
           <Animated.View style={photo}>
             <Face name={props.name || "?"} pic={props.pic} size={PHOTO} />
           </Animated.View>
-        </View>
+        </Animated.View>
       ) : (
-        <View style={s.icon}>
+        <Animated.View style={[s.icon, popped]}>
           <Animated.View style={[StyleSheet.absoluteFill, off]}>
             <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
               <Path d={TAB_ICONS[id].off} fill={C.ink} fillRule="evenodd" />
@@ -132,7 +156,7 @@ function Tab(props: { id: TabId; slot: number; active: boolean; count: number; p
               <Path d={TAB_ICONS[id].on} fill="#ffffff" fillRule="evenodd" />
             </Svg>
           </Animated.View>
-        </View>
+        </Animated.View>
       )}
       {props.count > 0 && (
         <View style={s.count} pointerEvents="none">

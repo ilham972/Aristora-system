@@ -83,5 +83,17 @@ export function noteReveal(ui: FrameStats, js: FrameStats): void {
   tell();
 }
 
+/**
+ * The bar's last page switches (11 Dec 2026: Telegram's smoothness): the frames of each slide on the UI thread, newest
+ * first, at most 5. Home's strip shows them: 0 dropped at the screen's own rate is Telegram's smoothness.
+ */
+let switches: FrameStats[] = [];
+export const pageSwitches = () => switches;
+export function noteSwitch(ui: FrameStats): void {
+  if (!ui.frames) return;
+  switches = [ui, ...switches].slice(0, 5);
+  tell();
+}
+
 /** "0.84 s" (under 10 s), "–" for none. */
 export const secs = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(2)} s`);

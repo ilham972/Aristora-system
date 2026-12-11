@@ -9,17 +9,17 @@ import { statsOf } from "./frameStats";
 
 export type { FrameStats } from "./frameStats";
 
-/** The first frames after starting can carry the pause before it: they are left out. */
+/** The first frames after starting can carry the pause before it: they are left out (`skip`, 2 by default). */
 const SKIP = 2;
 
-export function useFrameMeter() {
+export function useFrameMeter(skip = SKIP) {
   const ui = useSharedValue<number[]>([]);
   const seen = useSharedValue(0);
   const cb = useFrameCallback((f) => {
     "worklet";
     const d = f.timeSincePreviousFrame;
     seen.set(seen.get() + 1);
-    if (d === null || seen.get() <= SKIP) return;
+    if (d === null || seen.get() <= skip) return;
     ui.modify((a) => {
       "worklet";
       a.push(d);
@@ -36,13 +36,13 @@ export function useFrameMeter() {
     const st = { raf: 0, last: 0, n: 0, d: [] as number[] };
     const tick = (t: number) => {
       st.n++;
-      if (st.last && st.n > SKIP) st.d.push(t - st.last);
+      if (st.last && st.n > skip) st.d.push(t - st.last);
       st.last = t;
       st.raf = requestAnimationFrame(tick);
     };
     st.raf = requestAnimationFrame(tick);
     js.current = st;
-  }, [cb, seen, ui]);
+  }, [cb, seen, ui, skip]);
 
   const stop = useCallback(
     (hz?: number | null) => {

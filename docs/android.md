@@ -101,6 +101,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **A Level, native** (5 Dec 2026, part 1): the screen (✕, the 3D bar, his XP so far, the owl, the question, the pad, the verdict, the end); the bar; the pad; the printed question's WebView; its page as strings (made by `mobile/scripts/paperJs.ts`: the family app's font, its paper CSS read from `src/family/play.tsx`, `src/questionView.ts` bundled); the rules (pure, tested: which Levels the app plays, the bar's curve, the XP so far, the keys, his answer for the eye) | `mobile/src/level/Level.tsx`, `Bar3D.tsx`, `Pad.tsx`, `Paper.tsx`, `paperJs.ts` (generated), `paper/entry.ts`, `logic.ts`; `mobile/tests/level.test.ts` |
 | **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/home/home.ts` (`cardLesson`), `mobile/src/home/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/home/StageCard.tsx` (`LessonRow`) |
 | **The bottom bar** (10 Dec 2026, Telegram's measures): the bar, the pill, the icons, the fade; its measures and order (pure, tested); the icons' paths (made by `mobile/scripts/tabIcons.py`, shapely) | `mobile/src/ui/TabBar.tsx`, `mobile/src/ui/barLook.ts`, `mobile/src/ui/tabIcons.ts`; `mobile/tests/bar.test.ts` |
+| **Telegram's smoothness** (11 Dec 2026): a page's loops awake only on the screen (`useLoop`, `useAwake`), whole pixels; the pages' stable functions; the slides' frames on Home's speed card | `mobile/src/ui/awake.ts`, `mobile/src/lib/useStable.ts`, `mobile/src/lib/speed.ts` (`noteSwitch`); `mobile/tests/smooth.test.ts` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
 | The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/home/map.ts` |
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
@@ -156,12 +157,25 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   plain view with `backgroundImage` (React Native's own gradient: no new library). **The slide** (`main/tabMotion.tsx`):
   each page has a place on the UI thread (0 on the screen, -1 / 1 off to a side); a tap sends the chosen page to 0 and
   the pages on the screen off to their side (the pages before it left, after it right), and the pill to its place,
-  with one timing (340 ms, Telegram's ease-out quint): they start on the same frame and stop together; a tap while they
-  move starts from where each one is. Each icon is filled white as much as the pill is under it (an outline
+  with one timing (320 ms, Telegram's own: ViewPagerActivity, ease-out quint): they start on the same frame and stop
+  together; a tap while they move starts from where each one is. **Telegram's smoothness** (11 Dec 2026, his words: "I
+  can't get smooth transition feeling, but telegram is very smooth"; its code read: the same 320 ms and curve, whole
+  pixels, every update held while its pages move, the window asking for the screen's top refresh rate): the finger's
+  touch on an icon gets its page ready (`prepare` in Main: a page not made yet, the profile page's layer, its cover and
+  Me asked of the page); the tap only starts the slide on the UI thread (the buzz, the sound, the status bar set
+  directly, `setStatusBarStyle`); React draws once, when the slide has ended (`onSettled`: `tab`, the pages' touches,
+  the chat and leaderboard pages' reads), and what the page tells the app meanwhile (its depth, Me drawn) waits for it
+  (`later`); the pages, the bar and their props are memo (`lib/useStable.ts`), so that drawing is small; pages and the
+  pill move by whole pixels (`atPixel`, `wholePx`); every looping decoration on the bar's pages (the crown, the coins'
+  shine, the online dots, START on the map, a chest's shake, the live-class dot, the owl) moves only while its page is
+  awake, on the screen with its slide ended (`ui/awake.ts`: `useLoop`, `useAwake`; each `TabSlot` gives its page's
+  `awake`); an icon's layers change only while the pill is near it, and its pop starts on the UI thread with the pill.
+  Home's speed card (the speed tools: hold the class sheet's owl) says each slide's frames: "Page switch: N frames
+  dropped · fps of Hz", the screen's rate now (and, from the 120 Hz download, its best), the last 5 slides' drops. Each icon is filled white as much as the pill is under it (an outline
   elsewhere), so no icon is ever lost on the pill or the white; the pill stretches up to 10 % on its way. Nothing
   waits for React: the pages stay laid out off the screen (opacity 0, so not drawn; no touches; hidden from TalkBack),
   and the chat and leaderboard pages are made 0.7 and 1.2 s after the home page draws, so a tap moves only what is
-  there. They read the server once their slide ended (`settled`). Programmatic jumps (a room from the bell, Continue
+  there. They read the server once their slide ended (`tab`, set then). Programmatic jumps (a room from the bell, Continue
   to a Level, a blurred question's Stage) don't slide: what opens covers the page at once. **The profile page** is the
   family app's own Me (until he redesigns it): his face left the top row (it reads flame, 💎 | 🪙 on the left, bell and
   smile on the right). The WebView has two jobs: the profile page (it follows that page's place) or a screen over
@@ -835,6 +849,25 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   (linear and radial) and `boxShadow` itself: no library, no new APK (`boxShadow` from Android 9).
 - **A plain JS function passed to `scheduleOnUI` arrives as a remote function**: call it back only with `scheduleOnRN`
   (the slide's `done`).
+- **A React drawing during a slide costs the slide its frames** (11 Dec 2026, Telegram's smoothness; Reanimated 4.7's
+  own code, `ReanimatedModuleProxy::performOperations`): every frame of an animated style is a commit of React Native's
+  tree on the UI thread, and while React commits, Reanimated skips its own and leaves the frame to React's. A tap that
+  set React state (`setTab`) redrew every page at the slide's fastest moment. Start a slide with shared values only;
+  set React state when it ends; hold what arrives meanwhile (Main's `later`). A style returning a new `transform`
+  array each time is sent every time (Reanimated compares the style's values one level deep): keep a style that runs
+  on every frame of a slide to numbers, or give it a derived value that stays the same (`useDerivedValue` doesn't wake
+  its users for the same number).
+- **A loop on a page of the bar must be a `useLoop`** (`ui/awake.ts`; `tests/smooth.test.ts` fails on a
+  `.set(withRepeat(` or a `setInterval(` in home, leaderboard, stage, the chat page or the sheets): a loop started
+  straight on its value runs forever, on a page out of sight too, and every frame of it is work on the UI thread the
+  slide needs. `start` is a worklet that starts from `rest`.
+- **Reanimated's fast path for styles is off on purpose** (`ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`, a build-time flag:
+  a new APK): it skips React Native's tree for opacity and transforms, but then a `Pressable` inside something that
+  moved can drop its tap until the tree catches up (Reanimated's docs, issue #10121): the home page's cards, the
+  Stage's map, sheets. Only with every such place checked, if the speed card still shows dropped frames.
+- **Xiaomi keeps an app at 60 Hz unless it asks** (HyperOS; Xiaomi's own help page for the Redmi Note 13: "Not all
+  third-party applications support high refresh rates"): Telegram asks (`AndroidUtilities.setPreferredMaxRefreshRate`).
+  The speed card's "Screen … Hz now" and each slide's fps say what his phone does.
 
 - **Maestro looks slowly on this emulator** (9 Dec 2026, the owl): a tap or a check takes 5–20 s while the owl and
   Skia keep drawing, so a state that lasts a few seconds (the owl thinking, a 3-second clip's ■) is gone before it
@@ -981,6 +1014,15 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **Telegram's smoothness, part 1** (11 Dec 2026, his words: "the screen moving fastly that's not problem, problem is I
+  can't get smooth transition feeling, but telegram is very smooth, please research"). Telegram's code read
+  (DrKLO/Telegram 13.4.6: `ViewPagerFixed.scrollToPosition`, `ViewPagerActivity.getManualScrollDuration` 320,
+  `CubicBezierInterpolator.EASE_OUT_QUINT`, `AnimationNotificationsLocker`, `AndroidUtilities.setPreferredMaxRefreshRate`)
+  and Reanimated 4.7.1's (the per-frame commit, its pause while React commits, the settled sync every 500 ms):
+  the same speed and curve as ours; the difference is frames. Built (above: the slide): a tap draws nothing with React,
+  the pages sleep off the screen, whole pixels, 320 ms, the page switch's frames on Home's speed card. JavaScript only
+  (the fingerprint unchanged, `e9dc4ce…`): a live update. Part 2 (the screen's top refresh rate) is a new APK.
 
 - **The bar like Telegram's, the pages sliding, the profile page** (10–11 Dec 2026; his voice note and two Telegram
   screenshots, then "look at outline and shadow ... side margin ... same like that in a size wise"): first the pages

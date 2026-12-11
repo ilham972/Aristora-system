@@ -17,7 +17,7 @@
 // (UsPage.tsx, ChatsPage.tsx) are kept, imported by nothing. Keeps: the old Us and Chats names (us, usAt, usHelp, usLines,
 // usClapped, chatRooms, chatsAt, chatPeople) and this page's own (usRoomSeen, usRoomFrom, usStSeen, usGuide2).
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { FlatList, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, SlideInRight, SlideOutRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -133,7 +133,8 @@ type Row = ChatsRow | { k: "a" };
 
 type Open = { k: RoomId } | { k: "room"; id: string } | { k: "people" };
 
-export const ChatPage = forwardRef<ChatPageHandle, Props>(function ChatPage({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead, onOwl }, ref) {
+// Memo (11 Dec 2026, Telegram's smoothness): it draws again only for its own news, never for Main's slide ending.
+export const ChatPage = memo(forwardRef<ChatPageHandle, Props>(function ChatPage({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead, onOwl }, ref) {
   const insets = useSafeAreaInsets();
   const list = useRef<FlatList<Row>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
@@ -789,7 +790,7 @@ export const ChatPage = forwardRef<ChatPageHandle, Props>(function ChatPage({ ki
       )}
     </View>
   );
-});
+}));
 
 /** A room on the list: its sign (a rounded square: a place), its name, its newest line, when, what is new. */
 function RoomLine(p: { id: RoomId; glyph: string; name: string; text: string; at?: number; n?: number; dot?: boolean; turn?: number; last?: boolean; onPress: () => void }) {

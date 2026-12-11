@@ -10,7 +10,7 @@
 // A tap on anyone opens his profile: the family app's own screen over this page (Main.tsx), its Back comes back here;
 // his own row opens Me. The race is read from family:board, kept per child (leaderboard/data.ts); who is online by the beat.
 
-import { forwardRef, startTransition, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, startTransition, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { FamilyMe } from "../../../convex/family";
@@ -49,7 +49,8 @@ type Props = {
   onTop: (k: TopKey) => void;
 };
 
-export const LeaderboardPage = forwardRef<LeaderboardPageHandle, Props>(function LeaderboardPage({ kid, me, visible, bar, onMate, onTop }, ref) {
+// Memo (11 Dec 2026, Telegram's smoothness): it draws again only for its own news, never for Main's slide ending.
+export const LeaderboardPage = memo(forwardRef<LeaderboardPageHandle, Props>(function LeaderboardPage({ kid, me, visible, bar, onMate, onTop }, ref) {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Placed>>(null);
   const race = useRace(kid.id, visible, me?.total ?? null);
@@ -236,7 +237,7 @@ export const LeaderboardPage = forwardRef<LeaderboardPageHandle, Props>(function
       />
     </View>
   );
-});
+}));
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },

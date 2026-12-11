@@ -6,13 +6,14 @@
 // today's class (a tap: the class sheet), a gift he won, the version line. No violet band and nothing that bounces: it draws at once from what the
 // phone kept, then the server's answer replaces it.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import type { Account } from "../lib/accounts";
-import { history, onSpeed, reveal, secs, speed } from "../lib/speed";
+import { maxRefreshRate, refreshRate } from "../../modules/aristora-speed";
+import { history, onSpeed, pageSwitches, reveal, secs, speed } from "../lib/speed";
 import { feel } from "../lib/feel";
 import { keep } from "../lib/store";
 import { todayLine, type World } from "../lib/today";
@@ -56,7 +57,8 @@ type Props = HomeData & {
   onOwl: () => void;
 };
 
-export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
+// Memo (11 Dec 2026, Telegram's smoothness): Main draws again at every slide's end; the home page only for its own news.
+export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -152,6 +154,7 @@ export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, o
   const sp = speed();
   const rv = reveal();
   const opens = history();
+  const sw = pageSwitches();
 
   return (
     <View style={s.page} testID="learn">
@@ -280,6 +283,9 @@ export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, o
                 `Open → Learn: ${secs(sp.kept)} kept · ${secs(sp.fresh)} fresh${sp.bundle !== null ? ` · app start ${secs(sp.bundle)}` : ""}`,
                 sp.signIn !== null ? `Sign in → Learn: ${secs(sp.signIn)}` : `Last opens (fresh): ${opens.length ? opens.map((x) => secs(x)).join(" · ") : "close the app and open it again"}`,
                 rv ? `Reward moment: ${rv.ui.dropped} frames dropped · ${rv.ui.fps} fps of ${rv.ui.hz} Hz` : "Reward moment: not played yet",
+                // The bar's slides (11 Dec 2026, Telegram's smoothness): the last one, and the frames each of the last 5 dropped.
+                sw.length ? `Page switch: ${sw[0].dropped} frames dropped · ${sw[0].fps} fps of ${sw[0].hz} Hz` : "Page switch: tap the bar's icons, then come back",
+                `Screen ${screenLine()}${sw.length > 1 ? ` · last ${sw.length} dropped: ${sw.map((x) => x.dropped).join(" ")}` : ""}`,
               ]}
             />
           </View>
@@ -292,6 +298,13 @@ export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, o
       </ScrollView>
     </View>
   );
+});
+
+/** The screen's rate now, and the best it has (the best: from the download with 120 Hz, 11 Dec 2026). */
+function screenLine(): string {
+  const now = refreshRate();
+  const best = maxRefreshRate();
+  return `${now === null ? "?" : Math.round(now)} Hz now${best === null ? "" : ` · best ${Math.round(best)} Hz`}`;
 }
 
 const s = StyleSheet.create({

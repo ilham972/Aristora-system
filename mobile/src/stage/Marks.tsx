@@ -13,6 +13,7 @@ import { sound } from "../lib/sound";
 import type { World } from "../lib/today";
 import { Face } from "../chat/parts";
 import { usePics } from "../chat/pics";
+import { useLoop } from "../ui/awake";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
 import { LessonIcon } from "../ui/LessonIcon";
@@ -141,9 +142,11 @@ function stopWords(w: World, p: Placed): { name: string; sub: string; grey: bool
 /** START over his Level: a gold tab that bobs. */
 function StartTag({ box }: { box: number }) {
   const y = useSharedValue(0);
-  useEffect(() => {
-    y.set(withRepeat(withSequence(withTiming(-6, { duration: 540, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 540, easing: Easing.inOut(Easing.quad) })), -1));
-  }, [y]);
+  // It bobs only while its page is on the screen (ui/awake.ts).
+  useLoop(y, () => {
+    "worklet";
+    return withRepeat(withSequence(withTiming(-6, { duration: 540, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 540, easing: Easing.inOut(Easing.quad) })), -1);
+  });
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
   return (
     <Animated.View style={[s.start, { top: -34 }, st]} pointerEvents="none" {...DECOR}>
@@ -201,10 +204,14 @@ export function ChestMark(props: { c: FamilyRoad["chests"][number]; at: { x: num
   const { c, at } = props;
   const shake = useSharedValue(0);
   const pop = useSharedValue(0);
-  useEffect(() => {
-    if (c.s !== "ready") return;
-    shake.set(withRepeat(withSequence(withDelay(1400, withTiming(1, { duration: 90 })), withTiming(-1, { duration: 120 }), withTiming(1, { duration: 120 }), withTiming(0, { duration: 90 })), -1));
-  }, [c.s, shake]);
+  useLoop(
+    shake,
+    () => {
+      "worklet";
+      return withRepeat(withSequence(withDelay(1400, withTiming(1, { duration: 90 })), withTiming(-1, { duration: 120 }), withTiming(1, { duration: 120 }), withTiming(0, { duration: 90 })), -1);
+    },
+    c.s === "ready",
+  );
   useEffect(() => {
     if (props.got === null) return;
     pop.set(0);

@@ -6,13 +6,14 @@
 // - the class sheet (the class line on Learn): today's class, his usual days, his last classes, and the speed test's
 //   tools (a long press of its owl: the founder's own).
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { DAY_EN, flameAtRisk, todayLine, type FamilyClasses, type FamilyMe } from "../lib/today";
 import { Sheet } from "../chat/parts";
+import { useLoop } from "../ui/awake";
 import { Flame, Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
@@ -165,12 +166,16 @@ function Week({ days, xp, today, usual }: { days: boolean[]; xp: number[]; today
 /** In class now: a pulsing dot. */
 export function LiveDot({ color = C.wrong }: { color?: string }) {
   const p = useSharedValue(1);
-  useEffect(() => {
-    const loop = () => p.set(withSequence(withTiming(1.7, { duration: 700 }), withSpring(1)));
-    loop();
-    const t = setInterval(loop, 1500);
-    return () => clearInterval(t);
-  }, [p]);
+  // A ring every 1.5 s, only while its page is on the screen (ui/awake.ts): out to 1.7, back with a little bounce.
+  useLoop(
+    p,
+    () => {
+      "worklet";
+      return withRepeat(withSequence(withTiming(1.7, { duration: 700 }), withTiming(1, { duration: 800, easing: Easing.out(Easing.back(2.2)) })), -1);
+    },
+    true,
+    1,
+  );
   const ring = useAnimatedStyle(() => ({ transform: [{ scale: p.get() }], opacity: 2 - p.get() }));
   return (
     <View style={{ width: 14, height: 14, alignItems: "center", justifyContent: "center" }}>
