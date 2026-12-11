@@ -8,8 +8,11 @@ import { PixelRatio } from "react-native";
 import { cancelAnimation, useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { atPixel } from "./barLook";
 
-/** The page's own "awake" (1 on the screen, its slide ended; 0 asleep): given by its slot (main/tabMotion.tsx `TabSlot`). */
-export const Awake = createContext<SharedValue<number> | null>(null);
+/** A page's "awake": 1 on the screen with its slide ended, 0 asleep (a shared or a derived value: a page in a page). */
+export type AwakeValue = Readonly<SharedValue<number>>;
+
+/** The page's own "awake": given by its layer (ui/slides.tsx `SlidePage`: the bar's pages, the leaderboard's lists). */
+export const Awake = createContext<AwakeValue | null>(null);
 
 /** The page this is drawn on: awake or not (null: not on a page of the bar, such as a sheet or a Level: always awake). */
 export const useAwake = () => useContext(Awake);

@@ -7,7 +7,7 @@
 //   studying faces, the ones not started (names only, no number), the grade cup.
 // Everything that moves runs on the UI thread (transform and opacity only); "reduce motion" stills it.
 
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode, type RefObject } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
@@ -26,11 +26,10 @@ import Animated, {
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
-import { useLoop } from "../ui/awake";
+import { useLoop, wholePx } from "../ui/awake";
 import { Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
-import { scheduleOnRN } from "react-native-worklets";
 import { Face, tick } from "../chat/parts";
 import { cupOf, cupPct, firstName, moveOf, num, ONLINE_MAX, RACE_LISTS, type Placed, type RaceList, type RaceRow } from "./rules";
 
@@ -153,9 +152,6 @@ function H2({ children, right }: { children: ReactNode; right?: string | number 
 
 // ---- the three lists ----
 
-/** The thumb's slide: quick and smooth, the same every time (his report, 6 Dec 2026: "lagging"). */
-const SLIDE = { duration: 200, easing: Easing.out(Easing.cubic) };
-
 /** A list's name twice, dark and white: the white one shows as the thumb comes under it (on the UI thread). */
 function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue<number> }) {
   const white = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(at.get() - i)) }));
@@ -174,25 +170,17 @@ function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue
 }
 
 /**
- * This week · All time · GOAT: one white track, the black thumb slides to the one he picks. His report (6 Dec 2026,
- * twice: "it's not going directly ... in between that is stucking"): the slide is only a transform on the UI thread (its
- * width a plain style: a width in the animated style made every frame a layout), it starts in the touch itself, each
- * name turns white as the thumb comes under it, and the new list is drawn only once the thumb has landed (`onPick` from
- * the slide's end), so nothing new is built on the screen while it moves. The touch's tick and buzz come at once.
+ * This week · All time · GOAT: one white track, the black thumb slides to the one he picks. His reports (6 Dec 2026,
+ * "lagging", "in between that is stucking"): the slide is only a transform on the UI thread (its width a plain style),
+ * each name turns white as the thumb comes under it, the touch's tick and buzz come at once. Since 12 Dec 2026 (his
+ * ask: "same smoothness, same transitions like navigation bar for each tab in the leaderboard page") the thumb is the
+ * pill of the lists' slides (`at`: LeaderboardPage, ui/slides.tsx): the list under it slides with it, the same 320 ms,
+ * from the same frame; the finger's touch gets that list ready (`onPrep`), the tap only starts the slide (`onGo`).
  */
-export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) => void }) {
-  const i = RACE_LISTS.findIndex(([k]) => k === list);
-  const at = useSharedValue(i);
+export function Pills({ list, at, cur, onPrep, onGo }: { list: RaceList; at: SharedValue<number>; cur: RefObject<RaceList>; onPrep: (l: RaceList) => void; onGo: (l: RaceList) => void }) {
   const seg = useSharedValue(0);
-  const target = useRef(i);
   const [w, setW] = useState(0);
-  // A list set from elsewhere (the kept one at the start): the thumb goes there.
-  useEffect(() => {
-    if (target.current === i) return;
-    target.current = i;
-    at.set(withTiming(i, SLIDE));
-  }, [i, at]);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * seg.get() }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: wholePx(at.get() * seg.get()) }] }));
   return (
     <View
       style={s.pills}
@@ -211,15 +199,10 @@ export function Pills({ list, onPick }: { list: RaceList; onPick: (l: RaceList) 
           accessibilityRole="tab"
           accessibilityState={{ selected: k === list }}
           accessibilityLabel={label}
+          onPressIn={() => onPrep(k)}
           onPress={() => {
-            if (target.current === n) return;
-            target.current = n;
-            tick();
-            at.set(
-              withTiming(n, SLIDE, (done) => {
-                if (done) scheduleOnRN(onPick, k);
-              }),
-            );
+            if (cur.current !== k) tick();
+            onGo(k);
           }}
           style={s.pill}
         >

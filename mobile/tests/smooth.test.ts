@@ -8,10 +8,12 @@ import { atPixel } from "../src/ui/barLook";
 
 const src = (p: string) => readFileSync(join(__dirname, "../src", p), "utf8");
 
-test("a slide is Telegram's own: 320 ms, ease-out quint", () => {
-  const m = src("main/tabMotion.tsx");
+test("a slide is Telegram's own: 320 ms, ease-out quint (the bar's pages and the leaderboard's lists)", () => {
+  const m = src("ui/slides.tsx");
   expect(m).toMatch(/export const SLIDE_MS = 320;/);
   expect(m).toMatch(/Easing\.bezier\(0\.23, 1, 0\.32, 1\)/);
+  expect(src("main/tabMotion.tsx")).toMatch(/useSlides\(TAB_ORDER\.length/);
+  expect(src("leaderboard/LeaderboardPage.tsx")).toMatch(/useSlides\(LISTS\.length/);
 });
 
 test("pages move by whole pixels of his screen", () => {
@@ -22,7 +24,7 @@ test("pages move by whole pixels of his screen", () => {
   // A page off to the right (his 393 points wide = 1080.75 pixels) sits at a whole pixel too.
   expect(atPixel(393, 2.75) * 2.75).toBeCloseTo(1081);
   // The slots and the pill use it.
-  expect(src("main/tabMotion.tsx")).toMatch(/translateX: wholePx\(x \* width\)/);
+  expect(src("ui/slides.tsx")).toMatch(/translateX: wholePx\(x \* width\)/);
   expect(src("ui/TabBar.tsx")).toMatch(/translateX: wholePx\(PILL_IN \+ at \* pw\)/);
 });
 
@@ -69,4 +71,27 @@ test("a loop on the bar's pages moves only while its page is on the screen (useL
   }
   // The owl rests too.
   expect(src("ui/Owl.tsx")).toMatch(/if \(awake !== null && awake\.get\(\) < 0\.5\) return;/);
+});
+
+test("the leaderboard's lists slide like the bar's pages (12 Dec 2026)", () => {
+  const page = src("leaderboard/LeaderboardPage.tsx");
+  const parts = src("leaderboard/parts.tsx");
+  // Three lists, each its own layer that slides; the thumb is their pill, at whole pixels.
+  expect(page).toMatch(/<SlidePage key=\{l\} m=\{slides\} i=\{i\}/);
+  expect(page).toMatch(/<Pills list=\{list\} at=\{slides\.pill\}/);
+  expect(parts).toMatch(/translateX: wholePx\(at\.get\(\) \* seg\.get\(\)\)/);
+  // The touch gets the list ready; the tap only slides (no React state set), React's turn comes in `settle`.
+  expect(parts).toMatch(/onPressIn=\{\(\) => onPrep\(k\)\}/);
+  const at = page.indexOf("const go = useStable((l: RaceList) => {");
+  expect(at).toBeGreaterThan(0);
+  const body = page.slice(at, page.indexOf("\n  });\n", at));
+  expect(body).toMatch(/scheduleOnUI\(slide,/);
+  expect(body.replace(/make\(l\);/, "")).not.toMatch(/\bset[A-Z]\w*\(/);
+  expect(page).toMatch(/const settle = useStable\(/);
+  // The list he goes to starts where the one he leaves is, so the floating top never jumps.
+  expect(page).toMatch(/scrollTo\(rs\[to\], 0, y, false\)/);
+  // A list's loops sleep while it is off the screen.
+  expect(page).toMatch(/useDerivedValue\(\(\) => \(page \? page\.get\(\) : 1\) \* slides\.awake\[0\]\.get\(\)\)/);
+  // The list is memo: a slide's end redraws none of the lists.
+  expect(page).toMatch(/const ListOf = memo\(/);
 });

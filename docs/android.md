@@ -102,6 +102,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/home/home.ts` (`cardLesson`), `mobile/src/home/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/home/StageCard.tsx` (`LessonRow`) |
 | **The bottom bar** (10 Dec 2026, Telegram's measures): the bar, the pill, the icons, the fade; its measures and order (pure, tested); the icons' paths (made by `mobile/scripts/tabIcons.py`, shapely) | `mobile/src/ui/TabBar.tsx`, `mobile/src/ui/barLook.ts`, `mobile/src/ui/tabIcons.ts`; `mobile/tests/bar.test.ts` |
 | **Telegram's smoothness** (11 Dec 2026): a page's loops awake only on the screen (`useLoop`, `useAwake`), whole pixels; the pages' stable functions; the slides' frames on Home's speed card | `mobile/src/ui/awake.ts`, `mobile/src/lib/useStable.ts`, `mobile/src/lib/speed.ts` (`noteSwitch`); `mobile/tests/smooth.test.ts` |
+| **Slides** (12 Dec 2026): pages that slide sideways with a pill, for the bar's pages (`main/tabMotion.tsx`) and the leaderboard's three lists (`leaderboard/LeaderboardPage.tsx`) | `mobile/src/ui/slides.tsx` (`useSlides`, `slideNow`, `slideTo`, `SlidePage`) |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
 | The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/home/map.ts` |
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
@@ -537,10 +538,22 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     the slide is only a transform on the UI thread (200 ms; the thumb's width is a plain style: a width in the animated
     style made every frame a layout, which a React commit then held up), it starts in the touch itself, each name turns
     white as the thumb comes under it (both colours drawn, the white one's opacity on the UI thread), and the new list is
-    drawn only once the thumb has landed (`onPick` from the slide's end: nothing is built on the screen while it moves),
-    then in two steps: the top (its words, the owl, the podium or the GOAT's card, the line under it), the rows and what
-    follows them in a `startTransition` just after (`bodyList`; rows keep their keys across lists, so nothing remounts).
-    The podium's columns rise with a short stagger. Each list is worked out by `viewOf`
+    drawn only once the thumb has landed. **Since 12 Dec 2026 the lists slide like the bar's pages** (his ask: "same
+    smoothness, same transitions like navigation bar for each tab in the leaderboard page"; `ui/slides.tsx`, the bar's
+    own slides): each list is its own scrolling list (`ListOf`, memo), laid out side by side (his own at once, the other
+    two 0.7 and 1.1 s later, or at the finger's touch on their name: `prepare`); the thumb is their pill (`slides.pill`,
+    320 ms, ease-out quint, whole pixels); a tap slides the chosen list in from its side with the thumb, from the same
+    frame on the UI thread (`go` → `slide`), the words above the thumb (the violet capitals, the line under "Race") cross
+    over as it moves (`Crossing`), React draws when the slide has ended (`settle`: the owl's mood, the touches,
+    `raceList2`). **The top floats over the lists** (the top row, the words, the owl, the three names: an absolute layer
+    that goes up with the list on the screen, `translateY` = minus its scroll, as if it were part of it): each list
+    starts with the top's measured height of space (`headH`), its gaps let a drag through to the list under it
+    (`pointerEvents="box-none"`, the words `none`; TopRow's own gaps too), the pull's spinner comes from under the
+    three names (`progressViewOffset`); the list he goes to is first put at the same place as the one he leaves
+    (`align`: `scrollTo` on the UI thread at the touch and again at the tap), and every list can take the top away
+    (`minHeight` = the screen + the top), so the top never jumps. Each list's loops (the crown, the coins' shine, the
+    online dots, the waiting owl) move only while it is on the screen (its `awake`: the page's times the list's). The
+    podium's columns rise with a short stagger. Each list is worked out by `viewOf`
     from the server's answer with the server's own rules (`rules.ts`: `placed`, `placedEver`, `champsOf`, `passOf`,
     `cupOf`, `goatOf` copied letter for letter from `convex/lib/race.ts`, `endsIn` from `src/family/board.tsx`; the test
     finds every block there): his own photo on his own row.
@@ -857,6 +870,15 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   array each time is sent every time (Reanimated compares the style's values one level deep): keep a style that runs
   on every frame of a slide to numbers, or give it a derived value that stays the same (`useDerivedValue` doesn't wake
   its users for the same number).
+- **Android can hand the focus to a text box nobody touched** (12 Dec 2026, the run-through after Aristoo's steps: the
+  chat page's search took the focus when another text box closed, and the page turned into the search, chips instead
+  of its top): `ChatPage` blurs a focus that comes with no touch on the box just before (`findTouch`), except with
+  TalkBack on (its double tap focuses with no touch).
+- **A layer that floats over scrolling lists** (the leaderboard's top, 12 Dec 2026): a sibling of the lists, not their
+  child, so a touch on it never reaches them: give its containers `pointerEvents="box-none"` and its words `none`, keep
+  only buttons touchable (`ui/TopRow.tsx`'s gaps let touches through since then). A list that slides in must first be put
+  at the same scroll place as the one on the screen (`scrollTo` on the UI thread, with an `useAnimatedRef`), and every
+  list must be tall enough for it (`minHeight`), or the floating layer jumps at the slide's start.
 - **A loop on a page of the bar must be a `useLoop`** (`ui/awake.ts`; `tests/smooth.test.ts` fails on a
   `.set(withRepeat(` or a `setInterval(` in home, leaderboard, stage, the chat page or the sheets): a loop started
   straight on its value runs forever, on a page out of sight too, and every frame of it is work on the UI thread the
@@ -1016,6 +1038,12 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **The leaderboard's lists slide like the bar's pages** (12 Dec 2026, his ask after part 1 and 2: "Super I want same
+  smoothness in the leaderboard page also ... same transitions like navigation bar for each tab"). The bar's slides
+  moved to `ui/slides.tsx` (the bar keeps `main/tabMotion.tsx` as its wrapper); the race page became three lists side
+  by side under a floating top (above: the three lists). JavaScript only (the fingerprint unchanged, `f5fa2a4…`): a
+  live update.
 
 - **Telegram's smoothness, part 1** (11 Dec 2026, his words: "the screen moving fastly that's not problem, problem is I
   can't get smooth transition feeling, but telegram is very smooth, please research"). Telegram's code read

@@ -18,7 +18,7 @@
 // usClapped, chatRooms, chatsAt, chatPeople) and this page's own (usRoomSeen, usRoomFrom, usStSeen, usGuide2).
 
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { FlatList, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
+import { AccessibilityInfo, FlatList, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 import Animated, { FadeIn, SlideInRight, SlideOutRight } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChatLine, ChatPeople } from "../../../convex/chat";
@@ -176,6 +176,20 @@ export const ChatPage = memo(forwardRef<ChatPageHandle, Props>(function ChatPage
   };
   const openRef = useRef<Open | null>(null);
   const findBox = useRef<TextInputInstance>(null);
+  // The search is his only when he touched it (12 Dec 2026, the run-through: after Aristoo's chat closed, Android gave the
+  // focus to this box and the page turned into the search, chips instead of its top). A focus with no touch just before
+  // is blurred at once; with TalkBack on, a double tap focuses it without a touch, so then every focus counts.
+  const findTouch = useRef(0);
+  const reader = useRef(false);
+  useEffect(() => {
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      reader.current = on;
+    });
+    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", (on) => {
+      reader.current = on;
+    });
+    return () => sub.remove();
+  }, []);
   const deep = !!open || !!viewer || !!over;
   useEffect(() => {
     onDeep(deep);
@@ -445,7 +459,16 @@ export const ChatPage = memo(forwardRef<ChatPageHandle, Props>(function ChatPage
           testID="us-find"
           value={find}
           onChangeText={setFind}
-          onFocus={() => setFocus(true)}
+          onTouchStart={() => {
+            findTouch.current = Date.now();
+          }}
+          onFocus={() => {
+            if (!reader.current && Date.now() - findTouch.current > 1500) {
+              findBox.current?.blur();
+              return;
+            }
+            setFocus(true);
+          }}
           onBlur={() => setFocus(false)}
           placeholder="தேடு: பெயர், Q8, அலகு…"
           placeholderTextColor={C.ink3}

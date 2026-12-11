@@ -72,9 +72,9 @@ async function want(keys: (string | null | undefined)[]) {
   }
 }
 
-/** A screen that shows these faces: fetches the missing ones, and draws again when one arrives. */
-export function usePics(keys: (string | null | undefined)[]): void {
-  const [, bump] = useState(0);
+/** A screen that shows these faces: fetches the missing ones, and draws again when one arrives (the number: how many came). */
+export function usePics(keys: (string | null | undefined)[]): number {
+  const [n, bump] = useState(0);
   const sig = keys.filter(Boolean).join(",");
   useEffect(() => {
     const f = () => bump((n) => n + 1);
@@ -84,4 +84,5 @@ export function usePics(keys: (string | null | undefined)[]): void {
       listeners.delete(f);
     };
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  return n;
 }

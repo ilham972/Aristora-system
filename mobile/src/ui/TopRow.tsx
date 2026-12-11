@@ -34,8 +34,10 @@ export function TopRow({ me, ids, onPress }: Props) {
     tick();
     onPress(k);
   };
+  // The row's gaps let a touch through (12 Dec 2026): on the leaderboard the top floats over its lists, and a drag
+  // that starts between the buttons scrolls the list under it, as on a page where the row is part of the list.
   return (
-    <View style={s.row}>
+    <View style={s.row} pointerEvents="box-none">
       <Pressable testID={`${ids}-flame`} accessibilityRole="button" accessibilityLabel={`${days} days in a row`} onPress={() => press("flame")} style={s.pill}>
         <Flame size={18} lit={!!me?.streak.today} />
         <Txt w="heavy" size={15}>
@@ -61,7 +63,7 @@ export function TopRow({ me, ids, onPress }: Props) {
           </>
         )}
       </View>
-      <View style={{ flex: 1 }} />
+      <View style={{ flex: 1 }} pointerEvents="none" />
       <Pressable testID={`${ids}-bell`} accessibilityRole="button" accessibilityLabel={`Alerts${bellN ? `: ${bellN} new` : ""}`} onPress={() => press("bell")} style={s.round}>
         <Icon name="bell" size={20} color={C.ink} />
         {bellN > 0 && (
