@@ -133,10 +133,11 @@ test("a tap that takes him somewhere vibrates only, no sound (12 Dec 2026)", () 
   expect(bar).not.toMatch(/sound\(/);
   expect(src("leaderboard/parts.tsx")).toMatch(/if \(cur\.current !== k\) feel\.nav\(\);/);
   expect(src("home/WorldDrawer.tsx")).toMatch(/feel\.nav\(\);/);
-  // His Redmi felt neither a weak wave nor 20 ms: the phone's own key click and a 40 ms pulse together.
+  // Satisfying, not annoying (12 Dec 2026): Android's own light tick for switching between choices, no plain vibration.
   const feel = src("lib/feel.ts");
-  expect(feel).toMatch(/performAndroidHapticsAsync\(Haptics\.AndroidHaptics\.Virtual_Key\)\);\s*try \{\s*Vibration\.vibrate\(NAV_MS\);/);
-  expect(feel).toMatch(/export const NAV_MS = 40;/);
+  expect(feel).toMatch(/export const NAV_TICK = API >= 34 \? Haptics\.AndroidHaptics\.Segment_Tick : Haptics\.AndroidHaptics\.Context_Click;/);
+  expect(feel).toMatch(/nav: \(\) => safe\(Platform\.OS === "android" \? Haptics\.performAndroidHapticsAsync\(NAV_TICK\) : Haptics\.selectionAsync\(\)\),/);
+  expect(feel).not.toMatch(/Vibration\.vibrate\(/);
   // The globe is a quiet button (Press's `quiet`: the vibration alone).
   expect(src("ui/kit.tsx")).toMatch(/if \(quiet\) feel\.nav\(\);/);
 });
