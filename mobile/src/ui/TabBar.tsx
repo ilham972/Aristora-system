@@ -3,11 +3,13 @@
 // Telegram's measures (ui/barLook.ts): 28 dp from each side, 58 dp tall, round ends, a 1-pixel outline and a short soft
 // shadow, 25 dp above the screen's edge. Icons only, each page's own (ui/tabIcons.ts, made by scripts/tabIcons.py): the
 // home page a house, the chat page two speech bubbles (his "like a Telegram chat page icon"), the leaderboard a podium
-// (his "don't use that cup icon"), the profile page his own photo (it left the top row). One black pill (his black
-// chips, kept: "that's what feel like we are switching") slides to the chosen page on the UI thread, stretching a
-// little on its way; each icon is filled white while the pill is under it and an outline elsewhere, so an icon is never
-// lost on the pill or the white. The pages slide with it (main/tabMotion.tsx). Under the bar the page fades away
-// (Telegram's fade: clear above the bar, about 80 % hidden below it). The chat page's number on its icon.
+// (his "don't use that cup icon"), the profile page his own photo (it left the top row). One pill slides to the chosen
+// page on the UI thread, stretching a little on its way: since 12 Dec 2026 a see-through violet (his words: "they
+// didn't use black color pill ... the transparent pill, smooth, soft, creamy ... purple color with transparency ... the
+// color is the only change"; Telegram's accent at 9 %, ui/barLook.ts `PILL_TINT`), the chosen icon filled violet while
+// the pill is under it, an outline (ink) elsewhere, his photo with a thin violet ring. The pages slide with it
+// (main/tabMotion.tsx). Under the bar the page fades away (Telegram's fade: clear above the bar, about 80 % hidden
+// below it). The chat page's number on its icon, in the app's red for a count (the bell's).
 // Telegram's smoothness (11 Dec 2026, main/tabMotion.tsx): the finger's touch on an icon gets its page ready
 // (`onPrep`), the tap only starts the slide; the chosen icon's pop starts on the UI thread with the pill (no React
 // drawing at the tap); an icon's layers change only while the pill is near it; the pill moves by whole pixels.
@@ -22,7 +24,7 @@ import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { Face } from "../chat/parts";
 import { wholePx } from "./awake";
-import { BAR_H, barBottom, barFade, barSide, PILL_H, PILL_IN, pillStretch, pillWidth, type TabId } from "./barLook";
+import { PILL_TINT, BAR_H, barBottom, barFade, barSide, PILL_H, PILL_IN, pillStretch, pillWidth, type TabId } from "./barLook";
 import { Txt } from "./kit";
 import { TAB_ICONS } from "./tabIcons";
 import { C } from "./theme";
@@ -125,8 +127,9 @@ function Tab(props: {
   const popped = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
   const on = useAnimatedStyle(() => ({ opacity: k.get() }));
   const off = useAnimatedStyle(() => ({ opacity: 1 - k.get() }));
-  const ring = useAnimatedStyle(() => ({ opacity: k.get(), transform: [{ scale: 1 + 0.06 * k.get() }] }));
-  const photo = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.06 * k.get() }] }));
+  // His photo chosen: a thin violet ring round it (Telegram's own mark for a chosen photo), the photo a touch bigger.
+  const ring = useAnimatedStyle(() => ({ opacity: k.get(), transform: [{ scale: 0.9 + 0.1 * k.get() }] }));
+  const photo = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.04 * k.get() }] }));
   return (
     <Pressable
       onPressIn={props.onPressIn}
@@ -153,7 +156,7 @@ function Tab(props: {
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, on]}>
             <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
-              <Path d={TAB_ICONS[id].on} fill="#ffffff" fillRule="evenodd" />
+              <Path d={TAB_ICONS[id].on} fill={C.brand} fillRule="evenodd" />
             </Svg>
           </Animated.View>
         </Animated.View>
@@ -189,11 +192,11 @@ const s = StyleSheet.create({
     borderColor: "rgba(28, 26, 58, 0.085)",
     ...SHADOW,
   },
-  pill: { position: "absolute", left: 0, top: PILL_IN - StyleSheet.hairlineWidth, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: C.ink },
+  pill: { position: "absolute", left: 0, top: PILL_IN - StyleSheet.hairlineWidth, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: PILL_TINT },
   tab: { flex: 1, alignItems: "center", justifyContent: "center" },
   icon: { width: ICON, height: ICON },
-  photoBox: { width: PHOTO + 6, height: PHOTO + 6, alignItems: "center", justifyContent: "center" },
-  photoRing: { position: "absolute", width: PHOTO + 5, height: PHOTO + 5, borderRadius: (PHOTO + 5) / 2, backgroundColor: "#ffffff" },
+  photoBox: { width: PHOTO + 8, height: PHOTO + 8, alignItems: "center", justifyContent: "center" },
+  photoRing: { position: "absolute", width: PHOTO + 8, height: PHOTO + 8, borderRadius: (PHOTO + 8) / 2, borderWidth: 1.5, borderColor: C.brand },
   count: {
     position: "absolute",
     top: 8,
@@ -202,7 +205,9 @@ const s = StyleSheet.create({
     height: 19,
     paddingHorizontal: 5,
     borderRadius: 10,
-    backgroundColor: C.gem,
+    // The app's own colour for a count (the bell's, chat/parts.tsx `Badge`), with the bar's white round it (12 Dec 2026,
+    // his words: "pink color is irrelevant to our design system ... use our notification count color").
+    backgroundColor: C.wrong,
     borderWidth: 2,
     borderColor: "#ffffff",
     alignItems: "center",

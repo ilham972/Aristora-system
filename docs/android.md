@@ -154,7 +154,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   leaves at its bottom; `barFade`: the fade's height and its CSS gradient). The bar (`ui/TabBar.tsx`): a white
   stadium with `boxShadow` (Android 9+; `elevation` below), icons only (`ui/tabIcons.ts`: the home page a house, the
   chat page two speech bubbles like Telegram's, the leaderboard a podium, each an outline and a filled shape; the
-  profile page his photo, a white ring when chosen), the chat page's count on its icon, one black pill. The fade is a
+  profile page his photo, a thin violet ring when chosen), the chat page's count on its icon (the app's red for a
+  count), one pill (see-through violet since 12 Dec 2026, Telegram's 9 %: `PILL_TINT`; black before it). The fade is a
   plain view with `backgroundImage` (React Native's own gradient: no new library). **The slide** (`main/tabMotion.tsx`):
   each page has a place on the UI thread (0 on the screen, -1 / 1 off to a side); a tap sends the chosen page to 0 and
   the pages on the screen off to their side (the pages before it left, after it right), and the pill to its place,
@@ -532,7 +533,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     "Every grade · XP ever"; **the race's owl** (`parts.tsx` `RaceOwl`: white on Us's lavender glow; `owlOf`: cool at #1,
     strong while racing, happy before he starts: the web's OwlBadge moods, drawn in `ui/Owl.tsx` from the family app's own
     marks and motion; a tap: it cheers).
-  - **The three lists** (`Pills`): one white track, the black thumb slides to the one he picks; kept per child as the
+  - **The three lists** (`Pills`): one white track, the thumb (see-through violet since 12 Dec 2026, the bar's pill; black
+    before) slides to the one he picks; kept per child as the
     web's `raceList2` (This week for a new phone). **No lag** (his reports the same morning: "the black color pill ...
     some lagging ... the goat student also lagging", then "it's not going directly ... in between that is stucking"):
     the slide is only a transform on the UI thread (200 ms; the thumb's width is a plain style: a width in the animated
@@ -542,7 +544,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     smoothness, same transitions like navigation bar for each tab in the leaderboard page"; `ui/slides.tsx`, the bar's
     own slides): each list is its own scrolling list (`ListOf`, memo), laid out side by side (his own at once, the other
     two 0.7 and 1.1 s later, or at the finger's touch on their name: `prepare`); the thumb is their pill (`slides.pill`,
-    320 ms, ease-out quint, whole pixels); a tap slides the chosen list in from its side with the thumb, from the same
+    320 ms, ease-out quint, whole pixels; see-through violet since the same night, the bar's own pill); a tap slides the chosen list in from its side with the thumb, from the same
     frame on the UI thread (`go` → `slide`), the words above the thumb (the violet capitals, the line under "Race") cross
     over as it moves (`Crossing`), React draws when the slide has ended (`settle`: the owl's mood, the touches,
     `raceList2`). **The top floats over the lists** (the top row, the words, the owl, the three names: an absolute layer
@@ -1038,6 +1040,16 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **The see-through violet pill** (12 Dec 2026, his words: "they didn't use black color pill ... the transparent pill,
+  smooth, soft, creamy ... purple color with transparency ... the color is the only change ... same style for the
+  ranking board page ... pink color is irrelevant ... use our notification count color"). Telegram's own code
+  (`MainTabsLayout`, `GlassTabView`): its chosen pill is its accent at 9 % (`multAlpha(glass_tabSelected, 0.09f)`), the
+  chosen icon in the accent, the others in the text colour; its count in its own accent with a ring cut out round it.
+  Ours (`ui/barLook.ts` `PILL_TINT`, `tintOf`): ARISTORA's violet at the same 9 % for the bar's pill and the
+  leaderboard's thumb, the chosen icon filled violet (the others ink outlines), the chosen list's name violet (the
+  grey one fades out under it), his photo a thin violet ring; the chat page's number in the app's red for a count
+  (`C.wrong`, the bell's and `Badge`'s) with the bar's white round it. A live update.
 
 - **The leaderboard's lists slide like the bar's pages** (12 Dec 2026, his ask after part 1 and 2: "Super I want same
   smoothness in the leaderboard page also ... same transitions like navigation bar for each tab"). The bar's slides

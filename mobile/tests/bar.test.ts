@@ -3,7 +3,8 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BAR_H, barBottom, barFade, barRoom, barSide, barTabs, PILL_H, PILL_IN, pillLeft, pillStretch, pillWidth, TAB_ORDER, tabIndex } from "../src/ui/barLook";
+import { BAR_H, barBottom, barFade, barRoom, barSide, barTabs, BRAND_HEX, PILL_H, PILL_IN, PILL_TINT, pillLeft, pillStretch, pillWidth, TAB_ORDER, tabIndex, tintOf } from "../src/ui/barLook";
+import { C } from "../src/ui/theme";
 import { TAB_ICONS } from "../src/ui/tabIcons";
 import { ME_CSS, openMe, TOP_SEL } from "../src/web/scripts";
 
@@ -125,4 +126,19 @@ test("Me's header in the family app is what the profile page hides its top row i
   const app = readFileSync(join(__dirname, "../../src/family/app.tsx"), "utf8");
   expect(app).toContain('<div class="f-toprow">');
   expect(ME_CSS).toContain(".f-hero.me>.f-toprow{display:none!important}");
+});
+
+test("the chosen pill is Telegram's: see-through violet at its 9 % (12 Dec 2026), on the bar and the race's lists", () => {
+  // Telegram: multAlpha(glass_tabSelected, 0.09f); ours: ARISTORA's violet (the theme's brand).
+  expect(PILL_TINT).toBe("rgba(108, 92, 231, 0.09)");
+  expect(tintOf("#ffffff", 0.5)).toBe("rgba(255, 255, 255, 0.5)");
+  expect(BRAND_HEX).toBe(C.brand);
+  const read = (p: string) => readFileSync(join(__dirname, "../src", p), "utf8");
+  const bar = read("ui/TabBar.tsx");
+  expect(bar).toMatch(/backgroundColor: PILL_TINT/);
+  expect(bar).toMatch(/fill=\{C\.brand\}/);
+  // The chat page's number: the app's red for a count, as the bell's (never the XP's pink).
+  expect(bar).toMatch(/backgroundColor: C\.wrong/);
+  expect(bar).not.toMatch(/C\.gem/);
+  expect(read("leaderboard/parts.tsx")).toMatch(/thumb: \{[^}]*backgroundColor: PILL_TINT/);
 });

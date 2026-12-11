@@ -10,6 +10,22 @@ export type TabId = "home" | "chat" | "leaderboard" | "profile";
 export const TAB_ORDER: readonly TabId[] = ["home", "chat", "leaderboard", "profile"];
 export const tabIndex = (t: TabId): number => TAB_ORDER.indexOf(t);
 
+/**
+ * The chosen pill's colour (12 Dec 2026, his ask: "they didn't use black color pill ... the transparent pill, smooth,
+ * soft, creamy ... we have to use the purple color with transparency ... the color is the only change"): Telegram's is
+ * its own accent at 9 % (MainTabsLayout, GlassTabView: `multAlpha(glass_tabSelected, 0.09f)`), the chosen icon in the
+ * accent itself; ours is ARISTORA's violet, see-through at the same 9 %. The leaderboard's three names use it too.
+ */
+export const PILL_ALPHA = 0.09;
+export const BRAND_HEX = "#6c5ce7";
+
+/** A colour "#rrggbb" see-through at `a` (0 to 1). */
+export function tintOf(hex: string, a: number): string {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+export const PILL_TINT = tintOf(BRAND_HEX, PILL_ALPHA);
+
 /** The bar's height and the chosen pill's room inside it. */
 export const BAR_H = 58;
 export const PILL_IN = 4.5;

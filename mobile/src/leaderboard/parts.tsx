@@ -1,6 +1,7 @@
 // The race page's pieces (6 Dec 2026, Race native), the family app's race tab drawn by the phone (src/family/raceTab.tsx,
 // goat.tsx, usage.tsx's dot; their measures in family.css and profile.css), on the page's light colour as Us:
-// - the three lists as one white track with a black thumb that slides to the one he picks (Us's chosen chip is black);
+// - the three lists as one white track with a thumb that slides to the one he picks (see-through violet since 12 Dec
+//   2026, the bottom bar's pill; before it black, as Us's chosen chip);
 // - the podium as 3D boxes (a lighter top face, a front face fading down: his look of 4 Dec 2026), gold, silver, bronze,
 //   the crown over #1; the GOAT's own card with ARISTORA's medal (a light sweeps across it, it floats);
 // - every other student a thick white tile with a 3D edge that sinks under the thumb (his own violet), the online and
@@ -14,6 +15,7 @@ import Animated, {
   FadeIn,
   FadeInDown,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   type SharedValue,
@@ -27,6 +29,7 @@ import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect,
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
 import { useLoop, wholePx } from "../ui/awake";
+import { PILL_TINT } from "../ui/barLook";
 import { Gem, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
 import { C } from "../ui/theme";
@@ -152,16 +155,20 @@ function H2({ children, right }: { children: ReactNode; right?: string | number 
 
 // ---- the three lists ----
 
-/** A list's name twice, dark and white: the white one shows as the thumb comes under it (on the UI thread). */
+/** A list's name twice, grey and violet: the violet one shows as the thumb comes under it, the grey one goes (on the UI thread). */
 function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue<number> }) {
-  const white = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(at.get() - i)) }));
+  const k = useDerivedValue(() => Math.max(0, 1 - Math.abs(at.get() - i)));
+  const grey = useAnimatedStyle(() => ({ opacity: 1 - k.get() }));
+  const violet = useAnimatedStyle(() => ({ opacity: k.get() }));
   return (
     <View style={s.pillIn}>
-      <Txt w="heavy" size={14.5} color={C.ink2} style={{ letterSpacing: 0.2 }}>
-        {label}
-      </Txt>
-      <Animated.View style={[StyleSheet.absoluteFill, s.pillIn, white]} pointerEvents="none">
-        <Txt w="heavy" size={14.5} color="#ffffff" style={{ letterSpacing: 0.2 }}>
+      <Animated.View style={grey}>
+        <Txt w="heavy" size={14.5} color={C.ink2} style={{ letterSpacing: 0.2 }}>
+          {label}
+        </Txt>
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, s.pillIn, violet]} pointerEvents="none">
+        <Txt w="heavy" size={14.5} color={C.brand} style={{ letterSpacing: 0.2 }}>
           {label}
         </Txt>
       </Animated.View>
@@ -170,7 +177,9 @@ function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue
 }
 
 /**
- * This week · All time · GOAT: one white track, the black thumb slides to the one he picks. His reports (6 Dec 2026,
+ * This week · All time · GOAT: one white track, the thumb slides to the one he picks (see-through violet since 12 Dec
+ * 2026, the bottom bar's own pill: "same style for the ranking board page also ... to maintain the same consistence
+ * design system"; the chosen name violet). His reports (6 Dec 2026,
  * "lagging", "in between that is stucking"): the slide is only a transform on the UI thread (its width a plain style),
  * each name turns white as the thumb comes under it, the touch's tick and buzz come at once. Since 12 Dec 2026 (his
  * ask: "same smoothness, same transitions like navigation bar for each tab in the leaderboard page") the thumb is the
@@ -690,9 +699,9 @@ const s = StyleSheet.create({
   goatChipL: { bottom: -9, paddingHorizontal: 7 },
   online: { position: "absolute", right: 1, bottom: 1, backgroundColor: ONLINE, borderWidth: 2.5, borderColor: "#ffffff" },
   study: { position: "absolute", right: -2, bottom: -2, backgroundColor: "#ffffff", borderWidth: 2, borderColor: ONLINE, alignItems: "center", justifyContent: "center" },
-  // The three lists: a white track 48 high, the black thumb inside it.
+  // The three lists: a white track 48 high, the see-through violet thumb inside it.
   pills: { flexDirection: "row", height: 48, padding: 4, borderRadius: 24, backgroundColor: "#ffffff", marginTop: 16, ...SHADOW },
-  thumb: { position: "absolute", left: 4, top: 4, height: 40, borderRadius: 20, backgroundColor: C.ink },
+  thumb: { position: "absolute", left: 4, top: 4, height: 40, borderRadius: 20, backgroundColor: PILL_TINT },
   pill: { flex: 1, alignItems: "stretch", justifyContent: "center" },
   pillIn: { alignItems: "center", justifyContent: "center" },
   // The podium (raceTab.tsx .f-podium: 1fr 1.14fr 1fr, 8 apart).
