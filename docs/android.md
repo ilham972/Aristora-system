@@ -92,7 +92,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Configuration (package, name, icon, splash, font, permissions, plugins) | `mobile/app.config.ts` |
 | The frame (no headers, the native splash held until the first layout) | `mobile/src/app/_layout.tsx` |
 | Sign in (index + code, `family:signIn`) | `mobile/src/main/SignIn.tsx` |
-| The main screen: the bar, Learn, a Stage's map, the family app's page, Back, the reward and a lesson over it | `mobile/src/main/Main.tsx` (route `src/app/index.tsx`) |
+| The main screen: the bar's four pages sliding with its pill, a Stage's map, the family app's page (over a page, or as the profile page), Back, the reward and a lesson over it | `mobile/src/main/Main.tsx` (route `src/app/index.tsx`); the slide `mobile/src/main/tabMotion.tsx`; the profile page's cover `mobile/src/main/ProfileCover.tsx` |
 | Learn's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
 | **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/home/HomePage.tsx`, `mobile/src/home/home.ts`, `mobile/src/home/Units.tsx`, `mobile/src/home/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
 | The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/main/sheets.tsx` |
@@ -100,7 +100,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks and the lesson's sign (`LESSON_GLYPH`); the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` (`SCROLLS=`) |
 | **A Level, native** (5 Dec 2026, part 1): the screen (✕, the 3D bar, his XP so far, the owl, the question, the pad, the verdict, the end); the bar; the pad; the printed question's WebView; its page as strings (made by `mobile/scripts/paperJs.ts`: the family app's font, its paper CSS read from `src/family/play.tsx`, `src/questionView.ts` bundled); the rules (pure, tested: which Levels the app plays, the bar's curve, the XP so far, the keys, his answer for the eye) | `mobile/src/level/Level.tsx`, `Bar3D.tsx`, `Pad.tsx`, `Paper.tsx`, `paperJs.ts` (generated), `paper/entry.ts`, `logic.ts`; `mobile/tests/level.test.ts` |
 | **A lesson on the road and on Learn's card** (5 Dec 2026): its sign off the road (the bubble with a play triangle); the card's lesson row (the rule `cardLesson`, pure, tested; the stops asked for the card) | `mobile/src/ui/LessonIcon.tsx`; `mobile/src/home/home.ts` (`cardLesson`), `mobile/src/home/cardLesson.ts` (`useCardLessons`, `lessonAhead`), `mobile/src/home/StageCard.tsx` (`LessonRow`) |
-| The bottom bar (the family app's floating pill) | `mobile/src/ui/TabBar.tsx`, icons `mobile/assets/tabs/` |
+| **The bottom bar** (10 Dec 2026, Telegram's measures): the bar, the pill, the icons, the fade; its measures and order (pure, tested); the icons' paths (made by `mobile/scripts/tabIcons.py`, shapely) | `mobile/src/ui/TabBar.tsx`, `mobile/src/ui/barLook.ts`, `mobile/src/ui/tabIcons.ts`; `mobile/tests/bar.test.ts` |
 | The family app's own screens inside (one WebView) and the scripts put into its page | `mobile/src/web/Family.tsx`, `mobile/src/web/scripts.ts` |
 | The map's rules (Worlds, each Stage's state, the gate, the owl's words, the page's label of a Stage) | `mobile/src/home/map.ts` |
 | A short word at the bottom (a locked Stage) | `mobile/src/ui/Toast.tsx` |
@@ -141,6 +141,40 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | The line icons (the family app's paths) | `mobile/src/ui/Icon.tsx`, `mobile/src/ui/iconPaths.ts` |
 
 ## How it works
+
+- **The bar and the pages sliding** (10 Dec 2026, his voice note with two Telegram screenshots: "push that navigation
+  bar even below ... I don't want name ... the icon also little bit changing ... the pill ... make it even smoother ...
+  the screen also moving ... same speed ... the fading below ... same like that in a size wise"). Measured on his phone
+  (1080 x 2400 at 2.75): Telegram's bar is 28 dp from each side, 58 dp tall, its bottom 25 dp above the screen's edge,
+  a 1-pixel light outline and a short soft shadow, the chosen pill 4.5 dp inside; under it the page is clear about 10 dp
+  above the bar and about 80 % hidden from near its bottom down. `ui/barLook.ts` holds those numbers (`barSide`,
+  `barBottom`: 25 dp with gesture navigation, just above Android's three buttons otherwise; `barRoom`: the room a page
+  leaves at its bottom; `barFade`: the fade's height and its CSS gradient). The bar (`ui/TabBar.tsx`): a white
+  stadium with `boxShadow` (Android 9+; `elevation` below), icons only (`ui/tabIcons.ts`: the home page a house, the
+  chat page two speech bubbles like Telegram's, the leaderboard a podium, each an outline and a filled shape; the
+  profile page his photo, a white ring when chosen), the chat page's count on its icon, one black pill. The fade is a
+  plain view with `backgroundImage` (React Native's own gradient: no new library). **The slide** (`main/tabMotion.tsx`):
+  each page has a place on the UI thread (0 on the screen, -1 / 1 off to a side); a tap sends the chosen page to 0 and
+  the pages on the screen off to their side (the pages before it left, after it right), and the pill to its place,
+  with one timing (340 ms, Telegram's ease-out quint): they start on the same frame and stop together; a tap while they
+  move starts from where each one is. Each icon is filled white as much as the pill is under it (an outline
+  elsewhere), so no icon is ever lost on the pill or the white; the pill stretches up to 10 % on its way. Nothing
+  waits for React: the pages stay laid out off the screen (opacity 0, so not drawn; no touches; hidden from TalkBack),
+  and the chat and leaderboard pages are made 0.7 and 1.2 s after the home page draws, so a tap moves only what is
+  there. They read the server once their slide ended (`settled`). Programmatic jumps (a room from the bell, Continue
+  to a Level, a blurred question's Stage) don't slide: what opens covers the page at once. **The profile page** is the
+  family app's own Me (until he redesigns it): his face left the top row (it reads flame, 💎 | 🪙 on the left, bell and
+  smile on the right). The WebView has two jobs: the profile page (it follows that page's place) or a screen over
+  another page (it stays put); it changes job only out of sight (`asProfile`, a shared value set before the profile
+  page's slide and cleared after a slide away from it), and over another page it shows only while that page asked
+  for a screen (`overOn`). Out of sight it is `display: none` (the page knows it is hidden: no animations, no timers
+  at full speed), so each visit asks the page for Me again (`openMe`: on Me already nothing is pressed; Me's header
+  `.f-hero.me` drawn two frames later = "me") and a native cover slides in over it (`ProfileCover`: Me's purple header
+  with his photo, name and flame, the light page and its three cards) until "me", then fades in 160 ms (never longer
+  than 6 s; the owl only past 0.7 s). The page's own top row is not drawn in Me inside the app (`ME_CSS`). Me left by
+  the page itself (his place in the race) = the app's leaderboard page. Back on the profile page = the home page (a
+  screen of Me first closes); the profile page again on the bar = Me to its top. ⚡ comes back to the page he was on
+  (an app from before the new names wrote `learn` / `us` / `race`: read as home / chat / leaderboard).
 
 - **Sign in**: the phone makes a 32-byte key (`randomKey`, the family app's), sends it with the index and code to
   `family:signIn` (label "Android app": the teachers' Family sheet shows it), keeps it in the secure store under
@@ -412,8 +446,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **What opens in the page** (still the family app's): a card → the line with its talk (`openPage("us")`); a name →
     the classmate's profile (`openPage("mate")`; his own name → Me). `Main.tsx` `fromUs`: `usWeb` on, the press (once
     the page is ready; "Opening…" meanwhile); the page shows over Us while it is deeper than its tabs (a screen, a
-    sheet, or Me: `depth.me`), Us stays under it (its place in the list kept). Over Us the bar shows with Me only (Me
-    is a tab in the web app); Us again closes it. When the page is back at its tabs (`usShown` first: it did open), Us
+    sheet; Me was one too until 10 Dec 2026, now the bar's profile page), Us stays under it (its place in the list kept).
+    Us again closes it. When the page is back at its tabs (`usShown` first: it did open), Us
     reads its lines again (at most every 10 s: his answer, a comment) and Home's data (the bell read, a coin spent).
     8 s with nothing opened: a toast, Us stays. **Us again on the bar**: the top of Us, or Me over it closes (the bar
     now passes a tap on the tab he is on to `Main.tsx` `go`, which decides: Learn again also leaves the page's own
@@ -667,7 +701,8 @@ until an iPhone build of this same code. The server stays one: the same function
 old APKs (aristora-android-app §2 rules 1–3).
 
 **Native now** (`mobile/src`): sign-in (index + code, several children; `app/signin.tsx`), the bottom bar
-(`ui/TabBar.tsx`: Learn, Us, Race since 8 Dec 2026 (Chats joined Us); the Us hub of 4 Dec 2026 and the pages `chat/OldUsPage.tsx`, `chat/OldChatsTab.tsx` are parked), **Us** (`chat/ChatPage.tsx`, 8 Dec
+(`ui/TabBar.tsx`, 10 Dec 2026: home, chat, leaderboard, profile, icons only, the pages sliding with its pill; the Us
+hub of 4 Dec 2026 and the pages `chat/OldUsPage.tsx`, `chat/OldChatsTab.tsx` are parked), **Us** (`chat/ChatPage.tsx`, 8 Dec
 2026: the old Us and Chats as one WhatsApp-style page, status rings, four rooms, Help as a forum; a line, a thread and a profile opened are still the page's), **Race** (`leaderboard/`, 6 Dec 2026: the three lists, the
 podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`home/`, 5 Dec 2026: the World chips,
 the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
@@ -787,6 +822,19 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 `waitForAnimationToEnd` with a timeout is a plain wait.
 
 ## Gotchas
+
+- **A page that goes on and off the screen in a slide stays laid out** (10 Dec 2026, the bar): `display: none` gives it
+  a 0 x 0 frame on Android (and makes a WebView's page hidden), so showing it again costs a layout at the moment the
+  slide starts, and a list loses its place. The pages are `opacity: 0` and off to a side instead (Android draws nothing
+  at opacity 0); only the WebView keeps `display: none` out of sight (its page then pauses), behind a native cover.
+- **A view's place read on the UI thread is exactly 1 (or -1) on a slide's first frame**: a style that treats "1" as
+  "not in use" puts the view at 0 for that frame (a flash over everything). Change a view's job only while it is out
+  of sight, with a shared value set before the slide is scheduled (the same queue, so it lands first): `asProfile`.
+- **Never `transparent` in a gradient on Android**: it fades to black at 0, and Android blends unpremultiplied, so the
+  glow's edge goes grey; fade to the same colour at 0 (`rgba(r, g, b, 0)`). React Native 0.88 draws `backgroundImage`
+  (linear and radial) and `boxShadow` itself: no library, no new APK (`boxShadow` from Android 9).
+- **A plain JS function passed to `scheduleOnUI` arrives as a remote function**: call it back only with `scheduleOnRN`
+  (the slide's `done`).
 
 - **Maestro looks slowly on this emulator** (9 Dec 2026, the owl): a tap or a check takes 5–20 s while the owl and
   Skia keep drawing, so a state that lasts a few seconds (the owl thinking, a 3-second clip's ■) is gone before it
@@ -911,8 +959,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 - **Plugins add what you didn't ask for**: the audio plugin's defaults (foreground service, two permissions);
   `blockedPermissions` in `app.config.ts` removes the template's storage and overlay permissions. Read
   `android/app/src/main/AndroidManifest.xml` after `prebuild` when a plugin is added.
-- **A native page that shows the page's screens over itself** (`Main.tsx` `fromUs`: Us, Chats, Race): mark it, press, show the page only
-  while it is deeper than its tabs (a screen, a sheet, or Me: `depth.me`, which the tabs' `deep` leaves out), and count
+- **A native page that shows the page's screens over itself** (`Main.tsx` `fromSide` / `fromHome` since 10 Dec 2026, was
+  `fromUs`: the chat and leaderboard pages; Me is the profile page of its own now, never "over" a page): mark it, press,
+  show the page only while it is deeper than its tabs (a screen or a sheet), and count
   "back at its tabs" as closed only after it did open (`usShown`): the press first closes what's open, and that "0"
   comes first. Keep the native page under the page (not `display: none`) so its list keeps its place.
 - **The native pages keep their own memory** (MMKV), not the WebView's `localStorage`: carry the page's keeps over once
@@ -933,6 +982,14 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Sessions
 
+- **The bar like Telegram's, the pages sliding, the profile page** (10–11 Dec 2026; his voice note and two Telegram
+  screenshots, then "look at outline and shadow ... side margin ... same like that in a size wise"): first the pages
+  renamed in code, his words (Learn = home, Us = chat, Race = leaderboard, Me = profile: "The pages' names" above;
+  `03c8b7f`), then the bar (above). JavaScript only (the fingerprint unchanged: `e9dc4ce…`): a live update. The
+  run-through: the bar's ids follow the names (`tab-home`, `tab-chat`, `tab-leaderboard`, `tab-profile`); `03-learn`
+  asserts the profile page's icon and no face in the top row; `15o-profile` = the profile page (the fake page's Me now
+  carries `.f-hero.me`), Back to the home page, the chat page again. Not seen on a phone here (no Android SDK): his
+  Redmi is the proof of the smoothness.
 - **Us, Part 1b** (8 Dec 2026, about 14:00; his report on Preview): white heads, a box in every room, Help as the
   skeleton, a line and a question's thread native, voice notes, a classmate's profile and the bell native (above). The
   run-through: the line (`15e2`), the thread (`15h2`), a doubt with its reply box (`15h3`), the boxes asserted

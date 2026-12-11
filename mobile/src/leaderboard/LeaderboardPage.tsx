@@ -20,7 +20,7 @@ import { sound } from "../lib/sound";
 import { keep } from "../lib/store";
 import { Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
-import { BAR_SPACE } from "../ui/TabBar";
+import { barRoom } from "../ui/barLook";
 import { C } from "../ui/theme";
 import { TopRow, type TopKey } from "../ui/TopRow";
 import { Coin } from "../chat/parts";
@@ -228,7 +228,7 @@ export const LeaderboardPage = forwardRef<LeaderboardPageHandle, Props>(function
             progressViewOffset={insets.top}
           />
         }
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: (bar ? barRoom(insets.bottom) : insets.bottom) + 24 }}
         removeClippedSubviews={false}
         initialNumToRender={8}
         maxToRenderPerBatch={10}

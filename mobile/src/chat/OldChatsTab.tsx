@@ -21,7 +21,7 @@ import { problemWords } from "../lib/net";
 import { keep } from "../lib/store";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
-import { BAR_SPACE } from "../ui/TabBar";
+import { barRoom } from "../ui/barLook";
 import { C, FONT, W } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import { TopRow, type TopKey } from "../ui/TopRow";
@@ -173,7 +173,7 @@ export const ChatsPage = forwardRef<ChatsHandle, Props>(function ChatsPage({ kid
   const rows = chatsRows(rooms, lines, show, find);
   usePics(api ? [me?.photo?.key, ...rows.slice(0, 40).map((r) => (r.k === "c" ? r.c.pic : undefined))] : []);
   const name = me?.name ?? kid.name;
-  const plus = insets.bottom + (bar ? BAR_SPACE : 16) + 6;
+  const plus = (bar ? barRoom(insets.bottom) : insets.bottom + 16) + 6;
 
   const head = (
     <View>

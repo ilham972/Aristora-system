@@ -594,6 +594,7 @@ function show(t) { last = t; document.getElementById("page").textContent = t + "
 window.onpopstate = function () {
   var st = history.state || {};
   if (!st.f) document.getElementById("stage").innerHTML = "";
+  document.querySelector("header").className = st.me ? "f-hero me" : "";
   show(last);
 };
 var first = JSON.parse(localStorage.getItem("aristora.family." + cur + ".tab") || '"Learn"');
@@ -618,9 +619,11 @@ function level(n) {
   history.pushState({ f: 2 }, "");
   document.getElementById("page").textContent = "Level screen: Level " + n;
 }
-// The top row (the native Us page presses these): Me is a step on the history, feedback a sheet.
+// The top row (the native pages press these): Me is a step on the history, feedback a sheet. Me's header is the real
+// page's (.f-hero.me: the app's profile page waits for it, then hides its top row).
 function meOpen() {
   history.pushState({ f: 0, me: 1 }, "");
+  document.querySelector("header").className = "f-hero me";
   document.getElementById("page").textContent = "Me page";
 }
 function sheet(t) {

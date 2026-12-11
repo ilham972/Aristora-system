@@ -39,7 +39,7 @@ import { keep } from "../lib/store";
 import { Press, Txt } from "../ui/kit";
 import { TopRow, type TopKey } from "../ui/TopRow";
 import { Owl, type Mood } from "../ui/Owl";
-import { BAR_SPACE } from "../ui/TabBar";
+import { barRoom } from "../ui/barLook";
 import { C } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { WebUsKeeps } from "../web/Family";
@@ -494,7 +494,7 @@ export const UsPage = forwardRef<UsPageHandle, Props>(function UsPage({ kid, me,
         ListHeaderComponent={head}
         ListFooterComponent={foot}
         refreshControl={<RefreshControl refreshing={busy && !!feed} onRefresh={() => load(true)} colors={[C.brand]} progressViewOffset={insets.top} />}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: (bar ? barRoom(insets.bottom) : insets.bottom) + 24 }}
         initialNumToRender={5}
         windowSize={7}
       />

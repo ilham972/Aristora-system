@@ -49,8 +49,13 @@ appId: org.aristora.app
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/03-learn
-- assertNotVisible:
+# The bar (10 Dec 2026, his Telegram screenshots): icons only, his photo as the last page; his face left the top row.
+- assertVisible:
     id: "tab-home"
+- assertVisible:
+    id: "tab-profile"
+- assertNotVisible:
+    id: "learn-me"
 # The card's lesson (5 Dec 2026): the lesson before his Level now is the card's first row (optional: START stays);
 # a tap plays it (the app's own screen), Back returns to Learn. The lesson screen never idles: short settle waits.
 - extendedWaitUntil:
@@ -130,7 +135,7 @@ appId: org.aristora.app
 # 2026: the GOAT's medal, no private chat across grades), and Back comes back to Race. The owl and the crown never stop
 # moving: short settle waits on taps.
 - tapOn:
-    id: "tab-race"
+    id: "tab-leaderboard"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
@@ -161,7 +166,7 @@ appId: org.aristora.app
 - scroll
 - takeScreenshot: shots/06c-race-end
 - tapOn:
-    id: "tab-race"
+    id: "tab-leaderboard"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
@@ -210,7 +215,7 @@ appId: org.aristora.app
     id: "race-list-week"
     waitToSettleTimeoutMs: 500
 - tapOn:
-    id: "tab-learn"
+    id: "tab-home"
     waitToSettleTimeoutMs: 1500
 - scrollUntilVisible:
     element:
@@ -288,7 +293,7 @@ appId: org.aristora.app
       id: "level-pad"
     timeout: 30000
 - assertNotVisible:
-    id: "tab-learn"
+    id: "tab-home"
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/08-level-native
@@ -342,7 +347,7 @@ appId: org.aristora.app
     timeout: 30000
 - takeScreenshot: shots/08c-after-reward
 - assertVisible:
-    id: "tab-learn"
+    id: "tab-home"
 # The Stage's map, native and 3D: its picture flies up, the road, the owl at his Level, START.
 - tapOn:
     id: "unit-fake_unit_4"
@@ -352,7 +357,7 @@ appId: org.aristora.app
       id: "stage-map"
     timeout: 30000
 - assertNotVisible:
-    id: "tab-learn"
+    id: "tab-home"
 - waitForAnimationToEnd:
     timeout: 2500
 - takeScreenshot: shots/16a-stage-map
@@ -676,9 +681,9 @@ appId: org.aristora.app
 # Us, one page (8 Dec 2026, his "combine the us page and chat page into one ... like a WhatsApp"; the bar Learn · Us ·
 # Race): the guide the first time; the status rings; the four rooms (each over the list, no bar, Back comes back); Help
 # as a forum (his questions, a unit's Levels, a blurred Level); the search (a question number finds his thread); his
-# chats (a private chat natively, + Members); the top row's bell and Me in the page; Us again goes to the top; Continue.
+# chats (a private chat natively, + Members); the top row's bell; the profile page; Us again goes to the top; Continue.
 - tapOn:
-    id: "tab-us"
+    id: "tab-chat"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
@@ -1015,7 +1020,7 @@ appId: org.aristora.app
       id: "tabbar"
     timeout: 30000
 - tapOn:
-    id: "tab-us"
+    id: "tab-chat"
 - extendedWaitUntil:
     visible:
       id: "us-help"
@@ -1042,16 +1047,28 @@ appId: org.aristora.app
     visible:
       id: "us-bell"
     timeout: 30000
-- tapOn:
+# The profile page (10 Dec 2026): the bar's last icon, the page's own Me under the bar (his face is no longer in the top
+# row); Back goes to the home page; the chat page again.
+- assertNotVisible:
     id: "us-me"
+- tapOn:
+    id: "tab-profile"
 - extendedWaitUntil:
     visible:
       text: "Me page"
     timeout: 30000
 - assertVisible:
-    id: "tab-us"
-- takeScreenshot: shots/15o-us-me-in-page
+    id: "tab-profile"
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: shots/15o-profile
 - pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "learn"
+    timeout: 30000
+- tapOn:
+    id: "tab-chat"
 - extendedWaitUntil:
     visible:
       id: "us-bell"
@@ -1150,7 +1167,7 @@ appId: org.aristora.app
     waitToSettleTimeoutMs: 500
 - takeScreenshot: shots/15p-us-end
 - tapOn:
-    id: "tab-us"
+    id: "tab-chat"
 - extendedWaitUntil:
     visible:
       id: "us-help"
@@ -1177,7 +1194,7 @@ appId: org.aristora.app
       id: "learn"
     timeout: 30000
 - assertVisible:
-    id: "tab-learn"
+    id: "tab-home"
 # The owner's Preview: the T page's link opens the lesson in the app (its key from the fake server), then Close.
 - openLink: "aristora://lesson?p=e2e-look-key-0123456789abcdefghijklmnop"
 - extendedWaitUntil:

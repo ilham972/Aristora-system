@@ -1,135 +1,183 @@
-// The bottom bar: the family app's floating pill (src/family/app.tsx BottomBar, family.css .f-tabs), native. Learn ·
-// Us · Race · Chats (Us and Chats once the owner opened Us); Learn is Home since 5 Dec 2026 (his ask: "remove the home
-// page"); Thread became Chats on 6 Dec 2026 (his "4 tabs ... 4th one going to be like whatsapp": chat/OldChatsTab.tsx); Me
-// is his face in each page's top row (12 Nov 2026). The open tab grows into a black pill with its name (his black
-// chips, 5 Dec 2026: "sometime you can use the black color also"); its icon pops on a spring; Chats shows what is new
-// on its list (chat/logic.ts chatsCount). Every change runs on the UI thread.
+// The bottom bar (10 Dec 2026, his ask with two Telegram screenshots: "I don't want name ... just navigation icons ...
+// push that navigation bar even below ... the pill ... make it even smoother ... same like that in a size wise"):
+// Telegram's measures (ui/barLook.ts): 28 dp from each side, 58 dp tall, round ends, a 1-pixel outline and a short soft
+// shadow, 25 dp above the screen's edge. Icons only, each page's own (ui/tabIcons.ts, made by scripts/tabIcons.py): the
+// home page a house, the chat page two speech bubbles (his "like a Telegram chat page icon"), the leaderboard a podium
+// (his "don't use that cup icon"), the profile page his own photo (it left the top row). One black pill (his black
+// chips, kept: "that's what feel like we are switching") slides to the chosen page on the UI thread, stretching a
+// little on its way; each icon is filled white while the pill is under it and an outline elsewhere, so an icon is never
+// lost on the pill or the white. The pages slide with it (main/tabMotion.tsx). Under the bar the page fades away
+// (Telegram's fade: clear above the bar, about 80 % hidden below it). The chat page's number on its icon.
 
-import { useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import { useEffect, useRef } from "react";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
+import type { TabMotion } from "../main/tabMotion";
 import { feel } from "../lib/feel";
 import { sound } from "../lib/sound";
+import { Face } from "../chat/parts";
+import { BAR_H, barBottom, barFade, barSide, PILL_H, PILL_IN, pillStretch, pillWidth, type TabId } from "./barLook";
 import { Txt } from "./kit";
+import { TAB_ICONS } from "./tabIcons";
 import { C } from "./theme";
 
-// Since 8 Dec 2026 Learn · Us · Race: Chats joined Us (chat/ChatPage.tsx, his "combine the us page and chat page into one"),
-// and Us carries the number Chats had.
-export type TabId = "learn" | "us" | "race";
+export type { TabId };
 
-const TABS: { id: TabId; name: string; on: number; off: number }[] = [
-  { id: "learn", name: "Learn", on: require("../../assets/tabs/learn-on.png"), off: require("../../assets/tabs/learn-off.png") },
-  { id: "us", name: "Us", on: require("../../assets/tabs/us-on.png"), off: require("../../assets/tabs/us-off.png") },
-  { id: "race", name: "Race", on: require("../../assets/tabs/race-on.png"), off: require("../../assets/tabs/race-off.png") },
-];
+/** What each page is called to TalkBack and the run-throughs (the bar itself shows no words). */
+const NAME: Record<TabId, string> = { home: "Home", chat: "Chat", leaderboard: "Leaderboard", profile: "Profile" };
+const ICON = 27;
+const PHOTO = 29;
 
-/** The bar's height above the phone's own bottom edge (the pages leave this much room). */
-export const BAR_SPACE = 62 + 10 + 12;
+type Props = {
+  tab: TabId;
+  /** The pages in the bar, left to right (barTabs). */
+  tabs: TabId[];
+  /** The chat page's number (chatsCount). */
+  count: number;
+  /** His photo and name, for the profile page's icon. */
+  pic?: string | null;
+  name: string;
+  m: TabMotion;
+  onTab: (t: TabId) => void;
+};
 
-type Props = { tab: TabId; us: boolean; n: number; onTab: (t: TabId) => void };
-
-export function TabBar({ tab, us, n, onTab }: Props) {
+export function TabBar({ tab, tabs, count, pic, name, m, onTab }: Props) {
   const insets = useSafeAreaInsets();
-  const shown = TABS.filter((t) => t.id !== "us" || us);
+  const { width } = useWindowDimensions();
+  const side = barSide(width);
+  const pw = pillWidth(tabs.length, width - 2 * side);
+  const fade = barFade(insets.bottom);
+  const pill = useAnimatedStyle(() => {
+    const at = m.pill.get();
+    const k = pillStretch(at, m.pillFrom.get(), m.pillTo.get());
+    return { transform: [{ translateX: PILL_IN + at * pw }, { scaleX: k }, { scaleY: 1 - (k - 1) * 0.4 }] };
+  });
   return (
-    <View style={[s.bar, { bottom: insets.bottom + 10 }]} accessibilityRole="tablist" testID="tabbar">
-      {shown.map((t) => (
-        <Tab
-          key={t.id}
-          name={t.name}
-          on={t.on}
-          off={t.off}
-          active={tab === t.id}
-          wide={shown.length >= 4 ? 2.0 : 2.2}
-          count={t.id === "us" ? n : 0}
-          onPress={() => {
-            // The tab he is on: its screen decides (Us: back to its top, or Me over it closes; Learn: the map again).
-            if (tab === t.id) return onTab(t.id);
-            feel.tap();
-            sound("tap");
-            onTab(t.id);
-          }}
-        />
-      ))}
-    </View>
+    <>
+      <View pointerEvents="none" style={[s.fade, { height: fade.height, backgroundImage: fade.image }]} testID="tabbar-fade" />
+      <View style={[s.bar, { left: side, right: side, bottom: barBottom(insets.bottom) }]} accessibilityRole="tablist" testID="tabbar">
+        <Animated.View pointerEvents="none" style={[s.pill, { width: pw }, pill]} />
+        {tabs.map((t, i) => (
+          <Tab
+            key={t}
+            id={t}
+            slot={i}
+            active={tab === t}
+            count={t === "chat" ? count : 0}
+            pic={pic}
+            name={name}
+            at={m.pill}
+            onPress={() => {
+              if (tab !== t) {
+                feel.tap();
+                sound("tap");
+              }
+              // The page he is on: its own decides (the chat page back to its top, the home page its map again...).
+              onTab(t);
+            }}
+          />
+        ))}
+      </View>
+    </>
   );
 }
 
-function Tab(props: { name: string; on: number; off: number; active: boolean; wide: number; count: number; onPress: () => void }) {
-  const a = useSharedValue(props.active ? 1 : 0);
+function Tab(props: { id: TabId; slot: number; active: boolean; count: number; pic?: string | null; name: string; at: SharedValue<number>; onPress: () => void }) {
+  const { id, slot, at } = props;
   const pop = useSharedValue(1);
+  // Chosen: a small pop as the pill arrives (not when the app opens on it).
+  const first = useRef(true);
   useEffect(() => {
-    a.set(withTiming(props.active ? 1 : 0, { duration: 300 }));
-    if (props.active) pop.set(withSequence(withTiming(0.7, { duration: 90 }), withSpring(1, { damping: 7, stiffness: 320 })));
-  }, [props.active, a, pop]);
-  const box = useAnimatedStyle(() => ({ flexGrow: 1 + (props.wide - 1) * a.get() }));
-  const pill = useAnimatedStyle(() => ({ opacity: a.get() }));
-  const iconOn = useAnimatedStyle(() => ({ opacity: a.get(), transform: [{ scale: pop.get() }] }));
-  const iconOff = useAnimatedStyle(() => ({ opacity: 1 - a.get(), transform: [{ scale: pop.get() }] }));
-  const label = useAnimatedStyle(() => ({ opacity: a.get(), maxWidth: 96 * a.get() }));
+    if (first.current) return void (first.current = false);
+    if (props.active) pop.set(withSequence(withTiming(0.84, { duration: 70 }), withSpring(1, { damping: 9, stiffness: 340 })));
+  }, [props.active, pop]);
+  // How much of the pill is under this icon (1 = all of it): the filled white icon shows that much, the outline the rest.
+  const on = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6), transform: [{ scale: pop.get() }] }));
+  const off = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(at.get() - slot) * 1.6), transform: [{ scale: pop.get() }] }));
+  const ring = useAnimatedStyle(() => {
+    const k = Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6);
+    return { opacity: k, transform: [{ scale: pop.get() * (1 + 0.06 * k) }] };
+  });
+  const photo = useAnimatedStyle(() => {
+    const k = Math.max(0, 1 - Math.abs(at.get() - slot) * 1.6);
+    return { transform: [{ scale: pop.get() * (1 + 0.06 * k) }] };
+  });
   return (
-    <Animated.View style={[s.tabBox, box]}>
-      <Pressable
-        onPress={props.onPress}
-        style={s.tab}
-        accessibilityRole="tab"
-        accessibilityLabel={props.name}
-        accessibilityState={{ selected: props.active }}
-        testID={`tab-${props.name.toLowerCase()}`}
-      >
-        <Animated.View style={[StyleSheet.absoluteFill, s.pill, pill]} />
-        <View style={s.icon}>
-          <Animated.Image source={props.off} style={[s.iconImg, iconOff]} fadeDuration={0} />
-          <Animated.Image source={props.on} style={[s.iconImg, StyleSheet.absoluteFill, iconOn]} fadeDuration={0} />
+    <Pressable
+      onPress={props.onPress}
+      style={s.tab}
+      accessibilityRole="tab"
+      accessibilityLabel={props.count > 0 ? `${NAME[id]}: ${props.count} new` : NAME[id]}
+      accessibilityState={{ selected: props.active }}
+      testID={`tab-${id}`}
+    >
+      {id === "profile" ? (
+        <View style={s.photoBox}>
+          <Animated.View style={[s.photoRing, ring]} />
+          <Animated.View style={photo}>
+            <Face name={props.name || "?"} pic={props.pic} size={PHOTO} />
+          </Animated.View>
         </View>
-        <Animated.View style={[{ overflow: "hidden" }, label]}>
-          <Txt w="bold" size={14.5} color="#ffffff" numberOfLines={1}>
-            {props.name}
+      ) : (
+        <View style={s.icon}>
+          <Animated.View style={[StyleSheet.absoluteFill, off]}>
+            <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
+              <Path d={TAB_ICONS[id].off} fill={C.ink} fillRule="evenodd" />
+            </Svg>
+          </Animated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, on]}>
+            <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
+              <Path d={TAB_ICONS[id].on} fill="#ffffff" fillRule="evenodd" />
+            </Svg>
+          </Animated.View>
+        </View>
+      )}
+      {props.count > 0 && (
+        <View style={s.count} pointerEvents="none">
+          <Txt w="heavy" size={11} color="#ffffff">
+            {props.count > 9 ? "9+" : props.count}
           </Txt>
-        </Animated.View>
-        {props.count > 0 && !props.active && (
-          <View style={s.count}>
-            <Txt w="heavy" size={11} color="#ffffff">
-              {props.count > 9 ? "9+" : props.count}
-            </Txt>
-          </View>
-        )}
-      </Pressable>
-    </Animated.View>
+        </View>
+      )}
+    </Pressable>
   );
 }
+
+// Telegram's outline is one light pixel; its shadow sits mostly under the bar, short and soft. Android draws such a
+// shadow from Android 9 (API 28, boxShadow); older phones get the platform's own soft shadow instead.
+const SHADOW =
+  Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 28
+    ? { elevation: 3, shadowColor: "#281e6e" }
+    : { boxShadow: "0px 1.2px 3.5px rgba(28, 26, 58, 0.13)" };
 
 const s = StyleSheet.create({
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   bar: {
     position: "absolute",
-    left: 12,
-    right: 12,
-    height: 62,
+    height: BAR_H,
     flexDirection: "row",
-    gap: 3,
-    padding: 6,
-    borderRadius: 31,
+    paddingHorizontal: PILL_IN,
+    borderRadius: BAR_H / 2,
     backgroundColor: "#ffffff",
-    elevation: 12,
-    shadowColor: "#281e6e",
-    shadowOpacity: 0.3,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(28, 26, 58, 0.085)",
+    ...SHADOW,
   },
-  tabBox: { flexBasis: 0, minWidth: 0 },
-  tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 25, overflow: "hidden" },
-  pill: { backgroundColor: C.ink, borderRadius: 25 },
-  icon: { width: 22, height: 22 },
-  iconImg: { width: 22, height: 22 },
+  pill: { position: "absolute", left: 0, top: PILL_IN - StyleSheet.hairlineWidth, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: C.ink },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center" },
+  icon: { width: ICON, height: ICON },
+  photoBox: { width: PHOTO + 6, height: PHOTO + 6, alignItems: "center", justifyContent: "center" },
+  photoRing: { position: "absolute", width: PHOTO + 5, height: PHOTO + 5, borderRadius: (PHOTO + 5) / 2, backgroundColor: "#ffffff" },
   count: {
     position: "absolute",
-    top: 3,
-    left: "55%",
-    minWidth: 18,
-    height: 18,
+    top: 8,
+    left: "52%",
+    minWidth: 19,
+    height: 19,
     paddingHorizontal: 5,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: C.gem,
     borderWidth: 2,
     borderColor: "#ffffff",

@@ -34,7 +34,7 @@ import { keep } from "../lib/store";
 import { Icon } from "../ui/Icon";
 import { Press, Txt } from "../ui/kit";
 import { Owl, type Mood } from "../ui/Owl";
-import { BAR_SPACE } from "../ui/TabBar";
+import { barRoom } from "../ui/barLook";
 import { C, FONT, W } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import { TopRow, type TopKey } from "../ui/TopRow";
@@ -607,7 +607,7 @@ export const ChatPage = forwardRef<ChatPageHandle, Props>(function ChatPage({ ki
         ListHeaderComponent={head}
         ListFooterComponent={foot}
         refreshControl={<RefreshControl refreshing={busy && !!feed} onRefresh={() => load(true)} colors={[C.brand]} progressViewOffset={insets.top} />}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: (bar ? barRoom(insets.bottom) : insets.bottom) + 24 }}
         initialNumToRender={8}
         windowSize={9}
       />

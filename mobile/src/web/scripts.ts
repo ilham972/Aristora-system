@@ -58,8 +58,9 @@ export function hooks(edges: { top: number; bottom: number }): string {
   window.aristoraHooks = 1;
   window.aristoraApp = "android";
   // The page draws edge to edge like the installed family app (its --safe-t / --safe-b: family.css), and the app's own
-  // floating bar replaces the page's (the page keeps its room for one).
-  var css = ":root{--safe-t:${Math.round(edges.top)}px!important;--safe-b:${Math.round(edges.bottom)}px!important}.f-tabs{display:none!important}";
+  // floating bar replaces the page's (the page keeps its room for one). Me is the app's profile page (10 Dec 2026): its
+  // own top row (a copy of the app's, whose buttons take the page to its own tabs) is not drawn there.
+  var css = ":root{--safe-t:${Math.round(edges.top)}px!important;--safe-b:${Math.round(edges.bottom)}px!important}.f-tabs{display:none!important}${ME_CSS}";
   function style() {
     var s = document.createElement("style");
     s.textContent = css;
@@ -330,6 +331,48 @@ export const TOP_SEL: Record<TopPress, string> = {
   bell: ".f-toprow .f-bellb",
   feedback: '.f-toprow .f-fbb[aria-label="Feedback: tell ARISTORA"]',
 };
+
+/** Me as the app's profile page: its header starts with his photo (the top row's buttons are the app's own). */
+export const ME_CSS = ".f-hero.me>.f-toprow{display:none!important}.f-hero.me .f-me-id{margin-top:6px!important}";
+
+/**
+ * The profile page (10 Dec 2026, his ask: "our profile icon ... I would like to locate that in the navigation bar, last
+ * icon"): the page's own Me (src/family/me.tsx MeTab) as the bar's last page, until he redesigns it (then native). On Me
+ * already: nothing to press. Else any screen or sheet over the tabs closes first, then a quiet press on its top row's
+ * face (the first try runs at once, even while the page is out of sight). Once Me's header is there and two frames
+ * have been drawn (the WebView back to its size), the page says "me": the app's cover over it goes.
+ */
+export function openMe(): string {
+  return `(function () {
+  var S = ${JSON.stringify(TOP_SEL.me)};
+  var q = window.aristoraQuietly || function (f) { f(); };
+  var tries = 0, looks = 0;
+  function said() {
+    var R = window.requestAnimationFrame || function (f) { setTimeout(f, 16); };
+    R(function () { R(function () { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('{"t":"me"}'); }); });
+  }
+  function drawn() {
+    var on = (history.state || {}).me;
+    if (document.querySelector(".f-hero.me") || (on && looks > 30)) return said();
+    // Never his profile page hidden for good behind the cover: past about 5 s it goes anyway.
+    if (looks++ < 80) setTimeout(drawn, 60);
+    else said();
+  }
+  (function go() {
+    var st = history.state || {};
+    if (st.me && !st.f && !st.sheet) return drawn();
+    if (tries < 8 && (st.f || st.sheet)) { tries++; history.back(); return setTimeout(go, 160); }
+    var b = document.querySelector(S);
+    if (b) { q(function () { b.click(); }); return drawn(); }
+    if (tries++ < 30) setTimeout(go, 100);
+  })();
+})();
+true;`;
+}
+
+/** The profile page again on the bar: Me back to its top, softly. */
+export const meTop = (): string => `(function () { try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } })();
+true;`;
 
 /** Presses one of the page's top-row buttons, quietly: any screen, sheet or Me open over its tabs is closed first. */
 export function pressTop(k: TopPress): string {

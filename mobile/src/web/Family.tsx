@@ -10,7 +10,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "reac
 import { Linking, StyleSheet } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { Checked } from "../reward/plan";
-import { FAMILY_URL, hooks, keepBoard, lessonsChanged, openPage, openStage, ORIGIN, pageShown, playNow, pressTab, pressTop, prime, stageThen, startLevel, usKeeps, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
+import { FAMILY_URL, hooks, keepBoard, lessonsChanged, meTop, openMe, openPage, openStage, ORIGIN, pageShown, playNow, pressTab, pressTop, prime, stageThen, startLevel, usKeeps, type StageDo, type TopPress, type WebChildren, type WebKid, type WebTab } from "./scripts";
 import { C } from "../ui/theme";
 
 // The library's own type is WebView<P = undefined>, and TypeScript 6 makes "its props & undefined" nothing at all:
@@ -25,8 +25,13 @@ export type FamilyHandle = {
   tab(t: WebTab): void;
   /** The app's reward moment ended: the page's sounds come back as they were. */
   loud(): void;
-  /** One step back inside the page; false when it has nowhere to go back to. */
+  /** One step back inside the page (a screen or a sheet over its tabs or over Me); false when there is none. Me itself is
+   * the app's profile page since 10 Dec 2026: Back there is the app's (to the home page), never the page's. */
   back(): boolean;
+  /** The profile page: the page's own Me (scripts.ts openMe); it says "me" once drawn (onMe). */
+  openMe(): void;
+  /** The profile page again on the bar: Me to its top. */
+  meTop(): void;
   /** Opens a Stage on the page (its own Stage screen), by its label on the page's Learn map. */
   open(label: string): void;
   /** His next Level on the page (Learn's Continue). */
@@ -78,9 +83,11 @@ type Props = {
   /** A lesson's stop tapped on the road (4 Dec 2026): the app opens the lesson; and the stops drawn (fetch them ahead). */
   onLesson?: (a: LessonAsk) => void;
   onLessons?: (ids: string[]) => void;
+  /** Me is drawn (after openMe): the profile page's cover can go. */
+  onMe?: () => void;
 };
 
-export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss, onLesson, onLessons, onUsKeeps }, ref) {
+export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, edges, start, visible, onChildren, onChecked, onLoaded, onDepth, onMiss, onLesson, onLessons, onUsKeeps, onMe }, ref) {
   const web = useRef<WebRef>(null);
   // The page's own Back: by its depth, never the WebView's history (an entry the page added after the app's press has no
   // user's touch behind it, and Android's WebView skips such entries: canGoBack said no, and Back left Learn for Home).
@@ -103,12 +110,18 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
     },
     back() {
       const d = depthNow.current;
-      if (!(d.f > 0 || d.sheet || d.me)) return false;
+      if (!(d.f > 0 || d.sheet)) return false;
       web.current?.injectJavaScript("history.back(); true;");
       return true;
     },
     open(label) {
       web.current?.injectJavaScript(openStage(label));
+    },
+    openMe() {
+      web.current?.injectJavaScript(openMe());
+    },
+    meTop() {
+      web.current?.injectJavaScript(meTop());
     },
     play() {
       web.current?.injectJavaScript(playNow());
@@ -147,6 +160,7 @@ export const Family = forwardRef<FamilyHandle, Props>(function Family({ kids, ed
       }
       if (m.t === "lessons" && Array.isArray(m.ids)) onLessons?.(m.ids.filter((x): x is string => typeof x === "string").slice(0, 20));
       if (m.t === "ready") onLoaded?.();
+      if (m.t === "me") onMe?.();
       if (m.t === "usKeeps" && typeof m.id === "string") onUsKeeps?.(m as unknown as WebUsKeeps);
       if (m.t === "depth") {
         depthNow.current = { f: Number(m.f) || 0, sheet: !!m.sheet, me: !!m.me };

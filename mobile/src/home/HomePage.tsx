@@ -23,7 +23,7 @@ import { DebugStrip } from "../ui/DebugStrip";
 import { Icon } from "../ui/Icon";
 import { Press, Txt } from "../ui/kit";
 import { Owl } from "../ui/Owl";
-import { BAR_SPACE } from "../ui/TabBar";
+import { barRoom } from "../ui/barLook";
 import { C } from "../ui/theme";
 import { TopRow, type TopKey } from "../ui/TopRow";
 import { versionHeld, versionLine } from "../ui/UpdateBar";
@@ -156,7 +156,7 @@ export function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, o
   return (
     <View style={s.page} testID="learn">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + (bar ? BAR_SPACE : 0) + 18 }}
+        contentContainerStyle={{ paddingBottom: (bar ? barRoom(insets.bottom) : insets.bottom) + 18 }}
         refreshControl={<RefreshControl refreshing={busy && !!me} onRefresh={() => void load()} colors={[C.brand]} progressViewOffset={insets.top} />}
         showsVerticalScrollIndicator={false}
       >
