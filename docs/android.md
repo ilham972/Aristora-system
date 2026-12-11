@@ -870,6 +870,14 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 
 ## Gotchas
 
+- **A plain function called inside a worklet crashes the app** (12 Dec 2026, `9fee8df`: the home page's awake called
+  `tabIndex("home")` inside a `useDerivedValue`; on his Redmi every tap that moved something gave a white screen and
+  closed the app). A worklet (the callbacks of `useAnimatedStyle`, `useDerivedValue`, `useAnimatedReaction`, a gesture's,
+  any function marked "worklet") runs on the UI thread, where only worklets can be called; the typecheck, the tests and
+  the bundle don't see it, and it throws only when the worklet first runs on the phone. Work such values out on the JS
+  side (`const homeSlot = motion.awake[tabIndex("home")]`) or mark the helper "worklet". `tests/worklets.test.ts` reads
+  every worklet and fails on a call to one of our own functions that isn't a worklet.
+
 - **A panel over the bar is drawn by Main, after the bar** (12 Dec 2026, the Worlds panel): a page's own layer sits
   under the bar, so its dim could never cover it. The page hands Main what the panel shows (`WorldsAsk`, at the
   touch) and Main pushes the page and the bar with one value. A layer that is shut waits far off the screen
@@ -1075,7 +1083,9 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   we used for the navigation ... I'm getting small sound. I don't want small sound. Instead, I want vibration only").
   The World chips went; the globe beside START opens the Worlds panel (above: Learn is Home, The Worlds); the bar's
   icons, the leaderboard's three lists, the globe and the Worlds vibrate only (`feel.nav`). JavaScript only (the
-  fingerprint unchanged): a live update.
+  fingerprint unchanged): a live update. **It crashed on his phone** (02:06: "if I press anything that you built, I am
+  getting white screen and suddenly stopping"): a plain function inside a worklet (Gotchas); fixed in the next live
+  update, with `tests/worklets.test.ts`.
 
 - **The see-through violet pill** (12 Dec 2026, his words: "they didn't use black color pill ... the transparent pill,
   smooth, soft, creamy ... purple color with transparency ... the color is the only change ... same style for the

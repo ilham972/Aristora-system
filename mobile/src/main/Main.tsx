@@ -277,8 +277,10 @@ export function Main({ kid }: { kid: Account }) {
   const worldsDragged = useStable((open: boolean) => {
     worldsOpen.current = open;
   });
-  // The home page's loops rest while the panel is out (as a page's do while it slides).
-  const homeAwake = useDerivedValue<number>(() => (motion.awake[tabIndex("home")].get() > 0.5 && drawer.get() === 0 ? 1 : 0));
+  // The home page's loops rest while the panel is out (as a page's do while it slides). The page's own value is taken
+  // here, on the JS side: a plain function (tabIndex) called inside a worklet crashes the app on the UI thread.
+  const homeSlot = motion.awake[tabIndex("home")];
+  const homeAwake = useDerivedValue<number>(() => (homeSlot.get() > 0.5 && drawer.get() === 0 ? 1 : 0));
   const pushed = useAnimatedStyle(() => ({ transform: [{ translateX: wholePx(drawer.get() * dw) }] }));
   const barPushed = useAnimatedStyle(() => ({ transform: [{ translateX: wholePx(drawer.get() * dw) }] }));
   const setPrep = (t: TabId | null) => {

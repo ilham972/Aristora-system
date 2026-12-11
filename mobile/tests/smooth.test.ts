@@ -117,7 +117,7 @@ test("the Worlds panel pushes the home page and the bar, as smooth as the bar's 
   expect(main).toMatch(/if \(!go\) return setWorlds\(a\);/);
   // Back shuts the panel before anything else; the home page's loops rest while it is out.
   expect(main).toMatch(/hardwareBackPress", \(\) => \{\s*\/\/[^\n]*\n\s*if \(worldsOpen\.current\) \{\s*closeWorlds\(\);/);
-  expect(main).toMatch(/drawer\.get\(\) === 0 \? 1 : 0\)\);/);
+  expect(main).toMatch(/useDerivedValue<number>\(\(\) => \(homeSlot\.get\(\) > 0\.5 && drawer\.get\(\) === 0 \? 1 : 0\)\);/);
   expect(main).toMatch(/<TabSlot m=\{motion\} id="home" width=\{width\} active=\{tab === "home"\} awake=\{homeAwake\}>/);
   // The chips left the home page: the Worlds are the panel's cards (the run-throughs' world-<key>), the globe beside START.
   expect(src("home/HomePage.tsx")).not.toMatch(/testID=\{`world-/);
@@ -133,7 +133,7 @@ test("a tap that takes him somewhere vibrates only, no sound (12 Dec 2026)", () 
   expect(bar).not.toMatch(/sound\(/);
   expect(src("leaderboard/parts.tsx")).toMatch(/if \(cur\.current !== k\) feel\.nav\(\);/);
   expect(src("home/WorldDrawer.tsx")).toMatch(/feel\.nav\(\);/);
-  expect(src("lib/feel.ts")).toMatch(/nav: \(\) => \(Platform\.OS === "android" \? Vibration\.vibrate\(NAV_MS\)/);
+  expect(src("lib/feel.ts")).toMatch(/try \{\s*Vibration\.vibrate\(NAV_MS\);/);
   // The globe is a quiet button (Press's `quiet`: the vibration alone).
   expect(src("ui/kit.tsx")).toMatch(/if \(quiet\) feel\.nav\(\);/);
 });

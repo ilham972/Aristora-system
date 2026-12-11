@@ -106,7 +106,7 @@ export const WorldDrawer = memo(function WorldDrawer({ ask, v, w, up, onClose, o
 
   return (
     <GestureDetector gesture={drag}>
-      <Animated.View style={[StyleSheet.absoluteFill, layer]} importantForAccessibility={up ? "auto" : "no-hide-descendants"}>
+      <Animated.View style={[StyleSheet.absoluteFill, layer]} importantForAccessibility={up ? "auto" : "no-hide-descendants"} collapsable={false}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="worlds-close">
           <Animated.View style={[StyleSheet.absoluteFill, s.dim, dim]} />
         </Pressable>

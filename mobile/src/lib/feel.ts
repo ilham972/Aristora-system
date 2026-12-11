@@ -18,7 +18,14 @@ export const feel = {
    * short pulse at the motor's own strength (NAV_MS): `tap` is a 50 ms wave at 30 of 255, too weak to feel on many
    * phones, and the system's click (performHapticFeedback) is silent when the phone's touch vibration is off.
    */
-  nav: () => (Platform.OS === "android" ? Vibration.vibrate(NAV_MS) : safe(Haptics.selectionAsync())),
+  nav: () => {
+    if (Platform.OS !== "android") return safe(Haptics.selectionAsync());
+    try {
+      Vibration.vibrate(NAV_MS);
+    } catch {
+      safe(Haptics.selectionAsync());
+    }
+  },
   /** A right answer: firmer the longer his run of right answers. */
   right: (run: number) => safe(Haptics.impactAsync(run >= 5 ? Haptics.ImpactFeedbackStyle.Heavy : run >= 3 ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)),
   /** A wrong answer: soft, never a punishment. */
