@@ -41,10 +41,10 @@ import { TopRow, type TopKey } from "../ui/TopRow";
 import type { WebUsKeeps } from "../web/Family";
 import { usApi, type Rooms, type UsApi } from "./api";
 import { Card } from "./Card";
-import { ChatRow, Members, SAFE, ThreadRow } from "./Chats";
+import { AristooRow, ChatRow, Members, SAFE, ThreadRow } from "./Chats";
 import { helpUnits, lineText, playOrder, rings, roomLines, roomNews, type Piece, type RoomId, type RoomSeen, type Ring, type UnitSum } from "./home";
 import { HelpRoom, UnitRoom } from "./HelpRoom";
-import { agoShort, cardState, CHATS_CHIPS, chatsKey, chatsRows, dayNo, stateOf, threadName, whoWords, type ChatsRow, type ChatsShow } from "./logic";
+import { agoShort, aristooFits, cardState, CHATS_CHIPS, chatsKey, chatsRows, dayNo, stateOf, threadName, whoWords, type ChatsRow, type ChatsShow } from "./logic";
 
 /** Today, a Sri Lanka day number. */
 const todayNo = () => dayNo(Date.now());
@@ -124,13 +124,18 @@ type Props = {
   onWriting: (writing: boolean) => void;
   /** A chat closed: what he read changes the counts. */
   onRead: () => void;
+  /** Aristoo's row (10 Dec 2026, the first chat on the list): its screen opens over everything (Main.tsx). */
+  onOwl: () => void;
 };
+
+/** A row of the list: a chat, a question's thread, or Aristoo (pinned first). */
+type Row = ChatsRow | { k: "a" };
 
 type Open = { k: RoomId } | { k: "room"; id: string } | { k: "people" };
 
-export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead }, ref) {
+export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me, visible, bar, onWeb, onStage, onTop, onPlay, onDeep, onWriting, onRead, onOwl }, ref) {
   const insets = useSafeAreaInsets();
-  const list = useRef<FlatList<ChatsRow>>(null);
+  const list = useRef<FlatList<Row>>(null);
   const [api, setApi] = useState<UsApi | null>(null);
   const [feed, setFeed] = useState<UsFeed | null>(() => keep<UsFeed>(kid.id, "us"));
   const [help, setHelp] = useState<HelpCardT[]>(() => keep<HelpCardT[]>(kid.id, "usHelp") ?? []);
@@ -394,7 +399,8 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
   const chats: ChatLine[] = [...(rooms?.groups ?? []).filter((g) => g.gg !== 0 && (g.gg === undefined || g.gg !== grade)), ...(rooms?.dms ?? [])].sort((a, b) => b.la - a.la);
   const searching = focus || !!find.trim();
   const found = searching ? chatsRows(rooms, lines, show, find) : [];
-  const data: ChatsRow[] = searching ? found : chats.map((c) => ({ k: "c" as const, c }));
+  // Aristoo first, pinned (10 Dec 2026), like a friend's chat; then his chats, newest first.
+  const data: Row[] = [...(aristooFits(me?.owl, searching, show, find) ? [{ k: "a" as const }] : []), ...(searching ? found : chats.map((c) => ({ k: "c" as const, c })))];
   const name = me?.name ?? kid.name;
 
   usePics(
@@ -512,7 +518,7 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
           </View>
           <View style={s.box}>
             <RoomLine id="notices" glyph="📣" name="Notices" text={lineText(split.notices[0]) || "ஆசிரியர்களின் அறிவிப்புகள்"} at={split.notices[0]?.at} n={news.notices} onPress={() => openRoom("notices")} />
-            <RoomLine id="wins" glyph="🎉" name="Wins" text={lineText(split.wins[0]) || "வெற்றிகளை ஆந்தை இங்கே சொல்லும்"} at={split.wins[0]?.at} dot={news.wins} onPress={() => openRoom("wins")} />
+            <RoomLine id="wins" glyph="🎉" name="Wins" text={lineText(split.wins[0]) || "வெற்றிகளை Aristoo இங்கே சொல்லும்"} at={split.wins[0]?.at} dot={news.wins} onPress={() => openRoom("wins")} />
             {grade !== null && <RoomLine id="grade" glyph="💬" name={`Grade ${grade}`} text={gradeText} at={gradeAt || undefined} dot={news.grade} onPress={() => openRoom("grade")} />}
             <RoomLine id="help" glyph="🙋" name="Help" text={helpText} at={helpAt || undefined} turn={news.turn} dot={news.help} onPress={() => openRoom("help")} last={!units.length} />
             {units.slice(0, 2).map((u, i) => (
@@ -585,11 +591,17 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
       <FlatList
         ref={list}
         data={data}
-        keyExtractor={chatsKey}
+        keyExtractor={(r) => (r.k === "a" ? "aristoo" : chatsKey(r))}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item: r, index: i }) => (
           <View style={[s.cell, i === 0 && s.first, i === data.length - 1 && s.last]}>
-            {r.k === "c" ? <ChatRow r={r.c} onOpen={() => (tick(), setOpen({ k: "room", id: r.c.id }))} /> : <ThreadRow l={r.l} onOpen={() => openThread(r.l.id)} />}
+            {r.k === "a" ? (
+              me?.owl ? <AristooRow owl={me.owl} onOpen={onOwl} /> : null
+            ) : r.k === "c" ? (
+              <ChatRow r={r.c} onOpen={() => (tick(), setOpen({ k: "room", id: r.c.id }))} />
+            ) : (
+              <ThreadRow l={r.l} onOpen={() => openThread(r.l.id)} />
+            )}
           </View>
         )}
         ListHeaderComponent={head}
@@ -629,13 +641,13 @@ export const UsHome = forwardRef<UsHomeHandle, Props>(function UsHome({ kid, me,
           <Stream
             id="wins"
             title="Wins"
-            sub="ARISTORA முழுவதும் · ஆந்தை அறிவிக்கும்"
+            sub="ARISTORA முழுவதும் · Aristoo அறிவிக்கும்"
             glyph="🎉"
             lines={split.wins}
             clapped={clapped}
             since={since}
             foot={api ? <TypeBar api={api} mode="learn" grade={grade} bottom={insets.bottom} onSent={() => load(true)} /> : null}
-            empty="இன்னும் வெற்றிகள் இல்லை. ஒரு Stage முடி: ஆந்தை உன்னைப் பற்றிச் சொல்லும்!"
+            empty="இன்னும் வெற்றிகள் இல்லை. ஒரு Stage முடி: Aristoo உன்னைப் பற்றிச் சொல்லும்!"
             onClap={clap}
             onOpen={openLine}
             onMate={mate}

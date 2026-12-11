@@ -48,7 +48,10 @@ type Props = HomeData & {
   onLesson: (a: LessonAsk) => void;
   /** Goes up when a lesson or the page's screen over Learn closes: the card's lesson is asked again. */
   stamp: number;
-  /** The owl that talks (8 Dec 2026, owlTalk/): its button beside the World chips, a dot when it has something new. */
+  /**
+   * The owl that talks (8 Dec 2026, owlTalk/): its button beside the World chips, a dot when it has something new. Since
+   * 10 Dec 2026 Aristoo lives in Us (its row on the list): Main passes it here only while Us is closed.
+   */
   owl: { dot: boolean } | null;
   onOwl: () => void;
 };
@@ -197,7 +200,7 @@ export function LearnHome({ kid, me: raw, cls, busy, problem, load, bar, tools, 
               }}
               style={s.owl}
               accessibilityRole="button"
-              accessibilityLabel="ஆந்தை"
+              accessibilityLabel="Aristoo"
               testID="owl-open"
             >
               <Owl size={30} still />

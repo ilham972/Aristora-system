@@ -12,6 +12,8 @@ import type { UsInboxItem } from "../../convex/lib/usTalk";
 import {
   ago,
   agoShort,
+  aristooFits,
+  aristooText,
   cardState,
   chatsCount,
   chatsNew,
@@ -45,6 +47,7 @@ import {
   US_NONE,
   US_WINS,
   usBadge,
+  usCount,
   usRows,
   usShows,
   whoWords,
@@ -442,4 +445,17 @@ test("Chats, the 4th tab: every chat of his on one list, newest first, never the
   expect([chatsNew({ k: "h", l: line("x", "y", 1, { fresh: true }) }), chatsNew({ k: "h", l: line("x", "y", 1, { sg: "fol", rp: true }) })]).toEqual([true, false]);
   // The tab's red number: groups (the Everyone group's news left out), private chats, threads.
   expect([chatsCount(undefined), chatsCount({ g: 2, d: 1 }), chatsCount({ g: 2, d: 1, h: 3, e: 1 }), chatsCount({ g: 1, d: 0, e: 1 })]).toEqual([0, 3, 5, 0]);
+});
+
+test("Aristoo in Us (10 Dec 2026): pinned first; found by its name; never under Help or Groups; Unread only when new; its line; one on the tab", () => {
+  const owl = { dot: false, last: { ta: "சரி 😄", by: "owl" as const, at: 1 } };
+  expect(aristooFits(null, false, "all", "")).toBe(false);
+  expect(aristooFits(owl, false, "help", "")).toBe(true);
+  expect(["aris", "அரிஸ்", "Owl", "ஆந்தை", "", "mira"].map((f) => aristooFits(owl, true, "all", f))).toEqual([true, true, true, true, true, false]);
+  expect([aristooFits(owl, true, "help", ""), aristooFits(owl, true, "g", ""), aristooFits(owl, true, "un", ""), aristooFits({ ...owl, dot: true }, true, "un", "")]).toEqual([false, false, false, true]);
+  expect(aristooText({ dot: true, wait: true, last: owl.last })).toBe("இண்டைக்கு உனக்கு ஒரு செய்தி வைச்சிருக்கிறன் 🦉");
+  expect(aristooText(owl)).toBe("சரி 😄");
+  expect(aristooText({ dot: false, last: { ta: "hi", by: "me", at: 1 } })).toBe("நீ: hi");
+  expect(aristooText({ dot: false })).toMatch(/^ஹாய் சொல்லு/);
+  expect([usCount({ g: 2, d: 1 }, { dot: true }), usCount({ g: 2, d: 1 }, { dot: false }), usCount(undefined, null)]).toEqual([4, 3, 0]);
 });

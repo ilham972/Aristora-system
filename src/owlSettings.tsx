@@ -7,16 +7,17 @@
 import { useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { OwlOwner } from "../convex/owl";
-import { adpcmDecode } from "../convex/lib/owlVoice";
 import { mutate } from "./backend";
 import { useQuery } from "./live";
+import { playClip } from "./owlPlay";
 import { OwlTest } from "./owlTest";
+import { AristooVoice } from "./owlVoicePage";
 import { act, toast } from "./store";
 
 const MODES: [OwlOwner["mode"], string, string][] = [
-  ["off", "Off", "Nobody sees the owl."],
+  ["off", "Off", "Nobody sees Aristoo."],
   ["test", "Testers", "Only students ticked Lesson tester (Settings → Students → his Family sheet) see it."],
-  ["all", "Everyone", "Every student with the Android app sees the owl on Learn."],
+  ["all", "Everyone", "Every student with the Android app sees Aristoo in Us."],
 ];
 const MOODS: [string, string][] = [
   ["happy", "Happy"],
@@ -35,22 +36,6 @@ const LKR_VOICE = 1.5;
 
 const when = (at: number) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-let ctx: AudioContext | null = null;
-/** The owl's clip is IMA ADPCM (small on mobile data): decoded here, then played (a browser doesn't play it itself). */
-async function playClip(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error("The voice file didn't come.");
-  const { rate, pcm } = adpcmDecode(new Uint8Array(await r.arrayBuffer()));
-  ctx ??= new AudioContext();
-  if (ctx.state === "suspended") await ctx.resume();
-  const buf = ctx.createBuffer(1, Math.max(1, pcm.length), rate);
-  const ch = buf.getChannelData(0);
-  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.connect(ctx.destination);
-  src.start();
-}
 
 /** Settings → Owl: its settings, or the understanding test (two buttons at the top). */
 export function OwlSettings() {
@@ -108,10 +93,10 @@ function OwlSet() {
   return (
     <>
       <section class="us-card">
-        <b>Who sees the owl</b>
+        <b>Who sees Aristoo</b>
         <div class="row-actions wrap">
           {MODES.map(([m, label]) => (
-            <button key={m} type="button" class={`btn small ${o.mode === m ? "primary" : "ghost"}`} aria-pressed={o.mode === m} disabled={busy} onClick={() => o.mode !== m && run({ mode: m }, `Owl: ${label}.`)}>
+            <button key={m} type="button" class={`btn small ${o.mode === m ? "primary" : "ghost"}`} aria-pressed={o.mode === m} disabled={busy} onClick={() => o.mode !== m && run({ mode: m }, `Aristoo: ${label}.`)}>
               {label}
             </button>
           ))}
@@ -120,9 +105,9 @@ function OwlSet() {
         <div class="us-open">
           <span>
             <b>Its voice</b>
-            <small class="muted">{o.voice ? "On: the owl speaks its replies (Google's voice). Its words are under Aa on the phone." : "Off: words only."}</small>
+            <small class="muted">{o.voice ? "On: Aristoo speaks its replies (Google's voice). Its words are under Aa on the phone." : "Off: words only."}</small>
           </span>
-          <button type="button" class={`btn ${o.voice ? "ghost" : "primary"}`} disabled={busy} onClick={() => run({ voice: !o.voice }, o.voice ? "The owl writes only." : "The owl speaks again.")}>
+          <button type="button" class={`btn ${o.voice ? "ghost" : "primary"}`} disabled={busy} onClick={() => run({ voice: !o.voice }, o.voice ? "Aristoo writes only." : "Aristoo speaks again.")}>
             {o.voice ? "Turn off" : "Turn on"}
           </button>
         </div>
@@ -130,7 +115,7 @@ function OwlSet() {
 
       <section class="us-card">
         <b>Limits (the money's brake)</b>
-        {num("day", "Replies a student a day", "Then the owl says “tomorrow” by itself (no AI).")}
+        {num("day", "Replies a student a day", "Then Aristoo says “tomorrow” by itself (no AI).")}
         {num("vday", "Spoken replies a student a day", "After these, its replies are words only.")}
         {num("all", "Replies a day, the whole centre", "Every student stops for the day after this many.")}
       </section>
@@ -163,7 +148,7 @@ function OwlSet() {
       </section>
 
       <section class="us-card">
-        <b>Hear the owl</b>
+        <b>Hear Aristoo</b>
         <small class="muted">Type a line, pick its feeling, and hear it before students do (the same voice, the same file a phone gets).</small>
         <div class="us-field">
           <textarea rows={2} maxLength={300} value={line} aria-label="Words to say" onInput={(e) => setLine((e.target as HTMLTextAreaElement).value)} />
@@ -191,7 +176,7 @@ function OwlSet() {
           </button>
           {o.test?.url && (
             <button type="button" class="btn ghost" onClick={() => void act(() => playClip(o.test!.url!))}>
-              ▶ Play “{o.test.words.slice(0, 24)}{o.test.words.length > 24 ? "…" : ""}”
+              ▶ Play “{o.test.words.slice(0, 24)}{o.test.words.length > 24 ? "…" : ""}”{o.test.voice ? ` (${o.test.voice.slice(0, 16)})` : ""}
             </button>
           )}
         </div>
@@ -205,13 +190,15 @@ function OwlSet() {
         )}
       </section>
 
+      <AristooVoice line={line} mood={mood} test={o.test} />
+
       <section class="us-card">
         <b>How your students talk</b>
         <small class="muted">
-          A few lines the way your students really talk and how the owl should answer (Him: … / Owl: …). They go with every reply and win over the owl's own examples.
+          A few lines the way your students really talk and how Aristoo should answer (Him: … / Aristoo: …). They go with every reply and win over its own examples. ⭐ and ✎ in the Understanding test add to them.
         </small>
         <div class="us-field">
-          <textarea rows={6} maxLength={4000} aria-label="How your students talk" value={style ?? o.style} placeholder={"Him: enakku vilangala\nOwl: பரவாயில்லை, எந்தக் கேள்வி? சேர்ந்து பாப்பம்."} onInput={(e) => setStyle((e.target as HTMLTextAreaElement).value)} />
+          <textarea rows={6} maxLength={4000} aria-label="How your students talk" value={style ?? o.style} placeholder={"Him: enakku vilangala\nAristoo: பரவாயில்லை, எந்தக் கேள்வி? சேர்ந்து பாப்பம்."} onInput={(e) => setStyle((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class="row-actions">
           <button
@@ -219,7 +206,7 @@ function OwlSet() {
             class="btn primary"
             disabled={busy || style === null || style === o.style}
             onClick={() => {
-              run({ style: style ?? "" }, "Saved: the owl talks like this from the next reply.");
+              run({ style: style ?? "" }, "Saved: Aristoo talks like this from the next reply.");
               setStyle(null);
             }}
           >
@@ -231,7 +218,7 @@ function OwlSet() {
       <section class="us-card">
         <b>Worrying messages (14 days)</b>
         {o.flags.length === 0 ? (
-          <small class="muted">None. When a student says something worrying, the owl answers kindly, tells him to talk to his teacher or parents today, and it shows here.</small>
+          <small class="muted">None. When a student says something worrying, Aristoo answers kindly, tells him to talk to his teacher or parents today, and it shows here.</small>
         ) : (
           o.flags.map((f) => (
             <p key={f.at} class="us-who red">

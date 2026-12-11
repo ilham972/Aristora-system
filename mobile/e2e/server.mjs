@@ -88,7 +88,8 @@ function me() {
     ],
     inboxNew: 1,
     chat: { g: 1, d: 1, h: 1 },
-    owl: { on: true, dot: !OWL.seen },
+    // Aristoo's row on Us's list (10 Dec 2026): 1 new while today's greeting waits; its newest line.
+    owl: { on: true, dot: !OWL.seen, ...(OWL.seen ? {} : { wait: true }), ...(OWL.lines.length ? { last: { ta: OWL.lines[OWL.lines.length - 1].ta, by: OWL.lines[OWL.lines.length - 1].by, at: OWL.lines[OWL.lines.length - 1].at } } : {}) },
   };
 }
 
@@ -181,7 +182,7 @@ function owlCalls(kind, path, a) {
   }
   if (kind === "query" && path === "owl:talk") return { on: true, voice: true, lines: OWL.lines, busy: !!OWL.next, left: 30 - OWL.lines.filter((x) => x.by === "me").length };
   if (kind === "mutation" && path === "owl:say") {
-    if (OWL.next) return { ok: false, why: "ஆந்தை இன்னும் யோசிக்குது… ஒரு நிமிஷம்." };
+    if (OWL.next) return { ok: false, why: "Aristoo இன்னும் யோசிக்குது… ஒரு நிமிஷம்." };
     OWL.lines.push(owlLine({ by: "me", ta: String(a.text) }));
     OWL.busyTill = Date.now() + 3000;
     if (a.ref || /q\s*8/i.test(String(a.text)))

@@ -11,10 +11,11 @@ import type { HelpLine } from "../../../convex/help";
 import { problemWords } from "../lib/net";
 import { Icon } from "../ui/Icon";
 import { Txt } from "../ui/kit";
+import { Owl } from "../ui/Owl";
 import { C, FONT, W } from "../ui/theme";
 import { toast } from "../ui/Toast";
 import type { UsApi } from "./api";
-import { agoShort, stateOf, threadName, toneOf, whoWords } from "./logic";
+import { agoShort, aristooText, stateOf, threadName, toneOf, whoWords, type AristooBadge } from "./logic";
 import { TONE_LOOK } from "./MineTree";
 import { Chip, Empty, Face, GChip, TchTag, tick } from "./parts";
 import { usePics } from "./pics";
@@ -54,6 +55,49 @@ export function ChatRow({ r, onOpen, quiet = false }: { r: ChatLine; onOpen: () 
           </View>
         ) : r.blk ? (
           <Txt size={13}>⛔</Txt>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * Aristoo, the first chat on Us's list (10 Dec 2026): its face, its name with AI (it is never a person), its newest
+ * line, when, and 1 when it has something new. Opens its own screen (owlTalk/, Main.tsx).
+ */
+export function AristooRow({ owl, onOpen }: { owl: AristooBadge; onOpen: () => void }) {
+  return (
+    <Pressable testID="us-aristoo" accessibilityRole="button" accessibilityLabel="Aristoo" onPress={() => (tick(), onOpen())} style={[s.row, owl.dot && s.rowNew]}>
+      <View style={s.aFace} importantForAccessibility="no-hide-descendants">
+        <Owl size={38} still />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={s.nameRow}>
+          <Txt w="heavy" size={15.5} numberOfLines={1} style={{ flexShrink: 1 }}>
+            Aristoo
+          </Txt>
+          <View style={s.aiTag}>
+            <Txt w="heavy" size={10.5} color={C.brand2}>
+              AI
+            </Txt>
+          </View>
+        </View>
+        <Txt size={13} color={owl.dot ? C.ink : C.ink2} w={owl.dot ? "semi" : "body"} numberOfLines={1}>
+          {aristooText(owl)}
+        </Txt>
+      </View>
+      <View style={{ alignItems: "flex-end", gap: 5 }}>
+        {owl.last && !owl.wait ? (
+          <Txt size={11.5} color={C.ink3}>
+            {agoShort(owl.last.at)}
+          </Txt>
+        ) : null}
+        {owl.dot ? (
+          <View style={s.un} testID="us-aristoo-dot">
+            <Txt w="heavy" size={11} color="#ffffff">
+              1
+            </Txt>
+          </View>
         ) : null}
       </View>
     </Pressable>
@@ -239,6 +283,8 @@ const s = StyleSheet.create({
   personL: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   dm: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.brandSoft, alignItems: "center", justifyContent: "center" },
   qFace: { width: 44, height: 44, borderRadius: 14, borderWidth: 2.5, backgroundColor: C.lav, alignItems: "center", justifyContent: "center" },
+  aFace: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.brandSoft, borderWidth: 1.5, borderColor: C.brandMid, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  aiTag: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 6, backgroundColor: C.brandSoft },
   dot: { width: 12, height: 12, borderRadius: 6 },
   stage: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -2166,6 +2166,9 @@ export default defineSchema({
     vs: v.optional(v.number()),
     vx: v.optional(v.boolean()),
     flag: v.optional(v.boolean()),
+    /** What Aristoo remembered from his message (the fact, English), or that he asked it to forget (10 Dec 2026; the owner's). */
+    mm: v.optional(v.string()),
+    mf: v.optional(v.boolean()),
     at: v.number(),
   })
     .index("by_s", ["s", "at"])
@@ -2174,7 +2177,9 @@ export default defineSchema({
   /**
    * One row a student (7 Dec 2026): today's replies (`day`, `n`; `vn` spoken), a reply on its way since `busy`, his
    * weekly goal (`goal`: XP, the week's Monday), the day of his last greeting (`hi`), the newest owl line he saw (`seen`),
-   * hints given per question (`h`: "unitId:q" → count).
+   * hints given per question (`h`: "unitId:q" → count). Since 10 Dec 2026 (Aristoo): what it remembers about him
+   * (`mem`, newest first: the fact, its question later from the day `due`, when told, when asked), his newest win
+   * already celebrated (`won`) and the week whose goal it celebrated (`gw`).
    */
   owlState: defineTable({
     s: v.id("students"),
@@ -2187,6 +2192,9 @@ export default defineSchema({
     seen: v.optional(v.number()),
     h: v.optional(v.record(v.string(), v.number())),
     last: v.optional(v.number()),
+    mem: v.optional(v.array(v.object({ t: v.string(), ask: v.optional(v.string()), due: v.optional(v.number()), at: v.number(), asked: v.optional(v.number()) }))),
+    won: v.optional(v.number()),
+    gw: v.optional(v.string()),
   }).index("by_s", ["s"]),
   /** The owl's clips by hash (lib/owlVoice.ts `voiceKey`): a line two students hear is made once. */
   owlVoices: defineTable({ h: v.string(), f: v.id("_storage"), sec: v.number(), at: v.number() }).index("by_h", ["h"]).index("by_at", ["at"]),
@@ -2208,6 +2216,8 @@ export default defineSchema({
     say: v.string(),
     mood: v.optional(v.string()),
     go: v.optional(v.string()),
+    /** What Aristoo would remember from the line (10 Dec 2026). */
+    mm: v.optional(v.string()),
     ms: v.number(),
     /** What it cost in rupees (its tokens at Anthropic's prices), when known. */
     lkr: v.optional(v.number()),

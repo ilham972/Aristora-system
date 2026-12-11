@@ -20,7 +20,7 @@ import { usePics } from "./pics";
 export const ROOM_LOOK: Record<FeedRoom, { emo: string; name: string; sub: string; none: string }> = {
   notice: { emo: "📣", name: "Notices", sub: "ஆசிரியர்களின் அறிவிப்புகள்", none: "இப்போது அறிவிப்புகள் இல்லை." },
   q: { emo: "❓", name: "Questions", sub: "ஆசிரியரின் கேள்விகள்: உன் விடை", none: "இப்போது கேள்விகள் இல்லை." },
-  win: { emo: "🎉", name: "Wins", sub: "வெற்றிகள், பிறந்தநாள்கள், shout-outs", none: "இன்னும் எதுவும் இல்லை. முதல் Level செய்தால், ஆந்தை உன்னைப் பற்றி இங்கே சொல்லும்!" },
+  win: { emo: "🎉", name: "Wins", sub: "வெற்றிகள், பிறந்தநாள்கள், shout-outs", none: "இன்னும் எதுவும் இல்லை. முதல் Level செய்தால், Aristoo உன்னைப் பற்றி இங்கே சொல்லும்!" },
   ask: { emo: "🙋", name: "Doubts", sub: "சந்தேகம் கேள், நண்பருக்கு உதவு", none: "இப்போது சந்தேகங்கள் இல்லை." },
   learn: { emo: "💡", name: "Learned", sub: "இன்று கற்றது", none: "இன்னும் 💡 பதிவுகள் இல்லை. முதலாவது உன்னுடையதா?" },
 };
@@ -102,7 +102,7 @@ export function PlaceList({ place, groups, rooms, welcome, onGroup, onRoom, onPl
       </View>
       <View style={s.end}>
         <Txt w="semi" size={13.5} color={C.ink2} style={{ textAlign: "center" }}>
-          ஒரு Level செய்: நாளை ஆந்தை உன்னைப் பற்றி இங்கே சொல்லும்!
+          ஒரு Level செய்: நாளை Aristoo உன்னைப் பற்றி இங்கே சொல்லும்!
         </Txt>
         <Press label="▶ Continue" tone="gold" onPress={onPlay} style={{ alignSelf: "stretch" }} />
       </View>
@@ -164,7 +164,7 @@ export function FeedRoomScreen(p: FeedProps) {
         ListFooterComponent={
           <View style={s.end}>
             <Txt w="semi" size={13.5} color={C.ink2} style={{ textAlign: "center" }}>
-              {p.items.length ? "இன்றைய செய்திகள் இவ்வளவுதான். ஒரு Level செய்: நாளை நீயும் இங்கே வருவாய்!" : "முதல் Level செய்தால், ஆந்தை உன்னைப் பற்றி இங்கே சொல்லும்!"}
+              {p.items.length ? "இன்றைய செய்திகள் இவ்வளவுதான். ஒரு Level செய்: நாளை நீயும் இங்கே வருவாய்!" : "முதல் Level செய்தால், Aristoo உன்னைப் பற்றி இங்கே சொல்லும்!"}
             </Txt>
             <Press label="▶ Continue" tone="gold" onPress={p.onPlay} style={{ alignSelf: "stretch" }} />
           </View>

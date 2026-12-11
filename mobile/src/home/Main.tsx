@@ -40,7 +40,7 @@ import { Txt } from "../ui/kit";
 import { C } from "../ui/theme";
 import { feel } from "../lib/feel";
 import { keep, prefs } from "../lib/store";
-import { chatsCount } from "../us/logic";
+import { usCount } from "../us/logic";
 import { adoptUsKeeps, UsHome, type UsHomeHandle } from "../us/UsHome";
 import { RacePage, type RacePageHandle } from "../race/RacePage";
 import { keptOk, type Board } from "../race/rules";
@@ -116,7 +116,8 @@ export function Main({ kid }: { kid: Account }) {
     if (usRef.current) f(usRef.current);
     else usNext.current = f;
   };
-  // The owl that talks (8 Dec 2026, owlTalk/): its screen over everything, opened from its button on Learn.
+  // The owl that talks (8 Dec 2026, owlTalk/): Aristoo's screen over everything, opened from its row in Us (10 Dec 2026;
+  // Learn's button only while Us is closed).
   const [owl, setOwl] = useState(false);
   const owlRef = useRef<OwlTalkHandle>(null);
   // Its 🙋 after the hints: Us's own Ask sheet for that question over the app; sent, its thread opens in Us.
@@ -550,7 +551,7 @@ export function Main({ kid }: { kid: Account }) {
           onAct={act}
           onLesson={(a) => void openLesson(a)}
           stamp={stamp}
-          owl={me?.owl ? { dot: me.owl.dot } : null}
+          owl={me?.owl && !me.us ? { dot: me.owl.dot } : null}
           onOwl={() => setOwl(true)}
         />
       </View>
@@ -600,6 +601,7 @@ export function Main({ kid }: { kid: Account }) {
             onDeep={setUsDeep}
             onWriting={setUsWriting}
             onRead={() => reloadSoon(0)}
+            onOwl={() => setOwl(true)}
           />
         </View>
       )}
@@ -719,7 +721,7 @@ export function Main({ kid }: { kid: Account }) {
           }}
         />
       )}
-      {bar && <TabBar tab={tab} us={!!me?.us} n={chatsCount(me?.chat)} onTab={go} />}
+      {bar && <TabBar tab={tab} us={!!me?.us} n={usCount(me?.chat, me?.owl)} onTab={go} />}
       {offer && <UpdateBar live={offer} bottom={above} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
       {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "us" ? "us" : tab === "race" ? "race" : "learn")} />}

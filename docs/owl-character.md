@@ -149,6 +149,16 @@ refusal, tests and docs. **Next, his:** type 50–100 of his students' real line
 Tamil in Settings → Owl → How your students talk; then decide the brain (Haiku high, or Sonnet) on the scores and the
 cost a reply the test shows.
 
+**Aristoo (10 Dec 2026, the same chat, his voice note):** the name Aristoo (அரிஸ்டூ) everywhere; its own voice
+(Settings → Owl → Aristoo's voice: Google's Voice design, three soft takes, remix, never a copy of a person; Achernar
+until he picks one); the research's ideas 1–4, which he asked built now (my advice was to wait for the understanding
+test's scores; he decided): **1 memory** (one safe fact a reply, its question asked on its day, "forget"), **2 its
+diary** (30 lines of its own little day), **3 his real wins** (a Stage, full marks, the flame's milestones, the week's
+goal: celebrated once, asking how), **4 his corrections teach it** (⭐ Example / ✎ Better reply on the understanding
+test); and **its row in Us**, the first chat on the list (Learn's button only while Us is closed). `OWL_VERSION` 3.
+The how: how-it-works.md "The owl that talks: Aristoo". Offered, not built: students choosing its style later, a
+weekly line to parents. Still his: his own owl's drawing in `OwlSlot.tsx`; reminders need the alerts APK.
+
 ## 6. Draft lines (Sri Lankan Tamil; drafts for him and his teachers to correct)
 
 - He: "Ya loosu madhiri kadhekkira" (heard: *he says the owl talks like a crazy person; teasing*) → "என்னது? நான் loosu

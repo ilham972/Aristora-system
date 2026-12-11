@@ -70,6 +70,8 @@ export type TestAnswer = {
   say: string;
   mood?: string;
   go?: string;
+  /** What Aristoo would remember from the line (10 Dec 2026), or that it would forget. */
+  mem?: string;
   err?: string;
   judge?: "y" | "n";
   why?: string;
@@ -77,7 +79,7 @@ export type TestAnswer = {
   verdict: Verdict;
 };
 export type TestLineOut = { id: Id<"owlTests">; t: string; mean: string; before?: string; res: TestAnswer[] };
-export type RealLine = { id: Id<"owlTalk">; grade: number | null; t: string; before?: string; heard?: string; kind?: string; owl?: string; at: number; tested: boolean };
+export type RealLine = { id: Id<"owlTalk">; grade: number | null; t: string; before?: string; heard?: string; kind?: string; owl?: string; mem?: string; at: number; tested: boolean };
 export type OwlTests = {
   /** The owl now ("1 · the first owl · 3fa9") and the brains a new run compares. */
   v: string;
@@ -126,6 +128,7 @@ export const tests = query({
           say: r.say,
           ...(r.mood ? { mood: r.mood } : {}),
           ...(r.go ? { go: r.go } : {}),
+          ...(r.mm ? { mem: r.mm } : {}),
           ...(r.err ? { err: r.err } : {}),
           ...(r.judge ? { judge: r.judge } : {}),
           ...(r.why ? { why: r.why } : {}),
@@ -168,6 +171,7 @@ export const tests = query({
         ...(owl?.hd ? { heard: owl.hd } : {}),
         ...(owl?.kd ? { kind: owl.kd } : {}),
         ...(owl ? { owl: owl.ta } : {}),
+        ...(owl?.mm ? { mem: owl.mm } : owl?.mf ? { mem: FORGOT } : {}),
         at: m.at,
         tested: tested.has(m.ta.toLowerCase()),
       });
@@ -333,7 +337,9 @@ export const testJob = internalQuery({
 });
 
 type Content = { type: string; id?: string; name?: string; input?: unknown; text?: string };
-type Answer = { model: string; heard: string; kind: string; say: string; mood?: string; go?: string; ms: number; lkr?: number; err?: string };
+type Answer = { model: string; heard: string; kind: string; say: string; mood?: string; go?: string; mm?: string; ms: number; lkr?: number; err?: string };
+/** What the owner reads when Aristoo forgot everything (his word). */
+const FORGOT = "(forgot everything, as he asked)";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -397,6 +403,7 @@ async function hearOne(key: string, model: string, system: string, l: Job["lines
         say: rep.say,
         mood: rep.mood,
         ...(go.length ? { go: go.map((g) => (g.n > 0 ? `Stage ${g.no} · Level ${g.n}` : `Stage ${g.no}`)).join(", ") } : {}),
+        ...(rep.mem ? { mm: rep.mem.ask ? `${rep.mem.t} · asks in ${rep.mem.days} day${rep.mem.days === 1 ? "" : "s"}: ${rep.mem.ask}` : rep.mem.t } : rep.forget ? { mm: FORGOT } : {}),
         ms: Date.now() - t0,
         ...spentNow(),
       };
@@ -477,6 +484,7 @@ const rowV = v.object({
   say: v.string(),
   mood: v.optional(v.string()),
   go: v.optional(v.string()),
+  mm: v.optional(v.string()),
   ms: v.number(),
   lkr: v.optional(v.number()),
   err: v.optional(v.string()),

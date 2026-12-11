@@ -26,10 +26,18 @@ import {
   allowGo,
   checkGo,
   chipsOf,
+  addStyle,
   cleanCfg,
+  diaryOf,
+  exampleOf,
+  FLAME_MILESTONES,
   helloOf,
   hasTamil,
   leaks,
+  MEM_KEEP_DAYS,
+  MEM_SHOWN,
+  memAfter,
+  memAsked,
   nextOf,
   NO_ANSWER,
   OWL_BUSY_MS,
@@ -46,6 +54,7 @@ import {
   OWL_SHOWN,
   OWL_TEXT_MAX,
   owlBody,
+  STYLE_MAX,
   owlSystem,
   questionWords,
   readReply,
@@ -54,16 +63,36 @@ import {
   seesOwl,
   turnsOf,
   weekKey,
+  WIN_DAYS,
+  winOf,
+  winRank,
   type ChatTurn,
   type Chip,
+  type Hello,
   type OwlCfg,
   type OwlMood,
   type OwlQ,
   type OwlReply,
   type OwlStage,
   type OwlState,
+  type OwlWin,
 } from "./lib/owl";
-import { bytesOfB64, audioIn, clipOf, geminiBody, legacyBody, spoken, styleOf, usesInteractions, VOICE_MODEL_DEFAULT, VOICE_NAME_DEFAULT, voiceFail, voiceKey, voiceWays } from "./lib/owlVoice";
+import {
+  audioIn,
+  bytesOfB64,
+  clipOf,
+  geminiBody,
+  isDesigned,
+  legacyBody,
+  spoken,
+  styleOf,
+  usesInteractions,
+  VOICE_MODEL_DEFAULT,
+  VOICE_NAME_DEFAULT,
+  voiceFail,
+  voiceKey,
+  voiceWays,
+} from "./lib/owlVoice";
 import { metaRow, owlCfg, owlRow } from "./lib/owlDb";
 import { shieldDays } from "./lib/quests";
 import { sha256Hex } from "./lib/sha256";
@@ -73,6 +102,7 @@ const token = v.optional(v.string());
 const env = (name: string): string | undefined => (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
 const TA_DAYS = ["திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி", "ஞாயிறு"];
+const DAY = 86_400_000;
 
 // ---- Settings and today's numbers ----
 
@@ -114,7 +144,7 @@ async function todayRow(ctx: MutationCtx, s: Id<"students">, now: number): Promi
 /** He may talk to the owl (the owner's switch), else the reason in Tamil. */
 async function mayTalk(ctx: QueryCtx, s: Doc<"students">): Promise<OwlCfg> {
   const cfg = await owlCfg(ctx);
-  if (!seesOwl(cfg, s)) throw new Error("ஆந்தை இப்போது இல்லை.");
+  if (!seesOwl(cfg, s)) throw new Error("Aristoo இப்போது இல்லை.");
   return cfg;
 }
 
@@ -152,15 +182,23 @@ async function buildState(ctx: QueryCtx, s: Doc<"students">, row: Doc<"owlState"
   // His last Levels and the questions he lost marks on (his open Stages only), newest first.
   const last: OwlState["last"] = [];
   const wrong: OwlState["wrong"] = [];
+  // His real wins of the last few days (10 Dec 2026: Aristoo's greeting celebrates them): full marks, a Stage finished.
+  const wins: OwlWin[] = [];
+  const since = now - WIN_DAYS * DAY;
   const hints = row?.h ?? {};
   for (const r of await masterRows(ctx, s._id)) {
     const w = worlds.find((x) => x.unitId === r.unitId);
     if (!w || !r.m) continue;
+    let end = 0;
     for (const [n, lv] of Object.entries(r.m.lv)) {
       if (!lv.fixed || lv.pre) continue;
       const wl = w.levels.find((x) => x.n === Number(n));
-      last.push({ no: w.no, n: Number(n), got: lv.got ?? 0, max: wl?.max ?? 0, at: lv.done ?? lv.fixed, home: !!lv.home });
+      const at = lv.done ?? lv.fixed;
+      end = Math.max(end, at);
+      last.push({ no: w.no, n: Number(n), got: lv.got ?? 0, max: wl?.max ?? 0, at, home: !!lv.home });
+      if (wl && wl.max > 0 && (lv.got ?? 0) >= wl.max && at >= since) wins.push({ k: "full", no: w.no, ta: w.ta, n: levelLabel(wl), at });
     }
+    if (w.levels.length && w.levels.every((l) => DONE.has(l.s)) && end >= since) wins.push({ k: "stage", no: w.no, ta: w.ta, at: end });
     const book = await bookFor(ctx, r.unitId, "master");
     const data = book && book.data.kind === "master" ? asMaster(book) : null;
     for (const [qs, x] of Object.entries(r.m.q)) {
@@ -171,6 +209,9 @@ async function buildState(ctx: QueryCtx, s: Doc<"students">, row: Doc<"owlState"
     }
   }
   last.sort((a, b) => b.at - a.at);
+  // The flame reaching a milestone (3, 7, 14 … days) with his newest Level.
+  if (FLAME_MILESTONES.includes(streak.days) && last[0] && last[0].at >= since) wins.push({ k: "flame", days: streak.days, at: last[0].at });
+  wins.sort(winRank);
   // The time a question was corrected isn't kept on its row: the newest Levels' questions first.
   const lastAt = new Map(last.map((l) => [`${l.no}:${l.n}`, l.at]));
   wrong.sort((a, b) => (lastAt.get(`${b.no}:${b.n}`) ?? 0) - (lastAt.get(`${a.no}:${a.n}`) ?? 0) || b.q - a.q);
@@ -194,6 +235,12 @@ async function buildState(ctx: QueryCtx, s: Doc<"students">, row: Doc<"owlState"
     wrong: wrong.slice(0, 8),
     cls: { usual: usualDays(visits.map((x) => x.day), now).map((d) => TA_DAYS[d]), next: null, now: !!s.present },
     left: Math.max(0, cfg.day - (row && row.day === slDay(now) ? row.n : 0)),
+    mem: (row?.mem ?? [])
+      .filter((m) => now - m.at < MEM_KEEP_DAYS * DAY)
+      .slice(0, MEM_SHOWN)
+      .map((m) => ({ t: m.t, at: m.at })),
+    wins: wins.slice(0, 4),
+    diary: diaryOf(now),
   };
   return { st, levels, byNo };
 }
@@ -273,18 +320,31 @@ export const hello = mutation({
     const now = Date.now();
     const row = await todayRow(ctx, s._id, now);
     const { st } = await buildState(ctx, s, row, cfg, now);
+    const patch: Partial<Doc<"owlState">> = { seen: now, last: now };
+    // Today's greeting once (his win, the week's goal, a question about what he told it, …); later the same day, only a
+    // new win of his gets its own line (10 Dec 2026).
+    let h: Hello | null;
+    let k = "hello";
     if (row.hi !== slDay(now)) {
       const first = !(await ctx.db
         .query("owlTalk")
         .withIndex("by_s", (q) => q.eq("s", s._id))
         .first());
-      const h = helloOf(st, { lastDay: row.last ?? null, now, first });
-      const fresh = await buildGo(ctx, s, h.go);
-      const id = await ctx.db.insert("owlTalk", { s: s._id, by: "owl", ta: h.say, m: h.mood, ...(fresh.length ? { go: fresh } : {}), k: "hello", at: now });
-      await ctx.db.patch(row._id, { hi: slDay(now) });
-      await voiceFor(ctx, id, row, cfg, now);
+      h = helloOf(st, { now, first, mem: row.mem ?? [], won: row.won, gw: row.gw ?? null });
+      patch.hi = slDay(now);
+    } else {
+      h = winOf(st, { now, won: row.won, gw: row.gw ?? null });
+      k = "win";
     }
-    await ctx.db.patch(row._id, { seen: now, last: now });
+    if (h) {
+      const fresh = await buildGo(ctx, s, h.go);
+      const id = await ctx.db.insert("owlTalk", { s: s._id, by: "owl", ta: h.say, m: h.mood, ...(fresh.length ? { go: fresh } : {}), k, at: now });
+      if (h.won) patch.won = Math.max(row.won ?? 0, h.won);
+      if (h.goal) patch.gw = weekKey(now);
+      if (h.asked !== undefined) patch.mem = memAsked(row.mem ?? [], h.asked, now);
+      await ctx.db.patch(row._id, patch);
+      await voiceFor(ctx, id, row, cfg, now);
+    } else await ctx.db.patch(row._id, patch);
     return { on: true, goal: st.goal ? { xp: st.goal, got: st.xp } : null, chips: chipsOf(st), xp: st.xp, flame: st.flame.days };
   },
 });
@@ -323,7 +383,7 @@ export const say = mutation({
     if (!text) return { ok: false, why: "எதையாவது எழுது 😊" };
     const now = Date.now();
     const row = await todayRow(ctx, s._id, now);
-    if (row.busy && now - row.busy < OWL_BUSY_MS) return { ok: false, why: "ஆந்தை இன்னும் யோசிக்குது… ஒரு நிமிஷம்." };
+    if (row.busy && now - row.busy < OWL_BUSY_MS) return { ok: false, why: "Aristoo இன்னும் யோசிக்குது… ஒரு நிமிஷம்." };
     const day = await dayNumbers(ctx, now);
     const me = await ctx.db.insert("owlTalk", { s: s._id, by: "me", ta: text, ...(args.ref ? { ref: args.ref } : {}), at: now });
     await ctx.db.patch(row._id, { last: now, seen: now });
@@ -517,6 +577,8 @@ export const think = internalAction({
       ...(qOf(reply.hint) ? { hq: qOf(reply.hint)! } : {}),
       ...(qOf(reply.ask) ? { aq: qOf(reply.ask)! } : {}),
       ...(reply.flag ? { flag: true } : {}),
+      ...(reply.mem ? { mm: reply.mem.t, ...(reply.mem.ask ? { ma: reply.mem.ask, md: reply.mem.days } : {}) } : {}),
+      ...(reply.forget ? { mf: true } : {}),
     });
   },
 });
@@ -540,6 +602,11 @@ export const save = internalMutation({
     hq: v.optional(qV),
     aq: v.optional(qV),
     flag: v.optional(v.boolean()),
+    /** What Aristoo remembers from this message (the fact, its question later, in how many days); mf = he asked it to forget. */
+    mm: v.optional(v.string()),
+    ma: v.optional(v.string()),
+    md: v.optional(v.number()),
+    mf: v.optional(v.boolean()),
     err: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -574,11 +641,15 @@ export const save = internalMutation({
       ...(args.hq ? { hq: { u: args.hq.u, q: args.hq.q } } : {}),
       ...(aq ? { aq } : {}),
       ...(args.flag ? { flag: true } : {}),
+      ...(args.mm ? { mm: args.mm } : {}),
+      ...(args.mf ? { mf: true } : {}),
       at: now,
     });
+    const remembers = !!args.mm || !!args.mf;
     await ctx.db.patch(row._id, {
       ...(args.hq ? { h } : {}),
       ...(args.goal ? { goal: { xp: args.goal, wk: weekKey(now), at: now } } : {}),
+      ...(remembers ? { mem: memAfter(row.mem ?? [], args.mm ? { t: args.mm, ask: args.ma ?? "", days: args.md ?? 0 } : null, !!args.mf, now) } : {}),
     });
     // The voice reads Tamil letters: Tanglish with no Tamil for it stays words only.
     if (!args.sp && !hasTamil(args.ta)) await ctx.db.patch(id, { vx: true });
@@ -617,6 +688,15 @@ export const lineOf = internalQuery({
   },
 });
 
+/** Aristoo's voice now: the one picked on Settings → Owl, else OWL_VOICE, else the default; the speech model. */
+export const voiceNow = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<{ model: string; voice: string }> => {
+    const c = await owlCfg(ctx);
+    return { model: env("OWL_VOICE_MODEL") || VOICE_MODEL_DEFAULT, voice: c.vid || env("OWL_VOICE") || VOICE_NAME_DEFAULT };
+  },
+});
+
 /** A clip already made for these words, style and voice. */
 export const clipByHash = internalQuery({
   args: { h: v.string() },
@@ -635,10 +715,11 @@ type Made = { f: Id<"_storage">; sec: number; note?: string } | { err: string };
  * One clip from Gemini (kept by its hash; the same words, style and voice reuse it). Google refusing a way of asking
  * (400) moves to the next way (`voiceWays`); the way that spoke is told to the owner (`note`).
  */
-async function makeClip(ctx: ActionCtx, words: string, mood: string): Promise<Made & { h: string; fresh: boolean }> {
-  const model = env("OWL_VOICE_MODEL") || VOICE_MODEL_DEFAULT;
-  const voice = env("OWL_VOICE") || VOICE_NAME_DEFAULT;
-  const style = styleOf(mood);
+async function makeClip(ctx: ActionCtx, words: string, mood: string, only?: string): Promise<Made & { h: string; fresh: boolean }> {
+  const now: { model: string; voice: string } = await ctx.runQuery(internal.owl.voiceNow, {});
+  const model = now.model;
+  const voice = only || now.voice;
+  const style = styleOf(mood, isDesigned(voice));
   const h = sha256Hex(voiceKey(model, voice, style, words));
   const had: { f: Id<"_storage">; sec: number } | null = await ctx.runQuery(internal.owl.clipByHash, { h });
   if (had) return { ...had, h, fresh: false };
@@ -697,9 +778,9 @@ async function makeClip(ctx: ActionCtx, words: string, mood: string): Promise<Ma
 }
 
 /** makeClip, and anything that breaks inside it said in words (a voice never fails without a reason on Settings → Owl). */
-async function madeOrWhy(ctx: ActionCtx, words: string, mood: string): Promise<Made & { h: string; fresh: boolean }> {
+async function madeOrWhy(ctx: ActionCtx, words: string, mood: string, only?: string): Promise<Made & { h: string; fresh: boolean }> {
   try {
-    return await makeClip(ctx, words, mood);
+    return await makeClip(ctx, words, mood, only);
   } catch (e) {
     return { err: `The voice broke: ${String((e as Error)?.message ?? e).slice(0, 200)}`, h: "", fresh: false };
   }
@@ -753,7 +834,7 @@ export type OwlOwner = OwlCfg & {
   verr: { text: string; at: number } | null;
   /** When the last voice was made (a student's or the owner's test). */
   vok: number | null;
-  test: { url: string | null; err: string | null; note: string | null; at: number; words: string; mood: string } | null;
+  test: { url: string | null; err: string | null; note: string | null; at: number; words: string; mood: string; voice?: string } | null;
   flags: OwlFlag[];
 };
 
@@ -768,7 +849,7 @@ export const cfg = query({
       .query("owlState")
       .filter((q) => q.eq(q.field("day"), slDay(now)))
       .collect();
-    const t = (await metaRow(ctx, "owl.test"))?.value as { f?: Id<"_storage">; err?: string; note?: string; at: number; words: string; mood: string } | undefined;
+    const t = (await metaRow(ctx, "owl.test"))?.value as { f?: Id<"_storage">; err?: string; note?: string; at: number; words: string; mood: string; voice?: string } | undefined;
     const flagged = await ctx.db
       .query("owlTalk")
       .withIndex("by_flag", (q) => q.eq("flag", true).gt("at", now - 14 * 86_400_000))
@@ -790,12 +871,12 @@ export const cfg = query({
       keys: { ai: !!env("ANTHROPIC_API_KEY"), voice: !!env("GEMINI_API_KEY") },
       model: env("OWL_MODEL") || OWL_MODEL_DEFAULT,
       voiceModel: env("OWL_VOICE_MODEL") || VOICE_MODEL_DEFAULT,
-      voiceName: env("OWL_VOICE") || VOICE_NAME_DEFAULT,
+      voiceName: c.vid ? c.vname || c.vid : env("OWL_VOICE") || VOICE_NAME_DEFAULT,
       today: { replies: d.n, voices: d.v, students: students.filter((x) => x.n > 0).length },
       err: d.err ? { text: d.err, at: d.errAt ?? 0 } : null,
       verr: d.verr ? { text: d.verr, at: d.verrAt ?? 0 } : null,
       vok: d.vok ?? null,
-      test: t ? { url: t.f ? await ctx.storage.getUrl(t.f) : null, err: t.err ?? null, note: t.note ?? null, at: t.at, words: t.words, mood: t.mood } : null,
+      test: t ? { url: t.f ? await ctx.storage.getUrl(t.f) : null, err: t.err ?? null, note: t.note ?? null, at: t.at, words: t.words, mood: t.mood, ...(t.voice ? { voice: t.voice } : {}) } : null,
       flags,
     };
   },
@@ -820,23 +901,43 @@ export const setCfg = mutation({
   },
 });
 
+/**
+ * His corrections teach Aristoo (10 Dec 2026): from the understanding test or a real line, the exchange as it was (⭐) or
+ * with his better reply (✎), into "How your students talk" (read first on every reply). The owner only.
+ */
+export const addExample = mutation({
+  args: { token, him: v.string(), owl: v.string(), mean: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<{ ok: true; left: number } | { ok: false; why: string }> => {
+    await actor(ctx, args.token, ["owner"]);
+    const line = exampleOf(args.him, args.owl, args.mean);
+    if (!line) return { ok: false, why: "Write how Aristoo should answer first." };
+    const cfg = await owlCfg(ctx);
+    const style = addStyle(cfg.style, line);
+    if (style === null) return { ok: false, why: `Your lines are full (${STYLE_MAX} letters). Remove some under "How your students talk" first.` };
+    await putMeta(ctx, OWL_CFG, cleanCfg({ ...cfg, style }));
+    return { ok: true, left: STYLE_MAX - style.length };
+  },
+});
+
 /** The owner hears a line before students do (any words, any mood): made like a student's, kept as the last test. */
 export const voiceTest = mutation({
-  args: { token, words: v.string(), mood: v.string() },
+  args: { token, words: v.string(), mood: v.string(), voice: v.optional(v.string()) },
   handler: async (ctx, args) => {
     await actor(ctx, args.token, ["owner"]);
     const words = args.words.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!words) throw new Error("Type a line for the owl to say.");
-    await putMeta(ctx, "owl.test", { at: Date.now(), words, mood: args.mood });
-    await ctx.scheduler.runAfter(0, internal.owl.testSpeak, { words, mood: args.mood });
+    // A voice to try before using it (Aristoo's voice: a take, a remix, a pasted id).
+    const only = args.voice && (/^voice_[\w-]{3,120}$/.test(args.voice) || /^[A-Z][a-z]{2,20}$/.test(args.voice)) ? args.voice : undefined;
+    await putMeta(ctx, "owl.test", { at: Date.now(), words, mood: args.mood, ...(only ? { voice: only } : {}) });
+    await ctx.scheduler.runAfter(0, internal.owl.testSpeak, { words, mood: args.mood, ...(only ? { voice: only } : {}) });
     return true;
   },
 });
 
 export const testSpeak = internalAction({
-  args: { words: v.string(), mood: v.string() },
+  args: { words: v.string(), mood: v.string(), voice: v.optional(v.string()) },
   handler: async (ctx, args): Promise<void> => {
-    const made = await madeOrWhy(ctx, spoken(args.words), args.mood);
+    const made = await madeOrWhy(ctx, spoken(args.words), args.mood, args.voice);
     await ctx.runMutation(internal.owl.tested, "err" in made ? { err: made.err } : { f: made.f, ...(made.fresh ? { h: made.h, sec: made.sec } : {}), ...(made.note ? { note: made.note } : {}) });
   },
 });

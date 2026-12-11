@@ -90,7 +90,7 @@ import { LEVEL_TYPED_MAX, TYPED_MAX } from "./lib/key";
 import { keyText, PHOTO_BYTES, PHOTO_MAX, PHOTO_URLS_PER_DAY, type PhotoKind } from "./lib/photos";
 import { inboxOf, type UsInboxItem } from "./lib/usTalk";
 import { chatNew, mayMessage } from "./lib/chat";
-import { owlBadge } from "./lib/owlDb";
+import { owlBadge, type OwlBadge } from "./lib/owlDb";
 import { usDays, usNow } from "./lib/usXp";
 import { ladderOf, secQs } from "./lib/ladder";
 import {
@@ -352,10 +352,12 @@ export type FamilyMe = {
    */
   fees?: { o: number; c: number; b: number; cr: number };
   /**
-   * The owl that talks (7 Dec 2026, convex/owl.ts): the owl button on his Learn page (the Android app), with a dot when
-   * it has something new. Missing = the owner hasn't switched it on for him (Settings → Owl).
+   * The owl that talks (7 Dec 2026, convex/owl.ts): Aristoo, with a dot when it has something new. Since 10 Dec 2026 its
+   * row is the first chat on Us's list (the Android app; Learn keeps its button only while Us is closed): `wait` = today's
+   * greeting not opened yet, `last` = its newest line (both optional: old APKs read on/dot). Missing = the owner hasn't
+   * switched it on for him (Settings → Owl).
    */
-  owl?: { on: true; dot: boolean };
+  owl?: OwlBadge;
 };
 
 /** One line of the bell: what a teacher did on a photo of his, where (Stage, Level, Q), who, and whether it is new. */

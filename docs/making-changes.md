@@ -537,15 +537,23 @@ Settings → Environment Variables. `OWL_MODEL` (optional) changes the model wit
 
 **Its voice** (once, the owner; nothing in the repo): https://aistudio.google.com/apikey → Create API key (in a Google
 Cloud project with billing on) → copy it → Convex → Environment Variables
-→ `GEMINI_API_KEY` (on **Production**: the dashboard opens on Development). Settings → Owl → Hear the owl makes a line
+→ `GEMINI_API_KEY` (on **Production**: the dashboard opens on Development). Settings → Owl → Hear Aristoo makes a line
 at once; the reason shows there when Google refuses (`voiceFail`: a key whose project has no billing says so, and
 Google's own pointer to a refused field is shown). A refused way of asking (400, 9 Dec 2026: "Request contains an
 invalid argument" when 16 kHz was asked for) tries the next way (`voiceWays`: without asking for WAV, without the
 feeling, in Google's default voice, then `gemini-3.8-flash-tts`); the way that spoke is said on Settings → Owl. `OWL_VOICE_MODEL` (default `gemini-3.8-flash-lite-tts`; `gemini-3.8-flash-tts` = better, dearer; the
-2.5 and 3.1 speech models work too, through `generateContent`: `usesInteractions`). `OWL_VOICE` = one of Google's
-voices (default `Puck`) or **his own voice**: Google AI Studio → voice replication → record its consent line and a sample
-of his voice → it gives a `voice_…` id → `OWL_VOICE`. Every clip is kept by a hash of model, voice, style
-and words, so changing the voice makes new clips (the old ones go after 60 days).
+2.5 and 3.1 speech models work too, through `generateContent`: `usesInteractions`). **Aristoo's voice** (10 Dec 2026)
+is picked on Settings → Owl → Aristoo's voice (Google's Voice design: three takes, a remix, Use this voice; stored in
+the owl's settings as `vid`); it wins over `OWL_VOICE` (one of Google's voices, or a `voice_…` id), which wins over
+the default `Achernar` (Google's "Soft"; Puck before 10 Dec 2026). A designed voice keeps Aristoo's traits itself: its
+style says only the feeling (`styleOf(mood, true)`); Google's own voices get the traits too. Every clip is kept by a
+hash of model, voice, style and words, so changing the voice makes new clips (the old ones go after 60 days).
+- **Voice design** (`convex/owlVoice.ts`): `POST https://generativelanguage.googleapis.com/v1beta/voices` with
+  `{store: true, voice: {model, type: "prompted", display_name, gender, language_code, prompted: {input, base_voice?}}}`
+  (the answer: `id` = `voice_…` and `sample_audio`); `GET` / `DELETE /v1beta/voices/{id}`. 200 stored voices a Google
+  project, each kept a year (longer while it is used). A 400 tries again with fewer details (`designWays`: without the
+  gender and "ta-LK", then "ta", then none); Google's words show on the page. Never "a child" in a description, never
+  a real person's voice: a cartoon creature (his rule "I don't want to clone anyone's voice").
 
 **Change with care.**
 - The phone decodes the clips itself: `mobile/src/owlTalk/adpcm.ts` is a copy of `adpcmDecode` in
@@ -556,8 +564,8 @@ and words, so changing the voice makes new clips (the old ones go after 60 days)
   (a Stage not his, a Level he can't play, a goal out of 30–3000).
 - The key reaches the model only (`job` / `look` → `questionWords`); `tests/owl.test.ts` checks the phone's answer
   never holds it. A new hint rule goes in `leaks` with a test, its false alarms in mind (a Stage number, XP, a date).
-- New Convex modules: `convex/_generated/api.d.ts` is edited by hand (no codegen here): `owl`, `lib/owl`,
-  `lib/owlDb`, `lib/owlVoice` are in it.
+- New Convex modules: `convex/_generated/api.d.ts` is edited by hand (no codegen here): `owl`, `owlVoice`, `owlTest`,
+  `lib/owl`, `lib/owlDb`, `lib/owlVoice`, `lib/owlTest` are in it.
 - The model's examples (`OWL_EXAMPLES`) are Sri Lankan spoken Tamil; the owner's own lines (Settings → Owl) win. Never
   Tamil Nadu forms (இன்னைக்கு, ஆமா, பண்ணலாம், புரியல).
 - **The understanding test** (9 Dec 2026, `convex/owlTest.ts`) must ask exactly as a student's reply does: both build
@@ -567,6 +575,14 @@ and words, so changing the voice makes new clips (the old ones go after 60 days)
   students' words: they live in Convex (`owlTests`), never in the repo, a test or a commit (the tests use made-up
   lines). The page must not import `convex/lib/owl.ts` or `lib/owlTest.ts` (the whole prompt into the class app: its
   `[...OWL_KINDS]` spreads are not tree-shaken): names come from `src/owlNames.ts`, types are `import type`.
+- **Aristoo's memory, diary and wins** (10 Dec 2026): what it keeps is code's choice, not the model's: `memOf` drops a
+  fact with a phone number, an email, a link, an account or "address", a worrying message keeps nothing (`readReply`),
+  and the list is capped (`memAfter`: 20, 120 days). A new private kind goes in `PRIVATE` with a test. Wins are read
+  from his Levels in `buildState` (never from the model); a new kind of win gets its rank in `WIN_RANK` and its words
+  in `winOf` and `winWords`. The diary's lines are the same rules as the examples (Sri Lankan forms; never sad, lonely
+  or guilt: a test reads all 30). The owner's ⭐ / ✎ append to his own lines (`addStyle`): never rewrite his typed lines.
+- **Tests with fake timers**: an owl reply saved at the same millisecond as his words is not "after" them (the owner's
+  real lines pair a line with the next one, `gt`): move the clock (`vi.setSystemTime(NOW + 5000)`) before `run()`.
 - **The owl's character** (9 Dec 2026): the server, not the prompt, decides the study buttons (`allowGo`: plan,
   question, help; one at most) and the greeting's (`helloOf`: only after 2+ days without a Level). Keep the owl's lines
   in Sri Lankan forms (the test in `tests/owl.test.ts` refuses இன்னைக்கு, ஆமா, ஒண்ணும், பண்ணலாம், புரியல, சீக்கிரம்,

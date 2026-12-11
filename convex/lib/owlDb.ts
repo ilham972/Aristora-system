@@ -26,18 +26,21 @@ export async function owlRow(ctx: QueryCtx, s: Doc<"students">["_id"]) {
 }
 
 /**
- * For family.me (`owl`): the owl on his Learn page when the owner lets him see it, with a dot when it has something
- * new (today's greeting not opened yet, or an owl line he hasn't seen). Missing = no owl for him.
+ * For family.me (`owl`): Aristoo for him when the owner lets him see it, with a dot when it has something new (today's
+ * greeting not opened yet: `wait`, or an owl line he hasn't seen), and the newest line for its row on Us's list (10 Dec
+ * 2026, his "put that inside the us page ... as one of person": `last`, cut short). Missing = no owl for him.
  */
-export async function owlBadge(ctx: QueryCtx, s: Doc<"students">, now: number): Promise<{ owl?: { on: true; dot: boolean } }> {
+export type OwlBadge = { on: true; dot: boolean; wait?: true; last?: { ta: string; by: "me" | "owl"; at: number } };
+export async function owlBadge(ctx: QueryCtx, s: Doc<"students">, now: number): Promise<{ owl?: OwlBadge }> {
   const cfg = await owlCfg(ctx);
   if (!seesOwl(cfg, s)) return {};
   const row = await owlRow(ctx, s._id);
-  if (!row || row.hi !== slDay(now)) return { owl: { on: true, dot: true } };
   const newest = await ctx.db
     .query("owlTalk")
     .withIndex("by_s", (q) => q.eq("s", s._id))
     .order("desc")
     .first();
-  return { owl: { on: true, dot: !!newest && newest.by === "owl" && newest.at > (row.seen ?? 0) } };
+  const wait = !row || row.hi !== slDay(now);
+  const last = newest ? { last: { ta: newest.ta.length > 120 ? `${newest.ta.slice(0, 119)}…` : newest.ta, by: newest.by, at: newest.at } } : {};
+  return { owl: { on: true, dot: wait || (!!newest && newest.by === "owl" && newest.at > (row?.seen ?? 0)), ...(wait ? { wait: true as const } : {}), ...last } };
 }

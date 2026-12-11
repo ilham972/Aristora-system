@@ -122,6 +122,7 @@ import type * as money from "../money.js";
 import type * as online from "../online.js";
 import type * as owl from "../owl.js";
 import type * as owlTest from "../owlTest.js";
+import type * as owlVoice from "../owlVoice.js";
 import type * as paper from "../paper.js";
 import type * as paperMake from "../paperMake.js";
 import type * as people from "../people.js";
@@ -264,6 +265,7 @@ declare const fullApi: ApiFromModules<{
   online: typeof online;
   owl: typeof owl;
   owlTest: typeof owlTest;
+  owlVoice: typeof owlVoice;
   paper: typeof paper;
   paperMake: typeof paperMake;
   people: typeof people;

@@ -1,5 +1,5 @@
-// The owl that talks, its screen (8 Dec 2026; the server: convex/owl.ts). Opened from the owl on Learn, over
-// everything (like a lesson). Top to bottom: Back, the owl (OwlSlot: his own owl goes there later), replies left today,
+// The owl that talks, its screen (8 Dec 2026; the server: convex/owl.ts). Its name is Aristoo (10 Dec 2026, his voice
+// note); opened from its row, the first chat on Us's list (Learn's button only while Us is closed), over everything. Top to bottom: Back, the owl (OwlSlot: his own owl goes there later), replies left today,
 // Aa (the words under the voice); his week's goal; the chat; the quick replies; his box and ➤.
 // - Voice first (his ask: "they students just listen"): an owl line is a voice card (▶, its seconds); the newest plays
 //   by itself once its voice comes. Aa shows the words (kept per phone). What must be seen (numbers, an equation, a
@@ -216,7 +216,7 @@ export const OwlTalkScreen = forwardRef<OwlTalkHandle, Props>(function OwlTalkSc
         <OwlSlot mood={mood} feel={owlFeel} speaking={!!playing} size={64} />
         <View style={{ flex: 1 }}>
           <Txt w="heavy" size={18}>
-            ஆந்தை
+            Aristoo
           </Txt>
           <Txt w="semi" size={12.5} color={C.ink2} numberOfLines={1} testID="owl-left">
             {busy ? "யோசிக்குது…" : t ? `${t.left} கேள்வி மிச்சம்` : " "}
@@ -243,7 +243,7 @@ export const OwlTalkScreen = forwardRef<OwlTalkHandle, Props>(function OwlTalkSc
       {off ? (
         <View style={s.wait}>
           <Txt w="semi" size={15} color={C.ink2} style={{ textAlign: "center" }} testID="owl-off">
-            ஆந்தை இப்போது இல்லை.
+            Aristoo இப்போது இல்லை.
           </Txt>
         </View>
       ) : !t ? (
@@ -324,7 +324,7 @@ export const OwlTalkScreen = forwardRef<OwlTalkHandle, Props>(function OwlTalkSc
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="ஆந்தைக்கு எழுது…"
+              placeholder="Aristoo-க்கு எழுது…"
               placeholderTextColor={C.ink3}
               maxLength={TEXT_MAX}
               multiline

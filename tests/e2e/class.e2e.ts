@@ -7099,7 +7099,7 @@ test("Settings → Owl (8 Dec 2026): who sees the owl (testers first), its voice
   await O.context().close();
 });
 
-test("Settings → Owl → Understanding test (9 Dec 2026): both brains' answers, the judge, his ✓, lines added, a real line + Test; 390/320 px", async () => {
+test("Settings → Owl → Understanding test (9 Dec 2026): both brains' answers, the judge, his ✓, lines added, a real line + Test, ⭐ and ✎ teach Aristoo; 390/320 px", async () => {
   const backend = await newClass();
   await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
   const u01 = await backend.t.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G8-U01")).first())!._id);
@@ -7158,6 +7158,17 @@ test("Settings → Owl → Understanding test (9 Dec 2026): both brains' answers
   await until(async () => (await backend.t.run(async (ctx) => await ctx.db.query("owlTests").collect())).some((l) => l.t === "machan aluppa irukku" && l.before === "வணக்கம் Hana!"), "the real line in the test");
   await contains(real, "In the test ✓");
   await visible(O.getByRole("button", { name: "Run the 2 new lines" }));
+  // ⭐ a real line, ✎ a brain's answer (10 Dec 2026): both into How your students talk, which every reply reads first.
+  const style = async () => (await backend.t.query(api.owl.cfg, { token: OWNER_TOKEN })).style;
+  await real.getByRole("button", { name: "⭐ Example" }).click();
+  await until(async () => (await style()).includes("Him: machan aluppa irukku\nAristoo: Aluppaa?! 😱"), "the real line as an example");
+  await contains(real, "Aristoo reads it on every reply");
+  const loosuLine = body.locator(".ot-line").filter({ hasText: "Ya loosu madhiri kadhekkira" });
+  await loosuLine.getByRole("button", { name: "✎ Better reply" }).first().click();
+  await loosuLine.getByRole("textbox", { name: "How Aristoo should answer" }).fill("Ennathu?! Naan loosu-aa?! 😤");
+  await loosuLine.getByRole("button", { name: "Save", exact: true }).click();
+  await until(async () => (await style()).includes("(means: he says the owl talks like a crazy person (teasing the owl))\nAristoo: Ennathu?! Naan loosu-aa?! 😤"), "his better reply");
+  await shot(O, "owl05-teach", true);
   // Nothing runs off a small phone.
   await O.setViewportSize({ width: 320, height: 640 });
   expect(await O.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

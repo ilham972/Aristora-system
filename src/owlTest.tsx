@@ -13,9 +13,48 @@ import { modelName } from "./owlNames";
 import { act, toast } from "./store";
 
 const when = (at: number) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const PLACEHOLDER = "Ya loosu madhiri kadhekkira = he says the owl talks like a crazy person (teasing the owl)\nenakku aluppa irukku = he is bored";
+const PLACEHOLDER = "Ya loosu madhiri kadhekkira = he says Aristoo talks like a crazy person (teasing Aristoo)\nenakku aluppa irukku = he is bored";
 
-function Answer({ r }: { r: TestAnswer }) {
+/**
+ * His corrections teach Aristoo (10 Dec 2026): this exchange as a good example (⭐), or his better reply (✎), into “How
+ * your students talk”, which every reply reads first (convex/owl.ts addExample).
+ */
+function Teach({ him, mean, reply }: { him: string; mean?: string; reply: string }) {
+  const [better, setBetter] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
+  const save = (owl: string, said: string) =>
+    void act(async () => {
+      const r = await mutate(api.owl.addExample, { him, owl, ...(mean ? { mean } : {}) });
+      if (!r.ok) return toast(r.why);
+      setKept(true);
+      setBetter(null);
+      toast(said);
+    });
+  if (kept) return <small class="muted">✓ In “How your students talk”: Aristoo reads it on every reply.</small>;
+  if (better !== null)
+    return (
+      <div class="ot-add">
+        <input class="ot-in" aria-label="How Aristoo should answer" placeholder="How Aristoo should answer" value={better} onInput={(e) => setBetter((e.target as HTMLInputElement).value)} />
+        <button type="button" class="btn small primary" disabled={!better.trim()} onClick={() => save(better, "Saved: Aristoo answers like this now.")}>
+          Save
+        </button>
+      </div>
+    );
+  return (
+    <div class="ot-teach">
+      {reply && (
+        <button type="button" class="btn small ghost" onClick={() => save(reply, "Saved as a good example.")}>
+          ⭐ Example
+        </button>
+      )}
+      <button type="button" class="btn small ghost" onClick={() => setBetter("")}>
+        ✎ Better reply
+      </button>
+    </div>
+  );
+}
+
+function Answer({ r, him, mean }: { r: TestAnswer; him: string; mean: string }) {
   const name = modelName(r.model);
   const tap = (ok: boolean | null) =>
     void act(async () => {
@@ -39,6 +78,7 @@ function Answer({ r }: { r: TestAnswer }) {
           {r.go && <span class="ot-go">▶ {r.go}</span>}
         </p>
       )}
+      {r.mem && <p class="ot-mem">🧠 {r.mem}</p>}
       <div class="ot-taps">
         <button type="button" class={`btn small ${r.ok === true ? "primary" : "ghost"}`} aria-pressed={r.ok === true} aria-label={`${name} understood`} onClick={() => tap(r.ok === true ? null : true)}>
           ✓
@@ -47,6 +87,7 @@ function Answer({ r }: { r: TestAnswer }) {
           ✗
         </button>
       </div>
+      {!r.err && <Teach him={him} mean={mean} reply={r.say} />}
     </div>
   );
 }
@@ -54,11 +95,11 @@ function Answer({ r }: { r: TestAnswer }) {
 function Line({ l }: { l: TestLineOut }) {
   return (
     <div class="ot-line">
-      {l.before && <small class="muted">After the owl said: “{l.before}”</small>}
+      {l.before && <small class="muted">After Aristoo said: “{l.before}”</small>}
       <p class="ot-t">“{l.t}”</p>
       <p class="ot-mean">Means: {l.mean}</p>
       {l.res.map((r) => (
-        <Answer key={r.id} r={r} />
+        <Answer key={r.id} r={r} him={l.t} mean={l.mean} />
       ))}
       {!l.res.length && <small class="muted">Not in the last run yet.</small>}
       <button
@@ -84,16 +125,18 @@ function Real({ x, tested }: { x: RealLine; tested: boolean }) {
       <small class="muted">
         {x.grade !== null && <span class="ot-g">{x.grade}</span>} {when(x.at)}
       </small>
-      {x.before && <small class="muted">After the owl said: “{x.before}”</small>}
+      {x.before && <small class="muted">After Aristoo said: “{x.before}”</small>}
       <p class="ot-t">“{x.t}”</p>
       {x.heard ? (
         <p class="ot-heard">
           Heard: {x.heard} {x.kind && <span class="ot-kind">{x.kind}</span>}
         </p>
       ) : (
-        <small class="muted">No “heard” on this one (it came before 10 Dec 2026, or the owl failed).</small>
+        <small class="muted">No “heard” on this one (it came before 10 Dec 2026, or Aristoo failed).</small>
       )}
       {x.owl && <p class="ot-say">{x.owl}</p>}
+      {x.mem && <p class="ot-mem">🧠 Remembers: {x.mem}</p>}
+      {x.owl && <Teach him={x.t} reply={x.owl} />}
       {tested ? (
         <small class="muted">In the test ✓</small>
       ) : mean === null ? (
@@ -151,9 +194,9 @@ export function OwlTest() {
       <section class="us-card">
         <b>Understanding test</b>
         <small class="muted">
-          Lines your students really write and what each means. A run sends every line to the owl on two brains: each writes in English what it heard, then replies. The AI judge marks ✓ when that matches your meaning; tap ✓ or ✗ to overrule it.
+          Lines your students really write and what each means. A run sends every line to Aristoo on two brains: each writes in English what it heard, then replies. The AI judge marks ✓ when that matches your meaning; tap ✓ or ✗ to overrule it.
         </small>
-        <small class="muted">The owl now: {d.v}</small>
+        <small class="muted">Aristoo now: {d.v}</small>
         {latest && (
           <div class="ot-run">
             <small class="muted">
@@ -262,7 +305,7 @@ export function OwlTest() {
 
       <section class="us-card">
         <b>Real lines</b>
-        <small class="muted">The last lines students sent the owl (grade only, no names), what it heard and said. + Test puts one in the test with what it means.</small>
+        <small class="muted">The last lines students sent Aristoo (grade only, no names), what it heard, said and remembered. + Test puts one in the test with what it means; ⭐ and ✎ teach Aristoo.</small>
         {d.real.length === 0 && <small class="muted">None yet.</small>}
         {d.real.map((x) => (
           <Real key={x.id} x={x} tested={x.tested || tested.has(x.t.toLowerCase())} />

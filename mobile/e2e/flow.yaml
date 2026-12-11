@@ -83,84 +83,6 @@ appId: org.aristora.app
     notVisible:
       id: "flame-sheet"
     timeout: 30000
-# The owl that talks (8 Dec 2026, src/owlTalk/): its button beside the World chips with a dot; its screen: today's
-# greeting as a voice card (the fake server's made-up 16 kHz IMA ADPCM clip, decoded on the phone and played) with
-# ▶ Stage 4 · Level 3; Aa shows the words; a quick reply → its reply (a voice, his week's goal, a button; its
-# "thinking" lasts seconds, too short for Maestro's slow looks on this emulator: not asserted); his own words about a
-# lost question → a hint with what to see and 🙋 his teacher, which opens Us's Ask sheet for that question. Back:
-# Learn, the dot gone.
-# The owl moves: short settle waits.
-- extendedWaitUntil:
-    visible:
-      id: "owl-dot"
-    timeout: 30000
-- tapOn:
-    id: "owl-open"
-    waitToSettleTimeoutMs: 500
-# Its voice plays by itself: ■ shows only once the clip came, was decoded and plays (the fake clip: 40 s).
-- extendedWaitUntil:
-    visible:
-      text: "■"
-    timeout: 30000
-- takeScreenshot: shots/04c-owl-hello
-- extendedWaitUntil:
-    visible:
-      id: "owl-go-0-0"
-    timeout: 30000
-- tapOn:
-    id: "owl-aa"
-    waitToSettleTimeoutMs: 500
-- assertVisible:
-    text: "வணக்கம் Kumar.*"
-- takeScreenshot: shots/04d-owl-words
-- tapOn:
-    id: "owl-chip-1"
-    waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible:
-      id: "owl-go-2-0"
-    timeout: 30000
-- extendedWaitUntil:
-    visible:
-      id: "owl-goal"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 800
-- takeScreenshot: shots/04f-owl-reply
-# His own words (the box and ➤; the question chips sit further right in their row, out of Maestro's reach): a question
-# he lost → the hint, what to see and 🙋.
-- tapOn:
-    id: "owl-box"
-- inputText: "Q8 vilangala"
-- tapOn:
-    id: "owl-send"
-    waitToSettleTimeoutMs: 500
-- hideKeyboard
-- extendedWaitUntil:
-    visible:
-      id: "owl-ask-4"
-    timeout: 30000
-- assertVisible:
-    text: "8 × 3 = .*"
-- takeScreenshot: shots/04g-owl-hint
-# 🙋: Us's own Ask sheet for that question over Learn (the owl's screen closes); Back closes it.
-- tapOn:
-    id: "owl-ask-4"
-    waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible:
-      id: "ask-sheet"
-    timeout: 30000
-- takeScreenshot: shots/04h-owl-ask-sheet
-- pressKey: back
-- extendedWaitUntil:
-    visible:
-      id: "learn-start"
-    timeout: 30000
-- extendedWaitUntil:
-    notVisible:
-      id: "owl-dot"
-    timeout: 30000
 # Live updates (4 Dec 2026): the version line at Learn's end; this copy has updates off (no bar, never a call to Expo).
 # At Learn's end today's class line is well above the floating bar (found at the screen's edge, the tap went to the
 # bar's Us: 5 Dec 2026).
@@ -1133,6 +1055,92 @@ appId: org.aristora.app
 - extendedWaitUntil:
     visible:
       id: "us-bell"
+    timeout: 30000
+# Aristoo (10 Dec 2026, his "put that inside the us page ... as one of person"): the first chat on Us's list, pinned,
+# with 1 new (today's greeting waits); its screen: the greeting as a voice card (the fake server's made-up 16 kHz IMA
+# ADPCM clip, decoded on the phone and played) with ▶ Stage 4 · Level 3; Aa shows the words; a quick reply → its reply
+# (a voice, his week's goal, a button; its "thinking" lasts seconds, too short for Maestro's slow looks on this
+# emulator: not asserted); his own words about a lost question → a hint with what to see and 🙋 his teacher, which
+# opens Us's Ask sheet for that question. Back: Us, the 1 gone. The owl moves: short settle waits.
+- scrollUntilVisible:
+    element:
+      id: "us-aristoo"
+    direction: DOWN
+    timeout: 60000
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    id: "us-aristoo-dot"
+- assertVisible:
+    text: "இண்டைக்கு உனக்கு ஒரு செய்தி.*"
+- takeScreenshot: shots/15o2-us-aristoo
+- tapOn:
+    id: "us-aristoo"
+    waitToSettleTimeoutMs: 500
+# Its voice plays by itself: ■ shows only once the clip came, was decoded and plays (the fake clip: 40 s).
+- extendedWaitUntil:
+    visible:
+      text: "■"
+    timeout: 30000
+- assertVisible:
+    text: "Aristoo"
+- takeScreenshot: shots/15o3-aristoo-hello
+- extendedWaitUntil:
+    visible:
+      id: "owl-go-0-0"
+    timeout: 30000
+- tapOn:
+    id: "owl-aa"
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    text: "வணக்கம் Kumar.*"
+- takeScreenshot: shots/15o4-aristoo-words
+- tapOn:
+    id: "owl-chip-1"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "owl-go-2-0"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "owl-goal"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 800
+- takeScreenshot: shots/15o5-aristoo-reply
+# His own words (the box and ➤; the question chips sit further right in their row, out of Maestro's reach): a question
+# he lost → the hint, what to see and 🙋.
+- tapOn:
+    id: "owl-box"
+- inputText: "Q8 vilangala"
+- tapOn:
+    id: "owl-send"
+    waitToSettleTimeoutMs: 500
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "owl-ask-4"
+    timeout: 30000
+- assertVisible:
+    text: "8 × 3 = .*"
+- takeScreenshot: shots/15o6-aristoo-hint
+# 🙋: Us's own Ask sheet for that question (Aristoo's screen closes); Back closes it: Us again, the 1 gone.
+- tapOn:
+    id: "owl-ask-4"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible:
+      id: "ask-sheet"
+    timeout: 30000
+- takeScreenshot: shots/15o7-aristoo-ask-sheet
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "us-aristoo"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: "us-aristoo-dot"
     timeout: 30000
 - scrollUntilVisible:
     element:

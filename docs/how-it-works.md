@@ -4265,7 +4265,14 @@ no faces on `road`), and a student who left (`archived`, not online) on none eit
   done) and the bar is where it was when he comes back; while it runs the bar says `aria-busy`, so the update check
   never reloads the page under it (`busyHere`). Its own budget: `FAMILY_PDF_KB` (3.5 of 4 KB).
 
-## The owl that talks (8 Dec 2026; the Android app)
+## The owl that talks: Aristoo (8 Dec 2026; the Android app)
+
+**Aristoo (10 Dec 2026).** His voice note: the voice felt like a person ("very soft ... a small study buddy ... like a
+pet ... I don't want to clone anyone's voice"), "change the name ... owl name aristoo", "build 1,2,3,4" (the ideas of
+the research: memory, its diary, his real wins, his corrections teach it) and "put that inside the us page ... as one
+of person". Built: **its name** (Aristoo, அரிஸ்டூ: the prompt, the greetings, the phone, Us's posts), **its own voice**
+(Settings → Owl → Aristoo's voice, below), **what it remembers**, **its diary**, **his real wins**, **his corrections
+teach it**, and **its row in Us** (below). `OWL_VERSION` 3 ("Aristoo").
 
 **Its character (9 Dec 2026).** His test found that it misreads Tanglish, has no personality and pushes study in
 every reply; the plan, the research, his picks (the dramatic owl, Tanglish back, study only when he asks) and the
@@ -4281,27 +4288,60 @@ owl with the mood of what it says.
 - **Who sees it** (Settings → Owl, the owner): Off, Testers (the default: students ticked Lesson tester on their
   Family sheet) or Everyone. A student who doesn't see it has no button and every call answers "off". The web family
   app is unchanged (his rule: new features are native).
-- **Where**: a round owl button beside Learn's World chips, a red dot when it has something new (today's greeting not
-  opened, or an owl line newer than the last time he closed the screen: `family.me` `owl`). The screen opens over
-  everything, like a lesson; Back closes it.
-- **Opening it** (`owl.hello`): the first time each Sri Lanka day the owl greets him in code, no AI (`helloOf`, the
-  dramatic owl since 9 Dec 2026: **about him first**, a few lines a case that change by the day; the first time ever: who
-  the owl is (awake all night, its cap, scared of crows) and "tell me about you"; a Level today: it celebrates; a Level
-  yesterday: how his day is going, no study; **2+ days without a Level, or none yet**: a warm welcome back, no blame,
-  and one small offer with its button to the Level Continue would open (`nextOf`: his Stage now, then the newest book
-  given, then the map's order); the goal reached is cheered; never a sad face or "I missed you"). Then his goal this
-  week and the quick replies (`chipsOf`: just chat, today's plan, the goal when he has one, 2 of his newest lost
-  questions, a joke).
+- **Where** (10 Dec 2026, his "as one of person"): **the first chat on Us's list**, pinned like a friend's chat
+  (`mobile/src/us/Chats.tsx` `AristooRow`: its face, "Aristoo" with an **AI** tag, its newest line (his own after நீ),
+  the time, **1** when it has something new; while today's greeting waits the line says "இண்டைக்கு உனக்கு ஒரு செய்தி
+  வைச்சிருக்கிறன் 🦉"); found by its name in the search, never under 🙋 Help or Groups, under Unread only when new
+  (`aristooFits`). The Us tab's number counts it as one (`usCount`). Something new = today's greeting not opened, or an
+  owl line newer than the last time he closed the screen (`family.me` `owl`: `dot`, `wait`, `last`; `owlBadge`). While
+  the owner keeps Us closed (Settings → Community), its round button beside Learn's World chips stays instead. The
+  screen opens over everything, like a lesson; Back closes it.
+- **Opening it** (`owl.hello`): the first time each Sri Lanka day Aristoo greets him in code, no AI (`helloOf`, the
+  dramatic owl since 9 Dec 2026: **about him first**, a few lines a case that change by the day), in this order (10 Dec
+  2026): the first time ever: who it is ("நான் Aristoo, ARISTORA வின் ஆந்தை": awake all night, its cap, scared of crows)
+  and "tell me about you"; **his real win** not celebrated yet (below); **the week's goal reached** (once a week:
+  `owlState.gw`); **a question about something he told it** on its day (below); **2+ days without a Level, or none
+  yet**: a warm welcome back, no blame, and one small offer with its button to the Level Continue would open (`nextOf`:
+  his Stage now, then the newest book given, then the map's order); a Level today: it celebrates; else **its own little
+  day** (the diary) and how his day is going, no study. Never a sad face or "I missed you". Opened again the same day:
+  only a new win of his gets a line of its own (`winOf`, line kind "win"). Then his goal this week and the quick
+  replies (`chipsOf`: just chat, "Aristoo, உன்ர நாள் எப்பிடி?", today's plan, the goal when he has one, 2 of his newest
+  lost questions, a joke).
 - **His words** (`owl.say`, at most 300 letters; or a quick reply, a lost question's chip carrying that question):
   Claude Haiku 5.5 (`OWL_MODEL` changes it; **high effort** since 9 Dec 2026, 4000 tokens with its thinking) reads the
   owl's character and rules (`owlSystem`, below), the owner's own example lines (Settings → Owl → How your students
   talk), the last 12 lines of the chat and his state now (`stateWords`: boy or girl for "da" / "di", flame, XP this
-  week, goal, next Level, open Stages, last Levels, lost questions with the hints given, usual class days, replies
-  left, a long chat today), and which letters he wrote in. It answers with one tool (`reply`: what it heard and the
-  kind first, what it says in his letters and the same in Tamil for the voice, its mood, what to show, a button, a goal,
-  which question a hint is for, his teacher offered, a flag) and may first read one of his questions with its key
-  (`look`: on the server only; the key never reaches a phone).
-- **The dramatic owl** (his pick, 9 Dec 2026; `owlSystem`, `OWL_WORDS`, `OWL_EXAMPLES`, `OWL_VERSION` 2): proud and
+  week, goal, next Level, open Stages, last Levels, lost questions with the hints given, usual class days, his real
+  wins of the last 3 days, what it remembers about him, its own day today, replies left, a long chat today), and which
+  letters he wrote in. It answers with one tool (`reply`: what it heard and the kind first, what it says in his letters
+  and the same in Tamil for the voice, its mood, what to show, a button, a goal, which question a hint is for, his
+  teacher offered, a flag, a fact to remember, forget) and may first read one of his questions with its key (`look`: on
+  the server only; the key never reaches a phone).
+- **What it remembers** (10 Dec 2026, idea 1): when he tells it something a good friend would remember (an exam or a
+  match coming, a new pet, his favourite player, what he finds hard in maths), the model puts one short fact in English
+  (`remember`) and, for an event, the question to ask afterwards in Tamil letters naming the event, and in how many
+  days. Code keeps it safe (`memOf`: nothing with a phone number, an email, a link, an account or "address"; the
+  question only in Tamil letters; nothing at all from a worrying message, which is the owner's flag instead) and keeps
+  at most 20 facts, 120 days each, the same fact told again replacing the old (`memAfter`, `owlState.mem`). The model
+  reads the newest 12 with when he told them and uses one when it fits, never a list. On its day the greeting asks the
+  question (`dueMem`: once, never 14 days late; `memAsked`). He can ask what it remembers, and **"forget"** empties it
+  (`forget`). The owner sees each fact on the understanding test's real lines (🧠, `owlTalk.mm` / `mf`); a phone never
+  gets them.
+- **Its diary** (idea 2): 30 short lines in Sri Lankan Tamil about its own little day in the hall (a crow ran off with
+  its cap, the fan, the rain, a gecko, π forgotten after 3.14…), one a day for everyone (`OWL_DIARY`, `diaryOf`): in an
+  ordinary day's greeting, and in the model's state to tell at most once a day when it fits (he asks how it is). Funny
+  at its own expense; never sad, lonely or guilt.
+- **His real wins** (idea 3): read in code from his Levels, never guessed by the model (`buildState`): a Stage finished
+  (every Level done), full marks on a Level, the flame reaching 3, 7, 14, 21, 30, 50, 75, 100, 150, 200 or 365 days,
+  and his week's goal; only the last 3 days. The best one not celebrated yet (a Stage, then full marks, then the flame:
+  `winRank`) becomes the greeting, wild and specific, asking how he did it (praise for the way, never empty flattery);
+  each is celebrated once (`owlState.won` = the newest win celebrated).
+- **His corrections teach it** (idea 4): on the owner's understanding test, under every brain's answer and every real
+  line, **⭐ Example** keeps the exchange as it was and **✎ Better reply** keeps it with his own better answer: both go
+  into How your students talk as "Him: … (means: …) / Aristoo: …" (`owl.addExample`, `exampleOf`, `addStyle`: a better
+  reply for the same words replaces the example; his own typed lines are never touched; refused when the 4000 letters
+  are full), which every reply reads first.
+- **The dramatic owl** (his pick, 9 Dec 2026; `owlSystem`, `OWL_WORDS`, `OWL_EXAMPLES`, `OWL_VERSION` 3 since Aristoo): proud and
   theatrical, acts every mood big, sulks one line when teased and makes up, celebrates wildly, jokes about itself (its
   own little life: the beam above the whiteboard, awake all night, its cap falls off when excited, the crows steal its
   seat, the ceiling fan scares it), may ask his advice about it. It listens first (who a word like "loosu" is aimed at;
@@ -4334,15 +4374,18 @@ owl with the mood of what it says.
   page's) or the Stage's map.
 - **Never the answer**: a reply whose words or screen hold the key's final answer (`leaks`: each answer of 2+
   characters, "x = 48" and 48, spaces out; its own Stage / Level / Q / XP numbers ignored) is replaced by "I won't say
-  the answer, another hint?" (`NO_ANSWER_SAY`). Each hint counts on his row (`owlState.h`, per question); after the
+  the answer, another hint?" (`NO_ANSWER`). Each hint counts on his row (`owlState.h`, per question); after the
   3rd (`OWL_HINTS_MAX`) the line carries **🙋 his teacher**: Us's own Ask sheet for that question (his photo,
   who sees it, the teacher: the Android app's native Ask help), and once sent its thread opens in Us.
 - **His goal**: when he agrees one (30–3000 XP), the owl puts the number and code keeps it for the week (`weekKey` =
-  Monday, Sri Lanka) and checks it: the bar on the screen, "goal reached" in the greeting.
-- **The voice** (Google's Gemini speech, `GEMINI_API_KEY`; `OWL_VOICE_MODEL`, default gemini-3.8-flash-lite-tts;
-  `OWL_VOICE`, default Puck, or his own copied voice `voice_…`): each owl line is spoken in its mood's style
-  (`MOOD_STYLE`: happy, proud, calm, a little sad, coach, joking; "spoken Sri Lankan Tamil, Jaffna accent, never
-  Indian Tamil"), its emojis and "·" left out (`spoken`). Google's 16-bit sound is cut at 40 s, made 16 kHz and kept as
+  Monday, Sri Lanka) and checks it: the bar on the screen, the greeting celebrates it once that week.
+- **The voice** (Google's Gemini speech, `GEMINI_API_KEY`; `OWL_VOICE_MODEL`, default gemini-3.8-flash-lite-tts): the
+  voice picked on Settings → Owl → Aristoo's voice, else `OWL_VOICE`, else Google's "Soft" voice Achernar (10 Dec 2026;
+  Puck before). Each owl line is spoken in its mood's style, all soft (`MOOD_FEEL`: softly happy, softly excited and
+  proud, calm, softly sorry, bright, playful, softly amazed, very soft and tender, softly pretending to be offended);
+  Google's own voices also get Aristoo's traits in the style (`VOICE_TRAITS`: a tiny, soft cartoon owl, a small study
+  buddy, spoken Sri Lankan Tamil, Jaffna accent, never Indian Tamil), a designed voice has them in itself (`styleOf`);
+  its emojis and "·" left out (`spoken`). Google's 16-bit sound is cut at 40 s, made 16 kHz and kept as
   IMA ADPCM (about 8 KB a second on mobile data), decoded on the phone itself (no new APK). The same words, style and
   voice are made once (`owlVoices` by hash). The newest owl line he hasn't heard plays by itself once its voice comes;
   a tap plays any line again.
@@ -4351,15 +4394,25 @@ owl with the mood of what it says.
   that didn't come (no key yet, Google refused) never eats his day; then words only), replies a day for the whole
   centre (4000). The defaults fit his price (9 Dec 2026, LKR 500 a month a student): a written reply ≈ LKR 0.3, a
   spoken one ≈ LKR 1.2, so a student at the limits every day ≈ LKR 430 a month, the class's average ≈ LKR 215. One reply at a
-  time: 90 s, then he may ask again. A failure says sorry in his chat (`OWL_FAIL_SAY`) and the reason shows on
+  time: 90 s, then he may ask again. A failure says sorry in his chat (`OWL_FAIL`) and the reason shows on
   Settings → Owl (the last AI problem, the last voice problem).
 - **Worrying words**: the owl answers kindly, tells him to talk to his teacher or parents today and flags the line;
   Settings → Owl lists the flagged lines of the last 14 days (his words and the owl's). The owl never asks for or keeps
   phone numbers, addresses or social media.
 - **Kept**: the chat 45 days (`owl.sweep`, nightly), clips 60 days; everything of his goes with him (`wipeStudent`).
 - **Settings → Owl** also shows today's replies, voices and students, about what they cost at full prices, which
-  model and voice run and whether their keys are set, and **Hear the owl**: any line in any mood, made as a student's
+  model and voice run and whether their keys are set, and **Hear Aristoo**: any line in any mood, made as a student's
   would be, played on the owner's phone.
+- **Aristoo's voice** (10 Dec 2026; Settings → Owl, the owner only; `convex/owlVoice.ts`, `src/owlVoicePage.tsx`):
+  Google's Voice design makes a brand-new voice from words, never a copy of a person (`POST /v1beta/voices`, kept in
+  his Google project a year, longer while it is used; 200 a project). **Design 3 soft voices** makes three takes of
+  Aristoo (`ARISTOO_TAKES`: sweet, bubbly, cosy; small, soft, high, Sri Lankan Tamil; never "a child"), each with
+  Google's sample (▶ Sample); **Say my line** makes the line of Hear Aristoo in that take (▶ My line); **Remix** makes a
+  new take from one with his words ("softer, a bit higher, slower": `base_voice`); **Use this voice** = what students
+  hear from the next line; ✕ takes one off (never the one in use; it leaves his Google project too). **Or paste a voice**
+  (a `voice_…` id he made in AI Studio, or a Google voice's name) and **Back to the default voice**. At most 12 takes
+  kept; one design at a time (3 minutes at most); Google's last refusal shown with its words; a request Google refuses
+  as 400 is tried again with fewer details (`designWays`).
 - **The understanding test** (9 Dec 2026; Settings → Owl → the second button at the top, the owner only): his students'
   real lines, one a line as "what he wrote = what it means" (no names; kept in Convex, never in the public repo; 300 at
   most; a line twice is kept once; lines without "=" are told back and stay in the box). **Run the test** sends every
@@ -4374,8 +4427,9 @@ owl with the mood of what it says.
   so the owl before and after a change can be compared. **Run the N new lines** answers only the lines the last run
   hasn't, in the same run, while the owl hasn't changed. About LKR 6 a line a run (said under the button); a run works
   three lines at once and can be stopped; it needs `ANTHROPIC_API_KEY`. **The lines**: Misunderstood (any ✗) or All.
-  **Real lines**: the last 20 lines students sent the owl (the grade only), the owl's line before, what it heard and
-  said; **+ Test** puts one in the test with its meaning.
+  **Real lines**: the last 20 lines students sent the owl (the grade only), the owl's line before, what it heard,
+  said and remembered (🧠); **+ Test** puts one in the test with its meaning. Each answer shows what it would remember
+  (🧠); **⭐ Example** and **✎ Better reply** teach Aristoo (above).
 
 ## Accounts and security (built 2026-10-28)
 

@@ -11,15 +11,22 @@ import { wipeStudent } from "../convex/lib/backend";
 import { outOf } from "../convex/lib/book";
 import type { KeyAnswer } from "../convex/lib/key";
 import {
+  addStyle,
   allowGo,
   answerBits,
   checkGo,
   chipsOf,
   cleanCfg,
+  diaryOf,
+  dueMem,
+  exampleOf,
   helloOf,
   leaks,
+  memAfter,
+  memAsked,
   NO_ANSWER,
   OWL_CFG_DEFAULT,
+  OWL_DIARY,
   OWL_FAIL,
   OWL_KEEP_MS,
   OWL_LIMIT,
@@ -27,15 +34,19 @@ import {
   owlSystem,
   OWL_VERSION,
   saidIn,
+  STYLE_MAX,
   scriptOf,
   owlSettings,
   readReply,
   seesOwl,
   stateWords,
   turnsOf,
+  weekKey,
+  winOf,
   type OwlState,
   type OwlWrong,
 } from "../convex/lib/owl";
+import { slDayStart } from "../convex/lib/day";
 import { adpcmDecode, adpcmEncode, audioIn, clipOf, pcmOf, PER_BLOCK, resample, spoken, usesInteractions, voiceFail } from "../convex/lib/owlVoice";
 import schema from "../convex/schema";
 import { readWorkbookHtml } from "../src/workbookFile";
@@ -136,14 +147,14 @@ describe("the owl's rules", () => {
       ask: [],
       flag: "yes",
     });
-    expect(r).toEqual({ heard: "", kind: "chat", say: "சூப்பர் Hana! 🔥", speak: "", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false });
+    expect(r).toEqual({ heard: "", kind: "chat", say: "சூப்பர் Hana! 🔥", speak: "", mood: "talk", show: "3 × 8", go: [{ no: 4, n: 2 }, { no: 5, n: 0 }], goal: 0, hint: { no: 4, q: 8 }, ask: null, flag: false, mem: null, forget: false });
     expect(readReply({ say: "ok", mood: "cheer", goal: 300, flag: true })).toMatchObject({ mood: "cheer", goal: 300, flag: true, go: [] });
     expect(readReply({ say: "  ", mood: "happy" })).toBeNull();
     // What it heard (9 Dec 2026): plain words, cut; a kind it doesn't know is "chat".
     expect(readReply({ heard: "  He says the owl talks **like a crazy person**; teasing. ", kind: "banter", say: "என்னது?!" })).toMatchObject({ heard: "He says the owl talks like a crazy person; teasing.", kind: "banter" });
     expect(readReply({ heard: "x".repeat(500), kind: "angry", say: "சரி" })).toMatchObject({ heard: "x".repeat(240), kind: "chat" });
     // Words instead of the tool: a calm reply; nothing at all: null.
-    expect(readReply(null, "வணக்கம்")).toEqual({ heard: "", kind: "chat", say: "வணக்கம்", speak: "", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false });
+    expect(readReply(null, "வணக்கம்")).toEqual({ heard: "", kind: "chat", say: "வணக்கம்", speak: "", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false, mem: null, forget: false });
     // Tanglish back (9 Dec 2026): his letters in say, the Tamil for the voice in speak; the dramatic owl's moods.
     expect(readReply({ say: "Ennathu?! Naan loosu-aa?! 😤", speak: "என்னது?! நான் loosu ஆ?!", mood: "huff", kind: "banter" })).toMatchObject({ say: "Ennathu?! Naan loosu-aa?! 😤", speak: "என்னது?! நான் loosu ஆ?!", mood: "huff", kind: "banter" });
     expect(readReply({ say: "சரி", mood: "soft" })!.mood).toBe("soft");
@@ -179,47 +190,140 @@ describe("the owl's rules", () => {
     expect(leaks({ say: "இது -5 ஆ?", show: "" }, "−5")).toBe(true);
   });
 
-  test("today's greeting, in code (the dramatic owl, 9 Dec 2026): about HIM first, no guilt; a Level button only after 2+ days without one", () => {
+  test("today's greeting, in code: about HIM first, no guilt; a Level button only after 2+ days without one; else its own day (the diary)", () => {
     const lastAt = (days: number): OwlState["last"] => [{ no: 4, n: 1, got: 8, max: 10, at: NOW - days * DAY, home: true }];
-    // The first time: who the owl is, then about him; no button.
-    const first = helloOf(ST, { lastDay: null, now: NOW, first: true });
-    expect(first).toMatchObject({ mood: "cheer", go: [] });
-    expect(first.say).toMatch(/^வணக்கம் Hana! 🦉 நான் ARISTORA வின் ஆந்தை/);
+    // The first time: Aristoo says who it is, then asks about him; no button; wins before it are never celebrated later.
+    const first = helloOf(ST, { now: NOW, first: true });
+    expect(first).toMatchObject({ mood: "cheer", go: [], won: NOW });
+    expect(first.say).toMatch(/^வணக்கம் Hana! 🦉 நான் Aristoo, ARISTORA வின் ஆந்தை/);
     expect(first.say).toContain("நீ எப்பிடி இருக்கிறாய்?");
-    // A Level today: celebrates, asks about his day; the goal reached; no button.
-    const lit = helloOf({ ...ST, last: lastAt(0), flame: { days: 3, today: true, best: 3 }, goal: 100, xp: 120 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    // A Level today: celebrates, asks about his day; no button.
+    const lit = helloOf({ ...ST, last: lastAt(0), flame: { days: 4, today: true, best: 4 } }, { now: NOW, first: false });
     expect(lit.mood).toBe("cheer");
-    expect(lit.say).toContain("goal-ஐயும் முடிச்சிட்டாய்");
     expect(lit.go).toEqual([]);
-    // A Level yesterday, not today: about him, no study, no button (his pick: study only when he asks).
-    const plainDay = helloOf({ ...ST, last: lastAt(1), flame: { days: 3, today: false, best: 3 }, goal: 100, xp: 40 }, { lastDay: NOW - DAY, now: NOW, first: false });
+    // The week's goal reached: celebrated once a week.
+    const goal = helloOf({ ...ST, last: lastAt(0), flame: { days: 4, today: true, best: 4 }, goal: 100, xp: 120 }, { now: NOW, first: false });
+    expect(goal).toMatchObject({ mood: "cheer", go: [], goal: true });
+    expect(goal.say).toContain("goal 100 XP முடிச்சிட்டாய்");
+    expect(helloOf({ ...ST, last: lastAt(0), goal: 100, xp: 120 }, { now: NOW, first: false, gw: weekKey(NOW) }).goal).toBeUndefined();
+    // A Level yesterday, not today: its own little day (the diary), then about him; no study, no button.
+    const plainDay = helloOf({ ...ST, last: lastAt(1), flame: { days: 3, today: false, best: 3 }, goal: 100, xp: 40 }, { now: NOW, first: false });
     expect(plainDay.go).toEqual([]);
     expect(plainDay.say).not.toMatch(/Level|goal|flame/);
+    expect(plainDay.say).toContain(diaryOf(NOW));
     // Two days or more without a Level (or none yet): a warm welcome back and one small offer with its button.
     for (const st of [{ ...ST, last: lastAt(3) }, ST]) {
-      const back = helloOf(st, { lastDay: NOW - 3 * DAY, now: NOW, first: false });
+      const back = helloOf(st, { now: NOW, first: false });
       expect(back.go).toEqual([{ no: 4, n: 2 }]);
       expect(back.say).toContain("Stage 4 · Level 2");
     }
-    expect(helloOf({ ...ST, next: null }, { lastDay: NOW - 3 * DAY, now: NOW, first: false }).go).toEqual([]);
+    expect(helloOf({ ...ST, next: null }, { now: NOW, first: false }).go).toEqual([]);
     // Never guilt (California's 2027 rules and his "make feel good first"): no "I missed you", no sad face, no "you must".
-    for (let d = 0; d < 6; d++)
+    for (let d = 0; d < 30; d++)
       for (const st of [ST, { ...ST, last: lastAt(1) }, { ...ST, last: lastAt(0), flame: { days: 1, today: true, best: 1 } }]) {
-        const h = helloOf(st, { lastDay: NOW - 5 * DAY, now: NOW + d * DAY, first: false });
+        const h = helloOf(st, { now: NOW + d * DAY, first: false });
         expect(h.say).not.toMatch(/காணேல்லை|😢|கவலை|வேணும்!/);
         expect(h.mood).not.toBe("oops");
       }
     // Not the same words every day.
-    const days = new Set(Array.from({ length: 6 }, (_, d) => helloOf({ ...ST, last: lastAt(1) }, { lastDay: null, now: NOW + d * DAY, first: false }).say));
+    const days = new Set(Array.from({ length: 6 }, (_, d) => helloOf({ ...ST, last: lastAt(1) }, { now: NOW + d * DAY, first: false }).say));
     expect(days.size).toBeGreaterThan(1);
   });
 
+  test("his real wins (10 Dec 2026): the best not celebrated yet, wild and specific, asking how he did it; each once; none older than 3 days", () => {
+    const at = NOW - 2 * 3_600_000;
+    const st: OwlState = {
+      ...ST,
+      last: [{ no: 4, n: 3, got: 10, max: 10, at, home: true }],
+      wins: [
+        { k: "stage", no: 5, ta: "கோணம்", at: NOW - DAY },
+        { k: "full", no: 4, ta: "அட்சரம்", n: "3", at },
+        { k: "flame", days: 7, at },
+      ],
+    };
+    const h = helloOf(st, { now: NOW, first: false });
+    expect(h.say).toMatch(/Stage 5 .*முழுசா/);
+    expect(h.say).toMatch(/எப்பிடிச் செய்தனி|கஷ்டமா இருந்ததா/);
+    expect(["wow", "cheer"]).toContain(h.mood);
+    expect(h.go).toEqual([]);
+    // Its newest win is kept: none of these again.
+    expect(h.won).toBe(at);
+    expect(winOf(st, { now: NOW, won: h.won })).toBeNull();
+    expect(winOf({ ...st, wins: st.wins!.slice(1) }, { now: NOW })!.say).toContain("Stage 4 · Level 3");
+    expect(winOf({ ...st, wins: [{ k: "flame", days: 7, at }] }, { now: NOW })!.say).toContain("7 நாள் தொடர்ந்து");
+    // Older than 3 days: never.
+    expect(winOf({ ...st, wins: [{ k: "full", no: 4, ta: "x", n: "1", at: NOW - 4 * DAY }] }, { now: NOW })).toBeNull();
+    // A win before the week's goal, before a question about what he told it.
+    expect(helloOf({ ...st, goal: 50, xp: 60 }, { now: NOW, first: false, mem: [{ t: "has a match", ask: "Match எப்பிடிப் போச்சு?", due: NOW - DAY, at: NOW - 2 * DAY }] }).won).toBe(at);
+    // The model reads them too.
+    expect(stateWords(st, NOW)).toContain("His real wins (celebrate them big and specific when they come up; ask how he did it): finished all of Stage 5 (கோணம்) yesterday; full marks on Stage 4 · Level 3 today; his flame reached 7 days in a row today.");
+  });
+
+  test("what Aristoo remembers (10 Dec 2026): one fact a reply, made safe; the same fact replaces; forget empties; its question on its day, once", () => {
+    // From the reply: plain words; nothing private; the question only in Tamil letters (the greeting and its voice).
+    const ask = "School cricket match எப்பிடிப் போச்சு?";
+    expect(readReply({ say: "Match-aa?!", remember: [{ fact: "has a  school cricket match", ask, days: 2 }], forget: false })!.mem).toEqual({ t: "has a school cricket match", ask, days: 2 });
+    expect(readReply({ say: "ok", remember: [{ fact: "his phone is 077 123 4567", ask: "", days: 0 }] })!.mem).toBeNull();
+    expect(readReply({ say: "ok", remember: [{ fact: "follows @hana_k on insta", ask: "", days: 0 }] })!.mem).toBeNull();
+    expect(readReply({ say: "ok", remember: [{ fact: "likes Messi", ask: "Messi eppidi?", days: 3 }] })!.mem).toEqual({ t: "likes Messi", ask: "", days: 0 });
+    expect(readReply({ say: "ok", remember: [] })!.mem).toBeNull();
+    // Nothing worrying is ever kept (it goes to the owner's flag).
+    expect(readReply({ say: "ok", kind: "worry", flag: true, remember: [{ fact: "is bullied at school", ask: "", days: 0 }] })!.mem).toBeNull();
+    expect(readReply({ say: "சரி", forget: true })!.forget).toBe(true);
+    // The list: newest first; the same fact again replaces the old; forget = nothing; at most 20; 120 days at most.
+    let m = memAfter([], { t: "has a school cricket match", ask, days: 2 }, false, NOW);
+    expect(m).toEqual([{ t: "has a school cricket match", ask, due: slDayStart(NOW + 2 * DAY), at: NOW }]);
+    m = memAfter(m, { t: "likes Messi", ask: "", days: 0 }, false, NOW + 1000);
+    m = memAfter(m, { t: "Has a School Cricket Match!", ask: "", days: 0 }, false, NOW + 2000);
+    expect(m.map((x) => x.t)).toEqual(["Has a School Cricket Match!", "likes Messi"]);
+    expect(memAfter(m, null, true, NOW)).toEqual([]);
+    expect(memAfter(Array.from({ length: 25 }, (_, i) => ({ t: `fact ${i}`, at: NOW - i * 1000 })), null, false, NOW)).toHaveLength(20);
+    expect(memAfter([{ t: "old", at: NOW - 121 * DAY }], null, false, NOW)).toEqual([]);
+    // Its question: from its day (not before), once, never two weeks late.
+    const told = memAfter([], { t: "has a match", ask: "Match எப்பிடிப் போச்சு?", days: 2 }, false, NOW);
+    expect(dueMem(told, NOW + DAY)).toBeNull();
+    expect(dueMem(told, NOW + 2 * DAY)!.t).toBe("has a match");
+    expect(dueMem(memAsked(told, NOW, NOW + 2 * DAY), NOW + 3 * DAY)).toBeNull();
+    expect(dueMem(told, NOW + 20 * DAY)).toBeNull();
+    // The greeting asks it (no button); "welcome back" first when he has no Level for days.
+    const recent: OwlState["last"] = [{ no: 4, n: 1, got: 8, max: 10, at: NOW + DAY, home: true }];
+    expect(helloOf({ ...ST, last: recent }, { now: NOW + 2 * DAY, first: false, mem: told })).toEqual({ say: "Hana! 🦉 Match எப்பிடிப் போச்சு?", mood: "happy", go: [], asked: NOW });
+    expect(helloOf(ST, { now: NOW + 2 * DAY, first: false, mem: told }).say).toBe("வா வா Hana! 🎉 Match எப்பிடிப் போச்சு?");
+    // The model reads what it remembers, with when he told it.
+    expect(stateWords({ ...ST, mem: [{ t: "likes Messi", at: NOW - DAY }] }, NOW)).toContain("- likes Messi (he told you yesterday)");
+  });
+
+  test("his corrections teach Aristoo (10 Dec 2026): an exchange as lines of How your students talk; the same words again replace it; his own lines untouched; full = refused", () => {
+    expect(exampleOf("  Ya loosu   madhiri kadhekkira ", "Ennathu?! Naan loosu-aa?! 😤", "teasing Aristoo")).toBe("Him: Ya loosu madhiri kadhekkira (means: teasing Aristoo)\nAristoo: Ennathu?! Naan loosu-aa?! 😤");
+    expect(exampleOf("hi", "  ")).toBeNull();
+    const mine = "Him: vilangala\nOwl: சரி, பாப்பம்\nHim: Ya loosu madhiri kadhekkira";
+    const a = addStyle(mine, exampleOf("Ya loosu madhiri kadhekkira", "Ennathu?!")!)!;
+    expect(a).toBe(`${mine}\n\nHim: Ya loosu madhiri kadhekkira\nAristoo: Ennathu?!`);
+    // A better reply for the same words replaces the example, not his own lines.
+    const b = addStyle(a, exampleOf("Ya loosu madhiri kadhekkira", "Naan loosu-aa?! 😤")!)!;
+    expect(b).toBe(`${mine}\n\nHim: Ya loosu madhiri kadhekkira\nAristoo: Naan loosu-aa?! 😤`);
+    expect(addStyle("", "Him: x\nAristoo: y")).toBe("Him: x\nAristoo: y");
+    expect(addStyle("x".repeat(STYLE_MAX - 5), "Him: x\nAristoo: y")).toBeNull();
+  });
+
+  test("Aristoo's own little day (its diary): 30 lines, another each day, in its state; Sri Lankan Tamil; never sad or guilty", () => {
+    expect(OWL_DIARY).toHaveLength(30);
+    expect(new Set(OWL_DIARY).size).toBe(30);
+    expect(diaryOf(NOW)).toBe(diaryOf(NOW + 3_600_000));
+    expect(diaryOf(NOW)).not.toBe(diaryOf(NOW + DAY));
+    for (const d of OWL_DIARY) {
+      expect(d).not.toMatch(/இன்னைக்கு|ஆமா|ஒண்ணும்|பண்ண|புரியல|சீக்கிரம்|😢|தனிமை|காணேல்லை|Level|XP/);
+      expect(d.length).toBeLessThan(150);
+    }
+    expect(stateWords({ ...ST, diary: OWL_DIARY[0] }, NOW)).toContain(`Your own little day today (your diary: tell it at most once today, only when it fits, e.g. he asks how you are or what you did): ${OWL_DIARY[0]}`);
+  });
+
   test("the quick replies: just chat first, the plan, the goal only when he has one, 2 of his wrong questions, a joke; no push", () => {
-    expect(chipsOf({ goal: null, wrong: [] }).map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
+    expect(chipsOf({ goal: null, wrong: [] }).map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "Aristoo, உன்ர நாள் எப்பிடி? 🦉", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
     const c = chipsOf({ goal: 200, wrong: [wrongQ(8), wrongQ(9), wrongQ(12), wrongQ(15)] });
-    expect(c).toHaveLength(6);
-    expect(c[2].t).toBe("என்ர goal எப்பிடி போகுது?");
-    expect(c[3]).toEqual({ t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "u4", q: 8 } });
+    expect(c).toHaveLength(7);
+    expect(c[3].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect(c[4]).toEqual({ t: "Stage 4 · Q8 விளங்கேல்லை", ref: { u: "u4", q: 8 } });
     expect(c.map((x) => x.t).join(" ")).not.toMatch(/Motivation/);
   });
 
@@ -237,10 +341,15 @@ describe("the owl's rules", () => {
     for (const k of ["plan", "question", "help"] as const) expect(allowGo(k, b)).toEqual([{ no: 4, n: 2 }]);
   });
 
-  test("the dramatic owl's character: its prompt says who it is, how it listens, its safety; version 2", () => {
+  test("Aristoo's character: its prompt says who it is, its name, how it listens, its memory, its safety; version 3", () => {
     const sys = owlSystem("");
-    expect(OWL_VERSION).toEqual({ n: 2, name: "the dramatic owl" });
+    expect(OWL_VERSION).toEqual({ n: 3, name: "Aristoo" });
+    expect(sys).toMatch(/^You are Aristoo \(அரிஸ்டூ\), the ARISTORA owl/);
     expect(sys).toContain("WHO YOU ARE: the dramatic owl.");
+    expect(sys).toContain("MEMORY (you remember him across days)");
+    expect(sys).toMatch(/Remember nothing private or worrying/);
+    const tool = (owlSettings("claude-haiku-5-5").tools as { input_schema: { required: string[] } }[])[0].input_schema;
+    expect(tool.required.slice(-2)).toEqual(["remember", "forget"]);
     expect(sys).toContain("LISTEN FIRST");
     expect(sys).toContain("MIRROR HIS LETTERS");
     expect(sys).toMatch(/never claim real feelings/);
@@ -486,7 +595,7 @@ describe("the owl on the server", () => {
       keys: { ai: true, voice: true },
       model: "claude-haiku-5-5",
       voiceModel: "gemini-3.8-flash-lite-tts",
-      voiceName: "Puck",
+      voiceName: "Achernar",
       today: { replies: 0, voices: 0, students: 0 },
       err: null,
       verr: null,
@@ -497,15 +606,15 @@ describe("the owl on the server", () => {
     await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["correction"] });
     await expect(asPhone(raw, RAJ).query(api.owl.cfg, {})).rejects.toThrow();
     await expect(asPhone(raw, RAJ).mutation(api.owl.setCfg, { mode: "all" })).rejects.toThrow();
-    // Hana is a lesson tester: the owl on her Learn page, with a dot (today's greeting waits). Bilal sees nothing.
-    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    // Hana is a lesson tester: Aristoo on her Us list, with a dot (today's greeting waits). Bilal sees nothing.
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true, wait: true });
     expect((await fam(FAM2).query(api.family.me, {})).owl).toBeUndefined();
     expect(await fam(FAM2).query(api.owl.talk, {})).toEqual({ on: false, voice: false, lines: [], busy: false, left: 0 });
     expect((await fam(FAM2).mutation(api.owl.hello, {})).on).toBe(false);
-    await expect(fam(FAM2).mutation(api.owl.say, { text: "hi" })).rejects.toThrow(/ஆந்தை இப்போது இல்லை/);
+    await expect(fam(FAM2).mutation(api.owl.say, { text: "hi" })).rejects.toThrow(/Aristoo இப்போது இல்லை/);
     // Everyone; then Off hides it from her too. Bad numbers are held in their bounds.
     expect(await t.mutation(api.owl.setCfg, { mode: "all", day: 0, style: "Him: vilangala\nOwl: சரி, பாப்பம்" })).toMatchObject({ mode: "all", day: 1 });
-    expect((await fam(FAM2).query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    expect((await fam(FAM2).query(api.family.me, {})).owl).toEqual({ on: true, dot: true, wait: true });
     await t.mutation(api.owl.setCfg, { mode: "off" });
     expect((await fam().query(api.family.me, {})).owl).toBeUndefined();
     expect((await fam().query(api.owl.talk, {})).on).toBe(false);
@@ -515,12 +624,12 @@ describe("the owl on the server", () => {
   test("he opens it: today's greeting once (code, no AI, about him first), its voice from Google as a small file; a button when he has no Level for days", async () => {
     const h = await fam().mutation(api.owl.hello, {});
     expect(h).toMatchObject({ on: true, goal: null, xp: 0, flame: 0 });
-    expect(h.chips.map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
+    expect(h.chips.map((c) => c.t)).toEqual(["சும்மா கதைப்பம் 😄", "Aristoo, உன்ர நாள் எப்பிடி? 🦉", "இண்டைக்கு என்ன செய்வம்?", "ஒரு joke சொல்லு 😂"]);
     let ls = await lines();
     expect(ls).toHaveLength(1);
     expect(ls[0]).toMatchObject({ by: "owl", m: "cheer", k: "hello" });
     expect(ls[0].go).toBeUndefined();
-    expect(ls[0].ta).toMatch(/^வணக்கம் Hana! 🦉 நான் ARISTORA வின் ஆந்தை/);
+    expect(ls[0].ta).toMatch(/^வணக்கம் Hana! 🦉 நான் Aristoo, ARISTORA வின் ஆந்தை/);
     expect(ls[0].vu).toBeUndefined();
     expect(toAi()).toHaveLength(0);
     // Its voice: one request to Google's Interactions API, the words without emojis, the mood's style.
@@ -530,12 +639,13 @@ describe("the owl on the server", () => {
     expect(g.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
     expect(g.headers["x-goog-api-key"]).toBe("test-google-key-not-real");
     expect(g.body.model).toBe("gemini-3.8-flash-lite-tts");
-    expect(g.body.generation_config).toEqual({ speech_config: [{ voice: "Puck" }] });
+    // 10 Dec 2026: Google's "Soft" voice until he picks Aristoo's own (Settings → Owl → Aristoo's voice).
+    expect(g.body.generation_config).toEqual({ speech_config: [{ voice: "Achernar" }] });
     expect(g.body.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
     const said = g.body.input[0].content[0];
     expect(said.text).not.toMatch(/🦉/);
-    expect(said.text).toMatch(/^வணக்கம் Hana! நான் ARISTORA வின் ஆந்தை/);
-    expect(said.annotations[0].style).toMatch(/Sri Lankan Tamil[\s\S]*theatrical, excited and proud/);
+    expect(said.text).toMatch(/^வணக்கம் Hana! நான் Aristoo, ARISTORA வின் ஆந்தை/);
+    expect(said.annotations[0].style).toMatch(/tiny, soft cartoon owl[\s\S]*Sri Lankan Tamil[\s\S]*softly excited and proud/);
     ls = await lines();
     expect(ls[0].vu).toMatch(/^https?:\/\//);
     expect(ls[0].vs).toBe(1);
@@ -545,15 +655,15 @@ describe("the owl on the server", () => {
     const back = adpcmDecode(new Uint8Array(bytes));
     expect(back.rate).toBe(16_000);
     expect(back.pcm.length).toBe(16_000);
-    // Seen: no dot. Opened again today: no second greeting, no second voice.
-    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: false });
+    // Seen: no dot; its row on Us shows the newest line. Opened again today: no second greeting, no second voice.
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: false, last: { ta: expect.stringMatching(/^வணக்கம் Hana! 🦉 நான் Aristoo/), by: "owl", at: expect.any(Number) } });
     await fam().mutation(api.owl.hello, {});
     await run();
     expect(await lines()).toHaveLength(1);
     expect(toGoogle()).toHaveLength(1);
     // Tomorrow: the dot, then a new greeting (not the first-time one).
     vi.setSystemTime(new Date(NOW + DAY));
-    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    expect((await fam().query(api.family.me, {})).owl).toMatchObject({ on: true, dot: true, wait: true });
     await fam().mutation(api.owl.hello, {});
     ls = await lines();
     expect(ls).toHaveLength(2);
@@ -603,7 +713,7 @@ describe("the owl on the server", () => {
     // His goal is kept for this week and checked by code.
     const h = await fam().mutation(api.owl.hello, {});
     expect(h.goal).toEqual({ xp: 300, got: 0 });
-    expect(h.chips[2].t).toBe("என்ர goal எப்பிடி போகுது?");
+    expect(h.chips[3].t).toBe("என்ர goal எப்பிடி போகுது?");
     expect((await t.query(api.owl.cfg, {})).today).toEqual({ replies: 1, voices: 2, students: 1 });
     // The owner's model, without a deploy.
     env().OWL_MODEL = "claude-sonnet-5-5";
@@ -629,7 +739,7 @@ describe("the owl on the server", () => {
     expect(Object.keys(r)).not.toContain("sp");
     const g = toGoogle()[toGoogle().length - 1];
     expect(g.body.input[0].content[0].text).toBe("என்னது?! நான் loosu ஆ?!");
-    expect(g.body.input[0].content[0].annotations[0].style).toMatch(/mock-offended/);
+    expect(g.body.input[0].content[0].annotations[0].style).toMatch(/softly pretending to be offended/);
     expect(r.vu).toMatch(/^https?:\/\//);
     // Tanglish with no Tamil for the voice: words only, nothing asked of Google.
     const voicesBefore = toGoogle().length;
@@ -658,6 +768,98 @@ describe("the owl on the server", () => {
     expect(row).toMatchObject({ sp: OWL_REFUSED.ta, flag: true, kd: "worry", hd: "(Declined by the AI's safety check: general_harms.)" });
     expect((await t.query(api.owl.cfg, {})).flags[0]).toMatchObject({ his: "something bad", owl: OWL_REFUSED.en });
     expect(toGoogle()[toGoogle().length - 1].body.input[0].content[0].text).toBe(OWL_REFUSED.ta.replace(/\s*🦉/u, "").replace(/\s+([.,!?])/g, "$1"));
+  });
+
+  test("⭐ and ✎ (10 Dec 2026): the owner's example goes into How your students talk and every next call; a teacher can't", async () => {
+    await addPerson(raw, { name: "Raj", token: RAJ, tabs: ["correction"] });
+    await expect(asPhone(raw, RAJ).mutation(api.owl.addExample, { him: "hi", owl: "hello" })).rejects.toThrow();
+    expect(await t.mutation(api.owl.addExample, { him: "enakku aluppu", owl: "Aluppaa?! 😱 Rendu choice: joke-aa puzzle-aa?", mean: "he is bored" })).toMatchObject({ ok: true });
+    expect(await t.mutation(api.owl.addExample, { him: "hi", owl: " " })).toEqual({ ok: false, why: expect.stringMatching(/how Aristoo should answer/) });
+    expect((await t.query(api.owl.cfg, {})).style).toBe("Him: enakku aluppu (means: he is bored)\nAristoo: Aluppaa?! 😱 Rendu choice: joke-aa puzzle-aa?");
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    ai.push(replyOf({ say: "😄" }));
+    await fam().mutation(api.owl.say, { text: "hi" });
+    await run();
+    expect(toAi()[0].body.system[0].text).toMatch(/His teachers' own lines[\s\S]*Him: enakku aluppu \(means: he is bored\)\nAristoo: Aluppaa/);
+    // Full: refused with the reason, nothing lost.
+    await t.mutation(api.owl.setCfg, { style: "x".repeat(STYLE_MAX - 10) });
+    expect(await t.mutation(api.owl.addExample, { him: "a", owl: "b c d e f g" })).toEqual({ ok: false, why: expect.stringMatching(/full/) });
+    expect((await t.query(api.owl.cfg, {})).style).toHaveLength(STYLE_MAX - 10);
+  });
+
+  test("Aristoo remembers (10 Dec 2026): a fact kept from his words, read by the next call, asked about on its day, the owner sees it; private never; forget empties", async () => {
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    const ask = "School cricket match எப்பிடிப் போச்சு?";
+    ai.push(replyOf({ heard: "He has a school cricket match tomorrow.", kind: "chat", say: "Match-aa?! 🏏 Nee batting-aa?", speak: "Match ஆ?! 🏏 நீ batting ஆ?", mood: "cheer", remember: [{ fact: "has a school cricket match", ask, days: 2 }] }));
+    await fam().mutation(api.owl.say, { text: "naalaikku school-la cricket match" });
+    // The reply comes seconds after his words (the owner's real lines pair each with the next line).
+    vi.setSystemTime(new Date(NOW + 5000));
+    await run();
+    expect((await owlState())!.mem).toEqual([{ t: "has a school cricket match", ask, due: slDayStart(NOW + 2 * DAY), at: expect.any(Number) }]);
+    // On the owner's page (Settings → Owl → Understanding test → real lines), never on his phone.
+    const real = (await t.query(api.owlTest.tests, {})).real;
+    expect(real[0]).toMatchObject({ t: "naalaikku school-la cricket match", mem: "has a school cricket match" });
+    expect(JSON.stringify(await lines())).not.toContain("has a school cricket match");
+    // The next call reads it.
+    ai.push(replyOf({ kind: "chat", say: "சரி 😄" }));
+    await fam().mutation(api.owl.say, { text: "ok" });
+    await run();
+    const next = toAi()[1].body.messages as { content: string }[];
+    expect(next[next.length - 1].content).toContain("What you remember about him from earlier chats");
+    expect(next[next.length - 1].content).toContain("- has a school cricket match (he told you today)");
+    expect(next[next.length - 1].content).toContain("Your own little day today");
+    // Not before its day; on its day the greeting asks it, once.
+    vi.setSystemTime(new Date(NOW + DAY));
+    await fam().mutation(api.owl.hello, {});
+    expect((await lines()).at(-1)!.ta).not.toContain(ask);
+    vi.setSystemTime(new Date(NOW + 2 * DAY));
+    await fam().mutation(api.owl.hello, {});
+    expect((await lines()).at(-1)).toMatchObject({ by: "owl", ta: `வா வா Hana! 🎉 ${ask}`, k: "hello" });
+    expect((await owlState())!.mem![0].asked).toBeGreaterThanOrEqual(NOW + 2 * DAY);
+    vi.setSystemTime(new Date(NOW + 3 * DAY));
+    await fam().mutation(api.owl.hello, {});
+    expect((await lines()).at(-1)!.ta).not.toContain(ask);
+    // A private fact is never kept; his word to forget empties it.
+    ai.push(replyOf({ kind: "chat", say: "சரி", remember: [{ fact: "his number is 0771234567", ask: "", days: 0 }] }));
+    await fam().mutation(api.owl.say, { text: "en number 0771234567" });
+    await run();
+    expect((await owlState())!.mem!.map((m) => m.t)).toEqual(["has a school cricket match"]);
+    vi.setSystemTime(new Date(NOW + 3 * DAY + 5000));
+    ai.push(replyOf({ kind: "chat", say: "Sari, ellaam maranthittan 🦉", forget: true }));
+    await fam().mutation(api.owl.say, { text: "ellaththaiyum maranthidu" });
+    await run();
+    expect((await owlState())!.mem).toEqual([]);
+    expect((await t.query(api.owlTest.tests, {})).real[0]).toMatchObject({ t: "ellaththaiyum maranthidu", mem: "(forgot everything, as he asked)" });
+  });
+
+  test("his real wins (10 Dec 2026): full marks at home → the next greeting celebrates it wildly; already greeted today → a line of its own, once", async () => {
+    await fam().mutation(api.owl.hello, {});
+    await run();
+    // Level 1, every answer right: full marks.
+    const ALL = LEVEL1.map((x) => (x.q === 8 ? { q: 8, a: ["24"] } : x));
+    await fam().mutation(api.family.check, { unitId: u01, n: 1, typed: ALL });
+    vi.setSystemTime(new Date(NOW + 60_000));
+    await fam().mutation(api.owl.hello, {});
+    let ls = await lines();
+    expect(ls).toHaveLength(2);
+    expect(ls[1]).toMatchObject({ by: "owl", k: "win", m: expect.stringMatching(/wow|cheer/) });
+    expect(ls[1].ta).toContain("Stage 1 · Level 1");
+    expect(ls[1].go).toBeUndefined();
+    // Once: opened again, nothing new.
+    await fam().mutation(api.owl.hello, {});
+    expect(await lines()).toHaveLength(2);
+    // The model reads it too.
+    ai.push(replyOf({ kind: "chat", say: "😄" }));
+    await fam().mutation(api.owl.say, { text: "hi" });
+    await run();
+    const m = toAi()[0].body.messages as { content: string }[];
+    expect(m[m.length - 1].content).toContain("full marks on Stage 1 · Level 1 today");
+    // Tomorrow's greeting doesn't celebrate it again.
+    vi.setSystemTime(new Date(NOW + DAY));
+    await fam().mutation(api.owl.hello, {});
+    expect((await lines()).at(-1)!.ta).not.toContain("full marks");
   });
 
   test("a question he lost: the owl reads it on the server, never says its answer; after 3 hints, his teacher", async () => {
@@ -810,14 +1012,14 @@ describe("the owl on the server", () => {
     ai.push(replyOf({ say: "நீ தனிய இல்லை. இண்டைக்கே உன்ர teacher இட்டயோ அம்மாட்டயோ கதை, சரியா?", mood: "talk", flag: true }));
     await fam().mutation(api.owl.say, { text: "I feel very sad" });
     await fam().mutation(api.owl.seen, {});
-    // The reply comes a few seconds after he left the screen: the dot on Learn.
+    // The reply comes a few seconds after he left the screen: the dot on Aristoo's row and the Us tab.
     vi.setSystemTime(new Date(NOW + 5000));
     await run();
-    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true });
+    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: true, last: { ta: expect.stringMatching(/^நீ தனிய இல்லை/), by: "owl", at: expect.any(Number) } });
     const flags = (await t.query(api.owl.cfg, {})).flags;
     expect(flags).toEqual([{ name: "Hana K", grade: 8, his: "I feel very sad", owl: expect.stringMatching(/^நீ தனிய இல்லை/), at: expect.any(Number) }]);
     await fam().mutation(api.owl.seen, {});
-    expect((await fam().query(api.family.me, {})).owl).toEqual({ on: true, dot: false });
+    expect((await fam().query(api.family.me, {})).owl).toMatchObject({ on: true, dot: false });
     await expect(fam(FAM2).mutation(api.owl.seen, {})).resolves.toBe(false);
     // 45 days on, the chat goes; a clip nobody made for 60 days goes with its file.
     vi.setSystemTime(new Date(NOW + OWL_KEEP_MS + DAY));
@@ -855,7 +1057,7 @@ describe("the owl on the server", () => {
     expect(c.test?.note).toBe("Spoken without its feeling. Google refused the usual way: Google's voice didn't answer (400: Request contains an invalid argument.).");
     expect(c.verr?.text).toBe(c.test?.note);
     expect(toGoogle()).toHaveLength(3);
-    expect(toGoogle()[2].body.generation_config).toEqual({ speech_config: [{ voice: "Puck" }] });
+    expect(toGoogle()[2].body.generation_config).toEqual({ speech_config: [{ voice: "Achernar" }] });
     // A student's line the same way: it speaks, and Today says how.
     sent.length = 0;
     await fam().mutation(api.owl.hello, {});

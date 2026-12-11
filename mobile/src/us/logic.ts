@@ -546,4 +546,29 @@ export function chatsRows(rooms: { groups: ChatLine[]; dms: ChatLine[] } | null,
 }
 
 /** The Chats tab's red number: what is new on his list (the Everyone group's news left out). */
+/**
+ * Aristoo's row on Us's chats list (10 Dec 2026, his "put that inside the us page ... as one of person"): family.me's
+ * `owl` (convex/lib/owlDb.ts owlBadge): a dot, today's greeting waiting, its newest line.
+ */
+export type AristooBadge = { dot: boolean; wait?: boolean; last?: { ta: string; by: "me" | "owl"; at: number } };
+const ARISTOO_NAMES = ["aristoo", "அரிஸ்டூ", "owl", "ஆந்தை"];
+/**
+ * Aristoo on the list: first, pinned, when he isn't searching; when he is, only if its name fits, never under 🙋 Help or
+ * Groups, under Unread only with something new.
+ */
+export function aristooFits(owl: AristooBadge | null | undefined, searching: boolean, show: ChatsShow, find: string): boolean {
+  if (!owl) return false;
+  if (!searching) return true;
+  if (show === "help" || show === "g" || (show === "un" && !owl.dot)) return false;
+  const f = find.trim().toLowerCase();
+  return !f || ARISTOO_NAMES.some((n) => n.includes(f));
+}
+/** Its row's line: today's greeting waiting, else its newest line (his own after நீ), else a first hello. */
+export function aristooText(owl: AristooBadge): string {
+  if (owl.wait) return "இண்டைக்கு உனக்கு ஒரு செய்தி வைச்சிருக்கிறன் 🦉";
+  if (owl.last) return owl.last.by === "me" ? `நீ: ${owl.last.ta}` : owl.last.ta;
+  return "ஹாய் சொல்லு 👋 நான் உன்ர study buddy";
+}
+/** The Us tab's number: his chats' (chatsCount) and Aristoo's one when it has something new. */
+export const usCount = (c: { g: number; d: number; h?: number; e?: number } | undefined, owl: { dot: boolean } | null | undefined): number => chatsCount(c) + (owl?.dot ? 1 : 0);
 export const chatsCount = (c: { g: number; d: number; h?: number; e?: number } | undefined): number => (c ? Math.max(0, c.g - (c.e ?? 0)) + c.d + (c.h ?? 0) : 0);

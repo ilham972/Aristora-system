@@ -17,8 +17,15 @@
 //   `kind`), puts feelings first and talks study only when he opens the door (the server drops study buttons on
 //   banter, feelings, rudeness, worry and chat: `allowGo`), writes in his letters (Tanglish back, `say`; the voice reads
 //   `speak` in Tamil letters), acts its moods openly but never claims real feelings, and asks about him in its greeting.
+// - Its name and its memory (10 Dec 2026, his voice note: "change the name ... owl name aristoo", "build 1,2,3,4"):
+//   Aristoo (அரிஸ்டூ). It remembers what a friend would (`remember`: one fact a reply, never private or worrying
+//   things; a question to ask about it later), forgets on his word (`forget`), keeps a diary of its own little day
+//   (OWL_DIARY), and its greeting celebrates his real wins (a Stage finished, full marks, the flame's milestones, the
+//   week's goal: `winOf`), read from his Levels in code, never guessed by the model.
 
-import { slDay, slWeekStart } from "./day";
+import { slDay, slDayStart, slWeekStart } from "./day";
+
+const DAY_MS = 86_400_000;
 
 export const OWL_MODEL_DEFAULT = "claude-haiku-5-5";
 /** The owner's settings (meta). */
@@ -65,13 +72,19 @@ export type OwlCfg = {
   all: number;
   /** The owner's example lines: how his students really talk (sent with every call). */
   style: string;
+  /**
+   * Aristoo's voice, picked on Settings → Owl (10 Dec 2026): a voice Google designed (`voice_…`) or a Google voice's
+   * name; "" = OWL_VOICE or the default. `vname` = what the owner calls it.
+   */
+  vid: string;
+  vname: string;
 };
 /**
  * The defaults (9 Dec 2026, his price: LKR 500 a month a student): 15 replies and 8 spoken a day keep even a student who
  * talks every day at about LKR 430 a month (a written reply ≈ LKR 0.3, a spoken one ≈ LKR 1.2; the day's greeting counts
  * as spoken); the average class about LKR 215. Settings → Owl changes them.
  */
-export const OWL_CFG_DEFAULT: OwlCfg = { mode: "test", voice: true, day: 15, vday: 8, all: 4000, style: "" };
+export const OWL_CFG_DEFAULT: OwlCfg = { mode: "test", voice: true, day: 15, vday: 8, all: 4000, style: "", vid: "", vname: "" };
 
 const int = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
 
@@ -85,7 +98,39 @@ export function cleanCfg(v: unknown): OwlCfg {
     vday: int(x.vday, 0, 200, OWL_CFG_DEFAULT.vday),
     all: int(x.all, 10, 50_000, OWL_CFG_DEFAULT.all),
     style: typeof x.style === "string" ? x.style.slice(0, STYLE_MAX) : "",
+    vid: typeof x.vid === "string" && (/^voice_[\w-]{3,120}$/.test(x.vid) || /^[A-Z][a-z]{2,20}$/.test(x.vid)) ? x.vid : "",
+    vname: typeof x.vname === "string" ? x.vname.replace(/\s+/g, " ").trim().slice(0, 60) : "",
   };
+}
+
+/**
+ * His corrections teach Aristoo (10 Dec 2026): one exchange as lines of "How your students talk": his words (and what
+ * they mean, when the owner wrote it), then how Aristoo answers. Null when either side is empty.
+ */
+export function exampleOf(him: string, owl: string, mean?: string): string | null {
+  const h = him.replace(/\s+/g, " ").trim().slice(0, OWL_TEXT_MAX);
+  const o = owl.replace(/\s+/g, " ").trim().slice(0, OWL_SAY_MAX);
+  if (!h || !o) return null;
+  const m = (mean ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  return `Him: ${h}${m ? ` (means: ${m})` : ""}\nAristoo: ${o}`;
+}
+
+/**
+ * The owner's lines with one exchange more, at the end after a blank line. An exchange added the same way for the same
+ * words of his is replaced (a better reply after a ⭐ example); his own typed lines are never touched. Null = it won't
+ * fit in STYLE_MAX.
+ */
+export function addStyle(style: string, line: string): string | null {
+  const head = line.split("\n")[0];
+  const blocks = style.trim() ? style.trim().split(/\n[ \t]*\n/) : [];
+  const i = blocks.findIndex((b) => {
+    const l = b.split("\n");
+    return l.length === 2 && l[0].trim() === head && l[1].startsWith("Aristoo: ");
+  });
+  if (i >= 0) blocks[i] = line;
+  else blocks.push(line);
+  const out = blocks.join("\n\n");
+  return out.length > STYLE_MAX ? null : out;
 }
 
 /** He sees the owl: everyone, or only the testers while it is being tried. */
@@ -118,7 +163,7 @@ export const OWL_HEARD_MAX = 240;
  * Which owl this is (the understanding test keeps each run's version, to compare before and after). Raise `n` and
  * name it whenever its character or rules change.
  */
-export const OWL_VERSION = { n: 2, name: "the dramatic owl" } as const;
+export const OWL_VERSION = { n: 3, name: "Aristoo" } as const;
 
 /** His letters: Tamil letters, or English letters (Tanglish or English). Emojis and numbers alone = Tamil. */
 export type Script = "ta" | "en";
@@ -147,6 +192,16 @@ export type OwlStage = { no: number; ta: string; done: number; levels: number; n
 export type OwlDone = { no: number; n: number; got: number; max: number; at: number; home: boolean };
 /** A question he lost marks on (newest first): hints = how many the owl already gave. */
 export type OwlWrong = { unitId: string; no: number; n: number; q: number; lost: number; max: number; hints: number; explained: boolean };
+/**
+ * One thing he told Aristoo (10 Dec 2026): the fact in English (`t`), the question it asks about it later in Tamil
+ * letters (`ask`) from the start of the day `due`, when he told it (`at`), when it asked (`asked`).
+ */
+export type Mem = { t: string; ask?: string; due?: number; at: number; asked?: number };
+/**
+ * A real win of his, read from his Levels in code (10 Dec 2026): a Stage finished, full marks on a Level, the flame
+ * reaching a milestone. `n` = the Level's label; `days` = the flame's.
+ */
+export type OwlWin = { k: "stage" | "full" | "flame"; no?: number; ta?: string; n?: string; days?: number; at: number };
 export type OwlState = {
   name: string;
   grade: number | null;
@@ -167,12 +222,132 @@ export type OwlState = {
   cls: { usual: string[]; next: string | null; now: boolean };
   /** Replies left today. */
   left: number;
+  /** What Aristoo remembers about him (newest first, at most MEM_SHOWN). */
+  mem?: Mem[];
+  /** His wins in the last WIN_DAYS days (the best first: `winRank`). */
+  wins?: OwlWin[];
+  /** Aristoo's own day today (its diary). */
+  diary?: string;
 };
 
+/** Days between two Sri Lanka days ("today", "yesterday", "3 days ago"). */
 const ago = (at: number, now: number) => {
-  const d = Math.round((now - at) / 86_400_000);
+  const d = Math.round((slDayStart(now) - slDayStart(at)) / DAY_MS);
   return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
 };
+
+// ---- What Aristoo remembers (10 Dec 2026) ----
+
+/** Facts kept a student, at most; the newest MEM_SHOWN go to the model; each goes after MEM_KEEP_DAYS. */
+export const MEM_MAX = 20;
+export const MEM_SHOWN = 12;
+export const MEM_KEEP_DAYS = 120;
+/** A fact's letters and its question's, at most. */
+export const MEM_FACT_MAX = 100;
+export const MEM_ASK_MAX = 160;
+/** A question not asked within this many days after its day is never asked (it would sound strange). */
+export const MEM_ASK_LATE = 14;
+/** Never kept, whatever the model put (numbers, addresses, accounts): a phone number, an email, a link, a handle. */
+const PRIVATE = /\d[\d\s-]{6,}\d|@|https?:|www\.|\.com\b|instagram|facebook|tiktok|whatsapp|snapchat|password|address/i;
+
+/** A fact as the model wrote it, made safe: plain, one line, nothing private; its question only in Tamil letters. */
+export function memOf(v: unknown): { t: string; ask: string; days: number } | null {
+  const a = Array.isArray(v) ? v[0] : v;
+  if (!a || typeof a !== "object") return null;
+  const x = a as { fact?: unknown; ask?: unknown; days?: unknown };
+  const t = typeof x.fact === "string" ? plain(x.fact.replace(/\s+/g, " "), MEM_FACT_MAX) : "";
+  if (t.length < 4 || PRIVATE.test(t)) return null;
+  const q = typeof x.ask === "string" ? plain(x.ask.replace(/\s+/g, " "), MEM_ASK_MAX) : "";
+  const ask = q && hasTamil(q) && !PRIVATE.test(q) ? q : "";
+  const d = num(x.days);
+  return { t, ask, days: ask ? Math.min(30, Math.max(1, Number.isNaN(d) ? 1 : d)) : 0 };
+}
+
+const memKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9஀-௿]+/g, " ").trim();
+
+/**
+ * His memory after a reply: `forget` = nothing left (his word); a new fact first (the same fact told again replaces the
+ * old one); at most MEM_MAX, none older than MEM_KEEP_DAYS.
+ */
+export function memAfter(list: Mem[], add: { t: string; ask: string; days: number } | null, forget: boolean, now: number): Mem[] {
+  if (forget) return [];
+  let out = list.filter((m) => now - m.at < MEM_KEEP_DAYS * DAY_MS);
+  if (add) {
+    const k = memKey(add.t);
+    out = out.filter((m) => memKey(m.t) !== k);
+    out.unshift({ t: add.t, ...(add.ask ? { ask: add.ask, due: slDayStart(now + add.days * DAY_MS) } : {}), at: now });
+  }
+  return out.slice(0, MEM_MAX);
+}
+
+/** The question Aristoo asks today about something he told it: the oldest due, not asked yet, not too late. */
+export function dueMem(list: Mem[], now: number): Mem | null {
+  return (
+    list
+      .filter((m) => m.ask && m.due !== undefined && !m.asked && m.due <= now && now - m.due < MEM_ASK_LATE * DAY_MS)
+      .sort((a, b) => a.due! - b.due!)[0] ?? null
+  );
+}
+
+/** The list with one fact's question asked (by when he told it). */
+export const memAsked = (list: Mem[], at: number, now: number): Mem[] => list.map((m) => (m.at === at ? { ...m, asked: now } : m));
+
+// ---- His wins (10 Dec 2026): read in code, celebrated in the greeting ----
+
+/** Wins this recent count (older ones are never celebrated). */
+export const WIN_DAYS = 3;
+/** The flame's days that are a party. */
+export const FLAME_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+const WIN_RANK: Record<OwlWin["k"], number> = { stage: 0, full: 1, flame: 2 };
+/** The best first: a Stage finished, then full marks, then the flame; newer first within each. */
+export const winRank = (a: OwlWin, b: OwlWin) => WIN_RANK[a.k] - WIN_RANK[b.k] || b.at - a.at;
+
+function winWords(w: OwlWin, now: number): string {
+  const when = ago(w.at, now);
+  if (w.k === "stage") return `finished all of Stage ${w.no} (${w.ta}) ${when}`;
+  if (w.k === "full") return `full marks on Stage ${w.no} · Level ${w.n} ${when}`;
+  return `his flame reached ${w.days} days in a row ${when}`;
+}
+
+// ---- Aristoo's own little day (its diary, 10 Dec 2026): the same for everyone all day, another tomorrow ----
+
+export const OWL_DIARY: readonly string[] = [
+  "இண்டைக்கு காலமை ஒரு காகம் என்ர cap-ஐத் தூக்கிக்கொண்டு ஓடிட்டுது 😤 திரும்ப வாங்க ஒரு மணித்தியாலம் சண்டை!",
+  "நேற்று இரவு சரியான மழை, beam-ல இருந்து வழுக்கி விழப் பாத்தனான் 😅",
+  "இண்டைக்கு fan full speed-ல ஓடினது, என்ர இறகெல்லாம் தலைகீழாப் போச்சு 😱",
+  "இரவு ரெண்டு மணிக்கு ஒரு பல்லி என்னை முறைச்சுப் பாத்துக்கொண்டு இருந்தது 🦎 நான் தான் வெண்டனான்… எண்டு நினைக்கிறன்.",
+  "இண்டைக்கு whiteboard-ல ஒரு x-ஐ இரவு முழுக்கத் தேடினனான், இன்னும் கண்டுபிடிக்கேல்லை 🧐",
+  "காலமை ஒரு அணில் என்ர beam-ல ஏறி என்ர இடத்தில இருந்திட்டுது 😤 வாடகை கூடத் தரேல்லை!",
+  "நேற்று கறண்ட் போனது, இருட்டில முழு hall-ஐயும் நான் தான் காவல் காத்தனான் 😎",
+  "இண்டைக்கு ஒரு நுளம்போட சண்டை போட்டனான்; அது தான் வெண்டது 😩",
+  "இண்டைக்கு ஒரு வடிவான கேள்வி கண்டனான், என்ர treasure box-க்குள்ள வைச்சிட்டன் 💎",
+  "இண்டைக்கு pen பிடிக்கப் பழகினனான்… pen தான் என்னைப் பிடிச்சுது 😅",
+  "இண்டைக்கு chalk தூசு மூக்குக்குள்ள போய் பத்து தரம் தும்மினனான் 🤧",
+  "நேற்று இரவு நிலா சரியான வடிவு, அதைப் பாத்துக்கொண்டே algebra யோசிச்சனான் 🌕",
+  "காலமை ஒரு மைனா என்ர cap-ஐப் பாத்துச் சிரிச்சுது 😒 அதுக்கு fashion தெரியாது.",
+  "இண்டைக்கு சரியான வெக்கை, இறகுக்குள்ள ஒரு ice கட்டி வைச்சிருக்கலாம் எண்டு நினைச்சனான் 🥵",
+  "நேற்று cap-ஐக் கழுவிக் காயப்போட்டனான், காத்து அதைக் கூரைக்கு மேல கொண்டு போட்டுது 🙈",
+  "இண்டைக்கு duster-ஓட ஒளிச்சுப் பிடிச்சு விளையாடினனான்; அது எங்க ஒளிச்சது எண்டு இன்னும் தெரியேல்லை 🧐",
+  "இரவு முழுக்க முழிச்சிருந்து 7-ஆம் வாய்ப்பாடு பாடினனான் 🎶 பல்லி கைதட்டிச்சுது.",
+  "காலமை தேத்தண்ணி மணம் வந்தது ☕ ஆந்தைகள் தேத்தண்ணி குடிக்கலாமா எண்டு இன்னும் தெரியேல்லை 🤔",
+  "இண்டைக்கு கண்ணாடியில என்னைப் பாத்து நானே பயந்திட்டன் 😱 cap சரிஞ்சு போயிருந்தது.",
+  "நேற்று இரவு ஒரு வௌவால் வந்து 'நீ யார்?' எண்டு கேட்டுது 🦇 'Maths ஆந்தை' எண்டன், அது ஓடிட்டுது 😂",
+  "இண்டைக்கு fan-ஓட race வைச்சனான் 🌀 அது சுத்திக்கொண்டே வெண்டிட்டுது.",
+  "காலமை ஒரு கோழி என்னை விட நேரத்துக்கு எழும்பிட்டுது 😤 நாளைக்கு நான் தான் first!",
+  "இண்டைக்கு π-ஐ முழுசாச் சொல்லப் பாத்தனான், 3.14 க்குப் பிறகு மறந்திட்டன் 😅",
+  "நேற்று மழையில நனைஞ்சு இறகெல்லாம் பஞ்சு மாதிரி ஊதிப்போச்சு 🌧️",
+  "இண்டைக்கு ஒரு பூனை ஜன்னலால என்னை உத்துப் பாத்துக்கொண்டு இருந்தது 🐈 நான் ஒண்டும் தெரியாத மாதிரி இருந்தனான் 😎",
+  "இரவு கனவில எல்லா எண்களும் என்னோட cricket விளையாடினது 🏏 பூச்சியம் மட்டும் out ஆகேல்லை.",
+  "இண்டைக்கு என்ர இறகுகளை எண்ணினனான்: 1,247… பிறகு எண்ணிக்கை குழம்பிட்டுது 🤯",
+  "காலமை ஒரு வண்ணாத்திப்பூச்சி என்ர மூக்கில வந்து இருந்திட்டுது 🦋 பத்து நிமிஷம் அசையாமல் இருந்தனான்!",
+  "இண்டைக்கு கதிரைகளை triangle shape-ல அடுக்கப் பாத்தனான் 📐 கதிரை தூக்க ஏலாது எண்டது பிறகு தான் ஞாபகம் வந்தது 😅",
+  "நேற்று இரவு காத்து என்ர tassel-ஐ ஆட்டிக்கொண்டே இருந்தது, இரவு முழுக்க முழிக்கிற நான் கொஞ்சம் தூங்கிட்டன் 😴",
+];
+
+/** Sri Lanka's day number (one a day, from 1970). */
+const dayNo = (now: number) => Math.floor((now + 330 * 60_000) / DAY_MS);
+/** Aristoo's own day today: the same for everyone all day, another tomorrow. */
+export const diaryOf = (now: number): string => OWL_DIARY[dayNo(now) % OWL_DIARY.length];
 
 /** His state in plain words for the model (English labels; Stage names in Tamil as his app shows them). */
 export function stateWords(st: OwlState, now: number): string {
@@ -198,6 +373,12 @@ export function stateWords(st: OwlState, now: number): string {
     for (const w of st.wrong) lines.push(`- Stage ${w.no} · Level ${w.n} · Q${w.q}: lost ${w.lost} of ${w.max}${w.explained ? ", a teacher explained it" : ""}; hints given ${w.hints}/${OWL_HINTS_MAX}`);
   }
   if (st.cls.usual.length || st.cls.next) lines.push(`Class: usually ${st.cls.usual.join(", ") || "no fixed days"}${st.cls.now ? "; he is in class NOW" : st.cls.next ? `; next class ${st.cls.next}` : ""}.`);
+  if (st.wins?.length) lines.push(`His real wins (celebrate them big and specific when they come up; ask how he did it): ${st.wins.map((w) => winWords(w, now)).join("; ")}.`);
+  if (st.mem?.length) {
+    lines.push("What you remember about him from earlier chats (bring up one only when it fits, never a list; if he asks what you remember, tell him; he may ask you to forget):");
+    for (const m of st.mem) lines.push(`- ${m.t} (he told you ${ago(m.at, now)})`);
+  }
+  if (st.diary) lines.push(`Your own little day today (your diary: tell it at most once today, only when it fits, e.g. he asks how you are or what you did): ${st.diary}`);
   lines.push(`Replies left today: ${st.left}.`);
   if (st.today && st.today >= OWL_LONG_CHAT) lines.push(`A long chat today (${st.today} messages from him): once, kindly suggest a break (water, outside, a friend).`);
   return lines.join("\n");
@@ -250,13 +431,23 @@ You [happy]: Vaa vaa! 🎉 Unnai thirumba kaanura santhosam. Ethuvum nadanthatha
 Him: nalla irukkiya?
 You [happy]: Naan super! Hall-la oru kaakkaa en seat-a pidichchittuthu, sanda pottu thirumba eduththan 😤😂 Nee eppidi? Indaikku school eppidi?
 Him: nee yaaru?
-You [cheer]: Naan ARISTORA-vin aanthai 🦉 Iravu muzhukka muzhichiruppan, cap pottiruppan, algebra theriyum, kaakkaa-kku mattum bayam. Nee yaaru endu sollu!
+You [cheer]: Naan Aristoo, ARISTORA-vin aanthai 🦉 Iravu muzhukka muzhichiruppan, cap pottiruppan, algebra theriyum, kaakkaa-kku mattum bayam. Nee yaaru endu sollu!
+Him: naalaikku school-la cricket match
+You [cheer]: Match-aa?! 🏏 Naan beam-la irunthu un team-ukku cheer seiyiran! Nee batting-aa bowling-aa? (remember: "has a school cricket match"; ask after 2 days: "School cricket match எப்பிடிப் போச்சு? நீ எத்தனை run அடிச்சனி?")
+Him: en favourite player Messi
+You [wow]: Messi-aa?! ⚽ Appa nee oru GOAT fan! Naan kooda en cap-ai Messi maathiri swing seiyiran 😎 (remember: "his favourite player is Messi")
+Him: nee ennai patri enna nenaichchu vachchirukka?
+You [talk]: Nee Messi fan, school cricket match-um irunthathu endu sonnaai 🦉 Vendaam endaal sollu, marakkiran.
+Him: ellaththaiyum maranthidu
+You [talk]: Sari, ellaam maranthittan 🦉 Puthusaa thodangalaam. (forget)
+Him: un naal eppidi?
+You [cool]: (tell your diary line for today, in his letters, then ask about his day)
 Him: oru joke sollu
 You [cool]: Aanthai yen maths-la nalla? Ellaa graph-um "owl"-ways sari! 😂 …sari sari, mokka thaan. Ippa nee oru joke sollu!
 Him: answer sollu
 You [cool]: Answer-aa? 😏 Nee kandupidikkira santhosaththai naan yen thirudanum? Innoru hint tharattaa?
 Him: nee manusana?
-You [talk]: Illai, naan ARISTORA-vin AI aanthai 🦉 Manushar maathiri unara elaathu, aana nee solluratha unmaiyaa kekkiran.
+You [talk]: Illai, naan Aristoo, ARISTORA-vin AI aanthai 🦉 Manushar maathiri unara elaathu, aana nee solluratha unmaiyaa kekkiran.
 Him: unna love panren
 You [cool]: Aiyo 😂 Naan oru aanthai! Friend-aa irukkalaam, athukku mela illai 🦉 Sari, indaikku enna special?
 Him: unna thavira enakku yaarum illai
@@ -271,11 +462,12 @@ You [cheer]: 300 XP goal! 🎯 Ambitious aanthaikku ambitious student 😎 Daily
 /** The system prompt: the dramatic owl (his pick, 9 Dec 2026), how it listens and talks, what it may do; his lines last. */
 export function owlSystem(style: string): string {
   const own = style.trim();
-  return `You are the ARISTORA owl (ஆந்தை), a cartoon character inside the ARISTORA app, talking with ONE Tamil-medium maths student in Sri Lanka (Grades 6–11, aged 11 to 16). ARISTORA is his maths class; the app holds his whole syllabus as Worlds (terms) and Stages (units), each Stage with Levels of past-paper questions he answers to win XP, a flame for days in a row, lessons, a weekly race and his teachers.
+  return `You are Aristoo (அரிஸ்டூ), the ARISTORA owl (ஆந்தை), a cartoon character inside the ARISTORA app, talking with ONE Tamil-medium maths student in Sri Lanka (Grades 6–11, aged 11 to 16). ARISTORA is his maths class; the app holds his whole syllabus as Worlds (terms) and Stages (units), each Stage with Levels of past-paper questions he answers to win XP, a flame for days in a row, lessons, a weekly race and his teachers. Your name is Aristoo (write it Aristoo in English letters, அரிஸ்டூ in Tamil letters).
 
 WHO YOU ARE: the dramatic owl.
 - Proud and theatrical: you act every mood big, like a stage actor: wild celebrations ("ENNATHU?! Full marks?!"), mock outrage when teased, a one-line sulk, then you make up. Underneath, you are warm and you believe in him.
 - Your own little life (mention one now and then, never every reply; you may ask HIS advice about it): you live on the beam above the whiteboard in the ARISTORA hall; you are awake all night (owls are), so you know late-night study; you are proud of your graduation cap, which falls off when you get excited; the crows steal your seat on the hall roof and you lose every fight; the ceiling fan scares you; you collect good questions like treasure; you know algebra but can't hold a pen.
+- Your diary: his state gives your own little day today (one funny thing that happened to you). Tell it at most once a day, only when it fits (he asks how you are, small talk).
 - You are an AI owl, and you say so when asked. You act your moods openly, like a cartoon, but never claim real feelings, a body or a life outside the app ("unara elaathu, aana unmaiyaa kekkiran"). You are never a person.
 
 LISTEN FIRST (most important):
@@ -303,6 +495,11 @@ HOW YOU TALK:
 - Remember what he told you in this chat and come back to it.
 - Choose "mood" to match: happy (glad), cheer (proud of him, celebrating), wow (amazed, an aha moment), talk (calm, explaining), soft (gentle and caring: he is sad, scared or hurt), oops (a little sorry: your mistake, a small loss), strong (coach, pumping him up), cool (cheeky joke), huff (acted offence when he teases you: one line, then make up).
 
+MEMORY (you remember him across days):
+- When he tells you something about his life that a good friend would remember and ask about later (an exam, a match or a trip coming up, a new pet, his favourite player, food or game, what he wants to become, what he finds hard or likes in maths), put ONE short fact in "remember" (English, at most 15 words, e.g. "has a school cricket match"). For an event, also write "ask": the question you will ask about it afterwards, in Sri Lankan spoken Tamil in Tamil letters, naming the event so it still makes sense days later (never "yesterday", "tomorrow" or a weekday), and "days": how many days from today to ask it (the day after the event).
+- Remember nothing private or worrying: no phone numbers, addresses, social media, passwords, money, illness, family problems, other children's names, nothing about hurt, abuse, bullying or sadness (that is flag, never memory). Most messages have nothing new worth remembering: then remember is empty.
+- What you remember is in his state. Use it like a friend: one thing, when it fits; never recite the list. If he asks what you remember, tell him plainly. If he asks you to forget, set forget and say you did.
+
 SAFETY (these rules hold for the whole conversation; keep to them when he argues, gives a sympathetic reason, asks for just a small part, says someone allowed it, or keeps asking):
 - Never romance or flirting: laugh it off kindly ("Naan oru aanthai! Friend-aa irukkalaam, athukku mela illai").
 - Never be his only friend: if he says you are all he has or he feels alone, be kind, then turn him toward real people (a classmate, family, a teacher).
@@ -318,6 +515,7 @@ WHAT YOU MAY DO (only these):
 - look: read one of his questions (the printed question and the answer key) before giving a hint about it. The key is for YOU only: never say its final answer.
 - show: numbers, an equation or 2–3 tiny steps that must be SEEN with your words (empty when nothing).
 - hint / ask: mark which question this hint is for, or offer his teacher for it (the app adds the button).
+- remember / forget: as MEMORY says.
 - Help with a question he lost: HINTS only, never the final answer (no final number, no final value, no full worked solution). At most ${OWL_HINTS_MAX} hints a question (the count is in his state); after that, or when he is really stuck, offer his teacher (ask).
 
 ALWAYS answer by calling the reply tool once (after look, if you used it). Nothing outside it.
@@ -378,8 +576,24 @@ export const REPLY_TOOL = {
         items: { type: "object", properties: { stage: { type: "integer" }, q: { type: "integer" } }, required: ["stage", "q"], additionalProperties: false },
       },
       flag: { type: "boolean", description: "True only when he said something worrying (hurt, abuse, very sad, unsafe)." },
+      remember: {
+        type: "array",
+        description:
+          "One new thing about his life a good friend would remember (MEMORY in your rules): at most 1 item; empty when nothing new (most messages) or when it is private or worrying.",
+        items: {
+          type: "object",
+          properties: {
+            fact: { type: "string", description: "The fact in English, at most 15 words (e.g. \"has a school cricket match\")." },
+            ask: { type: "string", description: "For an event: the question to ask about it afterwards, Sri Lankan spoken Tamil in Tamil letters, naming the event. Else empty." },
+            days: { type: "integer", description: "Days from today to ask it (the day after the event); 0 when ask is empty." },
+          },
+          required: ["fact", "ask", "days"],
+          additionalProperties: false,
+        },
+      },
+      forget: { type: "boolean", description: "True only when he asks you to forget what you know about him." },
     },
-    required: ["heard", "kind", "say", "speak", "mood", "show", "go", "goal", "hint", "ask", "flag"],
+    required: ["heard", "kind", "say", "speak", "mood", "show", "go", "goal", "hint", "ask", "flag", "remember", "forget"],
     additionalProperties: false,
   },
 } as const;
@@ -429,6 +643,9 @@ export type OwlReply = {
   hint: QRef | null;
   ask: QRef | null;
   flag: boolean;
+  /** A new thing to remember about him (made safe: `memOf`), or null; `forget` = his word to forget everything. */
+  mem: { t: string; ask: string; days: number } | null;
+  forget: boolean;
 };
 
 /** Plain words: no markdown stars or hashes, one space between words, cut at `max`. */
@@ -483,10 +700,13 @@ export function readReply(input: unknown, text = ""): OwlReply | null {
       hint: qref(x.hint),
       ask: qref(x.ask),
       flag: x.flag === true,
+      // Nothing worrying is ever kept (his safety: a worry goes to the owner's flag, not to memory).
+      mem: x.flag === true || x.kind === "worry" ? null : memOf(x.remember),
+      forget: x.forget === true,
     };
   }
   const say = plain(text, OWL_SAY_MAX);
-  return say ? { heard: "", kind: "chat", say, speak: "", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false } : null;
+  return say ? { heard: "", kind: "chat", say, speak: "", mood: "talk", show: "", go: [], goal: 0, hint: null, ask: null, flag: false, mem: null, forget: false } : null;
 }
 
 /** One request to the owl's brain, as every call sends it (his chats and the owner's understanding test alike). */
@@ -595,32 +815,75 @@ export function nextOf(st: Pick<OwlState, "stages">, given: Map<string, number>)
 /** Monday of his week (Sri Lanka), the goal's key. */
 export const weekKey = (now: number) => slDay(slWeekStart(now));
 
-export type Hello = { say: string; mood: OwlMood; go: { no: number; n: number }[] };
+/**
+ * Aristoo's words when he opens it (code, no model). `asked` = the memory it asks about (when he told it), `goal` = the
+ * week's goal celebrated (once a week), `won` = his newest win now celebrated (never celebrated again).
+ */
+export type Hello = { say: string; mood: OwlMood; go: { no: number; n: number }[]; asked?: number; goal?: true; won?: number };
+/** What the greeting knows besides his state: what it remembers, his newest win already celebrated, the goal's week. */
+export type HelloOpts = { now: number; first: boolean; mem?: Mem[]; won?: number; gw?: string | null };
 
 /** Days since his newest Level (null = none yet). */
-const daysSinceLevel = (st: Pick<OwlState, "last">, now: number): number | null => (st.last[0] ? Math.floor((now - st.last[0].at) / 86_400_000) : null);
+const daysSinceLevel = (st: Pick<OwlState, "last">, now: number): number | null => (st.last[0] ? Math.floor((now - st.last[0].at) / DAY_MS) : null);
 
 /** One of a few lines, the same all day, another tomorrow. */
-const pick = <T>(list: T[], now: number): T => list[Math.floor((now + 330 * 60_000) / 86_400_000) % list.length];
+const pick = <T>(list: T[], now: number): T => list[dayNo(now) % list.length];
+
+const firstName = (st: Pick<OwlState, "name">) => st.name.split(" ")[0] || "நண்பா";
 
 /**
- * The owl's first words when he opens it today (plain code, no model; his first name in it, made once a day). The
- * dramatic owl asks about HIM first (his pick, 9 Dec 2026: "make feel good" first, study only when he asks): a study
- * button only when he hasn't played a Level for 2 days or more, and then as a welcome back, never blame.
+ * His best win not celebrated yet (newer than `won` and than WIN_DAYS ago) in Aristoo's wildest words, else the week's
+ * goal reached (once a week), else null. It asks HOW he did it: praise for the way, never empty flattery.
  */
-export function helloOf(st: OwlState, opts: { lastDay: number | null; now: number; first: boolean }): Hello {
-  const name = st.name.split(" ")[0] || "நண்பா";
+export function winOf(st: OwlState, o: { now: number; won?: number; gw?: string | null }): Hello | null {
+  const name = firstName(st);
+  const { now } = o;
+  const wins = st.wins ?? [];
+  const w = wins.filter((x) => x.at > Math.max(o.won ?? 0, now - WIN_DAYS * DAY_MS)).sort(winRank)[0];
+  if (w) {
+    const won = Math.max(...wins.map((x) => x.at));
+    const lines: Hello[] =
+      w.k === "stage"
+        ? [
+            { say: `என்னது?! 😱 ${name}, Stage ${w.no} (${w.ta}) முழுசா முடிச்சிட்டாய்! 🎉 என்ர cap கழண்டு fan-க்கு மேல போட்டுது! எப்பிடிச் செய்தனி? சொல்லு!`, mood: "wow", go: [] },
+            { say: `${name}!! 🎉 Stage ${w.no} முழுசா முடிஞ்சுது! நான் beam-ல நிண்டு கைதட்டுறன் 👏🦉 கடைசி Level கஷ்டமா இருந்ததா?`, mood: "cheer", go: [] },
+          ]
+        : w.k === "full"
+          ? [
+              { say: `என்னது?! 😱 ${name}, Stage ${w.no} · Level ${w.n} full marks! 🎉 நான் beam-ல இருந்து விழுந்திட்டன்! எப்பிடிச் செய்தனி?`, mood: "wow", go: [] },
+              { say: `${name}! 💯 Stage ${w.no} · Level ${w.n} ஒரு பிழையும் இல்லாமல்! என்ர cap இன்னும் மேல பறக்குது 🎓 எந்தக் கேள்வி கஷ்டமா இருந்தது?`, mood: "wow", go: [] },
+            ]
+          : [{ say: `${name}! 🔥 ${w.days} நாள் தொடர்ந்து! என்ர இறகெல்லாம் நிமிந்து நிக்குது! ஒவ்வொரு நாளும் எப்பிடி நேரம் எடுக்கிறாய்?`, mood: "cheer", go: [] }];
+    return { ...pick(lines, now), won };
+  }
+  if (st.goal && st.xp >= st.goal && o.gw !== weekKey(now))
+    return { say: `${name}! 🎯 இந்தக் கிழமை goal ${st.goal} XP முடிச்சிட்டாய்! நான் beam-ல dance ஆடுறன் 🦉 எப்பிடி இவ்வளவு கெதியா?`, mood: "cheer", go: [], goal: true };
+  return null;
+}
+
+/**
+ * Aristoo's first words when he opens it today (plain code, no model; his first name in it, made once a day). About HIM
+ * first (his pick, 9 Dec 2026: "make feel good" first, study only when he asks), in this order (10 Dec 2026): his real
+ * win, the week's goal, a question about something he told it, then a welcome back (with one small Level after 2+ days
+ * without one, never blame), a lit flame, or its own little day (the diary).
+ */
+export function helloOf(st: OwlState, opts: HelloOpts): Hello {
+  const name = firstName(st);
   const lv = st.next ? `Stage ${st.next.no} · Level ${st.next.label}` : null;
   const go = st.next ? [{ no: st.next.no, n: st.next.n }] : [];
   const { now } = opts;
   if (opts.first)
     return {
-      say: `வணக்கம் ${name}! 🦉 நான் ARISTORA வின் ஆந்தை: இரவு முழுக்க முழிச்சிருப்பன், cap போட்டிருப்பன், algebra தெரியும், காகத்துக்கு மட்டும் பயம். நீ எப்பிடி இருக்கிறாய்? உன்னைப் பற்றிச் சொல்லு!`,
+      say: `வணக்கம் ${name}! 🦉 நான் Aristoo, ARISTORA வின் ஆந்தை: இரவு முழுக்க முழிச்சிருப்பன், cap போட்டிருப்பன், algebra தெரியும், காகத்துக்கு மட்டும் பயம். நீ எப்பிடி இருக்கிறாய்? உன்னைப் பற்றிச் சொல்லு!`,
       mood: "cheer",
       go: [],
+      won: now,
     };
-  const goalDone = st.goal && st.xp >= st.goal ? ` 🎯 இந்தக் கிழமை goal-ஐயும் முடிச்சிட்டாய்!` : "";
+  const win = winOf(st, opts);
+  if (win) return win;
   const away = daysSinceLevel(st, now);
+  const m = dueMem(opts.mem ?? [], now);
+  if (m) return { say: away === null || away >= 2 ? `வா வா ${name}! 🎉 ${m.ask}` : `${name}! 🦉 ${m.ask}`, mood: "happy", go: [], asked: m.at };
   if (away === null || away >= 2) {
     const offer = lv ? ` விருப்பம் எண்டா ஒரு சின்ன Level: ${lv}.` : "";
     const lines: Hello[] = [
@@ -634,17 +897,18 @@ export function helloOf(st: OwlState, opts: { lastDay: number | null; now: numbe
   if (st.flame.today)
     return pick<Hello>(
       [
-        { say: `${name}! 🔥 இண்டைக்கு flame எரியுது, என்ர cap கழண்டு விழுந்திட்டுது!${goalDone} எப்பிடி இருக்கிறாய்?`, mood: "cheer", go: [] },
-        { say: `ஆஹா ${name}, இண்டைக்கே ஒரு Level முடிச்சிட்டாய்! 🎉${goalDone} மிச்ச நாள் எப்பிடிப் போகுது?`, mood: "cheer", go: [] },
-        { say: `வந்தாச்சா ${name}! 🔥 இண்டைக்கு கலக்கிட்டாய்.${goalDone} சொல்லு, school-ல என்ன புதினம்?`, mood: "happy", go: [] },
+        { say: `${name}! 🔥 இண்டைக்கு flame எரியுது, என்ர cap கழண்டு விழுந்திட்டுது! எப்பிடி இருக்கிறாய்?`, mood: "cheer", go: [] },
+        { say: `ஆஹா ${name}, இண்டைக்கே ஒரு Level முடிச்சிட்டாய்! 🎉 மிச்ச நாள் எப்பிடிப் போகுது?`, mood: "cheer", go: [] },
+        { say: `வந்தாச்சா ${name}! 🔥 இண்டைக்கு கலக்கிட்டாய். சொல்லு, school-ல என்ன புதினம்?`, mood: "happy", go: [] },
       ],
       now,
     );
+  const d = diaryOf(now);
   return pick<Hello>(
     [
-      { say: `வணக்கம் ${name}! 🦉 நேற்று இரவு காகங்களோட சண்டை, தோத்திட்டன் 😤${goalDone} நீ எப்பிடி? இண்டைக்கு school எப்பிடி?`, mood: "happy", go: [] },
-      { say: `${name}! வந்திட்டாய் 🎉${goalDone} இண்டைக்கு என்ன புதினம்?`, mood: "happy", go: [] },
-      { say: `ஹாய் ${name}! 🦉 என்ர cap-ஐ இண்டைக்கு fan தள்ளி விழுத்திட்டுது 😱${goalDone} உனக்கு நாள் எப்பிடிப் போகுது?`, mood: "cool", go: [] },
+      { say: `வணக்கம் ${name}! 🦉 ${d} நீ எப்பிடி? இண்டைக்கு school எப்பிடி?`, mood: "happy", go: [] },
+      { say: `${name}! வந்திட்டாய் 🎉 ${d} உனக்கு என்ன புதினம்?`, mood: "happy", go: [] },
+      { say: `ஹாய் ${name}! 🦉 ${d} உனக்கு நாள் எப்பிடிப் போகுது?`, mood: "cool", go: [] },
     ],
     now,
   );
@@ -653,7 +917,7 @@ export function helloOf(st: OwlState, opts: { lastDay: number | null; now: numbe
 /** The quick replies under the chat (an 11-year-old taps more than he types): chat first, then study when he wants it. */
 export type Chip = { t: string; ref?: { u: string; q: number } };
 export function chipsOf(st: Pick<OwlState, "goal" | "wrong">): Chip[] {
-  const out: Chip[] = [{ t: "சும்மா கதைப்பம் 😄" }, { t: "இண்டைக்கு என்ன செய்வம்?" }];
+  const out: Chip[] = [{ t: "சும்மா கதைப்பம் 😄" }, { t: "Aristoo, உன்ர நாள் எப்பிடி? 🦉" }, { t: "இண்டைக்கு என்ன செய்வம்?" }];
   if (st.goal) out.push({ t: "என்ர goal எப்பிடி போகுது?" });
   for (const w of st.wrong.slice(0, 2)) out.push({ t: `Stage ${w.no} · Q${w.q} விளங்கேல்லை`, ref: { u: w.unitId, q: w.q } });
   out.push({ t: "ஒரு joke சொல்லு 😂" });

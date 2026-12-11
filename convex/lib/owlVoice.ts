@@ -2,8 +2,14 @@
 // eleven labs is expensive"). Pure rules, no database: the style a mood speaks in, the words a voice reads, Gemini's
 // request and its audio, and the small file a phone downloads.
 // - Gemini's speech (GEMINI_API_KEY; OWL_VOICE_MODEL, default gemini-3.8-flash-lite-tts: about $12 per million audio
-//   tokens from 1 Jan 2027, 25 a second = about 1.5 rupees for 15 seconds). OWL_VOICE = a voice name (default Puck) or
-//   his own copied voice (`voice_…`, made in Google AI Studio: the same voice as his lessons' clone, much cheaper).
+//   tokens from 1 Jan 2027, 25 a second = about 1.5 rupees for 15 seconds). The voice: the one he picked on Settings →
+//   Owl → Aristoo's voice (10 Dec 2026: a voice Google designed from words, `voice_…`, or a Google voice's name), else
+//   OWL_VOICE, else Achernar (Google's "Soft" voice; Puck before 10 Dec).
+// - Aristoo's voice (10 Dec 2026, his ask: "very soft ... feel like a small study buddy ... like a pet ... I don't want
+//   to clone anyone's voice, I want unique voice"): Google's Voice design makes a new voice from a description
+//   (`designBody`, `ARISTOO_TAKES`: soft, small, high, Sri Lankan Tamil; never a copy of a person, never "a child"), and
+//   a remix makes a new one from it with words (`remixBody`: `base_voice`). A designed voice keeps its traits itself, so
+//   its style says only the moment's feeling (`styleOf(mood, true)`); Google's own voices get the traits in the style.
 // - Gemini sends a WAV of plain 16-bit sound (32 KB a second at 16 kHz: too heavy on mobile data). It is kept as IMA
 //   ADPCM (4 bits a sample, 8 KB a second, about a lesson clip's size): the phone decodes it itself
 //   (mobile/src/owlTalk/adpcm.ts, a copy of `adpcmDecode`) and plays it with the lessons' engine (no new APK).
@@ -12,29 +18,87 @@
 
 /** Gemini's speech model and voice (the Convex variables win). */
 export const VOICE_MODEL_DEFAULT = "gemini-3.8-flash-lite-tts";
-export const VOICE_NAME_DEFAULT = "Puck";
+export const VOICE_NAME_DEFAULT = "Achernar";
 /** The sound kept: 16 kHz is all a voice needs. */
 export const VOICE_RATE = 16_000;
 /** A clip at most (seconds): a reply is 15–20. */
 export const VOICE_MAX_SEC = 40;
 
 /**
- * How the owl sounds in each mood (Gemini reads the style; the accent asked every time). 9 Dec 2026: the dramatic owl
- * (his pick): theatrical and expressive, a proud cartoon owl; three moods more (wow, soft, huff).
+ * How Aristoo sounds in each mood (Gemini reads the style). 10 Dec 2026, his ask: "very soft ... a small study buddy ...
+ * like a pet": every mood soft (the dramatic owl's moods, 9 Dec, kept, said softly). A voice Google designed for him
+ * keeps its own traits (Google's advice: permanent traits in the design, the moment's feeling in the style); Google's
+ * own voices get the traits first (`VOICE_TRAITS`).
  */
-const ACCENT = "a dramatic, funny young owl, a cartoon character, speaking natural spoken Sri Lankan Tamil (Jaffna accent, never Indian Tamil), expressive and a little quick";
-export const MOOD_STYLE: Record<string, string> = {
-  happy: `${ACCENT}; happy and warm, smiling`,
-  cheer: `${ACCENT}; theatrical, excited and proud, celebrating wildly`,
-  talk: `${ACCENT}; calm, kind and clear, like a funny elder sibling explaining`,
-  oops: `${ACCENT}; a little sorry, then hopeful`,
-  strong: `${ACCENT}; energetic and pumped up, like a coach`,
-  cool: `${ACCENT}; playful and cheeky, joking`,
-  wow: `${ACCENT}; amazed and delighted, a big surprised "wow"`,
-  soft: `${ACCENT}; soft, slow and gentle, caring and warm, no jokes`,
-  huff: `${ACCENT}; mock-offended and over the top, a proud actor pretending to be hurt, then a cheeky smile`,
+export const VOICE_TRAITS =
+  "a tiny, soft cartoon owl, a small study buddy with a sweet, light, high voice, speaking natural spoken Sri Lankan Tamil (Jaffna accent, never Indian Tamil)";
+export const MOOD_FEEL: Record<string, string> = {
+  happy: "softly happy and warm, smiling",
+  cheer: "softly excited and proud, a little giggly, celebrating",
+  talk: "soft, calm and clear, gently explaining",
+  oops: "softly sorry, then hopeful",
+  strong: "soft but bright and encouraging",
+  cool: "soft, playful and cheeky, joking",
+  wow: "softly amazed and delighted, a small gasp",
+  soft: "very soft, slow and tender, caring, no jokes",
+  huff: "softly pretending to be offended, cute and dramatic, then a cheeky smile",
 };
-export const styleOf = (mood: string) => MOOD_STYLE[mood] ?? MOOD_STYLE.talk;
+export const MOOD_STYLE: Record<string, string> = Object.fromEntries(Object.entries(MOOD_FEEL).map(([m, f]) => [m, `${VOICE_TRAITS}; ${f}`]));
+/** A voice Google designed or copied (`voice_…`), not one of its named voices. */
+export const isDesigned = (voice: string) => voice.startsWith("voice_");
+export const styleOf = (mood: string, designed = false) => (designed ? (MOOD_FEEL[mood] ?? MOOD_FEEL.talk) : (MOOD_STYLE[mood] ?? MOOD_STYLE.talk));
+
+// ---- Aristoo's voice, designed (Google's Voice design, 10 Dec 2026) ----
+
+/**
+ * Three takes for Aristoo (Google: "a clear 1–2 sentence description" of the permanent traits: age, timbre, texture,
+ * accent). Never "a child" and never a real person: a small cartoon creature.
+ */
+export const ARISTOO_TAKES: { name: string; input: string }[] = [
+  {
+    name: "Aristoo · sweet",
+    input:
+      "A tiny, soft cartoon owl called Aristoo with a small, sweet, high and slightly breathy voice, gentle and warm like a little pet study buddy, speaking natural Sri Lankan Jaffna Tamil.",
+  },
+  {
+    name: "Aristoo · bubbly",
+    input:
+      "A very soft, cute little cartoon owl with a light, bubbly, high voice and a tiny gentle squeak, small like a pocket-sized creature, playful and kind, with a Sri Lankan Tamil accent.",
+  },
+  {
+    name: "Aristoo · cosy",
+    input:
+      "A calm, cosy and whisper-soft voice of a small cartoon owl, high and tender, unhurried and comforting like a sleepy little friend, speaking gentle Sri Lankan Tamil.",
+  },
+];
+
+/**
+ * The ways to ask Google to design one voice, in order: with Sri Lankan Tamil and a neutral voice; with Tamil only;
+ * with the description alone (only a 400 moves to the next).
+ */
+export function designWays(model: string, name: string, input: string, base?: string): Record<string, unknown>[] {
+  const prompted = { input, ...(base ? { base_voice: base } : {}) };
+  const core = { model, type: "prompted", display_name: name.slice(0, 60), prompted };
+  return [
+    { store: true, voice: { ...core, gender: "neutral", language_code: "ta-LK" } },
+    { store: true, voice: { ...core, language_code: "ta" } },
+    { store: true, voice: core },
+  ];
+}
+
+/** A designed voice's answer: its id and its sample (base64 and type); null = no id in it. */
+export function readDesigned(body: unknown): { id: string; sample: { b64: string; mime: string } | null } | null {
+  const o = (body && typeof body === "object" ? body : {}) as { id?: unknown; name?: unknown; voice?: unknown; sample_audio?: { data?: unknown; mime_type?: unknown } };
+  const inner = (o.voice && typeof o.voice === "object" ? o.voice : o) as typeof o;
+  const raw = typeof inner.id === "string" ? inner.id : typeof inner.name === "string" ? inner.name.replace(/^voices\//, "") : "";
+  if (!/^voice_[\w-]+$/.test(raw)) return null;
+  const sa = inner.sample_audio ?? o.sample_audio;
+  const sample = sa && typeof sa.data === "string" && sa.data.length > 200 ? { b64: sa.data, mime: typeof sa.mime_type === "string" ? sa.mime_type : "audio/wav" } : null;
+  return { id: raw, sample };
+}
+
+/** A voice he may use: a designed or copied one (voice_…) or a Google voice's name (Achernar, Leda …). */
+export const voiceIdOk = (id: string) => /^voice_[\w-]{3,120}$/.test(id) || /^[A-Z][a-z]{2,20}$/.test(id);
 
 /**
  * The words the voice reads: no emojis or pictures, "Stage 4 · Level 2" read as words, the screen's maths left out

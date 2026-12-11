@@ -72,7 +72,7 @@ export const KIND: Record<UsItem["k"], string> = {
 export const AUD: Record<string, string> = { t: "ஆசிரியர்கள்", s: "மூத்த மாணவர்கள்", ts: "ஆசிரியர்கள் + மூத்தவர்கள்" };
 /** The lines the owl writes by itself: the owl is their author. */
 const BY_OWL = new Set<UsItem["k"]>(["bday", "home1", "back", "stage", "flame", "up", "champs", "count", "upm", "gift", "goat"]);
-export const OWL_NAME = "ஆந்தை";
+export const OWL_NAME = "Aristoo";
 export const byOwl = (m: Pick<UsItem, "k">) => BY_OWL.has(m.k);
 
 type Mate = (id: string) => void;
