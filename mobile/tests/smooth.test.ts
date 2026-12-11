@@ -133,7 +133,10 @@ test("a tap that takes him somewhere vibrates only, no sound (12 Dec 2026)", () 
   expect(bar).not.toMatch(/sound\(/);
   expect(src("leaderboard/parts.tsx")).toMatch(/if \(cur\.current !== k\) feel\.nav\(\);/);
   expect(src("home/WorldDrawer.tsx")).toMatch(/feel\.nav\(\);/);
-  expect(src("lib/feel.ts")).toMatch(/try \{\s*Vibration\.vibrate\(NAV_MS\);/);
+  // His Redmi felt neither a weak wave nor 20 ms: the phone's own key click and a 40 ms pulse together.
+  const feel = src("lib/feel.ts");
+  expect(feel).toMatch(/performAndroidHapticsAsync\(Haptics\.AndroidHaptics\.Virtual_Key\)\);\s*try \{\s*Vibration\.vibrate\(NAV_MS\);/);
+  expect(feel).toMatch(/export const NAV_MS = 40;/);
   // The globe is a quiet button (Press's `quiet`: the vibration alone).
   expect(src("ui/kit.tsx")).toMatch(/if \(quiet\) feel\.nav\(\);/);
 });

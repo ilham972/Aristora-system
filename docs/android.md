@@ -884,9 +884,13 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   (`translateX` −100000): Android's touches and Gesture Handler both skip it, with no React state to flip at a tap.
 - **`onPressOut` comes before `onPress`** (RN's Pressability, in the same event): a touch that did not become a tap is
   known only after it (`setTimeout(…, 0)` in `WorldDrawer`'s `touchOut`).
-- **expo-haptics' `selectionAsync` and `impactAsync(Light)` are a 50 ms wave at 30 of 255**, too weak to feel on many
-  phones, and `performAndroidHapticsAsync` is the system's click, silent when the phone's touch vibration is off: a
-  navigation tap is RN's `Vibration.vibrate(NAV_MS)` (20 ms at the motor's own strength; `VIBRATE` is in the APK).
+- **A navigation tap's buzz: the phone's click and a pulse together** (12 Dec 2026). expo-haptics' `selectionAsync`
+  and `impactAsync(Light)` are a 50 ms wave at 30 of 255, and a 20 ms pulse (RN's `Vibration`) wasn't felt on his
+  Redmi either. `feel.nav` now asks for both at once: `performAndroidHapticsAsync(Virtual_Key)` (the phone's own key
+  click: Settings → Sound & vibration → Haptic feedback, on by default on Xiaomi) and `Vibration.vibrate(NAV_MS)` (40 ms
+  at the motor's strength, for a phone whose click is off or faint; `VIBRATE` is in the APK). The newer one replaces the
+  older in Android's vibrator, so they feel as one. Still nothing: the phone's sound mode on Silent, Haptic feedback off,
+  or Battery saver (Android stops apps' touch vibrations in it).
 
 - **A page that goes on and off the screen in a slide stays laid out** (10 Dec 2026, the bar): `display: none` gives it
   a 0 x 0 frame on Android (and makes a WebView's page hidden), so showing it again costs a layout at the moment the
@@ -1085,7 +1089,8 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   icons, the leaderboard's three lists, the globe and the Worlds vibrate only (`feel.nav`). JavaScript only (the
   fingerprint unchanged): a live update. **It crashed on his phone** (02:06: "if I press anything that you built, I am
   getting white screen and suddenly stopping"): a plain function inside a worklet (Gotchas); fixed in the next live
-  update, with `tests/worklets.test.ts`.
+  update, with `tests/worklets.test.ts`. Then (02:19) "vibration not working": the 20 ms pulse alone wasn't felt; now
+  the phone's key click and a 40 ms pulse together (Gotchas).
 
 - **The see-through violet pill** (12 Dec 2026, his words: "they didn't use black color pill ... the transparent pill,
   smooth, soft, creamy ... purple color with transparency ... the color is the only change ... same style for the
