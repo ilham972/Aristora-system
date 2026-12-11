@@ -21,7 +21,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import type { TabMotion } from "../main/tabMotion";
 import { feel } from "../lib/feel";
-import { sound } from "../lib/sound";
 import { Face } from "../chat/parts";
 import { wholePx } from "./awake";
 import { PILL_TINT, BAR_H, barBottom, barFade, barSide, PILL_H, PILL_IN, pillStretch, pillWidth, type TabId } from "./barLook";
@@ -83,10 +82,8 @@ export const TabBar = memo(function TabBar({ tab, cur, tabs, count, pic, name, m
             to={m.pillTo}
             onPressIn={() => onPrep(t)}
             onPress={() => {
-              if (cur.current !== t) {
-                feel.tap();
-                sound("tap");
-              }
+              // A vibration only, no sound (12 Dec 2026, his ask: "I don't want small sound. Instead, I want vibration only").
+              if (cur.current !== t) feel.nav();
               // The page he is on: its own decides (the chat page back to its top, the home page its map again...).
               onTab(t);
             }}

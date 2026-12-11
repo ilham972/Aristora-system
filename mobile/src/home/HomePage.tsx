@@ -1,10 +1,15 @@
 // Learn is Home (5 Dec 2026, his voice note with Brilliant's screenshots: "I would like to remove the home page and make
 // the learn page as a home page ... show the units with illustration ... put the terms, so they can filter ... as a
 // default, the term that what is lastly they did ... the small card below ... so they don't have to press again inside
-// the map"). Top to bottom: the top row (as Us), the World chips (the chosen one black), his World's Stages one picture
-// a page, the dots, the card (his Level now and the next, START straight into it: above the bar on a 360 x 800 phone),
-// today's class (a tap: the class sheet), a gift he won, the version line. No violet band and nothing that bounces: it draws at once from what the
-// phone kept, then the server's answer replaces it.
+// the map"). Top to bottom: the top row (as Us), his World's Stages one picture a page, the dots, the card (his Level
+// now and the next, START straight into it: above the bar on a 360 x 800 phone; the globe beside it opens the Worlds),
+// today's class (a tap: the class sheet), a gift he won, the version line. No violet band and nothing that bounces: it
+// draws at once from what the phone kept, then the server's answer replaces it.
+//
+// The Worlds (12 Dec 2026, his ask: the chips "feel like a filter ... Instead, if the student press this world icon,
+// that sidebar open"): the chips row went; the globe beside the card's button opens the Worlds panel (home/WorldDrawer.tsx,
+// drawn by Main over the bar, the home page pushed to the right). A finger on a World's card shows that World here
+// under the panel (`peek`); the tap makes it his (`pickWorld`).
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -30,10 +35,12 @@ import { TopRow, type TopKey } from "../ui/TopRow";
 import { versionHeld, versionLine } from "../ui/UpdateBar";
 import type { LessonAsk } from "../web/Family";
 import type { StageLesson } from "../stage/layout";
+import { useStable } from "../lib/useStable";
 import { lessonAhead, useCardLessons } from "./cardLesson";
-import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, worldDone, type Act } from "./home";
+import { cardLesson, cardOf, learnView, openIn, startOf, type Act } from "./home";
 import { StageCard } from "./StageCard";
 import { Dots, Units, type Rect, type UnitsHandle } from "./Units";
+import { worldCard, type WorldsAsk } from "./worlds";
 
 type Props = HomeData & {
   kid: Account;
@@ -50,15 +57,18 @@ type Props = HomeData & {
   /** Goes up when a lesson or the page's screen over Learn closes: the card's lesson is asked again. */
   stamp: number;
   /**
-   * The owl that talks (8 Dec 2026, owlTalk/): its button beside the World chips, a dot when it has something new. Since
-   * 10 Dec 2026 Aristoo lives in Us (its row on the list): Main passes it here only while Us is closed.
+   * The owl that talks (8 Dec 2026, owlTalk/): its button at the top on the right (beside the World chips until 12 Dec
+   * 2026), a dot when it has something new. Since 10 Dec 2026 Aristoo lives in Us (its row on the list): Main passes it
+   * here only while Us is closed.
    */
   owl: { dot: boolean } | null;
   onOwl: () => void;
+  /** The globe: touched (`go` false: Main makes the panel ready), then tapped (`go`: the panel opens). */
+  onWorlds: (a: WorldsAsk, go: boolean) => void;
 };
 
 // Memo (11 Dec 2026, Telegram's smoothness): Main draws again at every slide's end; the home page only for its own news.
-export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl }: Props) {
+export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, problem, load, bar, tools, onTop, onClass, onOpen, onAct, onLesson, stamp, owl, onOwl, onWorlds }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -73,16 +83,40 @@ export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, proble
   const gi = giPicked ?? first.g;
   const idx = idxPicked ?? first.i;
   const at = useRef<Record<string, number>>({});
+  // The World a finger is on in the Worlds panel: shown here under the panel until the tap makes it his (or it goes).
+  const [peek, setPeek] = useState<string | null>(null);
   const now = Date.now();
   // The speed tools' numbers arrive after the first draws (useHome marks them): the strip shows them as they come.
   const [, redraw] = useState(0);
   useEffect(() => (tools ? onSpeed(() => redraw((n) => n + 1)) : undefined), [tools]);
+  /** Where a World opens: where he left it, else its Stage he is on (home.ts openIn). */
+  const startIn = (k: number) => {
+    const ng = view!.groups[k];
+    return at.current[ng.key] ?? openIn(view!.me, ng);
+  };
+  // The World and the Stage on the screen: his, or the one a finger is on in the panel.
+  const peekAt = view && peek ? view.groups.findIndex((x) => x.key === peek) : -1;
+  const gShown = peekAt >= 0 ? peekAt : gi;
+  const iShown = peekAt >= 0 ? startIn(peekAt) : idx;
   // The Stage on screen (as below), for its card's lesson: the stops of its map, kept and asked again now and then.
   const shown = (() => {
-    const gg = view?.groups[Math.min(gi, view.groups.length - 1)];
+    const gg = view?.groups[Math.min(gShown, view.groups.length - 1)];
     const st = gg?.stages ?? [];
-    return st[Math.min(idx, Math.max(0, st.length - 1))] ?? null;
+    return st[Math.min(iShown, Math.max(0, st.length - 1))] ?? null;
   })();
+  // The Worlds panel (Main's): a finger on a card shows its World here; a tap makes it his. Always the latest of these.
+  const peekWorld = useStable((key: string | null) => setPeek(key && view && key !== view.groups[Math.min(gi, view.groups.length - 1)]?.key ? key : null));
+  const pickWorld = useStable((key: string) => {
+    setPeek(null);
+    if (!view) return;
+    const groups = view.groups;
+    const k = groups.findIndex((x) => x.key === key);
+    const cur = Math.min(gi, groups.length - 1);
+    if (k < 0 || k === cur) return;
+    at.current[groups[cur].key] = Math.min(idx, Math.max(0, groups[cur].stages.length - 1));
+    setGi(k);
+    setIdx(startIn(k));
+  });
   const stops = useCardLessons(kid.id, shown, stamp);
   const lessonNow = shown ? cardLesson(shown, stops) : null;
   useEffect(() => {
@@ -102,22 +136,17 @@ export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, proble
     );
   }
   const { groups, focus } = view;
-  const g = groups[Math.min(gi, groups.length - 1)];
+  const g = groups[Math.min(gShown, groups.length - 1)];
   const stages = g?.stages ?? [];
-  const i = Math.min(idx, Math.max(0, stages.length - 1));
+  const i = Math.min(iShown, Math.max(0, stages.length - 1));
   const w = stages[i];
   const today = todayLine(cls, now);
   const name = me.name ?? kid.name;
+  const chosen = groups[Math.min(gi, groups.length - 1)];
+  // The globe (only with more than one World): the panel's cards, made at the touch.
+  const worlds =
+    groups.length > 1 ? (go: boolean) => onWorlds({ cards: groups.map((x) => worldCard(me, x)), at: chosen.key, prep: peekWorld, pick: pickWorld }, go) : undefined;
 
-  const pick = (k: number) => {
-    if (k === gi) return;
-    tick();
-    at.current[groups[gi].key] = i;
-    const ng = groups[k];
-    const start = at.current[ng.key] ?? openIn(me, ng);
-    setGi(k);
-    setIdx(start);
-  };
   const act = (st: World, a: Act) => {
     if (a.k === "stage") {
       // The Stage that keeps this one shut, or the one to finish first: its page, in its World.
@@ -167,35 +196,8 @@ export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, proble
           <TopRow me={me} name={name} ids="learn" onPress={onTop} />
         </View>
 
-        {(groups.length > 1 || owl) && (
-          <View style={s.chipRow}>
-          {groups.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ flexGrow: 1, flexShrink: 1 }} accessibilityRole="tablist">
-            {groups.map((x, k) => {
-              const on = k === gi;
-              const done = worldDone(x);
-              return (
-                <Pressable
-                  key={x.key}
-                  testID={`world-${x.key}`}
-                  accessibilityRole="tab"
-                  accessibilityLabel={`${chipOf(me, x)}: ${x.name}`}
-                  accessibilityState={{ selected: on }}
-                  onPress={() => pick(k)}
-                  style={[s.chip, on && s.chipOn]}
-                >
-                  <Txt w="heavy" size={14} color={on ? "#ffffff" : C.ink2}>
-                    {chipOf(me, x)}
-                  </Txt>
-                  {done && <Icon name="check" size={14} color={on ? C.goldHi : C.gold3d} width={3} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          ) : (
-            <View style={{ flex: 1 }} />
-          )}
-          {owl && (
+        {owl && (
+          <View style={s.owlRow}>
             <Pressable
               onPress={() => {
                 tick();
@@ -209,22 +211,26 @@ export const HomePage = memo(function HomePage({ kid, me: raw, cls, busy, proble
               <Owl size={30} still />
               {owl.dot && <View style={s.owlDot} testID="owl-dot" />}
             </Pressable>
-          )}
           </View>
         )}
 
         {stages.length > 0 && w ? (
           <>
-            <View style={{ height: groups.length > 1 ? 14 : 22 }} />
+            <View style={{ height: owl ? 4 : 22 }} />
             <Units key={g.key} ref={units} me={me} stages={stages} focus={focus} width={width} start={i} onIndex={(k) => (feel.tap(), setIdx(k))} onOpen={open} />
             <Dots n={stages.length} at={i} />
             <View style={{ height: 10 }} />
-            <StageCard w={w} card={cardOf(me, w)} flame={view.flame} onAct={act} lesson={lessonNow} onLesson={(l) => playLesson(w, l)} />
+            <StageCard w={w} card={cardOf(me, w)} flame={view.flame} onAct={act} lesson={lessonNow} onLesson={(l) => playLesson(w, l)} onWorlds={worlds} />
           </>
         ) : (
-          <Txt w="semi" size={15} color={C.ink2} style={s.none}>
-            உன் பாடத்திட்டம் விரைவில் வரும்.
-          </Txt>
+          <>
+            <Txt w="semi" size={15} color={C.ink2} style={s.none}>
+              உன் பாடத்திட்டம் விரைவில் வரும்.
+            </Txt>
+            {worlds && (
+              <Press label="Worlds" a11y="Worlds" icon={<Icon name="globe" size={24} color={C.brand} />} tone="white" quiet onPressIn={() => worlds(false)} onPress={() => worlds(true)} style={s.worldsAlone} testID="learn-worlds" />
+            )}
+          </>
         )}
 
         {today && (
@@ -312,13 +318,11 @@ const s = StyleSheet.create({
   wait: { alignItems: "center", justifyContent: "center" },
   top: { paddingHorizontal: 16 },
   gift: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 14, padding: 12, borderRadius: 20, backgroundColor: C.goldSoft, borderWidth: 2, borderColor: C.gold },
-  chips: { gap: 6, paddingHorizontal: 16, paddingTop: 12 },
-  chipRow: { flexDirection: "row", alignItems: "flex-start" },
+  owlRow: { flexDirection: "row", justifyContent: "flex-end" },
   owl: { width: 40, height: 40, marginTop: 9, marginRight: 16, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
   owlDot: { position: "absolute", top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.wrong, borderWidth: 2, borderColor: "#ffffff" },
-  chip: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 15, borderRadius: 17, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: C.line2 },
-  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   none: { textAlign: "center", marginTop: 60, paddingHorizontal: 24 },
+  worldsAlone: { marginHorizontal: 16, marginTop: 18 },
   classLine: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, height: 48, borderRadius: 24, backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line },
   tools: { marginHorizontal: 16, marginTop: 14, padding: 14, gap: 6, borderRadius: 22, backgroundColor: "#ffffff", borderWidth: 2, borderColor: C.brandMid },
   version: { textAlign: "center", marginTop: 16 },

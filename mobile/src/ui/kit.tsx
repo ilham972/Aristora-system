@@ -40,10 +40,16 @@ type PressProps = {
   big?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** A button that takes him somewhere: the vibration only, no tick (12 Dec 2026, lib/feel.ts `nav`). */
+  quiet?: boolean;
+  /** The finger touched it (before it lifts): what it opens can get ready. */
+  onPressIn?: () => void;
+  /** What TalkBack says, for a button that is only an icon. */
+  a11y?: string;
 };
 
 /** A button with a 3D edge: it sinks under the thumb (on the UI thread), with a soft tick and a buzz. */
-export function Press({ label, onPress, tone = "violet", disabled = false, icon, big = false, style, testID }: PressProps) {
+export function Press({ label, onPress, tone = "violet", disabled = false, icon, big = false, style, testID, quiet = false, onPressIn, a11y }: PressProps) {
   const t = TONES[tone];
   const down = useSharedValue(0);
   const face = useAnimatedStyle(() => ({ transform: [{ translateY: down.get() * (EDGE - 1) }] }));
@@ -52,24 +58,30 @@ export function Press({ label, onPress, tone = "violet", disabled = false, icon,
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11y ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPressIn={() => {
         down.set(withTiming(1, { duration: 60 }));
-        feel.tap();
-        sound("tap");
+        if (quiet) feel.nav();
+        else {
+          feel.tap();
+          sound("tap");
+        }
+        onPressIn?.();
       }}
       onPressOut={() => down.set(withSpring(0, { damping: 14, stiffness: 420 }))}
       onPress={onPress}
       style={[{ height: h + EDGE, opacity: disabled ? 0.45 : 1 }, style]}
     >
       <View style={[s.edge, { backgroundColor: t.edge, height: h, top: EDGE, borderRadius: big ? 20 : 16 }]} />
-      <Animated.View style={[s.face, { backgroundColor: t.face, height: h, borderRadius: big ? 20 : 16 }, face]}>
+      <Animated.View style={[s.face, { backgroundColor: t.face, height: h, borderRadius: big ? 20 : 16 }, !label && s.only, face]}>
         {icon}
-        <Txt w="heavy" size={big ? 20 : 17} color={t.ink} style={{ letterSpacing: 0.3 }}>
-          {label}
-        </Txt>
+        {!!label && (
+          <Txt w="heavy" size={big ? 20 : 17} color={t.ink} style={{ letterSpacing: 0.3 }}>
+            {label}
+          </Txt>
+        )}
       </Animated.View>
     </Pressable>
   );
@@ -108,6 +120,8 @@ export function Pill({ children, onViolet = false, style }: { children: ReactNod
 const s = StyleSheet.create({
   edge: { position: "absolute", left: 0, right: 0 },
   face: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 18 },
+  // An icon alone (the globe beside START): centred in a square.
+  only: { paddingHorizontal: 0 },
   pill: { flexDirection: "row", alignItems: "center", gap: 5, height: 34, paddingHorizontal: 11, borderRadius: 17 },
   pillOnViolet: { backgroundColor: "rgba(255,255,255,0.16)" },
   pillOnWhite: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: C.line },

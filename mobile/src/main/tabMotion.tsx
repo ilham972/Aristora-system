@@ -15,6 +15,7 @@ import { scheduleOnUI } from "react-native-worklets";
 import type { SharedValue } from "react-native-reanimated";
 import { SlidePage, slideTo, useSlides, type Slides } from "../ui/slides";
 import { TAB_ORDER, tabIndex, type TabId } from "../ui/barLook";
+import type { AwakeValue } from "../ui/awake";
 
 export { SLIDE_MS } from "../ui/slides";
 
@@ -46,10 +47,10 @@ export function pillAt(m: TabMotion, slot: number): void {
   );
 }
 
-/** A page of the bar: its own layer (ui/slides.tsx `SlidePage`). */
-export function TabSlot({ m, id, width, active, children }: { m: TabMotion; id: TabId; width: number; active: boolean; children: ReactNode }) {
+/** A page of the bar: its own layer (ui/slides.tsx `SlidePage`); `awake` its own when more than its slide rests it. */
+export function TabSlot({ m, id, width, active, awake, children }: { m: TabMotion; id: TabId; width: number; active: boolean; awake?: AwakeValue; children: ReactNode }) {
   return (
-    <SlidePage m={m} i={tabIndex(id)} width={width} active={active}>
+    <SlidePage m={m} i={tabIndex(id)} width={width} active={active} awake={awake}>
       {children}
     </SlidePage>
   );

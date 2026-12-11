@@ -3,6 +3,7 @@
 
 import { cardLesson, cardOf, chipOf, learnView, openIn, startOf, tagOf, worldDone } from "../src/home/home";
 import { worldGroups } from "../src/home/map";
+import { drawerW, markOf, worldCard } from "../src/home/worlds";
 import type { FamilyMe, World } from "../src/lib/today";
 
 type Lv = World["levels"][number];
@@ -134,4 +135,23 @@ test("the card's lesson: the one right before his Level now, not done; none on a
   expect(cardLesson({ ...now, pay: true } as World, ls())).toBeNull();
   // A tester's lesson students don't get yet shows the same way (the card marks it TEST).
   expect(cardLesson(now, { at: [{ id: "l5", n: 2, t: "x", steps: 6, done: false, pre: "hidden" }], hide: [] } as never)).toMatchObject({ pre: "hidden" });
+});
+
+test("the Worlds panel (12 Dec 2026): most of the screen, each World said once, its Stages done", () => {
+  // His Redmi (393 dp): 330 dp of panel, a 63 dp strip of the home page; never wider than 340.
+  expect(drawerW(393)).toBe(330);
+  expect(drawerW(320)).toBe(269);
+  expect(drawerW(800)).toBe(340);
+  const m = me([done, now, shut, t2, t2b]);
+  const g = worldGroups(m);
+  expect(worldCard(m, g[0])).toEqual({ key: "t1", title: "World 1", mark: "1", what: "Term 1 · முதலாம் தவணை", done: 1, total: 3, finished: false, soon: false });
+  // Only Stages in the app count ("soon" ones can't be done): World 2 has one.
+  expect(worldCard(m, g[1])).toMatchObject({ key: "t2", title: "World 2", mark: "2", what: "Term 2 · இரண்டாம் தவணை", done: 0, total: 1, soon: false });
+  expect(worldCard(m, { ...g[0], stages: [done] })).toMatchObject({ done: 1, total: 1, finished: true });
+  expect(worldCard(m, { ...g[1], stages: [t2] })).toMatchObject({ total: 0, soon: true, finished: false });
+  // A World whose English name is its title (Prediction) says it once.
+  const pp = me([w(9, { pp: true } as Partial<World>)]);
+  expect(worldCard(pp, worldGroups(pp)[0])).toMatchObject({ title: "Prediction", mark: "P", what: "O/L Prediction Paper 2026" });
+  // The marks: a number, a paper part, a grade, else the first letter.
+  expect(["World 12", "1A", "O/L", "Grade 11", "Numbers", "More"].map(markOf)).toEqual(["12", "1A", "O/L", "11", "N", "M"]);
 });

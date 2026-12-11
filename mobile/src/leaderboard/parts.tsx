@@ -181,7 +181,8 @@ function PillLabel({ i, label, at }: { i: number; label: string; at: SharedValue
  * 2026, the bottom bar's own pill: "same style for the ranking board page also ... to maintain the same consistence
  * design system"; the chosen name violet). His reports (6 Dec 2026,
  * "lagging", "in between that is stucking"): the slide is only a transform on the UI thread (its width a plain style),
- * each name turns white as the thumb comes under it, the touch's tick and buzz come at once. Since 12 Dec 2026 (his
+ * each name turns white as the thumb comes under it, the touch's buzz comes at once (a vibration only since 12 Dec 2026,
+ * his ask: "I don't want small sound. Instead, I want vibration only"). Since 12 Dec 2026 (his
  * ask: "same smoothness, same transitions like navigation bar for each tab in the leaderboard page") the thumb is the
  * pill of the lists' slides (`at`: LeaderboardPage, ui/slides.tsx): the list under it slides with it, the same 320 ms,
  * from the same frame; the finger's touch gets that list ready (`onPrep`), the tap only starts the slide (`onGo`).
@@ -210,7 +211,7 @@ export function Pills({ list, at, cur, onPrep, onGo }: { list: RaceList; at: Sha
           accessibilityLabel={label}
           onPressIn={() => onPrep(k)}
           onPress={() => {
-            if (cur.current !== k) tick();
+            if (cur.current !== k) feel.nav();
             onGo(k);
           }}
           style={s.pill}

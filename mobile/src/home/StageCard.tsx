@@ -3,6 +3,9 @@
 // on it and the one after it, then START, straight into that Level. A finished, locked, "soon", paid or paper-only
 // Stage says what is true and what to do, in the family app's own words (home.ts cardOf). A lesson right before his
 // Level now (home.ts cardLesson) comes first, as its own row: a tap plays it; START still skips it (lessons are optional).
+// Beside the card's button, the globe (12 Dec 2026, his ask: "left side we can put like a hamburger or world icon ... 10%
+// of the width is that icon and 90% or 80% going to be that start button ... The world icon is not highlighted"): a
+// white square of the button's own height (START keeps about 80 % and its gold); it opens the Worlds panel.
 
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -25,6 +28,8 @@ type Props = {
   /** The lesson before his Level now (none: no row). */
   lesson?: StageLesson | null;
   onLesson?: (l: StageLesson) => void;
+  /** The globe (more than one World): touched (`go` false), then tapped. */
+  onWorlds?: (go: boolean) => void;
 };
 
 const BTN: Record<Act["k"], (a: Act) => { label: string; tone: "gold" | "white" | "violet" }> = {
@@ -37,7 +42,7 @@ const BTN: Record<Act["k"], (a: Act) => { label: string; tone: "gold" | "white" 
   redo: (a) => ({ label: `↻ Redo · ${(a as Extract<Act, { k: "redo" }>).redo}`, tone: "gold" }),
 };
 
-export function StageCard({ w, card, flame, onAct, lesson, onLesson }: Props) {
+export function StageCard({ w, card, flame, onAct, lesson, onLesson, onWorlds }: Props) {
   const b = card.act ? BTN[card.act.k](card.act) : null;
   // With a lesson first, the card keeps its height: the lesson, then his Level now (the one after it leaves).
   const ls = card.kind === "play" && lesson && onLesson ? lesson : null;
@@ -73,15 +78,33 @@ export function StageCard({ w, card, flame, onAct, lesson, onLesson }: Props) {
           <Icon name="next" size={16} color={C.goldInk} />
         </Pressable>
       )}
-      {b && card.act && (
-        <Press
-          label={b.label}
-          tone={b.tone}
-          big={card.act.k === "start"}
-          onPress={() => onAct(w, card.act!)}
-          style={{ marginTop: 10 }}
-          testID={card.act.k === "start" ? "learn-start" : `card-act-${card.act.k}`}
-        />
+      {((b && card.act) || onWorlds) && (
+        <View style={s.acts}>
+          {onWorlds && (
+            <Press
+              label={b ? "" : "Worlds"}
+              a11y="Worlds"
+              icon={<Icon name="globe" size={card.act?.k === "start" ? 28 : 24} color={C.brand} />}
+              tone="white"
+              big={card.act?.k === "start"}
+              quiet
+              onPressIn={() => onWorlds(false)}
+              onPress={() => onWorlds(true)}
+              style={b ? { width: card.act?.k === "start" ? 58 : 48 } : { flex: 1 }}
+              testID="learn-worlds"
+            />
+          )}
+          {b && card.act && (
+            <Press
+              label={b.label}
+              tone={b.tone}
+              big={card.act.k === "start"}
+              onPress={() => onAct(w, card.act!)}
+              style={{ flex: 1 }}
+              testID={card.act.k === "start" ? "learn-start" : `card-act-${card.act.k}`}
+            />
+          )}
+        </View>
       )}
     </Animated.View>
   );
@@ -203,4 +226,5 @@ const s = StyleSheet.create({
   flag: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingHorizontal: 12, height: 38, borderRadius: 19, backgroundColor: C.goldSoft },
   flameSub: { flexDirection: "row", alignItems: "center", gap: 4 },
   lessonGo: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.goldSoft, alignItems: "center", justifyContent: "center" },
+  acts: { flexDirection: "row", gap: 10, marginTop: 10 },
 });

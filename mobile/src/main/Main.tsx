@@ -21,13 +21,16 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { accounts, adoptAccount, current, removeAccount, setCurrent, tokenOf, type Account } from "../lib/accounts";
 import { planOf, type Checked, type RewardPlan } from "../reward/plan";
 import { RewardMoment } from "../reward/RewardMoment";
 import { lvName, type Act } from "../home/home";
 import { HomePage } from "../home/HomePage";
+import { WorldDrawer } from "../home/WorldDrawer";
+import { drawerW, type WorldsAsk } from "../home/worlds";
 import { stageLabel } from "../home/map";
 import type { Rect } from "../home/Units";
 import { StageMap, type StageAct, type StageHandle } from "../stage/StageMap";
@@ -65,6 +68,7 @@ import { usApi } from "../chat/api";
 import { ClassSheet, FlameSheet } from "./sheets";
 import { ProfileCover } from "./ProfileCover";
 import { moveTo, pillAt, TabSlot, useTabMotion } from "./tabMotion";
+import { SLIDE } from "../ui/slides";
 import { wholePx } from "../ui/awake";
 import { useHome } from "../home/useHome";
 
@@ -235,6 +239,48 @@ export function Main({ kid }: { kid: Account }) {
   // slide away from it has ended; over another page it shows only while that page asked for a screen (`overOn`).
   const asProfile = useSharedValue(back === "profile" ? 1 : 0);
   const overOn = useSharedValue(0);
+  // The Worlds panel (12 Dec 2026, home/WorldDrawer.tsx): 0 shut, 1 open, on the UI thread; the home page and the bar
+  // are pushed to the right by as much. Its cards are made at the globe's touch (`worlds`); the tap only moves it;
+  // `worldsUp` (React's) follows at each slide's end.
+  const drawer = useSharedValue(0);
+  const worldsOpen = useRef(false);
+  const [worlds, setWorlds] = useState<WorldsAsk | null>(null);
+  const [worldsUp, setWorldsUp] = useState(false);
+  const dw = drawerW(width);
+  const worldsEnded = useStable((open: boolean) => {
+    if (worldsOpen.current === open) setWorldsUp(open);
+  });
+  const slideWorlds = (open: boolean) => {
+    worldsOpen.current = open;
+    drawer.set(
+      withTiming(open ? 1 : 0, SLIDE, (done) => {
+        "worklet";
+        if (done) scheduleOnRN(worldsEnded, open);
+      }),
+    );
+  };
+  /** The panel shut at once (a page or a screen opens some other way). */
+  const shutWorlds = () => {
+    if (!worldsOpen.current && !worldsUp) return;
+    worldsOpen.current = false;
+    drawer.set(0);
+    setWorldsUp(false);
+  };
+  const onWorlds = useStable((a: WorldsAsk, go: boolean) => {
+    if (!go) return setWorlds(a);
+    if (!worlds) setWorlds(a);
+    if (!worldsOpen.current) slideWorlds(true);
+  });
+  const closeWorlds = useStable(() => {
+    if (worldsOpen.current) slideWorlds(false);
+  });
+  const worldsDragged = useStable((open: boolean) => {
+    worldsOpen.current = open;
+  });
+  // The home page's loops rest while the panel is out (as a page's do while it slides).
+  const homeAwake = useDerivedValue<number>(() => (motion.awake[tabIndex("home")].get() > 0.5 && drawer.get() === 0 ? 1 : 0));
+  const pushed = useAnimatedStyle(() => ({ transform: [{ translateX: wholePx(drawer.get() * dw) }] }));
+  const barPushed = useAnimatedStyle(() => ({ transform: [{ translateX: wholePx(drawer.get() * dw) }] }));
   const setPrep = (t: TabId | null) => {
     prepRef.current = t;
     setPrepNow(t);
@@ -287,6 +333,7 @@ export function Main({ kid }: { kid: Account }) {
    */
   const switchTab = (t: TabId, animate: boolean) => {
     if (t === tabRef.current) return;
+    shutWorlds();
     prepare(t);
     tabRef.current = t;
     if (t === "profile") asProfile.set(1);
@@ -349,7 +396,7 @@ export function Main({ kid }: { kid: Account }) {
         } else if (overHome) fam.current?.back();
         return;
       }
-      feel.tap();
+      feel.nav();
       // The chat or leaderboard page again: the page's screen over it closes, else its own top (the chat page: what is
       // open over its list closes first). The profile page again: Me to its top.
       if (t === "profile") return fam.current?.meTop();
@@ -628,6 +675,11 @@ export function Main({ kid }: { kid: Account }) {
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        // The Worlds panel shuts first (nothing changes on the home page).
+        if (worldsOpen.current) {
+          closeWorlds();
+          return true;
+        }
         if (ask) {
           setAsk(null);
           return true;
@@ -708,7 +760,7 @@ export function Main({ kid }: { kid: Account }) {
   const offer = live.kind && !reward && !lesson && !level && !owl && !stageW && !(web && deep) ? live : null;
   const above = bar ? barRoom(insets.bottom) : insets.bottom + 16;
   // ⚡ instant updates (ui/UpdateBar.tsx): restart by itself only with nothing open and nothing being written.
-  const calm = !!offer && !web && !opening && !sheet && !mate && !bell && !chatDeep && !chatWriting && !sideWeb && !homeWeb;
+  const calm = !!offer && !web && !opening && !sheet && !mate && !bell && !chatDeep && !chatWriting && !sideWeb && !homeWeb && !worldsUp;
   useAutoStart(live, calm, () => prefs.set(BACK_TAB, tabRef.current));
   // The page's layer follows the profile page's place while that page is on the screen or sliding; over the other pages
   // (a Level's book, the Shop) it sits still.
@@ -758,21 +810,25 @@ export function Main({ kid }: { kid: Account }) {
   const homeOwl = useMemo(() => (owlDot === null ? null : { dot: owlDot }), [owlDot]);
   return (
     <View style={s.page}>
-      <TabSlot m={motion} id="home" width={width} active={tab === "home"}>
-        <HomePage
-          {...data}
-          kid={kid}
-          bar={!lone}
-          tools={tools}
-          onTop={homeTop}
-          onClass={openClass}
-          onOpen={openStage}
-          onAct={onAct}
-          onLesson={onLessonTap}
-          stamp={stamp}
-          owl={homeOwl}
-          onOwl={openOwl}
-        />
+      <TabSlot m={motion} id="home" width={width} active={tab === "home"} awake={homeAwake}>
+        {/* Pushed to the right while the Worlds panel is out. */}
+        <Animated.View style={[s.page, pushed]}>
+          <HomePage
+            {...data}
+            kid={kid}
+            bar={!lone}
+            tools={tools}
+            onTop={homeTop}
+            onClass={openClass}
+            onOpen={openStage}
+            onAct={onAct}
+            onLesson={onLessonTap}
+            stamp={stamp}
+            owl={homeOwl}
+            onOwl={openOwl}
+            onWorlds={onWorlds}
+          />
+        </Animated.View>
         {stageW && me && (
           // Over the home page while it is open (the page's screens go over it in their turn).
           <View style={StyleSheet.absoluteFill}>
@@ -939,8 +995,12 @@ export function Main({ kid }: { kid: Account }) {
           }}
         />
       )}
-      {bar && <TabBar tab={tab} cur={tabRef} tabs={tabs} count={usCount(me?.chat, me?.owl)} pic={me?.photo?.key} name={me?.name ?? kid.name} m={motion} onTab={onTab} onPrep={onPrep} />}
-      {offer && <UpdateBar live={offer} bottom={above} />}
+      {/* The bar (and the update bar over it) go with the home page when the Worlds panel pushes it. */}
+      <Animated.View style={[StyleSheet.absoluteFill, barPushed]} pointerEvents="box-none">
+        {bar && <TabBar tab={tab} cur={tabRef} tabs={tabs} count={usCount(me?.chat, me?.owl)} pic={me?.photo?.key} name={me?.name ?? kid.name} m={motion} onTab={onTab} onPrep={onPrep} />}
+        {offer && <UpdateBar live={offer} bottom={above} />}
+      </Animated.View>
+      {worlds && tab === "home" && <WorldDrawer ask={worlds} v={drawer} w={dw} up={worldsUp} onClose={closeWorlds} onDragged={worldsDragged} onEnded={worldsEnded} />}
       <ToastHost bottom={above + (offer ? UPDATE_BAR_SPACE : 0)} />
       {sheet === "flame" && me && <FlameSheet me={me} cls={data.cls} onClose={() => setSheet(null)} onMe={() => top("me", tab === "chat" ? "chat" : tab === "leaderboard" ? "leaderboard" : "home")} />}
       {sheet === "class" && (

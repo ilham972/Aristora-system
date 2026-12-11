@@ -94,7 +94,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | Sign in (index + code, `family:signIn`) | `mobile/src/main/SignIn.tsx` |
 | The main screen: the bar's four pages sliding with its pill, a Stage's map, the family app's page (over a page, or as the profile page), Back, the reward and a lesson over it | `mobile/src/main/Main.tsx` (route `src/app/index.tsx`); the slide `mobile/src/main/tabMotion.tsx`; the profile page's cover `mobile/src/main/ProfileCover.tsx` |
 | Learn's data (kept → fresh: `family:me`, `family:classes`, `family:hello` once a day) | `mobile/src/home/useHome.ts` |
-| **Learn is Home** (5 Dec 2026): the page (the top row, a gift, the World chips, his World's Stages one picture a page, the dots, the card, today's class, the speed tools, the version line); its rules (pure, tested: the chips, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/home/HomePage.tsx`, `mobile/src/home/home.ts`, `mobile/src/home/Units.tsx`, `mobile/src/home/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
+| **Learn is Home** (5 Dec 2026): the page (the top row, a gift, his World's Stages one picture a page, the dots, the card with the globe beside its button, today's class, the speed tools, the version line); its rules (pure, tested: the Worlds' words, where it opens, each Stage's label and card); the pictures that swipe; the card; the top row (Learn's and Us's) | `mobile/src/home/HomePage.tsx`, `mobile/src/home/home.ts`, `mobile/src/home/Units.tsx`, `mobile/src/home/StageCard.tsx`, `mobile/src/ui/TopRow.tsx` |
+| **The Worlds panel** (12 Dec 2026): the globe beside START opens it from the left, pushing the home page and the bar; his Worlds as big cards | `mobile/src/home/WorldDrawer.tsx`, `mobile/src/home/worlds.ts` (`drawerW`, `worldCard`, `markOf`, `WorldsAsk`); `main/Main.tsx` (`drawer`, `worlds`, `worldsUp`, `slideWorlds`, `pushed`, `barPushed`, `homeAwake`); `ui/kit.tsx` `Press` (`quiet`, `onPressIn`, `a11y`); `ui/iconPaths.ts` `APP_PATHS.globe` |
 | The flame's sheet (the week, the best run, cheers: Home's, moved) and the class sheet (the class days, the last classes; a long press on its owl = the speed tools) | `mobile/src/main/sheets.tsx` |
 | The Stage pictures: each unit's topic (pure, tested), the list of pictures (written by `render.py`), the pictures; how they are drawn | `mobile/src/home/topics.ts`, `mobile/src/home/art.ts`, `mobile/src/home/artFiles.ts`, `mobile/assets/units/`; `design/units/` (its README) |
 | **A Stage's map, native and 3D** (5 Dec 2026): the page; the board (one Skia canvas: the road, the pucks, the fog); the upright things on it (names, START, ✓, faces, chests, the trophy, the owl); a Level's sheet; its reads; the road's layout and the camera (pure, tested); the pucks' looks and the lesson's sign (`LESSON_GLYPH`); the chest and trophy pictures; a preview without a phone | `mobile/src/stage/StageMap.tsx`, `Board.tsx`, `Marks.tsx`, `LevelSheet.tsx`, `data.ts`, `layout.ts`, `look.ts`; `mobile/assets/stage/`; `mobile/scripts/boardPreview.ts` (`SCROLLS=`) |
@@ -136,7 +137,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
 | **Ask help on a wrong question, native** (8 Dec 2026, the skeleton's button in Help and a unit): the Levels he lost marks in, a Level's lost questions (family:book), the sheet (photo, who sees it, the teacher: help:start, help:ask); its rules (`askLevels`, `lostQs`, `ASK_WHO`, `askChose`: pure, tested) | `mobile/src/chat/AskHelp.tsx`, `mobile/src/chat/home.ts`; `mobile/tests/chatPage.test.ts` |
 | **The bell, native** (8 Dec 2026, the same ask): the page over any tab (white head with the count he opened it with, For you's list: his teachers' answers → that Level's book on the page, Us's lines → the line on Us; us:seen on open); no alerts card (phone alerts come with the foundation APK) | `mobile/src/bell/BellPage.tsx` (the list: `mobile/src/chat/ForYou.tsx`, `logic.ts` `youRows`) |
 | The page's screens opened from a native page: a Level's book (`openPage`; a line, a thread and a profile are native since 8 Dec 2026), the top row's Me, the Shop and feedback (`pressTop`; the bell is native), the Us keeps (`usKeeps`), the race for profiles (`keepBoard`, no longer called); shown over Us or Race while open | `mobile/src/web/scripts.ts`, `mobile/src/web/Family.tsx`, `mobile/src/main/Main.tsx` (`fromUs`, `usWeb`, `usShown`, `overUs`, `playFromUs`) |
-| **The owl that talks: Aristoo** (8 Dec 2026; the server `convex/owl.ts`, how-it-works.md "The owl that talks"): since 10 Dec 2026 its row, the first chat on Us's list (`us-aristoo`, its 1 `us-aristoo-dot`, its newest line: `me.owl` `dot`, `wait`, `last`; the Us tab counts it), its button beside Learn's World chips only while Us is closed (`owl-open`, the dot `me.owl.dot`), its screen over everything (Back, the owl's slot, replies left, Aa; his goal's bar; the chat: voice cards ▶ / ■, the words under Aa, what to see, ▶ Stage · Level, 🙋 his teacher; the quick replies; his box and ➤), its voice (16 kHz IMA ADPCM decoded here into the lessons' engine: no new APK), its rules (pure, tested), its calls | `mobile/src/owlTalk/OwlTalk.tsx`, `OwlSlot.tsx` (**his own owl goes here**: it gets `mood`, `speaking` and, since 9 Dec 2026, `feel` = the server's own mood: the dramatic owl's wow, soft and huff too), `logic.ts` (`showWords`, `voiceComing`, `shouldPoll`, `autoPlay`, `goWords`, `clock`, `goalBar`, `moodOf`: wow → cheer, soft → talk, huff → strong (`NEAREST`) until his owl draws them), `player.ts` (`clipFor`, `play`), `adpcm.ts` (a copy of the server's decoder), `api.ts` (`owl:hello`, `owl:talk`, `owl:say`, `owl:seen`); `chat/Chats.tsx` (`AristooRow`), `chat/ChatPage.tsx` (`onOwl`, the list's `Row` kind "a"), `chat/logic.ts` (`aristooFits`, `aristooText`, `usCount`), `home/HomePage.tsx` (`owl`, `onOwl`), `main/Main.tsx` (`owl`, `owlRef`, `usCount` for the tab, Learn's button only while `!me.us`: Back, `onGo` → `playLevel` / `setStage`, `onAsk` → `ask`: Us's `AskSheet`, then `ChatPageHandle.thread`) |
+| **The owl that talks: Aristoo** (8 Dec 2026; the server `convex/owl.ts`, how-it-works.md "The owl that talks"): since 10 Dec 2026 its row, the first chat on Us's list (`us-aristoo`, its 1 `us-aristoo-dot`, its newest line: `me.owl` `dot`, `wait`, `last`; the Us tab counts it), its button at the top of Learn on the right only while Us is closed (`owl-open`, the dot `me.owl.dot`), its screen over everything (Back, the owl's slot, replies left, Aa; his goal's bar; the chat: voice cards ▶ / ■, the words under Aa, what to see, ▶ Stage · Level, 🙋 his teacher; the quick replies; his box and ➤), its voice (16 kHz IMA ADPCM decoded here into the lessons' engine: no new APK), its rules (pure, tested), its calls | `mobile/src/owlTalk/OwlTalk.tsx`, `OwlSlot.tsx` (**his own owl goes here**: it gets `mood`, `speaking` and, since 9 Dec 2026, `feel` = the server's own mood: the dramatic owl's wow, soft and huff too), `logic.ts` (`showWords`, `voiceComing`, `shouldPoll`, `autoPlay`, `goWords`, `clock`, `goalBar`, `moodOf`: wow → cheer, soft → talk, huff → strong (`NEAREST`) until his owl draws them), `player.ts` (`clipFor`, `play`), `adpcm.ts` (a copy of the server's decoder), `api.ts` (`owl:hello`, `owl:talk`, `owl:say`, `owl:seen`); `chat/Chats.tsx` (`AristooRow`), `chat/ChatPage.tsx` (`onOwl`, the list's `Row` kind "a"), `chat/logic.ts` (`aristooFits`, `aristooText`, `usCount`), `home/HomePage.tsx` (`owl`, `onOwl`), `main/Main.tsx` (`owl`, `owlRef`, `usCount` for the tab, Learn's button only while `!me.us`: Back, `onGo` → `playLevel` / `setStage`, `onAsk` → `ask`: Us's `AskSheet`, then `ChatPageHandle.thread`) |
 | The Us hub (4 Dec 2026; parked 5 Dec 2026, not in the app): the frame and the rail, its rules (pure, tested), its calls | `mobile/src/chat/Hub.tsx`, `mobile/src/chat/logic.ts`, `mobile/src/chat/api.ts` |
 | For you, Thread's list, Chats + Members, a chat room (its bubble and write bar), his grade's and ARISTORA's rooms and their cards, the doubt and 💡 sheets | `mobile/src/chat/ForYou.tsx`, `ThreadList.tsx`, `Chats.tsx`, `Room.tsx` (+ `Bubble.tsx`, `WriteBar.tsx`), `Feed.tsx` (+ `Card.tsx`), `Write.tsx` |
 | Faces (kept on the phone), photos (pick, crop, two copies, blurred squares, upload), the photo viewer, the hub's small pieces | `mobile/src/chat/pics.ts`, `photos.ts`, `Pics.tsx`, `parts.tsx` |
@@ -164,7 +165,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   can't get smooth transition feeling, but telegram is very smooth"; its code read: the same 320 ms and curve, whole
   pixels, every update held while its pages move, the window asking for the screen's top refresh rate): the finger's
   touch on an icon gets its page ready (`prepare` in Main: a page not made yet, the profile page's layer, its cover and
-  Me asked of the page); the tap only starts the slide on the UI thread (the buzz, the sound, the status bar set
+  Me asked of the page); the tap only starts the slide on the UI thread (the buzz (a vibration only since 12 Dec 2026,
+  `feel.nav`: no sound), the status bar set
   directly, `setStatusBarStyle`); React draws once, when the slide has ended (`onSettled`: `tab`, the pages' touches,
   the chat and leaderboard pages' reads), and what the page tells the app meanwhile (its depth, Me drawn) waits for it
   (`later`); the pages, the bar and their props are memo (`lib/useStable.ts`), so that drawing is small; pages and the
@@ -248,8 +250,24 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - **The top row** (`ui/TopRow.tsx`, the same as Us's): his face → Me, the flame → the flame's sheet, 💎 XP → Race,
     🪙 → the Shop, the bell, the smile → feedback (Me, the Shop, the bell and feedback are the page's, `pressTop`).
   - **A gift** he won or bought (the old Home's card).
-  - **The World chips** (a grade's terms "World 1 · 2 · 3", the O/L map's "1A 1B 2A 2B", "Prediction", the other
-    syllabus): the chosen one black, a gold ✓ when every Stage with a workbook is done (`chipOf`, `worldDone`).
+  - **Aristoo's round button** on the right, in its own row, only while Us is closed (below).
+  - **The Worlds** (12 Dec 2026, his ask: the chips row "feel like a filter ... if the student press this world icon,
+    that sidebar open ... clearly as a big card ... the home screen is pushed to right side ... same smoothness that we
+    used for the navigation"; the World chips until then): **the globe** beside the card's button (`StageCard`
+    `onWorlds`, `learn-worlds`: a white square of the button's height, START keeping about 80 % and its gold; alone
+    and wide, "Worlds", on a card with no button; none with one World) opens **the Worlds panel**
+    (`home/WorldDrawer.tsx`, drawn by Main over the bar): from the left, `drawerW` wide (84 % of the screen, at most
+    340: 330 on his Redmi), the home page and the bar pushed right by as much, a dim over them (a tap closes it; Back
+    too; a drag to the left follows the finger, let go it goes where it was heading). Its cards (`worldCard`): the big
+    mark (the World's number, "1A", "O/L", the grade, else the first letter: `markOf`), the chip's words ("World 1",
+    "Prediction", "1A": `chipOf`), what it is ("Term 1 · முதலாம் தவணை", once each), its Stages in the app done (a bar
+    and 3/10; "விரைவில் வரும்" when none is in the app; gold and a ✓ when all are done: `worldDone`); the World on the
+    home page violet with a ✓ ring. A finger on a card shows that World on the home page under the panel (`peek`, at
+    the Stage it would open on); the tap makes it his (`pickWorld`) and the panel closes; a touch that never became a
+    tap puts it back. **Smooth as the bar**: one value on the UI thread (`drawer`: 0 shut, 1 open), the bar's 320 ms
+    ease-out quint (`SLIDE`), whole pixels; the globe's touch makes the cards (`setWorlds`), its tap only moves the
+    panel; `worldsUp` (TalkBack, ⚡'s calm) follows at each slide's end; the home page's loops rest while it is out
+    (`homeAwake`); the shut panel waits far off the screen (it never takes a touch).
   - **His World's Stages, one picture a page** (`home/Units.tsx`): a horizontal list that pages; each page's picture
     moves slower than its page (the next one peeks in at the edge, smaller), its name, English name and label
     ("STAGE 4 · NOW", "· DONE ✓", "· 3/7", "· SOON", "· 🔒": `tagOf`) fade as it leaves; a shut Stage's picture is
@@ -272,8 +290,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
   - The speed tools' card (when on) and the version line (a long press: the update bar on the run-throughs' copy).
   - **Where it opens** (`startOf`, his rule): the Stage he last played or opened (kept per child, `lastStage`, set by
     START and by opening a map) while it is unfinished; else his next Level's Stage (the family app's Continue); else
-    the first. A chip opens its World on his Stage there, else its first open unfinished one (`openIn`); going back to
-    a World returns to the Stage he left there.
+    the first. A World picked in the panel opens on his Stage there, else its first open unfinished one (`openIn`);
+    going back to a World returns to the Stage he left there.
   - **Where Home's parts went** (his rule "don't miss any feature"): the greeting and his name → the top row's face;
     the flame, the week strip, the best run and cheers → the flame's sheet; today's goal and CONTINUE → the card's
     START; today's class, the class days and the last classes → the class line and its sheet; gift cards → Learn's
@@ -534,7 +552,7 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     strong while racing, happy before he starts: the web's OwlBadge moods, drawn in `ui/Owl.tsx` from the family app's own
     marks and motion; a tap: it cheers).
   - **The three lists** (`Pills`): one white track, the thumb (see-through violet since 12 Dec 2026, the bar's pill; black
-    before) slides to the one he picks; kept per child as the
+    before) slides to the one he picks (a vibration only, `feel.nav`, since 12 Dec 2026); kept per child as the
     web's `raceList2` (This week for a new phone). **No lag** (his reports the same morning: "the black color pill ...
     some lagging ... the goat student also lagging", then "it's not going directly ... in between that is stucking"):
     the slide is only a transform on the UI thread (200 ms; the thumb's width is a plain style: a width in the animated
@@ -590,8 +608,8 @@ removed class is a crash on his phone, not on the build machine; turn it on in t
     over it closes. The web app's race tab is unchanged.
 - **The owl that talks** (8 Dec 2026; his ask "build with haiku ... voice with emotions ... they students just listen",
   then "Don't put effort to create owl, I will create that later, you build the system"). Native only (his rule); the
-  web family app has nothing of it. Learn shows a round owl button at the right of the World chips (a row of its own
-  when there are no chips) when `family.me` gives `owl` (the owner's Settings → Owl: testers first), with a red dot for
+  web family app has nothing of it. Learn shows a round owl button at the top on the right (a row of its own; beside
+  the World chips until 12 Dec 2026) when `family.me` gives `owl` (the owner's Settings → Owl: testers first), with a red dot for
   something new. Tapped: `OwlTalkScreen` over everything (no bar), `owl:hello` (today's greeting, his goal, the quick
   replies), then `owl:talk`; while a reply thinks or a voice is being made it asks again every 1.5 s (`shouldPoll`),
   else not at all. Voice first: an owl line is a voice card; the newest he hasn't heard (`owlHeard`, kept per child)
@@ -733,8 +751,8 @@ old APKs (aristora-android-app §2 rules 1–3).
 (`ui/TabBar.tsx`, 10 Dec 2026: home, chat, leaderboard, profile, icons only, the pages sliding with its pill; the Us
 hub of 4 Dec 2026 and the pages `chat/OldUsPage.tsx`, `chat/OldChatsTab.tsx` are parked), **Us** (`chat/ChatPage.tsx`, 8 Dec
 2026: the old Us and Chats as one WhatsApp-style page, status rings, four rooms, Help as a forum; a line, a thread and a profile opened are still the page's), **Race** (`leaderboard/`, 6 Dec 2026: the three lists, the
-podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`home/`, 5 Dec 2026: the World chips,
-the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
+podium, the GOAT, the rows, online and studying, not started, the grade cup; a profile opened is still the page's), **Learn as Home** (`home/`, 5 Dec 2026: the Worlds panel
+from the globe beside START (12 Dec 2026), the Stage pictures, the card with START; the O/L map, the other syllabus, the prediction paper; Home's parts in the
 flame and class sheets), **the owl that talks** (`owlTalk/`, 8 Dec 2026; no web screen at all), **a Stage's map in 3D** (`stage/`, 5 Dec 2026: its road, Levels, lessons, videos' stops,
 chests, faces, the owl, the trophy, its notes; a Level's sheet), **a Level** (`level/`, 5 Dec 2026, part 1: box answers
 with Check after every question; the rest still the page's), the
@@ -837,7 +855,7 @@ public). **Never a gate and never waited for** (the speed rule): its own workflo
 and on `ci-android-…` branches; failures are fixed in a later push. An API 34 emulator (`-skin 1080x2400` on the Nexus 5 profile = 360 × 800 points, his phones' width), Maestro
 2.10.0 (`flow.yaml`, since 5 Dec 2026: a wrong code, the right one, Learn on his Stage, the flame's and the class
 sheets, the version line and the update bar (shown by a long press: updates are off in this copy), Race, the Stage
-cards swiped (a locked one, a done one with its certificate), the World chips, START from the card into the Level and
+cards swiped (a locked one, a done one with its certificate), the Worlds panel from the globe (`07c0`), START from the card into the Level and
 the reward start to end, a Stage's 3D map (his Level's sheet → the Level, scrolled, the video stop, the end), a lesson
 from its stop on the road (Part C) then its START, a done Stage's chest and certificate, Thread, Us (`15a`–`15i`),
 Aristoo from its row in Us (since 10 Dec 2026, `15o2`–`15o7`; `04c`–`04h` on Learn before: its 1, the greeting's voice
@@ -851,6 +869,16 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
 `waitForAnimationToEnd` with a timeout is a plain wait.
 
 ## Gotchas
+
+- **A panel over the bar is drawn by Main, after the bar** (12 Dec 2026, the Worlds panel): a page's own layer sits
+  under the bar, so its dim could never cover it. The page hands Main what the panel shows (`WorldsAsk`, at the
+  touch) and Main pushes the page and the bar with one value. A layer that is shut waits far off the screen
+  (`translateX` −100000): Android's touches and Gesture Handler both skip it, with no React state to flip at a tap.
+- **`onPressOut` comes before `onPress`** (RN's Pressability, in the same event): a touch that did not become a tap is
+  known only after it (`setTimeout(…, 0)` in `WorldDrawer`'s `touchOut`).
+- **expo-haptics' `selectionAsync` and `impactAsync(Light)` are a 50 ms wave at 30 of 255**, too weak to feel on many
+  phones, and `performAndroidHapticsAsync` is the system's click, silent when the phone's touch vibration is off: a
+  navigation tap is RN's `Vibration.vibrate(NAV_MS)` (20 ms at the motor's own strength; `VIBRATE` is in the APK).
 
 - **A page that goes on and off the screen in a slide stays laid out** (10 Dec 2026, the bar): `display: none` gives it
   a 0 x 0 frame on Android (and makes a WebView's page hidden), so showing it again costs a layout at the moment the
@@ -1040,6 +1068,14 @@ run's `android-shots` artifact; the job fails only if the flow fails. The owl ne
   again, or build `.riv` files on the build machine with his OK.
 
 ## Sessions
+
+- **The Worlds panel and vibration only** (12 Dec 2026, 01:28, his words: "Instead of just putting CTA button, left
+  side we can put like a hamburger or world icon ... 10% of the width is that icon and 90% or 80% going to be that
+  start button ... That will open the sidebar ... the home screen is pushed to right side ... need same smoothness that
+  we used for the navigation ... I'm getting small sound. I don't want small sound. Instead, I want vibration only").
+  The World chips went; the globe beside START opens the Worlds panel (above: Learn is Home, The Worlds); the bar's
+  icons, the leaderboard's three lists, the globe and the Worlds vibrate only (`feel.nav`). JavaScript only (the
+  fingerprint unchanged): a live update.
 
 - **The see-through violet pill** (12 Dec 2026, his words: "they didn't use black color pill ... the transparent pill,
   smooth, soft, creamy ... purple color with transparency ... the color is the only change ... same style for the

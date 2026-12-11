@@ -258,7 +258,17 @@ appId: org.aristora.app
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/07b-card-done
-# World 2 from its chip: a "soon" Stage first.
+# World 2 from the Worlds panel (12 Dec 2026: the globe beside the card's button opens it; the chips went): a "soon"
+# Stage first, whose card has no button (the globe alone, "Worlds").
+- tapOn:
+    id: "learn-worlds"
+- extendedWaitUntil:
+    visible:
+      id: "world-t2"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 1000
+- takeScreenshot: shots/07c0-worlds
 - tapOn:
     id: "world-t2"
 - extendedWaitUntil:
@@ -268,6 +278,12 @@ appId: org.aristora.app
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: shots/07c-world-2
+- tapOn:
+    id: "learn-worlds"
+- extendedWaitUntil:
+    visible:
+      id: "world-t1"
+    timeout: 30000
 - tapOn:
     id: "world-t1"
 - extendedWaitUntil:

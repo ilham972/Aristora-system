@@ -34,4 +34,12 @@ export const PATHS = {
   home: "M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z",
 } as const;
 
-export type IconName = keyof typeof PATHS;
+/** The app's own line icons, in the same hand (the family app has no screen that needs them). */
+export const APP_PATHS = {
+  // The Worlds (12 Dec 2026, the globe beside START): a globe, its equator and two meridians.
+  globe: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c2.3 2.4 3.5 5.3 3.5 8.5s-1.2 6.1-3.5 8.5M12 3.5C9.7 5.9 8.5 8.8 8.5 12s1.2 6.1 3.5 8.5",
+} as const;
+
+export const ALL_PATHS = { ...PATHS, ...APP_PATHS };
+
+export type IconName = keyof typeof ALL_PATHS;

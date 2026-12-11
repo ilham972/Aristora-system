@@ -95,3 +95,45 @@ test("the leaderboard's lists slide like the bar's pages (12 Dec 2026)", () => {
   // The list is memo: a slide's end redraws none of the lists.
   expect(page).toMatch(/const ListOf = memo\(/);
 });
+
+test("the Worlds panel pushes the home page and the bar, as smooth as the bar's pages (12 Dec 2026)", () => {
+  const main = src("main/Main.tsx");
+  const panel = src("home/WorldDrawer.tsx");
+  // One value on the UI thread, the bar's own timing, whole pixels: the panel in from the left, the page and the bar
+  // pushed to the right by as much.
+  expect(main).toMatch(/withTiming\(open \? 1 : 0, SLIDE,/);
+  expect(panel).toMatch(/withTiming\(open \? 1 : 0, SLIDE,/);
+  expect(panel).toMatch(/translateX: wholePx\(\(v\.get\(\) - 1\) \* w\)/);
+  expect(main).toMatch(/const pushed = useAnimatedStyle\(\(\) => \(\{ transform: \[\{ translateX: wholePx\(drawer\.get\(\) \* dw\) \}\] \}\)\);/);
+  expect(main).toMatch(/<Animated\.View style=\{\[s\.page, pushed\]\}>\s*<HomePage/);
+  expect(main).toMatch(/const barPushed = useAnimatedStyle\(\(\) => \(\{ transform: \[\{ translateX: wholePx\(drawer\.get\(\) \* dw\) \}\] \}\)\);/);
+  expect(main).toMatch(/<Animated\.View style=\{\[StyleSheet\.absoluteFill, barPushed\]\} pointerEvents="box-none">\s*\{bar && <TabBar/);
+  // Over the bar: its dim covers the pushed bar too.
+  expect(main.indexOf("<WorldDrawer")).toBeGreaterThan(main.indexOf("{bar && <TabBar"));
+  // The globe's touch makes the cards; its tap only moves the panel (no React state set).
+  const at = main.indexOf("const slideWorlds = (open: boolean) => {");
+  expect(at).toBeGreaterThan(0);
+  expect(main.slice(at, main.indexOf("\n  };\n", at))).not.toMatch(/\bset[A-Z]\w*\(/);
+  expect(main).toMatch(/if \(!go\) return setWorlds\(a\);/);
+  // Back shuts the panel before anything else; the home page's loops rest while it is out.
+  expect(main).toMatch(/hardwareBackPress", \(\) => \{\s*\/\/[^\n]*\n\s*if \(worldsOpen\.current\) \{\s*closeWorlds\(\);/);
+  expect(main).toMatch(/drawer\.get\(\) === 0 \? 1 : 0\)\);/);
+  expect(main).toMatch(/<TabSlot m=\{motion\} id="home" width=\{width\} active=\{tab === "home"\} awake=\{homeAwake\}>/);
+  // The chips left the home page: the Worlds are the panel's cards (the run-throughs' world-<key>), the globe beside START.
+  expect(src("home/HomePage.tsx")).not.toMatch(/testID=\{`world-/);
+  expect(panel).toMatch(/testID=\{`world-\$\{c\.key\}`\}/);
+  expect(src("home/StageCard.tsx")).toMatch(/testID="learn-worlds"/);
+  // A drag follows the finger, the list keeps its scroll.
+  expect(panel).toMatch(/activeOffsetX: \[-12, 12\],\s*failOffsetY: \[-12, 12\],/);
+});
+
+test("a tap that takes him somewhere vibrates only, no sound (12 Dec 2026)", () => {
+  const bar = src("ui/TabBar.tsx");
+  expect(bar).toMatch(/if \(cur\.current !== t\) feel\.nav\(\);/);
+  expect(bar).not.toMatch(/sound\(/);
+  expect(src("leaderboard/parts.tsx")).toMatch(/if \(cur\.current !== k\) feel\.nav\(\);/);
+  expect(src("home/WorldDrawer.tsx")).toMatch(/feel\.nav\(\);/);
+  expect(src("lib/feel.ts")).toMatch(/nav: \(\) => \(Platform\.OS === "android" \? Vibration\.vibrate\(NAV_MS\)/);
+  // The globe is a quiet button (Press's `quiet`: the vibration alone).
+  expect(src("ui/kit.tsx")).toMatch(/if \(quiet\) feel\.nav\(\);/);
+});
