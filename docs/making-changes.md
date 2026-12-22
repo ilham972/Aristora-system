@@ -416,9 +416,9 @@ node $TSX scripts/stages.ts push  $B G7-U05        # check → saved in the app 
 
 1. **Read everything first**: sheet.txt to its last line, and every page of gov.pdf as a picture (`pdftoppm -r 100`; the
    book's font is not text). Decide nothing before both are read.
-2. **The skills**: one method each, in the order he teaches, each standing on the ones before it. Two methods in one skill
-   (base and index with expanding; writing in index form with finding the value) was his complaint about the old
-   separation. A skill of one or two questions is fine here (not in the tags): what counts is one new idea at a time.
+2. **The skills**: one new idea each, in the order he teaches, each standing on the ones before it. The first unit's old
+   separation had 4 and joined opposites (expand a power + write a product as a power): he asked for each apart. A skill
+   of one or two questions is fine here (not in the tags): what counts is one new idea at a time.
 3. **The types of a skill.** The test: *a student who knows the types before this one: would he still stop here and call
    the teacher?* Yes = a type of its own (a letter with no index beside one that has it; a number in front; the index a
    letter too; a table to fill). Only the numbers are harder = the same type. Go through every past-paper question and
