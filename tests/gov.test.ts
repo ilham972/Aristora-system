@@ -5,9 +5,10 @@ import { convexTest } from "convex-test";
 import { beforeEach, describe, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { b64Length, bytesIn, govWords, GOV_PART_MAX, partProblem, wholeProblem } from "../convex/lib/gov";
+import { b64Length, bytesIn, govWords, GOV_CHUNK, GOV_PART_MAX, GOV_READ_MAX, partProblem, partSlice, wholeProblem } from "../convex/lib/gov";
 import { seal, sha256, toB64, unseal } from "../convex/lib/seal";
 import schema from "../convex/schema";
+import { slicesOf } from "../scripts/gov/read";
 import { addPerson, asOwner, asPhone } from "./helpers";
 
 const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
@@ -154,6 +155,26 @@ describe("a government book through the Claude link", () => {
     expect(one.gov).toMatchObject({ pages: 16, parts: 2 });
     expect(JSON.stringify(list)).not.toContain(made(600, 3));
     expect(list?.units.find((u: any) => u.key === "G8-U02").gov).toBeNull();
+  });
+
+  test("a big part comes back in slices, and they join into the same part (22 Dec 2026: a whole one never came)", async () => {
+    const big = made(GOV_CHUNK, 7);
+    const small = made(50_000, 3);
+    await upload(u01, [big, small], 16);
+    const want = slicesOf({ bytes: GOV_CHUNK + 50_000, parts: 2 });
+    expect(want.filter((s) => s.part === 0).length).toBe(Math.ceil(big.length / GOV_READ_MAX));
+    expect(want.filter((s) => s.part === 1)).toEqual([{ part: 1, at: 0 }]);
+    const parts = ["", ""];
+    for (const s of want) {
+      const r = await ask({ op: "gov", unitId: u01, part: s.part, at: s.at });
+      expect(r?.b64.length).toBeLessThanOrEqual(GOV_READ_MAX);
+      expect(r).toMatchObject({ ok: true, at: s.at, n: s.part ? 50_000 : GOV_CHUNK });
+      parts[s.part] += r!.b64;
+    }
+    expect(parts[0] === big && parts[1] === small).toBe(true);
+    // An offset that makes no sense starts at the beginning; one past the end carries nothing.
+    expect(partSlice("abcdef", -3)).toEqual({ b64: "abcdef", at: 0, of: 6, next: null });
+    expect(partSlice("abcdef", 99)).toEqual({ b64: "", at: 6, of: 6, next: null });
   });
 
   test("the owner takes a book off; a books teacher may look but not throw away", async () => {

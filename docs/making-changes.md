@@ -199,6 +199,10 @@ node /opt/npm-tools/node_modules/tsx/dist/cli.mjs scripts/gov/upload.ts $SCR/gov
   already in the app, and reports each one. Running it again sends only what is missing or new.
 - Then tell him: Settings → Books → Grade N — the unit numbers of the units that have the book are violet; tapping a
   unit (or its T page) shows the line, with Save to read the PDF himself.
+- **Read one back** (22 Dec 2026): `node $TSX scripts/gov/read.ts $SCR/gov G7-U05` → `$SCR/gov/G7-U05.pdf`, its sha
+  checked. It asks for each part in slices of `GOV_READ_MAX` letters: a whole 300 KB part always answered "Server
+  Error" (sealing 400,000 letters runs past the second a Convex query has), so until then no chat could read a book.
+  The same limit waits for any other big answer of the link: keep one answer under about 150 KB.
 
 ## A unit's Fighter book into the app (through the Claude link; the module skill)
 

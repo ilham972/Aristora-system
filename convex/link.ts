@@ -61,7 +61,7 @@ import { phoneKeyFor } from "./lib/homeWork";
 import { phonePart, phoneShare, readPart, type KeyQ } from "./lib/phone";
 import { BOOK_CSS_MAX, QUESTION_HTML_MAX, unsafeCss, unsafeHtml } from "./lib/questions";
 import { answerNonce, fromB64, KEY_BYTES, seal, unseal } from "./lib/seal";
-import { govWords, partProblem, wholeProblem, type GovPart } from "./lib/gov";
+import { govWords, partProblem, partSlice, wholeProblem, type GovPart } from "./lib/gov";
 import { dropGov } from "./gov";
 import { carryKeys, knownFor, sameName, skillCounts, skillHome, skillsProblem, type Skill, type SkillFile, type SkillTag } from "./lib/skills";
 import { keyMaker, videosByKey } from "./lib/skillKeys";
@@ -424,7 +424,8 @@ export const ask = query({
         .withIndex("by_unit", (x) => x.eq("unitId", unit._id).eq("i", req.part as number))
         .first();
       if (!p) return sealed(o, { ok: false, error: `${unit.key}: its book has no part ${req.part} (it has ${g.parts}).` });
-      return sealed(o, { ok: true, unit: unit.key, book, part: p.i, n: p.n, b64: p.b64 });
+      // A slice of it (`at` = the letter to start from): a whole part is more than one answer can seal in its second.
+      return sealed(o, { ok: true, unit: unit.key, book, part: p.i, n: p.n, ...partSlice(p.b64, req.at) });
     }
     if (req.op === "fighter") {
       // A unit's Fighter book print files (2 Dec 2026): every file in (its sha, to compare with what was sent), and every

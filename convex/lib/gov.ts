@@ -18,6 +18,12 @@
 export const GOV_PART_MAX = 400_000;
 /** The raw bytes one part is cut to before it is turned into base64 (4 letters carry 3 bytes). */
 export const GOV_CHUNK = 300_000;
+/**
+ * The most letters of a part one answer of the Claude link carries back (22 Dec 2026). A whole part never came: sealing
+ * 400,000 letters takes the query longer than it may run ("Server Error", every time), so a chat reads a part in slices
+ * (scripts/gov/read.ts).
+ */
+export const GOV_READ_MAX = 120_000;
 /** The most a unit's book may weigh. */
 export const GOV_BYTES_MAX = 8_000_000;
 /** The most pages one unit's chapter may have. */
@@ -79,6 +85,13 @@ export function wholeProblem(parts: { i: number; n: number }[], want: { parts: n
   const bytes = parts.reduce((a, p) => a + p.n, 0);
   if (bytes !== want.bytes) return `The parts carry ${bytes} bytes, not the book's ${want.bytes}.`;
   return "";
+}
+
+/** A slice of a part's letters from `at`: never more than GOV_READ_MAX, and where the next one starts (null = the end). */
+export function partSlice(b64: string, at: unknown): { b64: string; at: number; of: number; next: number | null } {
+  const from = typeof at === "number" && Number.isInteger(at) && at > 0 ? Math.min(at, b64.length) : 0;
+  const to = Math.min(b64.length, from + GOV_READ_MAX);
+  return { b64: b64.slice(from, to), at: from, of: b64.length, next: to < b64.length ? to : null };
 }
 
 /** "14 pages · 626 KB", for the Books page and the link's answers. */
