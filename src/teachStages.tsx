@@ -33,24 +33,34 @@ export function Words(props: { t: string; cls?: string }) {
   return <div class={`stg-w${props.cls ? ` ${props.cls}` : ""}`} lang="ta" dangerouslySetInnerHTML={{ __html: textHtml(props.t) }} />;
 }
 
+/** A drawing. One measured in mm (the drawing kit's, as it prints) stands a little larger on the phone. */
 function Figure(props: { svg: string }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    host.current?.replaceChildren(safeFragment(props.svg));
+    if (!host.current) return;
+    host.current.replaceChildren(safeFragment(props.svg));
+    const svg = host.current.querySelector("svg");
+    const mm = /^([\d.]+)mm$/.exec(svg?.getAttribute("width") ?? "");
+    if (svg && mm) {
+      svg.style.width = `${(Number(mm[1]) * 1.25).toFixed(1)}mm`;
+      svg.style.height = "auto";
+    }
   }, [props.svg]);
   return <div class="stg-fig" ref={host} />;
 }
 
-function Steps(props: { s: StageStep[] | undefined; a: string }) {
+function Steps(props: { s: StageStep[] | undefined; a: string; afig?: string }) {
   return (
     <div class="stg-work">
       {props.s?.map((x, i) => (
         <div class="stg-step" key={i}>
           <Words t={x.m} />
           {x.w && <Words t={x.w} cls="why" />}
+          {x.fig && <Figure svg={x.fig} />}
         </div>
       ))}
       <Words t={props.a} cls="res" />
+      {props.afig && <Figure svg={props.afig} />}
     </div>
   );
 }
@@ -71,7 +81,8 @@ function Example(props: { x: StageExample; no: number; of: number }) {
         உதாரணம்{props.of > 1 ? ` ${props.no}` : ""}
       </p>
       <Words t={props.x.q} cls="ask" />
-      <Steps s={props.x.s} a={props.x.a} />
+      {props.x.fig && <Figure svg={props.x.fig} />}
+      <Steps s={props.x.s} a={props.x.a} afig={props.x.afig} />
     </div>
   );
 }
@@ -227,8 +238,9 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
     );
   };
   const ownQuestion = (o: OwnItem, no: number, id: string) => (
-    <Question key={id} no={no} from={o.g ? `Like the government book · ${o.g}` : "New question"} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={o.s} a={o.a} />}>
+    <Question key={id} no={no} from={o.g ? `Like the government book · ${o.g}` : "New question"} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={o.s} a={o.a} afig={o.afig} />}>
       <Words t={o.ask} cls="ask" />
+      {o.fig && <Figure svg={o.fig} />}
     </Question>
   );
 
@@ -328,8 +340,9 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
               {t.t.map((x, k) => {
                 const id = `${j}.${k}`;
                 return (
-                  <Question key={id} no={++no} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={x.s} a={x.a} />}>
+                  <Question key={id} no={++no} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={x.s} a={x.a} afig={x.afig} />}>
                     <Words t={x.q} cls="ask" />
+                    {x.fig && <Figure svg={x.fig} />}
                   </Question>
                 );
               })}

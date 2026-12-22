@@ -1,18 +1,18 @@
 // A unit taught in three stages (22 Dec 2026, the founder: "each skill have different types of questions ... if I missed
 // to teach any type, the students will get the problem"): the words a chat writes (convex/lib/stageText.ts), the rules
-// that keep Stage 3's promise (convex/lib/teachStages.ts), the save and the reads (convex/link.ts, convex/teachStages.ts)
-// and the chat's own check (scripts/stages.ts). Made-up skills and sums only (the repo is public).
+// that keep Stage 3's promise (convex/lib/teachStages.ts), the save and the reads (convex/link.ts, convex/teachStages.ts).
+// Made-up skills and sums only (the repo is public). The chat's own tools and their tests: the repo teach-stages.
 import { convexTest } from "convex-test";
 import { beforeEach, describe, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { MasterData } from "../convex/lib/book";
+import { LINK_CHUNK } from "../convex/link";
 import type { KeyAnswer } from "../convex/lib/key";
 import { seal, sha256, toB64, unseal } from "../convex/lib/seal";
 import { textHtml, textProblem, textWords } from "../convex/lib/stageText";
 import { itemLabel, placesProblems, skillCounts, stagesProblems, typeCounts, type BookItem, type OwnItem, type TeachPlan } from "../convex/lib/teachStages";
 import schema from "../convex/schema";
-import { list, lookHtml, marksOf, readStages, sumOk, twins } from "../scripts/stages";
 import { addPerson, asOwner, asPhone } from "./helpers";
 import { madeUpPlan, own } from "./stagesPlan";
 
@@ -62,6 +62,35 @@ describe("the words of a stage", () => {
     expect(textProblem("x".repeat(1201))).toMatch(/1200 at most/);
     // A text the app can't read is shown as it is, never lost.
     expect(textHtml("a $5 here")).toBe("a $5 here");
+  });
+
+  test("the signs of every unit (23 Dec 2026): sets, roots, matrices, units, points, column sums, ladders of two numbers", () => {
+    const plain = (t: string) => textHtml(t).replace(/<svg[\s\S]*?<\/svg>/g, "√").replace(/<[^>]+>/g, "");
+    // Braces with no slash are a set, as it is written; with one, a fraction.
+    expect(plain("$A = {2, 4, 6}$")).toBe("A = {2, 4, 6}");
+    expect(textHtml("${3/4}$")).toContain('class="stg-f"');
+    // A root grows over what is under it, a fraction too; a cube root has its little 3.
+    expect(textHtml("$√{50}$")).toMatch(/class="stg-r"><svg[\s\S]*<\/svg><i>50<\/i>/);
+    expect(textHtml("$√{{9/16}}$")).toContain('<i><span class="stg-f">');
+    expect(textHtml("$∛8$")).toContain("<small>3</small>");
+    // Units, functions and points stand upright; a letter of algebra slants; "250 g" is a unit, "5m" is five times m.
+    expect(textHtml("$5 cm$ $sin 30°$ $AB$ $12 \"மீ\"$")).toBe('<span class="stg-m">5 <span class="stg-u">cm</span></span> <span class="stg-m"><span class="stg-u">sin</span> 30°</span> <span class="stg-m"><span class="stg-u">AB</span></span> <span class="stg-m">12 <span class="stg-u ta">மீ</span></span>');
+    expect(textHtml("$250 g$")).toContain('<span class="stg-u">g</span>');
+    expect(textHtml("$5m$")).toContain('<i class="v">m</i>');
+    const mx = textHtml("$[[1, 2; 3, 4]]$");
+    expect([mx.match(/<span><span>/g)!.length, mx.replace(/<[^>]+>/g, "")]).toEqual([2, "1234"]);
+    const sum = textHtml("@sum kg g | 5 250 | + 2 900 | = 8 150");
+    expect([sum.match(/class="hd"/g), sum.match(/class="eq"/g)].map((x) => x?.length)).toEqual([1, 1]);
+    expect(textHtml("@sum 6 [ ] | - 2 7 | = [ ] 5").match(/stg-b/g)).toHaveLength(2);
+    expect(textHtml("@ladder 2:12,18 3:6,9 :2,3").match(/stg-m nx/g)).toHaveLength(6);
+    // What is wrong, in plain words.
+    expect(textProblem("$[[1, 2; 3]]$")).toMatch(/every row of a matrix/);
+    expect(textProblem("$√$")).toMatch(/nothing under √/);
+    expect(textProblem('$5 "cm$')).toMatch(/no second "/);
+    expect(textProblem("@sum 47")).toMatch(/@sum/);
+    expect(textProblem("x^2 ஐக் காண்க")).toMatch(/outside the dollars/);
+    // As letters, for a label or to compare.
+    expect(textWords("$√{50} + [[1, 2; 3, 4]] = 12 \"மீ\"$")).toBe("√(50) + (1, 2; 3, 4) = 12 மீ");
   });
 
   test("as plain letters, for a label or to compare two questions", () => {
@@ -144,6 +173,38 @@ describe("the rules of three stages", () => {
     expect(stagesProblems(p, BOOK, KEY_).join()).toMatch(/one SVG drawing/);
   });
 
+  test("a drawing with a question, a step or an answer (23 Dec 2026): one safe SVG each; another drawing = another question", () => {
+    const svg = (r: number) => `<svg viewBox="0 0 20 20" width="20mm" height="20mm"><circle cx="10" cy="10" r="${r}"/></svg>`;
+    const p = good();
+    const t = p.skills[0].types[0];
+    t.ex[0].fig = svg(3);
+    t.ex[0].s[0].fig = svg(4);
+    t.ex[0].afig = svg(5);
+    t.t[0].fig = svg(6);
+    (p.skills[0].types[1].d[1] as OwnItem).fig = svg(7);
+    expect(stagesProblems(p, BOOK, KEY_)).toEqual([]);
+    // The same words with the same drawing are the same question; with another drawing they are not.
+    t.t[1] = { ...t.t[0], fig: svg(8) };
+    expect(stagesProblems(p, BOOK, KEY_)).toEqual([]);
+    t.t[1] = { ...t.t[0] };
+    expect(stagesProblems(p, BOOK, KEY_)).toEqual(["Skill 1, type 1, Stage 2 question 2: the same question as Skill 1, type 1, Stage 2 question 1."]);
+    t.t[1] = { ...t.t[0], fig: '<svg><image href="https://x"/></svg>' };
+    expect(stagesProblems(p, BOOK, KEY_).join()).toMatch(/Stage 2 question 2's drawing: it holds a tag/);
+    t.t[1] = { ...t.t[0], fig: svg(8), afig: `<svg>${"x".repeat(12_001)}</svg>` };
+    expect(stagesProblems(p, BOOK, KEY_).join()).toMatch(/answer's drawing: one SVG drawing of up to 12000/);
+    // Too much for one answer of the link is said before it is sent.
+    const big = good();
+    big.skills[1].n = Array.from({ length: 12 }, (_, i) => ({ k: "fig" as const, svg: `<svg>${String(i).repeat(11_000)}</svg>` }));
+    expect(stagesProblems(big, BOOK, KEY_).join()).toMatch(/Skill 2: \d+ KB \(110 at most\)/);
+  });
+
+  test("a unit with no past-paper workbook (23 Dec 2026): our questions alone; its papers coming later are said, not hidden", () => {
+    const p = madeUpPlan([[{ d: [own(31, "பயிற்சி 1"), own(32)] }]]);
+    expect(stagesProblems(p, null, null)).toEqual([]);
+    expect(placesProblems(p, BOOK, KEY_)).toEqual(["The unit has past papers now, and none of them is in these stages yet."]);
+    expect(stagesProblems(good(), null, null)).toEqual(["The unit has no workbook now."]);
+  });
+
   test("every question of the workbook has exactly one place, a long one each of its parts", () => {
     const of = (change: (p: TeachPlan) => void) => {
       const p = good();
@@ -158,54 +219,6 @@ describe("the rules of three stages", () => {
     // A question named whole takes all its parts.
     expect(of((p) => ((p.skills[1].types[0].d[4] = { q: 9 }), delete p.skills[1].types[0].e))).toEqual([]);
     expect(of((p) => ((p.skills[0].types[1].d[0] as BookItem).lead = true))).toEqual(['skill 1, type 2: Q4: "lead" is true, and only beside its parts.']);
-  });
-});
-
-describe("the chat's check (scripts/stages.ts)", () => {
-  test("its sums are run and taken off before the plan is sent", () => {
-    const p = good() as unknown as { skills: Record<string, any>[] };
-    p.skills[0].types[0].ex[0].c = "101+501===602";
-    p.skills[0].types[0].noc = "101*501!==602";
-    p.skills[0].types[1].d[1].c = "31**2+1===963";
-    const r = readStages({ skills: p.skills });
-    expect(r.wrong).toEqual([]);
-    expect(r.sums.map((s) => [s.at, sumOk(s.c)])).toEqual([
-      ["skill 1, type 1's warning", true],
-      ["skill 1, type 1, worked example 1", true],
-      ["skill 1, type 2, Stage 3 question 2", false],
-    ]);
-    expect(JSON.stringify(r.plan)).not.toMatch(/"noc"|"c"/);
-    expect(stagesProblems(r.plan, BOOK, KEY_)).toEqual([]);
-    // An answer worked out (a number the question doesn't give) with no sum beside it is named.
-    expect(r.bare).toContain("skill 1, type 1, Stage 2 question 1");
-    expect(r.bare).not.toContain("skill 1, type 1, worked example 1");
-    expect(sumOk("process.exit(1)")).toMatch(/only/);
-    expect(sumOk("2+=")).toMatch(/can't read/);
-    expect(readStages([]).wrong).toHaveLength(1);
-  });
-
-  test("a question of ours that a past paper asks number for number is named", () => {
-    const p = good();
-    (p.skills[0].types[1].d[1] as OwnItem).ask = "$x = 7$ எனின் $x^2y$";
-    const printed = new Map([[4, '<div class="si"><div class="src">Paper 2020 · Q7</div><div class="sit"><span class="nb"><span class="mi">x</span> = 7</span> எனின் <span class="nb"><span class="mi">x</span><sup><span class="nb">2</span></sup><span class="mi">y</span></span> ?</div></div>']]);
-    expect(marksOf("x = 7 எனின் x²y")).toEqual(["x=7", "x²y"]);
-    expect(twins(p, printed)).toEqual([["skill 1, type 2, Stage 3 question 2", 4]]);
-    (p.skills[0].types[1].d[1] as OwnItem).ask = "$x = 8$ எனின் $x^2y$";
-    expect(twins(p, printed)).toEqual([]);
-    // The list to read by eye: each type's examples above its past-paper questions, as plain letters.
-    const lines = list(p, printed).split("\n");
-    const at = lines.findIndex((l) => l.startsWith("1.2 A made-up second type"));
-    expect(lines.slice(at + 1, at + 6)).toEqual([
-      "   taught  104 + 504 ஐக் காண்க. ⇒ 608",
-      "   tried   105 + 505 = □ ⇒ 610",
-      "   tried   106 + 506 எவ்வளவு? ⇒ 612",
-      "   class   Q4: x = 7 எனின் x²y ?",
-      "   class   ours (பயிற்சி 1): x = 8 எனின் x²y ⇒ 962",
-    ]);
-    // And the pictures' page: a section a skill, every example, try and warning in it.
-    const page = lookHtml(p, "");
-    expect(page.match(/<section class="look/g)).toHaveLength(2);
-    expect([page.match(/class="stg-ex"/g)!.length, page.match(/class="stg-warn"/g)!.length, page.match(/>Stage 2</g)!.length]).toEqual([3, 3, 6]);
   });
 });
 
@@ -273,6 +286,34 @@ describe("saved through the Claude link, read by the T page", () => {
     expect((await send("tell", { op: "stages", unitId, plan: next }))?.made).toBe(false);
     expect((await t.query(api.teachStages.get, { unitId }))!.plan.skills[1].en).toBe("Another name");
     expect(await raw.run(async (ctx) => [(await ctx.db.query("teachStages").collect()).length, (await ctx.db.query("teachPlans").collect()).length])).toEqual([1, 1]);
+  });
+
+  test("a unit with no workbook is taught too (23 Dec 2026), and says so once its past papers arrive", async () => {
+    const bare = await raw.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G7-U06")).first())!._id);
+    const plan = madeUpPlan([[{ d: [own(31, "பயிற்சி 1"), own(32)] }]]);
+    expect(await send("tell", { op: "stages", unitId: bare, plan })).toMatchObject({ ok: true, made: true, saved: { unit: "G7-U06", todo: 2, extra: 0 } });
+    expect((await send("tell", { op: "stages", unitId: bare, plan: good() }))?.error).toMatch(/no workbook now/);
+    expect(await t.query(api.teachStages.get, { unitId: bare })).toMatchObject({ plan, stale: "" });
+    expect((await send("ask", { op: "stages", unitId: bare, skill: 1 }))?.data).toEqual(plan.skills[0]);
+    await t.mutation(api.catalog.saveWorkbook, { unitId: bare, parts: BOOK.parts.map((p) => ({ id: p.id, to: p.to, ...(p.each ? { each: p.each } : {}) })), levels: BOOK.levels.map((l) => ({ to: l.to, max: l.max })), marks: BOOK.marks ?? {}, replace: true, key: KEY_ });
+    expect((await t.query(api.teachStages.get, { unitId: bare }))!.stale).toMatch(/has past papers now/);
+    expect((await send("ask", { op: "stages", unitId: "nothing" }))?.error).toBe("Which unit?");
+  });
+
+  test("a big unit's questions come in pieces small enough to seal in a second (23 Dec 2026: 131 questions never came)", async () => {
+    const html = (q: number) => `<div data-q="${q}">${"அ".repeat(9_000)}</div>`; // 27 KB each: Tamil letters are three bytes
+    await raw.run(async (ctx) => {
+      for (let q = 1; q <= 9; q++) await ctx.db.insert("questions", { unitId, stage: "master", q, html: html(q) });
+    });
+    const got: number[] = [];
+    let from = 1;
+    for (let trips = 0; from && trips < 9; trips++) {
+      const r = await send("ask", { op: "questions", unitId, from });
+      expect(new TextEncoder().encode(JSON.stringify(r!.items)).length).toBeLessThan(LINK_CHUNK + 2_000);
+      got.push(...(r!.items as { q: number }[]).map((x) => x.q));
+      from = r!.next;
+    }
+    expect(got).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   test("the Books list reads a small row, never the plan; only people with Books see either", async () => {

@@ -45,7 +45,21 @@ const SHEET_CSS = `
 .stg-b { display: inline-block; min-width: 8.6mm; height: 6.6mm; padding: 0 1mm; border: 1pt solid #000; border-radius: .9mm; vertical-align: middle; text-align: center; line-height: 6.4mm; background: #fff; }
 .stg-b.f { vertical-align: baseline; }
 .stg-m sup .stg-b { min-width: 5.6mm; height: 5mm; line-height: 4.8mm; vertical-align: .1em; font-size: 1.15em; }
+.stg-u.ta { font-family: "TMuktaLat", "Mukta Malar", sans-serif; font-size: .95em; }
+.stg-r { display: inline-flex; align-items: stretch; vertical-align: middle; line-height: 1.12; }
+.stg-r svg { flex: none; width: .62em; height: auto; }
+.stg-r > i { font-style: normal; border-top: .8pt solid #000; padding: .3mm .8mm 0 .5mm; }
+.stg-r small { align-self: flex-start; font-size: .58em; margin-right: -.42em; line-height: 1.1; }
+.stg-mx { display: inline-table; vertical-align: middle; border: solid #000; border-width: 0 .9pt; border-radius: 3mm / 50%; padding: .2mm 1mm; text-align: center; line-height: 1.25; }
+.stg-mx > span { display: table-row; } .stg-mx > span > span { display: table-cell; padding: 0 1.6mm; }
+.stg-sum { display: table; margin: .8mm 0; font-size: 1.05em; line-height: 1.3; font-variant-numeric: lining-nums tabular-nums; }
+.stg-sum > div { display: table-row; } .stg-sum > div > span { display: table-cell; padding: .2mm 1.4mm 0; text-align: right; }
+.stg-sum > .hd > span { font-size: .8em; font-weight: 600; } .stg-sum > .eq > span { border-top: .9pt solid #000; }
+.stg-sum .stg-b { vertical-align: middle; }
+.stg-lad .stg-m.nx { display: inline-block; min-width: 6.4mm; text-align: right; }
 .stg-c { text-align: center; }
+/* A drawing: its own size in mm (the drawing kit's), never wider than its column. */
+.sg-fig { margin: 1mm 0 1.2mm; line-height: 0; } .sg-fig svg { max-width: 100%; height: auto; display: block; }
 .stg-lad { display: table; margin: .6mm 0; line-height: 1.24; }
 .stg-lad > div { display: table-row; }
 .stg-lad span { display: table-cell; } .stg-lad span span { display: inline; }
@@ -67,6 +81,7 @@ const SHEET_CSS = `
 .sg-notes .n-key { border-left: 2.4pt solid #111; padding-left: 2.6mm; font-weight: 600; }
 .sg-notes .n-eg { padding-left: 9mm; font-size: 11.2pt; font-weight: 600; }
 .sg-notes .n-fig svg { height: 17mm; width: auto; display: block; margin-left: 9mm; font-family: "TMuktaLat", "Mukta Malar", sans-serif; }
+.sg-notes .n-fig svg[width$="mm"] { height: auto; max-width: calc(100% - 9mm); }
 .sg-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1.2pt dotted #2a2a2a; padding: 2mm 0 2.2mm; }
 .sg-row > div { min-width: 0; padding-right: 3.4mm; }
 .sg-row > div + div { border-left: 1.2pt dotted #999; padding: 0 0 0 3.4mm; }
@@ -81,6 +96,11 @@ const SHEET_CSS = `
 .sg-row .pq .bk > :not(.pqh) { margin-left: 10mm; }
 .sg-row .pq .bk .rp.in { margin-left: 10mm; }
 .sg-row .pq .bk .wz { margin: .8mm 0 1.4mm 10mm; }
+/* Half a page: a figure the book prints beside its words stands under them (stackFigures below). */
+.sg-row:not(.one) .bkrow { display: block; }
+.sg-row:not(.one) .si .sih { grid-template-columns: auto minmax(0, 1fr); }
+.sg-row .sif.under, .sg-row .bkf.under { margin: 1mm 0 1.4mm; }
+.sg-row:not(.one) .figrow, .sg-row:not(.one) .qfig.qrow { flex-wrap: wrap; row-gap: 1.5mm; }
 .sg-row .src { display: flex; align-items: center; }
 .sg-ck { margin-left: auto; font-family: "DejaVu Sans", sans-serif; font-size: 7.6pt; color: #000; white-space: nowrap; }
 .sg-ck i { display: inline-block; width: 4mm; height: 4mm; border: .9pt solid #000; border-radius: .6mm; margin: 0 1.6mm 0 .7mm; vertical-align: -.9mm; }
@@ -114,9 +134,21 @@ function band(s: StageSkill, no: number, stage: 1 | 2 | 3): string {
   return `<div class="band sbx-band sg-band"><div class="let" style="font-size:${no > 9 ? 17 : 22}pt">${no}</div><div><div class="tt sbx-bandt">${esc(s.ta)}</div><div class="sub">${esc(s.en)}</div></div><div class="step">Stage ${stage}</div></div>`;
 }
 
+/** A drawing's place in a sheet: its SVG goes in cleaned (`drawFigs`), once the sheet's boxes are elements. */
+const FIGS: string[] = [];
+const figAt = (svg: string | undefined) => (svg ? `<div class="sg-fig" data-fig="${FIGS.push(svg) - 1}"></div>` : "");
+function drawFigs(root: ParentNode) {
+  for (const f of root.querySelectorAll<HTMLElement>("[data-fig]")) {
+    f.replaceChildren(safeFragment(FIGS[Number(f.dataset.fig)]));
+    f.removeAttribute("data-fig");
+  }
+}
+/** A drawing wider than half a page: its question takes a row alone. */
+const wideFig = (svg: string | undefined) => Number(/^<svg[^>]*\swidth="([\d.]+)mm"/.exec(svg ?? "")?.[1] ?? 0) > 72;
+
 function example(x: StageExample, i: number, of: number): string {
   const label = of > 1 ? `<small>உதாரணம் ${i + 1}</small> ` : "";
-  return `<div class="sg-ex">${label}${words(x.q, "q")}${x.s.map((s) => `<div class="s">${textHtml(s.m)}${s.w ? `<small>${textHtml(s.w)}</small>` : ""}</div>`).join("")}${words(x.a, x.a.startsWith("@") ? "a dr" : "a")}</div>`;
+  return `<div class="sg-ex">${label}${words(x.q, "q")}${figAt(x.fig)}${x.s.map((s) => `<div class="s">${textHtml(s.m)}${s.w ? `<small>${textHtml(s.w)}</small>` : ""}${figAt(s.fig)}</div>`).join("")}${words(x.a, x.a.startsWith("@") ? "a dr" : "a")}${figAt(x.afig)}</div>`;
 }
 
 const typeHead = (t: StageType, j: number) => `<div class="sg-ty"><b>வகை ${j + 1}</b><span>${esc(t.ta)}</span></div>`;
@@ -134,8 +166,8 @@ function room(t: StageType, ask: string): number {
 
 const CHECK = `<span class="sg-ck">✓<i></i>✗<i></i></span>`;
 /** A question of ours in the book's own short-question markup. */
-const ownCard = (no: number, type: number, ask: string, mm: number, check: boolean) =>
-  `<div class="si"><div class="sih"><span class="qn">${no}</span><div class="sib"><div class="src">வகை ${type}${check ? CHECK : ""}</div><div class="sit">${textHtml(ask)}</div>${mm ? `<div class="wz" style="height:${mm}mm"></div>` : ""}</div></div></div>`;
+const ownCard = (no: number, type: number, ask: string, mm: number, check: boolean, fig?: string) =>
+  `<div class="si"><div class="sih"><span class="qn">${no}</span><div class="sib"><div class="src">வகை ${type}${check ? CHECK : ""}</div><div class="sit">${textHtml(ask)}</div>${figAt(fig)}${mm ? `<div class="wz" style="height:${mm}mm"></div>` : ""}</div></div></div>`;
 
 const PAPER = /class="(?:src|yr)"[^>]*>([^<]*)</;
 
@@ -157,22 +189,58 @@ function bookPiece(b: BookItem, no: number, type: number, html: string, parts: s
   return box.innerHTML;
 }
 
+/** One question of a sheet; `box` = where it was drawn last. */
+type Cell = { html: string; wide?: boolean; box?: Element };
+
 /** Cells two by two (a wide one alone), each pair a row that is never cut. */
-function rows(cells: { html: string; wide?: boolean }[]): HTMLElement[] {
+function rows(cells: Cell[]): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (let i = 0; i < cells.length; i++) {
     const a = cells[i];
-    const b = cells[i + 1];
-    if (a.wide || !b || b.wide) out.push(el(`<div class="sg-row${a.wide ? " one" : ""}"><div>${a.html}</div>${a.wide ? "" : "<div></div>"}</div>`));
-    else {
-      out.push(el(`<div class="sg-row"><div>${a.html}</div><div>${b.html}</div></div>`));
-      i++;
-    }
+    const b = a.wide || cells[i + 1]?.wide ? undefined : cells[i + 1];
+    const row = el(`<div class="sg-row${a.wide ? " one" : ""}"><div>${a.html}</div>${a.wide ? "" : `<div>${b?.html ?? ""}</div>`}</div>`);
+    a.box = row.children[0];
+    if (b) (b.box = row.children[1]), i++;
+    if (!a.wide) stackFigures(row);
+    out.push(row);
   }
   return out;
 }
 
-type Block = { el: HTMLElement; next?: boolean };
+/** In half a page a figure printed beside its words stands under them, before the room to work: beside, it covered them. */
+function stackFigures(row: HTMLElement) {
+  for (const f of row.querySelectorAll<HTMLElement>(".sih > .sif, .bkrow > .bkf")) {
+    const words = f.parentElement!.querySelector(":scope > .sib, :scope > .bkl");
+    if (!words) continue;
+    f.classList.add("under");
+    words.insertBefore(f, [...words.children].slice(1).find((x) => x.matches(".wz, .ab, .sq, .rp.in")) ?? null);
+  }
+}
+
+/** Something in this cell runs out of it: a figure, a table, a row of answer boxes too wide for half a page. */
+const tooWide = (box: Element) => {
+  const right = box.getBoundingClientRect().right + 1;
+  // (A figure's own labels stand in boxes wider than their words: the figure's edge is asked, not theirs.)
+  return [...box.querySelectorAll("*")].some((x) => !x.parentElement!.closest("svg, .dg") && x.getBoundingClientRect().right > right);
+};
+
+type Block = { el: HTMLElement; next?: boolean; cells?: Cell[] };
+
+/** A question too wide for half a page takes the whole width, as the book prints it; the ones after it pair up again. */
+function widen(blocks: Block[]) {
+  for (const cells of new Set(blocks.map((b) => b.cells).filter((c) => c !== undefined))) {
+    const wide = cells.filter((c) => !c.wide && c.box && tooWide(c.box));
+    if (!wide.length) continue;
+    for (const c of wide) c.wide = true;
+    const at = blocks.findIndex((b) => b.cells === cells);
+    const old = blocks.filter((b) => b.cells === cells);
+    const next = rows(cells);
+    old[0].el.before(...next);
+    for (const b of old) b.el.remove();
+    for (const r of next) drawFigs(r);
+    blocks.splice(at, old.length, ...next.map((e) => ({ el: e, cells })));
+  }
+}
 
 /** Stage 1's sheet of one skill: one block, never cut (its columns are filled once it can be measured: `fillColumns`). */
 function notesSheet(s: StageSkill, no: number): HTMLElement {
@@ -207,16 +275,16 @@ function skillBlocks(p: StagesPrint, s: StageSkill, no: number, first: boolean, 
   let q = 0;
   if (p.stage === 2) {
     if (first) out.push({ el: el(`<div class="sg-say">தனியே செய்க. விடையைப் பார்த்த பின் ✓ அல்லது ✗ இடுக. ✗ வந்த வகையைக் குறிப்பில் மீண்டும் பார்க்க.</div>`), next: true });
-    const cells = s.types.flatMap((t, j) => t.t.map((x) => ({ html: ownCard(++q, j + 1, x.q, room(t, x.q), true), wide: x.q.includes("@table") })));
-    out.push(...rows(cells).map((e) => ({ el: e })));
+    const cells: Cell[] = s.types.flatMap((t, j) => t.t.map((x) => ({ html: ownCard(++q, j + 1, x.q, room(t, x.q), true, x.fig), wide: x.q.includes("@table") || wideFig(x.fig) })));
+    out.push(...rows(cells).map((e) => ({ el: e, cells })));
     return out;
   }
   const printed = new Map(p.qs);
   const partsOf = (n: number) => p.answers?.find((k) => k.q === n)?.parts?.map((x) => x.p) ?? [];
-  const cells = s.types.flatMap((t, j) =>
-    t.d.map((x) => {
+  const cells: Cell[] = s.types.flatMap((t, j) =>
+    t.d.map((x): Cell => {
       q++;
-      if (!isBook(x)) return { html: ownCard(q, j + 1, x.ask, room(t, x.ask), false), wide: x.ask.includes("@table") };
+      if (!isBook(x)) return { html: ownCard(q, j + 1, x.ask, room(t, x.ask), false, x.fig), wide: x.ask.includes("@table") || wideFig(x.fig) };
       const html = printed.get(x.q);
       if (!html) {
         missing.n++;
@@ -225,7 +293,7 @@ function skillBlocks(p: StagesPrint, s: StageSkill, no: number, first: boolean, 
       return { html: bookPiece(x, q, j + 1, html, partsOf(x.q), divides(t)), wide: /<table\b/.test(html) };
     }),
   );
-  out.push(...rows(cells).map((e) => ({ el: e })));
+  out.push(...rows(cells).map((e) => ({ el: e, cells })));
   const extra = s.types.flatMap((t) => t.e ?? []);
   out.push({ el: el(`<div class="lvl"><div class="lvr"><span class="lvn">திறன் ${no}</span><span class="lvq">வினாக்கள் 1 – ${q}</span><span class="lvs">சரியானவை</span><span class="lvb"></span><span class="lvo">/ ${q}</span></div></div>`) });
   if (extra.length) out.push({ el: el(`<div class="sg-more"><b>மேலதிகப் பயிற்சி</b> (வினாத்தாள் நூலில்): ${esc(extra.map((b) => `${b.q}${b.p ? ` (${b.p.join(", ")})` : ""}`).join(" · "))}</div>`) });
@@ -249,9 +317,12 @@ export async function layoutStages(p: StagesPrint): Promise<{ pages: number; fon
   const flow = document.createElement("div");
   flow.className = "sbx-flow";
   flow.append(...blocks.map((b) => b.el));
+  drawFigs(flow);
   book.appendChild(flow);
   void flow.offsetHeight;
   const fonts = await printFontsReady();
+  widen(blocks);
+  FIGS.length = 0;
   fillColumns(flow);
   alignLabels(flow);
   fitBands(root);

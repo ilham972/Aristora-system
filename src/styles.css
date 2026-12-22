@@ -16601,6 +16601,85 @@ span.vs-play {
 .stg-m i.v {
   font-style: italic;
 }
+/* Words inside maths: units, sin and log, points (AB); Tamil ones in the page's own letters. */
+.stg-u.ta {
+  font-family: "Mukta Malar", "Noto Sans Tamil", "Latha", "Tamil Sangam MN", system-ui, sans-serif;
+  font-size: 0.89em;
+}
+/* A root: its sign grows with what is under it (a fraction too). */
+.stg-r {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  line-height: 1.15;
+}
+.stg-r svg {
+  flex: none;
+  width: 0.62em;
+  height: auto;
+}
+.stg-r > i {
+  padding: 1px 3px 0 2px;
+  border-top: 1.5px solid currentColor;
+  font-style: normal;
+}
+.stg-r small {
+  align-self: flex-start;
+  margin-right: -0.42em;
+  font-size: 0.58em;
+  line-height: 1.1;
+}
+/* A matrix, in round brackets */
+.stg-mx {
+  display: inline-table;
+  padding: 1px 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px;
+  border-radius: 11px / 50%;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.3;
+}
+.stg-mx > span {
+  display: table-row;
+}
+.stg-mx > span > span {
+  display: table-cell;
+  padding: 0 6px;
+}
+/* A column sum: a sign, then its columns, right-aligned; a line over each answer row */
+.stg-sum {
+  display: table;
+  margin: 4px 0;
+  font-family: "STIX Two Text", "Cambria Math", "Noto Serif", "Times New Roman", serif;
+  font-size: 1.12em;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.35;
+}
+.stg-sum > div {
+  display: table-row;
+}
+.stg-sum > div > span {
+  display: table-cell;
+  padding: 1px 5px;
+  text-align: right;
+}
+.stg-sum > .hd > span {
+  font-family: "Mukta Malar", "Noto Sans Tamil", system-ui, sans-serif;
+  font-size: 0.72em;
+  font-weight: 600;
+}
+.stg-sum > .eq > span {
+  border-top: 1.5px solid currentColor;
+}
+.stg-sum .stg-b {
+  vertical-align: middle;
+}
+.stg-lad .stg-m.nx {
+  display: inline-block;
+  min-width: 1.9em;
+  text-align: right;
+}
 .stg-m sup,
 .stg-m sub {
   position: relative;
@@ -16737,6 +16816,13 @@ span.vs-play {
 .stg-fig svg {
   max-width: 100%;
   height: auto;
+}
+/* A drawing with a question, a step or an answer */
+.stg-ex > .stg-fig,
+.stg-q > .stg-fig,
+.stg-work .stg-fig {
+  margin: 8px 0 4px;
+  padding-left: 0;
 }
 .stg-th {
   display: flex;

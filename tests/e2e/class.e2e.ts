@@ -16,6 +16,7 @@ import U01_BOOK from "../fixtures/workbook-g8-u01.html?raw";
 import TUTE_BOOK from "../fixtures/tute-skeleton.html?raw";
 import TUTE_JSON from "../fixtures/tute-skeleton.json?raw";
 import { makeCases } from "../cases";
+import type { OwnItem } from "../../convex/lib/teachStages";
 import { madeUpPlan, own } from "../stagesPlan";
 import { M8_FROM, NOBODY } from "../../convex/lib/bookings";
 import { addPerson, OWNER_TOKEN } from "../helpers";
@@ -5658,11 +5659,13 @@ test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three st
   await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
   // Made-up questions in the book's own markup; Q38 a long one in three parts, the second leaning on its first words.
   const long = `<div class="pq pqc" data-q="38"><div class="bk"><div class="pqh"><span class="qn">38</span><span class="yr">Paper 2021 T2 · Q8</span></div><p class="lead2">A made-up story about two numbers.</p><div class="rp"><span class="rl">i)</span><span>The first made-up part.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div><div class="rp"><span class="rl">ii)</span><span>The second made-up part.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div><div class="rp"><span class="rl">iii)</span><span>The third made-up part.</span><span class="pm">(1 புள்ளி)</span></div><div class="wz" style="height:12mm"></div></div></div>`;
+  // A figure the book prints beside a question's words (23 Dec 2026: units with pictures): Q1's fits half a page, Q2's doesn't.
+  const beside = (mm: number) => `<div class="sif"><div class="dg" style="position:relative;width:${mm}mm;height:18mm"><svg viewBox="0 0 ${mm} 18" width="${mm}mm" height="18mm"><path d="M1 17H${mm - 1}L${mm / 2} 1Z" fill="none" stroke="#000"/></svg></div></div>`;
   const html = (q: number) =>
     q === 38
       ? long
       : q <= 37
-        ? `<div class="si" data-q="${q}"><div class="sih"><span class="qn">${q}</span><div class="sib"><div class="src">Paper 2020 T1 · Q${q}</div><div class="sit">A made-up question ${q}: (−3) + (+${q}) = ?</div><div class="wz" style="height:8mm"></div></div></div></div>`
+        ? `<div class="si" data-q="${q}"><div class="sih"><span class="qn">${q}</span><div class="sib"><div class="src">Paper 2020 T1 · Q${q}</div><div class="sit">A made-up question ${q}: (−3) + (+${q}) = ?</div><div class="wz" style="height:8mm"></div></div>${q < 3 ? beside(q === 1 ? 50 : 100) : ""}</div></div>`
         : `<div class="pq pqc" data-q="${q}"><div class="bk"><div class="pqh"><span class="qn">${q}</span><span class="yr">Paper 2021 T2 · Q${q - 30}</span></div><div class="rp"><span class="rl">i)</span><span>A made-up part of question ${q}.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div></div></div>`;
   const qs = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => ({ q: a + i }));
   const plan = madeUpPlan([
@@ -5672,6 +5675,10 @@ test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three st
     ],
     [{ d: [{ q: 38, p: ["ii"], lead: true }, { q: 38, p: ["iii"] }, { q: 39 }], e: qs(40, 57) }],
   ]);
+  // A drawing with an example and with a question of ours, measured in mm (the drawing kit's).
+  const drawn = `<svg width="60mm" height="20mm" viewBox="0 0 60 20"><path d="M2 18H58V2H2Z" fill="none" stroke="#000"/><text x="30" y="12" font-size="3.4" text-anchor="middle">9 cm</text></svg>`;
+  plan.skills[0].types[0].ex[0].fig = drawn;
+  (plan.skills[0].types[0].d[2] as OwnItem).fig = drawn;
   const u08 = await backend.t.run(async (ctx) => {
     const u = (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G7-U08")).first())!;
     const now = Date.now();
@@ -5736,6 +5743,7 @@ test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three st
   await count(P.locator(".stg-type .stg-warn"), 2);
   await textsAre(P.locator(".stg-papers"), ["20×\nin papers", "18×\nin papers"]);
   await contains(P.locator(".stg-type").first().locator(".stg-ex .res"), String(101 + 501));
+  expect(Math.round((await P.locator(".stg-ex .stg-fig svg").boundingBox())!.width)).toBe(Math.round((60 * 1.25 * 96) / 25.4)); // a little larger than on paper
   await fits();
   await shot(C, "stg01-teach");
 
@@ -5771,6 +5779,7 @@ test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three st
   await P.getByRole("button", { name: "Question 4: show the answer" }).click();
   await textsAre(P.locator(".stg-q").nth(3).locator(".stg-ans"), ["B38i"]);
   await contains(P.locator(".stg-q").nth(4).locator(".stg-from"), "Like the government book · பயிற்சி 9.9 · 1");
+  await count(P.locator(".stg-q").nth(2).locator(".stg-fig svg"), 1);
   await fits();
   await shot(C, "stg03-practise");
   await P.getByRole("button", { name: /Extra: 35 more from past papers/ }).click();
@@ -5853,6 +5862,27 @@ test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three st
   expect(two.over).toBeLessThanOrEqual(1);
   // No answer on a sheet the students get (the first try's sum).
   expect(two.words).not.toContain(String(102 + 502));
+  await C.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  // Stage 3 in half a page: a figure stands under its words, before the room to work; one too wide takes the row (23 Dec 2026).
+  await S.getByRole("radio", { name: /Stage 3/ }).click();
+  await S.getByRole("button", { name: "Download" }).click();
+  await until(async () => (await C.evaluate(() => (window as unknown as { __printed: number }).__printed)) === 2, "the print window again");
+  await until(async () => problems.some(is503), "Chrome's line for the server's second 503");
+  problems.splice(problems.findIndex(is503), 1);
+  expect(
+    await C.evaluate(() => {
+      const root = document.getElementById("sb-print")!.shadowRoot!;
+      return [...root.querySelectorAll(".sif, .sg-fig")].map((f) => {
+        const [cell, words] = [f.closest(".sg-row > div")!.getBoundingClientRect(), f.closest(".si")!.querySelector(".sit")!.getBoundingClientRect()];
+        const at = f.querySelector("svg")!.getBoundingClientRect();
+        return { row: f.closest(".sg-row")!.className, under: at.top >= words.bottom - 1, room: f.nextElementSibling?.className ?? "", inside: at.right <= cell.right + 1 };
+      });
+    }),
+  ).toEqual([
+    { row: "sg-row", under: true, room: "wz", inside: true },
+    { row: "sg-row one", under: false, room: "", inside: true },
+    { row: "sg-row", under: true, room: "wz", inside: true },
+  ]);
   await C.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 
   // The PDF server's own code (api/pdf.mjs): each stage, whole or one skill, A4.

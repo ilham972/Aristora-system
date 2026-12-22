@@ -3166,8 +3166,9 @@ learning app of our education institute"): one profile, his class times, what he
   the guided questions, they have to do by themselves ... stage three they never need to call me, because I covered
   everything ... when I teach this, I will use this page"; rules `convex/lib/teachStages.ts`, words
   `convex/lib/stageText.ts`, server `convex/teachStages.ts`, page `src/teachStages.tsx`, sheets `src/stageSheet.tsx` +
-  `src/stagePrint.ts`). The page he teaches from, written by a chat and saved through the Claude link
-  (docs/making-changes.md "Teach a unit in three stages"). The first unit: G7-U05.
+  `src/stagePrint.ts`). The page he teaches from, written by a chat and saved through the Claude link (the process, its
+  tools and every unit's source: the private repository `teach-stages`, docs/making-changes.md "Teach a unit in three
+  stages"). The first unit: G7-U05.
   - **Settings → Books → T**: three dots under the T = the unit has its stages (`teachStages.has`: a small row, never the
     plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was. A unit
     without stages opens on the question book, and Teach says what to ask Claude.
@@ -3201,6 +3202,15 @@ learning app of our education institute"): one profile, his class times, what he
     questions' numbers in the workbook. Each question says its type (வகை 2), so a stuck student looks at that type in his
     notes first. No answers on any sheet. The book's own A4 pages (`src/skillPrint.ts`), made by the PDF server
     (`api/pdf.mjs` `stage`), or by this phone's print window when it can't.
+  - **Any unit of any grade** (23 Dec 2026, his ask after the first one: "I want to do the same task for other units of
+    other grades"). *Pictures*: an example, a step, a question of ours or an answer may carry a drawing (`fig`, `afig`:
+    one safe SVG; measured in mm it stands 1.25 times larger on the phone and its own size on paper). *No past papers in
+    the app yet* (most units): the stages are made from the government's book alone; when the unit's workbook arrives, the
+    red line says "The unit has past papers now, and none of them is in these stages yet." *Signs*: sets, roots, matrices,
+    units, points, column sums, ladders of two numbers (`convex/lib/stageText.ts` lists them all).
+  - **On paper two questions stand side by side**: a figure the book prints beside its words goes under them there, before
+    the room to work (`stackFigures`; beside them it covered them), and a question too wide for half a page takes the row
+    (`widen`).
   - Which skill and stage were open is kept on the phone (`aristora.stages.<unit>`). Skill numbers in one row, the three
     stage buttons always in the same place; the government book's line stands at the end.
   - A workbook saved anew with other questions: a red line on top says what has no place or two ("Q10 is in no type."),

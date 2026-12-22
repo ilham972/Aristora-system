@@ -68,7 +68,7 @@ import { answerNonce, fromB64, KEY_BYTES, seal, unseal } from "./lib/seal";
 import { govWords, partProblem, partSlice, wholeProblem, type GovPart } from "./lib/gov";
 import { placesProblems, stagesProblems, typeCounts, type TeachPlan } from "./lib/teachStages";
 import { dropGov } from "./gov";
-import { putStages, stagesOf } from "./teachStages";
+import { putStages, stagesBook, stagesOf } from "./teachStages";
 import { carryKeys, knownFor, sameName, skillCounts, skillHome, skillsProblem, type Skill, type SkillFile, type SkillTag } from "./lib/skills";
 import { keyMaker, videosByKey } from "./lib/skillKeys";
 import { ensureSkb, EXAM_GRADES, olSkKey, sakarathProblem, sameLevels, skGrade, skKey, skNames, SK_TITLE } from "./lib/sakarath";
@@ -87,8 +87,13 @@ export const LINK_DAYS = 7;
 const DAY = 24 * 60 * 60_000;
 /** A request older or newer than this (the chat's clock against the server's) is refused. */
 export const LINK_SKEW_MS = 30 * 60_000;
-/** What one answer carries at most (the seal is plain TypeScript: about a tenth of a second a megabyte). */
-export const LINK_CHUNK = 700_000;
+/**
+ * What one answer carries at most, in bytes. 23 Dec 2026: it was 700,000 letters, and a big unit never came (G8-U03, 131
+ * questions with their figures: "Server Error" every time): the seal is plain TypeScript, and a query may run a second.
+ * The chat asks on from `next`.
+ */
+export const LINK_CHUNK = 120_000;
+const bytesOf = (s: string) => new TextEncoder().encode(s).length;
 /** What one save takes at most. */
 export const LINK_SAVE_MAX = 1_500_000;
 
@@ -362,12 +367,13 @@ export const ask = query({
       let next: number | null = null;
       for (const r of await questionRows(ctx, m.unit._id, m.stage)) {
         if (r.q < from) continue;
-        if (items.length && size + r.html.length > LINK_CHUNK) {
+        const n = bytesOf(r.html);
+        if (items.length && size + n > LINK_CHUNK) {
           next = r.q;
           break;
         }
         items.push({ q: r.q, html: r.html });
-        size += r.html.length;
+        size += n;
       }
       return sealed(o, { ok: true, items, next });
     }
@@ -434,9 +440,10 @@ export const ask = query({
       return sealed(o, { ok: true, unit: unit.key, book, part: p.i, n: p.n, ...partSlice(p.b64, req.at) });
     }
     if (req.op === "stages") {
-      // A unit's teaching stages: what it has; with `skill` (1, 2 …) that one, whole.
-      const m = await masterOf(ctx, req.unitId);
-      if (typeof m === "string") return sealed(o, { ok: false, error: m });
+      // A unit's teaching stages: what it has; with `skill` (1, 2 …) that one, whole. A unit with no workbook has them too.
+      const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
+      if (!unit) return sealed(o, { ok: false, error: "Which unit?" });
+      const m = { unit, data: await stagesBook(ctx, unit._id) };
       const r = await stagesOf(ctx, m.unit._id);
       if (typeof req.skill === "number") {
         const one = r?.plan.skills[req.skill - 1];
@@ -834,8 +841,9 @@ async function saveCover(ctx: MutationCtx, row: Row, req: Asked, now: number): P
  * replaced. Nothing else of the unit is touched: its skill tags, levels, questions and the students' app stay.
  */
 async function saveStages(ctx: MutationCtx, row: Row, req: Asked, now: number): Promise<Record<string, unknown>> {
-  const m = await masterOf(ctx, req.unitId);
-  if (typeof m === "string") return { ok: false, error: m };
+  const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
+  if (!unit) return { ok: false, error: "Which unit?" };
+  const m = { unit, data: await stagesBook(ctx, unit._id) };
   const key = await keyRow(ctx, m.unit._id, "master");
   const plan = req.plan as TeachPlan;
   const bad = stagesProblems(plan, m.data, key?.answers ?? null);

@@ -400,56 +400,28 @@ node $TSX scripts/skills.ts push $B G8-U05         # check → saved in the app 
 
 ## Teach a unit in three stages (through the Claude link)
 
-22 Dec 2026, his voice note and the note after it (docs/how-it-works.md "Teach"). One unit a chat; what comes out is the
-page he teaches from, so the time goes into the skills and the types, not into the app. The link's code in a file outside
-the repo, `$B` = a folder in the scratchpad (his books' content never enters the repo):
+22 Dec 2026, his voice note and the note after it (docs/how-it-works.md "Teach"). **How to write one lives in its own
+private repository, `ilham972/teach-stages`** (23 Dec 2026, his ask: "use that again and again ... it need to improve by
+itself without asking me ... build it as a GitHub repository, because I have multiple accounts"): the process (SKILL.md),
+what every unit taught it, the drawing kit, the commands (`./st start | figs | check | read | look | ship | save`) and
+each unit's own source. It improves with every unit and never needs a deploy; this repo keeps only what the app itself
+runs. Its commands import this repo's rules, page and print as they are (its `.app` = this clone), so:
 
-```bash
-TSX=/opt/npm-tools/node_modules/tsx/dist/cli.mjs; export ARISTORA_LINK_FILE=$SCR/link-code; B=$SCR/skills
-node $TSX scripts/stages.ts pull  $B G7-U05        # → $B/G7-U05/sheet.txt (every question, its answer), gov.pdf, stages.json when it has one
-#   write $B/G7-U05/stages.json: { "skills": [ { "ta", "en", "n": [notes], "types": [ … ] } ] } (below)
-node $TSX scripts/stages.ts check $B/G7-U05        # everything wrong at once, every sum run, the balance of each type
-node $TSX scripts/stages.ts read  $B/G7-U05        # the whole plan as one list: read it twice by eye (below)
-node $TSX scripts/stages.ts look  $B/G7-U05        # every word drawn as the phone draws it: look/skill-1.png …
-node $TSX scripts/stages.ts push  $B G7-U05        # check → saved in the app → read back and compared
-```
-
-1. **Read everything first**: sheet.txt to its last line, and every page of gov.pdf as a picture (`pdftoppm -r 100`; the
-   book's font is not text). Decide nothing before both are read.
-2. **The skills**: one new idea each, in the order he teaches, each standing on the ones before it. The first unit's old
-   separation had 4 and joined opposites (expand a power + write a product as a power): he asked for each apart. A skill
-   of one or two questions is fine here (not in the tags): what counts is one new idea at a time.
-3. **The types of a skill.** The test: *a student who knows the types before this one: would he still stop here and call
-   the teacher?* Yes = a type of its own (a letter with no index beside one that has it; a number in front; the index a
-   letter too; a table to fill). Only the numbers are harder = the same type. Go through every past-paper question and
-   every government-book exercise with it; a type only the government book asks is a type too. The exam's other wordings of
-   one type go in the notes ("as a power of 2", "base 2"), or in a second example.
-4. **Each type**: `ex` 1–2 worked examples (another number, not the papers' or the government book's), `no` the mistake to
-   warn about, `t` 1–3 to try (the first with boxes to fill, the next without), `d` 2–5 in class, `e` the past-paper
-   questions left over. In class: 3 as a rule, 4 for a type the papers love, 2 for a small one; past papers first, a
-   different look each; a type with one or two past-paper questions is filled with the government book's kind with **other
-   numbers**, `"g"` = its exercise ("பயிற்சி 5.2 · 2"). His rule: effective and efficient, never every question.
-5. **Read the list twice** (`read`): (a) each past-paper question under its type: could a student who saw only the
-   "taught" lines above it do it alone, its wording too? (b) our questions beside the government book's pages: none is
-   its own, number for number (its examples too). Both found real misses on the first unit.
-6. **Look at every picture** of `look` (a boxed power, a ladder, a table, a line that breaks in a bad place). Then push,
-   and he checks the T page and a stage's PDF on his phone.
-
-- **The words** (`convex/lib/stageText.ts`): plain signs, never HTML. `$3m^2n^4$` maths (`^` raises one letter, one number
-  or a `{group}`: write `k^{3}2^4`), `[ ]` an empty box, `[7]` the box with its answer, `{1/2}` a fraction, `**bold**`, a
-  new line; a line of its own: `@ladder 2:12 2:6 3:3 :1`, `@table எண்|அடி // $49$|$7$`, `@c $…$`.
-- A note is `{ "k": "p" | "key" | "eg", "t": "…" }` or `{ "k": "fig", "svg": "<svg …>" }`; a step `{ "m": "what goes on
-  the board", "w": "why" }`; one of the workbook's `{ "q": 48, "p": ["iii"] }` (`"lead": true` = with the words before its
-  first part); ours `{ "ask", "a", "g" }`.
-- **`"c"` beside any example or question of ours = its sums as code** (`"4*9*8===288 && 3**2===9"`), `"noc"` beside a type =
-  its warning's: `check` runs them and takes them off before the save. An answer with a number the question doesn't give
-  and no `c` is named under LOOK AGAIN, and so is a question of ours that a past paper asks number for number (`twins`).
-- A plan is replaced whole at each push. A unit that has one: `pull` writes its stages.json from the app (without the
-  `c`), so a correction starts from what he sees.
+- **After changing `convex/lib/teachStages.ts`, `convex/lib/stageText.ts`, `src/teachStages.tsx`, `src/stagePrint.ts`,
+  `src/questionParts.ts` or their styles: run `./st test` there** (made-up units through the real page on three phones and
+  the real PDFs: nothing runs off a card, no drawing covers words), and `./st look` on one of its units.
+- **A plan** = `{ "v": 1, "skills": [ { "ta", "en", "n": [notes], "types": [ … ] } ] }`: a type has `ex`, `no`, `t`, `d`,
+  `e` (`convex/lib/teachStages.ts` says each field); one of the workbook's `{ "q": 48, "p": ["iii"], "lead": true }`; ours
+  `{ "ask", "a", "g", "fig", "afig", "s" }`. Replaced whole at each save. `PLAN_MAX` 400 KB, one skill `SKILL_MAX` 110 KB:
+  the link reads a plan back a skill at a time, and one answer has a second to seal itself.
+- **The words** (`convex/lib/stageText.ts`, its head lists every sign): plain signs, never HTML.
 - **A question's place follows the workbook's numbers.** A unit made the skill book, or uploaded again, is numbered anew:
-  the T page says what no longer fits; pull, fix the numbers, push.
-- No packages needed (tsx and Playwright from `/opt/npm-tools`). The tool is outside the typecheck: after changing it run
-  the `npx tsc … scripts/skills.ts` line above with `scripts/stages.ts`.
+  the T page says what no longer fits; `./st start`, fix the numbers, `./st ship`.
+- **An answer of the link carries at most `LINK_CHUNK` = 120,000 bytes** (it was 700,000 letters: G8-U03, 131 questions
+  with their figures, answered "Server Error" every time: the seal is plain TypeScript and a query may run a second).
+  Whatever reads more asks on from `next`.
+- **Paper is checked by measuring it**: the sheets stand in a shadow root, so a check that asks `document` finds nothing
+  and passes. The first one did; `./st test` fails when it finds no sheet.
 
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 

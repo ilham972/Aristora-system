@@ -10,6 +10,7 @@ import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { viewer } from "./lib/auth";
 import { asMaster, bookFor, keyRow } from "./lib/backend";
+import type { MasterData } from "./lib/book";
 import { placesProblems, type TeachPlan } from "./lib/teachStages";
 
 const token = v.optional(v.string());
@@ -30,6 +31,12 @@ export async function stagesOf(ctx: QueryCtx, unitId: Id<"units">): Promise<{ pl
   const row = await rowOf(ctx, unitId);
   const p = row ? await planRow(ctx, unitId) : null;
   return row && p ? { plan: p.plan as TeachPlan, by: row.by, updatedAt: row.updatedAt } : null;
+}
+
+/** The workbook a unit's stages place the questions of (null: none in the app yet). */
+export async function stagesBook(ctx: QueryCtx, unitId: Id<"units">): Promise<MasterData | null> {
+  const book = await bookFor(ctx, unitId, "master");
+  return book && book.data.kind === "master" ? asMaster(book) : null;
 }
 
 /** A checked plan in place of the one before; true = the unit's first. */
@@ -72,9 +79,8 @@ export const get = query({
     const has = u ? await stagesOf(ctx, args.unitId) : null;
     if (!u || !has) return null;
     const { plan } = has;
-    const book = await bookFor(ctx, args.unitId, "master");
     const key = await keyRow(ctx, args.unitId, "master");
-    const bad = book && book.data.kind === "master" ? placesProblems(plan, asMaster(book), key?.answers ?? null) : ["The unit has no workbook now."];
+    const bad = placesProblems(plan, await stagesBook(ctx, args.unitId), key?.answers ?? null);
     return { unit: { key: u.key, grade: u.grade, code: u.code, ta: u.ta, en: u.en }, ...has, stale: bad.slice(0, 3).join(" ") };
   },
 });

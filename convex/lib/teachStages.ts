@@ -15,19 +15,23 @@
 //   questions ... not efficient"): a few of each type to do in class (`d`: past-paper questions, and the government
 //   book's own kind with other numbers where the papers have few); the past-paper questions left over are the type's
 //   extra ones (`e`). Together every question of the workbook has exactly one place, so none is forgotten.
-// Pure rules, shared by the server, the page, the print and the chat's tool (scripts/stages.ts).
+// - Any unit of any grade (23 Dec 2026, his next ask: "I want to do the same task for other units of other grades"): an
+//   example, a question, a step or an answer may carry a drawing (geometry, sets, graphs), and a unit with no past-paper
+//   workbook in the app yet is made from the government book alone (its questions with other numbers).
+// Pure rules, shared by the server, the page, the print and the chat's tools (the private repo teach-stages: docs/making-changes.md).
 
 import { firstQuestion, type MasterData } from "./book";
 import type { KeyAnswer } from "./key";
 import { unsafeHtml } from "./questions";
 import { textProblem, textWords } from "./stageText";
 
+// Drawings are SVG, safe to show (`unsafeHtml`): `fig` with a question or a step, `afig` when the answer is a drawing.
 /** One line of a working: what goes on the board, and why (small beside it). */
-export type StageStep = { m: string; w?: string };
+export type StageStep = { m: string; w?: string; fig?: string };
 /** Stage 1: a worked example. */
-export type StageExample = { q: string; s: StageStep[]; a: string };
+export type StageExample = { q: string; fig?: string; s: StageStep[]; a: string; afig?: string };
 /** Stage 2: one they do alone; `s` = its working for the board, when it is more than the answer. */
-export type StageTry = { q: string; a: string; s?: StageStep[] };
+export type StageTry = { q: string; fig?: string; a: string; afig?: string; s?: StageStep[] };
 /**
  * Stage 3: a question of the unit's workbook by its number; `p` = only these parts of it (the key's labels), `lead` = with
  * the words before its first part, for a later part that leans on them ("read this", "the expression above"); its first
@@ -35,7 +39,7 @@ export type StageTry = { q: string; a: string; s?: StageStep[] };
  */
 export type BookItem = { q: number; p?: string[]; lead?: true };
 /** Stage 3: a question of our own; `g` = the government book's exercise it follows, with other numbers. */
-export type OwnItem = { ask: string; a: string; s?: StageStep[]; g?: string };
+export type OwnItem = { ask: string; fig?: string; a: string; afig?: string; s?: StageStep[]; g?: string };
 export type StageItem = BookItem | OwnItem;
 
 export type StageType = {
@@ -67,7 +71,9 @@ export const DO_MOST = 5;
 const NAME_MAX = 90;
 const SVG_MAX = 12_000;
 /** The most bytes a plan may take (a Tamil letter is three; a row of the database holds a million). */
-export const PLAN_MAX = 600_000;
+export const PLAN_MAX = 400_000;
+/** The most bytes of one skill: the Claude link reads a plan back a skill at a time, and an answer has a second to seal itself. */
+export const SKILL_MAX = 110_000;
 
 export const isBook = (x: StageItem): x is BookItem => (x as BookItem).q !== undefined;
 
@@ -94,9 +100,14 @@ const partsOf = (key: readonly KeyAnswer[] | null, q: number) => key?.find((k) =
 /**
  * Every question of the workbook has exactly one place in the plan (a long one, each of its parts): what is missing,
  * twice or not in the book. Asked again whenever the plan is shown: a book saved anew may number its questions otherwise.
+ * `data` null = the unit has no workbook: then no question of one may be named.
  */
-export function placesProblems(plan: TeachPlan, data: MasterData, key: readonly KeyAnswer[] | null): string[] {
+export function placesProblems(plan: TeachPlan, data: MasterData | null, key: readonly KeyAnswer[] | null): string[] {
   const out: string[] = [];
+  const named = plan.skills.some((s) => s.types.some((t) => t.d.some(isBook) || t.e?.length));
+  if (!data) return named ? ["The unit has no workbook now."] : [];
+  // Made from the government book alone, and its past papers came later: one line, not every question's.
+  if (!named) return ["The unit has past papers now, and none of them is in these stages yet."];
   const first = firstQuestion(data);
   const last = data.parts.length ? data.parts[data.parts.length - 1].to : first - 1;
   const at = new Map<string, string>();
@@ -135,31 +146,41 @@ export function placesProblems(plan: TeachPlan, data: MasterData, key: readonly 
 }
 
 /** Two questions that are the same to a student: their letters and signs, nothing else. */
-export const sameAsk = (s: string) => textWords(s).toLowerCase().replace(/[^0-9a-z\u0B80-\u0BFF×+−=<>□⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ^/]/g, "");
+export const sameAsk = (s: string) => textWords(s).toLowerCase().replace(/[^0-9a-zα-ω\u0B80-\u0BFF×÷+−=<>≤≥≠□⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ^/.,:;%°√∛∪∩∈()]/g, "").replace(/[.,:;]+$/, "");
 
 /** Everything wrong with a plan, in plain words: its shape, its words, a stage a type is missing from, its places. */
-export function stagesProblems(plan: TeachPlan, data: MasterData, key: readonly KeyAnswer[] | null): string[] {
+export function stagesProblems(plan: TeachPlan, data: MasterData | null, key: readonly KeyAnswer[] | null): string[] {
   const out: string[] = [];
   if (!plan || typeof plan !== "object" || plan.v !== 1 || !Array.isArray(plan.skills)) return ["Not a plan of stages (v 1, its skills)."];
   if (!plan.skills.length || plan.skills.length > SKILLS_MOST) return [`1 to ${SKILLS_MOST} skills.`];
-  if (new TextEncoder().encode(JSON.stringify(plan)).length > PLAN_MAX) return ["Too much in one plan."];
+  const bytes = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
+  if (bytes(plan) > PLAN_MAX) return [`Too much in one plan: ${Math.ceil(bytes(plan) / 1000)} KB (${PLAN_MAX / 1000} at most): fewer or simpler drawings.`];
+  plan.skills.forEach((s, i) => bytes(s) > SKILL_MAX && out.push(`Skill ${i + 1}: ${Math.ceil(bytes(s) / 1000)} KB (${SKILL_MAX / 1000} at most): fewer or simpler drawings.`));
   const words = (where: string, s: unknown, max?: number) => {
     const bad = textProblem(s, max);
     if (bad) out.push(`${where}: ${bad}.`);
+  };
+  const drawing = (where: string, svg: unknown) => {
+    if (typeof svg !== "string" || !/^<svg[\s>]/.test(svg) || !svg.trim().endsWith("</svg>") || svg.length > SVG_MAX) out.push(`${where}: one SVG drawing of up to ${SVG_MAX} letters.`);
+    else if (unsafeHtml(svg)) out.push(`${where}: ${unsafeHtml(svg)}.`);
   };
   const steps = (where: string, s: unknown) => {
     if (!Array.isArray(s) || !s.length || s.length > 12) return void out.push(`${where}: 1 to 12 steps.`);
     s.forEach((x: StageStep, i) => {
       words(`${where}, step ${i + 1}`, x?.m);
       if (x?.w !== undefined) words(`${where}, step ${i + 1}'s why`, x.w);
+      if (x?.fig !== undefined) drawing(`${where}, step ${i + 1}'s drawing`, x.fig);
     });
   };
   const names = new Map<string, number>();
   const asked = new Map<string, string>();
-  const ask = (where: string, q: unknown) => {
+  /** A question's words and drawing, and its answer's: the same words with another drawing is another question. */
+  const ask = (where: string, q: unknown, x: { fig?: unknown; afig?: unknown } | undefined) => {
     words(where, q);
+    if (x?.fig !== undefined) drawing(`${where}'s drawing`, x.fig);
+    if (x?.afig !== undefined) drawing(`${where}'s answer's drawing`, x.afig);
     if (typeof q !== "string") return;
-    const k = sameAsk(q);
+    const k = `${sameAsk(q)}${typeof x?.fig === "string" ? x.fig : ""}`;
     const had = asked.get(k);
     if (had) out.push(`${where}: the same question as ${had}.`);
     else asked.set(k, where);
@@ -176,10 +197,8 @@ export function stagesProblems(plan: TeachPlan, data: MasterData, key: readonly 
     else
       s.n.forEach((n, j) => {
         const where = `${at}, note ${j + 1}`;
-        if (n?.k === "fig") {
-          if (typeof n.svg !== "string" || !/^<svg[\s>]/.test(n.svg) || !n.svg.trim().endsWith("</svg>") || n.svg.length > SVG_MAX) out.push(`${where}: one SVG drawing of up to ${SVG_MAX} letters.`);
-          else if (unsafeHtml(n.svg)) out.push(`${where}: ${unsafeHtml(n.svg)}.`);
-        } else if (n?.k === "p" || n?.k === "key" || n?.k === "eg") words(where, n.t);
+        if (n?.k === "fig") drawing(where, n.svg);
+        else if (n?.k === "p" || n?.k === "key" || n?.k === "eg") words(where, n.t);
         else out.push(`${where}: a kind the app doesn't know.`);
       });
     if (!Array.isArray(s.types) || !s.types.length || s.types.length > TYPES_MOST) return void out.push(`${at}: 1 to ${TYPES_MOST} types.`);
@@ -192,7 +211,7 @@ export function stagesProblems(plan: TeachPlan, data: MasterData, key: readonly 
       else
         t.ex.forEach((x, k) => {
           const where = `${here}, worked example ${k + 1}`;
-          ask(where, x?.q);
+          ask(where, x?.q, x);
           steps(where, x?.s);
           words(`${where}'s answer`, x?.a);
         });
@@ -201,7 +220,7 @@ export function stagesProblems(plan: TeachPlan, data: MasterData, key: readonly 
       else
         t.t.forEach((x, k) => {
           const where = `${here}, Stage 2 question ${k + 1}`;
-          ask(where, x?.q);
+          ask(where, x?.q, x);
           words(`${where}'s answer`, x?.a);
           if (x?.s !== undefined) steps(where, x.s);
         });
@@ -210,7 +229,7 @@ export function stagesProblems(plan: TeachPlan, data: MasterData, key: readonly 
         t.d.forEach((x, k) => {
           if (isBook(x)) return;
           const where = `${here}, Stage 3 question ${k + 1}`;
-          ask(where, x?.ask);
+          ask(where, x?.ask, x);
           words(`${where}'s answer`, x?.a);
           if (x?.s !== undefined) steps(where, x.s);
           if (x?.g !== undefined && (typeof x.g !== "string" || !x.g.trim() || x.g.length > 40)) out.push(`${where}: the government book's exercise in a few letters.`);

@@ -10,7 +10,7 @@
 //   what colours the unit's number on Settings → Books;
 // - the bytes move twice only: the upload, and a chat asking for that one unit. Never "just in case".
 //
-// A book arrives in parts (the link carries at most LINK_CHUNK in one go). Part 0 clears whatever was there, so a
+// A book arrives in parts (one answer of the link carries at most LINK_CHUNK). Part 0 clears whatever was there, so a
 // unit shows no book while its parts are being replaced; the last part writes the `govBooks` row, which is what makes
 // the book count as there. All or nothing: a chat that dies halfway leaves the unit empty, not half a book.
 
