@@ -3207,10 +3207,12 @@ learning app of our education institute"): one profile, his class times, what he
     one safe SVG; measured in mm it stands 1.25 times larger on the phone and its own size on paper). *No past papers in
     the app yet* (most units): the stages are made from the government's book alone; when the unit's workbook arrives, the
     red line says "The unit has past papers now, and none of them is in these stages yet." *Signs*: sets, roots, matrices,
-    units, points, column sums, ladders of two numbers (`convex/lib/stageText.ts` lists them all).
+    units, points, column sums, ladders of two numbers (`convex/lib/stageText.ts` lists them all); a skill's or a type's
+    name may hold maths too. A part's label ("(ii)") never ends a line and no line starts with a comma.
   - **On paper two questions stand side by side**: a figure the book prints beside its words goes under them there, before
     the room to work (`stackFigures`; beside them it covered them), and a question too wide for half a page takes the row
-    (`widen`).
+    (`widen`). Stage 1's types stand in two columns, each under the shorter one; where that runs over the skill's one page
+    (types with big drawings), the split that comes out shortest instead (`splitTypes`: such a sheet was drawn at 78%).
   - Which skill and stage were open is kept on the phone (`aristora.stages.<unit>`). Skill numbers in one row, the three
     stage buttons always in the same place; the government book's line stands at the end.
   - A workbook saved anew with other questions: a red line on top says what has no place or two ("Q10 is in no type."),

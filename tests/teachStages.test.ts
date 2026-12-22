@@ -11,8 +11,9 @@ import { LINK_CHUNK } from "../convex/link";
 import type { KeyAnswer } from "../convex/lib/key";
 import { seal, sha256, toB64, unseal } from "../convex/lib/seal";
 import { textHtml, textProblem, textWords } from "../convex/lib/stageText";
-import { itemLabel, placesProblems, skillCounts, stagesProblems, typeCounts, type BookItem, type OwnItem, type TeachPlan } from "../convex/lib/teachStages";
+import { itemLabel, placesProblems, sameAsk, skillCounts, stagesProblems, typeCounts, type BookItem, type OwnItem, type TeachPlan } from "../convex/lib/teachStages";
 import schema from "../convex/schema";
+import { splitTypes } from "../src/stagePrint";
 import { addPerson, asOwner, asPhone } from "./helpers";
 import { madeUpPlan, own } from "./stagesPlan";
 
@@ -96,6 +97,29 @@ describe("the words of a stage", () => {
   test("as plain letters, for a label or to compare two questions", () => {
     expect(textWords("$3m^2n^4$ ஐ **விரிக்க**")).toBe("3m²n⁴ ஐ விரிக்க");
     expect(textWords("$125 = [ ]^3$, $5^[3]$")).toBe("125 = □³, 5³");
+    // A mixed number keeps its two parts apart: 2 3/4 is not 23/4.
+    expect(textWords("$2{3/4}$, $x{1/2}$")).toBe("2 3/4, x1/2");
+    expect(sameAsk("$2{3/4}$ ஐக் கூட்டுக.")).not.toBe(sameAsk("${23/4}$ ஐக் கூட்டுக"));
+    expect(sameAsk("$2{3/4}$ ஐக் கூட்டுக.")).toBe(sameAsk("$2 {3/4}$ ஐக்  கூட்டுக"));
+  });
+
+  test("a part's label stays with its words, a comma with what it follows (23 Dec 2026: a line ended in \"(ii)\", one began with \",\")", () => {
+    expect(textHtml("(i) சுற்றளவு (ii) பரப்பளவு (a) $5$ , $6$ ; முடிவு")).toMatch(/^\(i\)\u00a0சுற்றளவு \(ii\)\u00a0பரப்பளவு \(a\)\u00a0<span[^>]*>5<\/span>\u00a0, <span[^>]*>6<\/span>\u00a0; முடிவு$/);
+  });
+});
+
+describe("Stage 1's sheet", () => {
+  const cols = (h: number[], room: number) => splitTypes(h, room).map((r) => (r ? "R" : "L")).join("");
+  test("each type under the shorter column, in order", () => {
+    expect(cols([100, 90, 50, 40], 300)).toBe("LRRL");
+    expect(cols([100], 50)).toBe("L");
+    expect(cols([100, 900], 500)).toBe("LR");
+  });
+  test("a page too long for that is split where it comes out shortest (23 Dec 2026: a type with two drawings under another)", () => {
+    expect(cols([265, 255, 570], 700)).toBe("LLR");
+    expect(cols([300, 200, 210, 290], 480)).toBe("LLRR");
+    expect(cols([100, 500, 100, 300], 480)).toBe("LRLL"); // no split is shorter: the order stays
+    expect(cols([100, 200, 300, 610], 640)).toBe("LLLR");
   });
 });
 

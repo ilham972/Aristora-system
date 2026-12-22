@@ -146,7 +146,12 @@ export function placesProblems(plan: TeachPlan, data: MasterData | null, key: re
 }
 
 /** Two questions that are the same to a student: their letters and signs, nothing else. */
-export const sameAsk = (s: string) => textWords(s).toLowerCase().replace(/[^0-9a-zα-ω\u0B80-\u0BFF×÷+−=<>≤≥≠□⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ^/.,:;%°√∛∪∩∈()]/g, "").replace(/[.,:;]+$/, "");
+export const sameAsk = (s: string) =>
+  textWords(s)
+    .toLowerCase()
+    .replace(/(\d) (?=\d+\/)/g, "$1&") // 2 3/4 is not 23/4
+    .replace(/[^0-9a-zα-ω\u0B80-\u0BFF×÷+−=<>≤≥≠□⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ^/.,:;%°√∛∪∩∈()&]/g, "")
+    .replace(/[.,:;]+$/, "");
 
 /** Everything wrong with a plan, in plain words: its shape, its words, a stage a type is missing from, its places. */
 export function stagesProblems(plan: TeachPlan, data: MasterData | null, key: readonly KeyAnswer[] | null): string[] {

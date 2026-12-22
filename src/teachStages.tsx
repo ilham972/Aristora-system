@@ -14,7 +14,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { KeyAnswer } from "../convex/lib/key";
-import { textHtml } from "../convex/lib/stageText";
+import { textHtml, textWords } from "../convex/lib/stageText";
 import { isBook, itemLabel, skillCounts, typeCounts, type BookItem, type OwnItem, type StageExample, type StageSkill, type StageStep, type StageType } from "../convex/lib/teachStages";
 import type { StagesUnit } from "../convex/teachStages";
 import { BigAnswer } from "./bigAnswer";
@@ -87,14 +87,20 @@ function Example(props: { x: StageExample; no: number; of: number }) {
   );
 }
 
+/** A skill's or a type's name: plain words, with maths where the name needs it ("$x^2 + bx + c$"). */
+function Name(props: { t: string; ta?: boolean }) {
+  const html = { __html: textHtml(props.t) };
+  return props.ta ? <span lang="ta" dangerouslySetInnerHTML={html} /> : <small dangerouslySetInnerHTML={html} />;
+}
+
 /** A type's name. In Stages 2 and 3 a tap goes back to its worked example ("look at Type 2 again"). */
 function TypeHead(props: { t: StageType; no: number; onTeach?: () => void; children?: ComponentChildren }) {
   const inner = (
     <>
       <b class="stg-no-chip">Type {props.no}</b>
       <span class="stg-tn">
-        <span lang="ta">{props.t.ta}</span>
-        <small>{props.t.en}</small>
+        <Name t={props.t.ta} ta />
+        <Name t={props.t.en} />
       </span>
       {props.children}
     </>
@@ -261,7 +267,7 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
     <>
       <HRow class="sb-pills stg-pills" label="Skills" list={props.unit.key} at={String(si)}>
         {plan.skills.map((s, i) => (
-          <button key={i} type="button" class={`stg-pill${i === si ? " on" : ""}`} data-u="" aria-label={`Skill ${i + 1}: ${s.en}`} aria-pressed={i === si} onClick={() => go(i, 1)}>
+          <button key={i} type="button" class={`stg-pill${i === si ? " on" : ""}`} data-u="" aria-label={`Skill ${i + 1}: ${textWords(s.en)}`} aria-pressed={i === si} onClick={() => go(i, 1)}>
             {i + 1}
           </button>
         ))}
@@ -283,8 +289,10 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
         <div class="stg-head">
           <b class="stg-num">{si + 1}</b>
           <div class="stg-names">
-            <h2 lang="ta">{skill.ta}</h2>
-            <small>{skill.en}</small>
+            <h2 lang="ta">
+              <Name t={skill.ta} ta />
+            </h2>
+            <Name t={skill.en} />
           </div>
           <button type="button" class="stg-pdf" onClick={() => setPrinting(true)} aria-label={`Print or send Stage ${stage}`}>
             PDF
@@ -395,7 +403,7 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
             "The unit's last skill"
           ) : (
             <>
-              Next skill: {si + 2} · <span lang="ta">{plan.skills[si + 1].ta}</span>
+              Next skill: {si + 2} · <Name t={plan.skills[si + 1].ta} ta />
             </>
           )}
         </button>

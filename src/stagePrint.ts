@@ -2,7 +2,7 @@
 // students"): one stage of one skill, or of the whole unit, on the skill book's own A4 pages (src/skillPrint.ts: its frame,
 // watermark, footer, fonts, bands and question numbers), so a sheet and the book look like one thing.
 // - Stage 1: one page a skill (he hands out one skill's notes alone): the notes, then every type with its worked examples
-//   and its warning in two columns, each type under the shorter one.
+//   and its warning in two columns, each type under the shorter one (`splitTypes`).
 // - Stage 2: the questions two in a row with room to work, and a ✓ ✗ for the student to mark himself.
 // - Stage 3: the questions of the class in the page's order (past papers as the book prints them, ours beside them), a
 //   strip for how many are right, and the numbers of the extra ones in the workbook. Each question says its type, so a
@@ -76,6 +76,7 @@ const SHEET_CSS = `
 .sg-top .sg-nm { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: flex-end; font-family: "TMuktaLat", "Mukta Malar", sans-serif; font-weight: 600; }
 .sg-top .sg-nm i { flex: 2; max-width: 50mm; height: 5mm; border-bottom: .8pt solid #000; margin: 0 2mm 0 1mm; } .sg-top .sg-nm i:last-child { flex: 1; margin-right: 0; }
 .sg-band { margin-bottom: 2mm !important; }
+.sg-band .sub .stg-m { text-transform: none; letter-spacing: 0; }
 .sg-notes { border: 1.3pt solid #111; border-radius: 2.5mm; padding: 2mm 3.6mm 1.6mm; margin-bottom: 2.4mm; }
 .sg-notes > div { margin: 0 0 .9mm; font-size: 10.2pt; line-height: 1.42; }
 .sg-notes .n-key { border-left: 2.4pt solid #111; padding-left: 2.6mm; font-weight: 600; }
@@ -131,7 +132,7 @@ function el(html: string): HTMLElement {
 }
 
 function band(s: StageSkill, no: number, stage: 1 | 2 | 3): string {
-  return `<div class="band sbx-band sg-band"><div class="let" style="font-size:${no > 9 ? 17 : 22}pt">${no}</div><div><div class="tt sbx-bandt">${esc(s.ta)}</div><div class="sub">${esc(s.en)}</div></div><div class="step">Stage ${stage}</div></div>`;
+  return `<div class="band sbx-band sg-band"><div class="let" style="font-size:${no > 9 ? 17 : 22}pt">${no}</div><div><div class="tt sbx-bandt">${textHtml(s.ta)}</div><div class="sub">${textHtml(s.en)}</div></div><div class="step">Stage ${stage}</div></div>`;
 }
 
 /** A drawing's place in a sheet: its SVG goes in cleaned (`drawFigs`), once the sheet's boxes are elements. */
@@ -151,7 +152,7 @@ function example(x: StageExample, i: number, of: number): string {
   return `<div class="sg-ex">${label}${words(x.q, "q")}${figAt(x.fig)}${x.s.map((s) => `<div class="s">${textHtml(s.m)}${s.w ? `<small>${textHtml(s.w)}</small>` : ""}${figAt(s.fig)}</div>`).join("")}${words(x.a, x.a.startsWith("@") ? "a dr" : "a")}${figAt(x.afig)}</div>`;
 }
 
-const typeHead = (t: StageType, j: number) => `<div class="sg-ty"><b>வகை ${j + 1}</b><span>${esc(t.ta)}</span></div>`;
+const typeHead = (t: StageType, j: number) => `<div class="sg-ty"><b>வகை ${j + 1}</b><span>${textHtml(t.ta)}</span></div>`;
 
 /** A division ladder needs this much room (mm). */
 const LADDER_MM = 28;
@@ -261,12 +262,40 @@ function notesSheet(s: StageSkill, no: number): HTMLElement {
   return box;
 }
 
-/** Each type under the shorter column, in order: type 1 left, type 2 right, type 3 where there is room. */
-function fillColumns(root: ParentNode) {
-  for (const cols of root.querySelectorAll(".sg-cols")) {
-    const [left, right] = [...cols.children] as HTMLElement[];
-    for (const t of [...left.children].slice(1)) t.remove(), (left.offsetHeight <= right.offsetHeight && right.children.length ? left : right).appendChild(t);
+/** Which column each type stands in (true = the right one), from their heights: in order, each under the shorter one. Where
+ *  that runs over the page (types with big drawings), the split that comes out shortest: a sheet drawn smaller to fit is
+ *  harder to read than a type one column further. */
+export function splitTypes(h: number[], room: number): boolean[] {
+  const tall = (side: boolean[]) => Math.max(...[false, true].map((c) => h.reduce((n, x, i) => (side[i] === c ? n + x : n), 0)));
+  const sum = [0, 0];
+  const inOrder = h.map((x, i) => {
+    const right = i > 0 && (sum[1] === 0 || sum[1] < sum[0]);
+    sum[right ? 1 : 0] += x;
+    return right;
+  });
+  if (h.length < 3 || tall(inOrder) <= room) return inOrder;
+  // Down the left, then down the right reads by itself: any other order must be clearly shorter.
+  const cost = (side: boolean[]) => tall(side) * (side.some((r, i) => !r && side[i - 1]) ? 1.03 : 1);
+  let best = inOrder;
+  for (let m = 1; m < 2 ** (h.length - 1); m++) {
+    const side = h.map((_, i) => i > 0 && ((m >> (i - 1)) & 1) === 1);
+    if (cost(side) < cost(best)) best = side;
   }
+  return best;
+}
+
+/** Stage 1's types into their two columns, once they can be measured; `page` = a page's height, `top` = what stands over the
+ *  first skill. */
+function fillColumns(root: ParentNode, page: number, top: number) {
+  root.querySelectorAll<HTMLElement>(".sg-skill").forEach((skill, i) => {
+    const cols = skill.querySelector(".sg-cols")!;
+    const right = cols.children[1];
+    const types = [...cols.children[0].children] as HTMLElement[];
+    const tops = [...types, cols].map((t) => t.getBoundingClientRect()[t === cols ? "bottom" : "top"]);
+    const over = cols.getBoundingClientRect().top - skill.getBoundingClientRect().top + (i ? 0 : top);
+    const under = parseFloat(getComputedStyle(types[0]).marginBottom) || 0; // the last type's margin may hang over
+    splitTypes(types.map((_, k) => tops[k + 1] - tops[k]), page - over + under).forEach((r, k) => r && right.appendChild(types[k]));
+  });
 }
 
 function skillBlocks(p: StagesPrint, s: StageSkill, no: number, first: boolean, missing: { n: number }): Block[] {
@@ -323,7 +352,9 @@ export async function layoutStages(p: StagesPrint): Promise<{ pages: number; fon
   const fonts = await printFontsReady();
   widen(blocks);
   FIGS.length = 0;
-  fillColumns(flow);
+  const height = book.appendChild(bodyPage(true));
+  if (p.stage === 1) fillColumns(flow, height.querySelector(".sbx-col")!.getBoundingClientRect().height, top.getBoundingClientRect().height);
+  height.remove();
   alignLabels(flow);
   fitBands(root);
   makeSeal();

@@ -131,6 +131,9 @@ function maths(s: string): string {
   return out;
 }
 
+/** A part's label stays with its words ("(ii)" never ends a line) and no line starts with a comma: spaces that don't break. */
+const glue = (s: string) => s.replace(/(\((?:[ivx]{1,4}|[a-z])\)) +/g, "$1\u00a0").replace(/ +(?=[,;:])/g, "\u00a0");
+
 /** One line of words with its maths and its bold. */
 function inline(s: string): string {
   let out = "";
@@ -149,7 +152,7 @@ function inline(s: string): string {
         out += bold ? "<b>" : "</b>";
       }
       if (t.includes("^")) throw new Bad(`"${t.trim().slice(0, 24)}": a ^ outside the dollars`);
-      out += esc(t);
+      out += esc(glue(t));
     });
   });
   if (bold) throw new Bad("a ** with no second **");
@@ -258,6 +261,7 @@ export function textWords(text: string): string {
     })
     .replace(/_\{?([A-Za-z0-9]+)\}?/g, "$1")
     .replace(/([√∛])\{([^{}]*)\}/g, "$1($2)")
+    .replace(/(\d)(?=\{[^{}]*\/[^{}]*\})/g, "$1 ") // a mixed number: "7 1/2", never "71/2"
     .replace(/\{([^{}]*)\/([^{}]*)\}/g, "$1/$2")
     .replace(/\$/g, "")
     .replace(/-/g, "−")
