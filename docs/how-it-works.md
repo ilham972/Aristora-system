@@ -3161,6 +3161,50 @@ learning app of our education institute"): one profile, his class times, what he
     WhatsApp chat itself and attach a file in one go; sending with no taps at all would need WhatsApp's Business API (a
     Meta business account, a number of its own, an approved message, a cost per message): not built. The first version
     (that afternoon) kept a list of shops with a default and a "chat only" link: he asked for them to go.
+- **Teach: a unit's three stages** (22 Dec 2026, his voice note: "each skill have different types of questions ... if I
+  missed to teach any type, the students will get the problem ... stage one the theory, the worked example ... stage two
+  the guided questions, they have to do by themselves ... stage three they never need to call me, because I covered
+  everything ... when I teach this, I will use this page"; rules `convex/lib/teachStages.ts`, words
+  `convex/lib/stageText.ts`, server `convex/teachStages.ts`, page `src/teachStages.tsx`, sheets `src/stageSheet.tsx` +
+  `src/stagePrint.ts`). The page he teaches from, written by a chat and saved through the Claude link
+  (docs/making-changes.md "Teach a unit in three stages"). The first unit: G7-U05.
+  - **Settings → Books → T**: three dots under the T = the unit has its stages (`teachStages.has`: a small row, never the
+    plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was. A unit
+    without stages opens on the question book, and Teach says what to ask Claude.
+  - **Its own list of skills** (his words: "separate the skills perfectly ... not need to sync ... just build here"):
+    numbered 1, 2, 3 in the order he teaches. NOT the skill tags: the printed book, Correction, the lessons, the videos
+    and the students' app keep theirs, and nothing they show changes when a unit's stages are saved.
+  - **A skill = its notes and its types of question.** A type is a kind of question where a student who knows the types
+    before it would still stop and call the teacher. It is the unit of the whole page: **every type is taught in Stage 1,
+    tried in Stage 2 and practised in Stage 3**, or the save is refused (`stagesProblems`: 1–4 worked examples, a
+    warning, 1–4 to try, 2–5 in class). That is Stage 3's promise: no question there is of a kind he hasn't taught.
+  - **Stage 1 · Teach**: the notes (few, the rule in a box, an example under it), then every type: how many past-paper
+    questions ask it ("7× in papers": where to spend his minutes), its worked examples step by step with the why beside
+    each step, the answer, and **கவனம்!** (the mistake students make there).
+  - **Stage 2 · Try**: they do these alone (the first of a type often with boxes to fill), then he does each on the board;
+    nothing is corrected. Each answer opens with a tap, or all at once. A type many got wrong: a tap on its name goes back
+    to its worked example.
+  - **Stage 3 · Practise**: they work alone and he corrects, by type, easy to hard. A past-paper question as the app
+    prints it, a long one only with the parts this type asks (`onlyParts`, `src/questionParts.ts`; its first words stay
+    with its first part, and with a later part that leans on them: `lead`), "Book Q48 iii · the paper"; ours say "Like the
+    government book · the exercise" or "New question". The line on top says which ones are in their printed book and which
+    are only here (the board, or the PDF).
+  - **Balanced** (his second note the same day: "we can't distribute the questions equally ... some type of question have
+    appeared once ... you can put government book questions also, just changing the number ... too much questions ... not
+    efficient"): two to five of a type in class. A type the papers ask once or twice is filled up with the government
+    book's own kind of question with other numbers (never its exact question); of a type they ask ten times, the best
+    three or four, and the rest wait closed under **Extra** (a fast student, home, revision). So every question of the
+    unit's workbook has exactly one place (`placesProblems`): none is lost, none comes twice.
+  - **PDF** (Print or send): the stage, this skill or all of them, the academy; Preview, Send (the copies and the price,
+    as the book's), Download. Stage 1 = the notes to hand out, one page a skill; Stage 2 = the questions with room to work
+    and a ✓ ✗ for the student; Stage 3 = the class practice with room, a strip for how many are right and the extra
+    questions' numbers in the workbook. Each question says its type (வகை 2), so a stuck student looks at that type in his
+    notes first. No answers on any sheet. The book's own A4 pages (`src/skillPrint.ts`), made by the PDF server
+    (`api/pdf.mjs` `stage`), or by this phone's print window when it can't.
+  - Which skill and stage were open is kept on the phone (`aristora.stages.<unit>`). Skill numbers in one row, the three
+    stage buttons always in the same place; the government book's line stands at the end.
+  - A workbook saved anew with other questions: a red line on top says what has no place or two ("Q10 is in no type."),
+    instead of showing a wrong question (`get` `stale`).
 - **A skill's videos** (23 Nov 2026, part 1 of his "big change": "each skill need to have the video ... before do the
   skill questions, they have to watch the video ... if we didn't put any video for the skill, then the map don't show
   ... around 2,000 videos ... it need to be easy [to migrate], not depend on Mux ... very fast and smooth like YouTube";

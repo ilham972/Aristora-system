@@ -722,7 +722,7 @@ function shrink(col: HTMLElement, e: HTMLElement) {
   e.style.setProperty("zoom", k.toFixed(3));
 }
 
-class Pager {
+export class Pager {
   pages: Page[] = [];
   cur!: Page;
   /** A band, a note or a heading waiting for the block it must stay with. */
@@ -855,7 +855,7 @@ function levelItems(u: PrintUnit, l: SkillLevel, number: (q: number) => number, 
  * of this book's CSS (a unit's own stored CSS may differ from the engine's): the Part I questions, the band and the
  * strips stand as far in (`--sbx-inl` …, PAGE_CSS), so every question's number is in one column.
  */
-function alignColumns(book: HTMLElement) {
+export function alignColumns(book: HTMLElement) {
   const probe = document.createElement("div");
   probe.className = "sbx-flow";
   probe.innerHTML = `<div class="pq pqc"></div><div class="lvl"><div class="lvr"></div></div>`;
@@ -908,7 +908,7 @@ function firstBaseline(host: Element): number | null {
  * them, and tops a Part II part's label on its row, which a first line with a fraction or a power (set lower) leaves
  * reading high. Each label is moved onto its words' first baseline, measured; a label already on it is left alone.
  */
-function alignLabels(root: HTMLElement) {
+export function alignLabels(root: HTMLElement) {
   for (const row of root.querySelectorAll<HTMLElement>(".sq, .rp")) {
     const label = row.querySelector<HTMLElement>(":scope > .sl, :scope > .rl");
     const words = label?.nextElementSibling;
@@ -938,7 +938,7 @@ function levelsOn(col: HTMLElement, lv: Map<Element, number>): number[] {
 }
 
 /** The furniture of a body page: the frame, the watermark, the footer, the side tab (filled once the pages are known). */
-function bodyPage(right: boolean): HTMLElement {
+export function bodyPage(right: boolean): HTMLElement {
   const box = document.createElement("div");
   box.className = `sbx-page ${right ? "sbx-r" : "sbx-l"}`;
   box.innerHTML = `<div class="sbx-col"></div>${wmHtml()}`;
@@ -966,8 +966,7 @@ function pills(levels: SkillLevel[], last: number): string {
 }
 
 function footHtml(u: PrintUnit, levels: SkillLevel[], n: number, right: boolean, last: number, year: number): string {
-  const cp = `<span class="fcp">© ${year} ${esc(brandShort())} · ${esc(u.ta)} · தரம் ${u.grade}</span>`;
-  const brand = `<span class="fbx">${brandLogo(BR ? 5.2 : 4.4)}<b>${esc(brandShort())}</b></span>`;
+  const { cp, brand } = footPieces(`${u.ta} · தரம் ${u.grade}`, year);
   const pill = `<span class="fpill">${pills(levels, last)}</span>`;
   const outer = right ? `${pill}<span class="fsp"></span><span class="fn">${n}</span>` : `<span class="fn">${n}</span><span class="fsp"></span>${pill}`;
   return right ? `<span>${cp}</span><span>${brand}</span><span>${outer}</span>` : `<span>${outer}</span><span>${brand}</span><span>${cp}</span>`;
@@ -1011,7 +1010,7 @@ function fitTitle(root: ShadowRoot) {
  * lines ... we have to reduce the title size little bit, because two lines with big font looks ugly"): step it
  * down 0.5 pt at a time from 16 pt, never under 12 pt — a name too long for one line at 12 pt keeps two, smaller.
  */
-function fitBands(root: ShadowRoot) {
+export function fitBands(root: ShadowRoot) {
   for (const tt of Array.from(root.querySelectorAll(".sbx-band .sbx-bandt")) as HTMLElement[]) {
     tt.style.fontSize = "";
     const one = parseFloat(getComputedStyle(tt).lineHeight) * 1.4;
@@ -1057,17 +1056,13 @@ function fitIndex(root: ShadowRoot, n: number) {
 }
 
 /**
- * Lays the book out in the page (hidden, `#sb-print`), ready for Chrome's print: the whole book (cover, contents, the
- * levels running on, the marks sheet) or (`only`) one level alone, from its own first page, numbered from 1. Shared by
- * the phone's print (`printSkillBook`) and the PDF server's page (src/printEntry.ts, api/pdf.mjs), so both give the
- * same pages. The book stays until the next one or until the page closes (`clearPrint`).
+ * Opens the page's one print root (hidden, `#sb-print`) for this academy: the fonts and A4 pages in the document, the
+ * engine's CSS, the unit's and the pages' inside it (`own` = a sheet's own rules, last). What was there goes. The skill
+ * book and the teaching stages' sheets (src/stagePrint.ts, 22 Dec 2026) both print from here.
  */
-export async function layoutSkillBook(plan: PrintPlan, css: string | null, only: number | null = null): Promise<BookResult> {
+export function printRoot(css: string | null, brand: PrintBrand | null, own = ""): { root: ShadowRoot; book: HTMLElement } {
   clearPrint();
-  BR = plan.brand ?? null;
-  const u = plan.unit;
-  const levels = printedLevels(plan.levels);
-  const shown = only === null ? levels : levels.filter((l) => l.n === only);
+  BR = brand;
   const style = document.createElement("style");
   style.id = "sb-print-page";
   style.textContent = docCss();
@@ -1075,7 +1070,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
   const host = document.createElement("div");
   host.id = "sb-print";
   const root = host.attachShadow({ mode: "open" });
-  root.innerHTML = `<style>${bookCss(css)}</style><div class="sbx"></div>`;
+  root.innerHTML = `<style>${bookCss(css)}${own ? `\n${own}` : ""}</style><div class="sbx"></div>`;
   document.body.appendChild(host);
   keepWidths(root); // its style sheet exists once the book is in the page
   const title = document.title;
@@ -1085,7 +1080,41 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
     document.body.classList.remove("sb-printing");
     document.title = title;
   };
-  const book = root.querySelector(".sbx") as HTMLElement;
+  return { root, book: root.querySelector(".sbx") as HTMLElement };
+}
+
+/** Makes the academy's watermark (once the book's fonts came: ARISTORA's ring is drawn in them). */
+export function makeSeal() {
+  SEAL = BR ? `<img src="${BR.wm}" alt="" style="width:185mm;height:185mm;display:block">` : sealImage();
+}
+
+/** A page's last lines: its dotted and solid lines and its frame, as the engine draws them (nothing moves after). */
+export function inkPages(book: HTMLElement) {
+  for (const p of book.querySelectorAll<HTMLElement>(":scope > .sbx-page")) {
+    const framed = p.classList.contains("sbx-r") || p.classList.contains("sbx-l");
+    inkPage(p, framed ? frameLeft(p.classList.contains("sbx-r")) : null);
+  }
+}
+
+/** The footer's two fixed pieces: whose sheet it is (the binding side), and the academy's mark and name (the middle). */
+export function footPieces(what: string, year: number): { cp: string; brand: string } {
+  return {
+    cp: `<span class="fcp">© ${year} ${esc(brandShort())} · ${esc(what)}</span>`,
+    brand: `<span class="fbx">${brandLogo(BR ? 5.2 : 4.4)}<b>${esc(brandShort())}</b></span>`,
+  };
+}
+
+/**
+ * Lays the book out in the page (hidden, `#sb-print`), ready for Chrome's print: the whole book (cover, contents, the
+ * levels running on, the marks sheet) or (`only`) one level alone, from its own first page, numbered from 1. Shared by
+ * the phone's print (`printSkillBook`) and the PDF server's page (src/printEntry.ts, api/pdf.mjs), so both give the
+ * same pages. The book stays until the next one or until the page closes (`clearPrint`).
+ */
+export async function layoutSkillBook(plan: PrintPlan, css: string | null, only: number | null = null): Promise<BookResult> {
+  const u = plan.unit;
+  const levels = printedLevels(plan.levels);
+  const shown = only === null ? levels : levels.filter((l) => l.n === only);
+  const { root, book } = printRoot(css, plan.brand ?? null);
   const numberOf = (q: number) => {
     for (const l of levels) {
       const i = l.qs.indexOf(q);
@@ -1121,7 +1150,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
   const fonts = await printFontsReady();
   alignLabels(flow);
   fitBands(root);
-  SEAL = BR ? `<img src="${BR.wm}" alt="" style="width:185mm;height:185mm;display:block">` : sealImage();
+  makeSeal();
   let front = 0;
   if (only === null) {
     fitTitle(root);
@@ -1212,11 +1241,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
     const had = levelPages.get(n);
     if (had) levelPages.set(n, [pg, had[1]]);
   }
-  // Last, the lines: every page's dotted and solid lines and its frame, as the engine draws them (nothing moves now).
-  for (const p of book.querySelectorAll<HTMLElement>(":scope > .sbx-page")) {
-    const framed = p.classList.contains("sbx-r") || p.classList.contains("sbx-l");
-    inkPage(p, framed ? frameLeft(p.classList.contains("sbx-r")) : null);
-  }
+  inkPages(book);
   return { pages: book.children.length, levelPages, fonts };
 }
 

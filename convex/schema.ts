@@ -633,6 +633,24 @@ export default defineSchema({
   lessonLooks: defineTable({ h: v.string(), lessonId: v.id("lessons"), until: v.number(), by: v.string() }).index("by_h", ["h"]),
 
   /**
+   * A unit's teaching stages (22 Dec 2026, convex/lib/teachStages.ts; Settings → Books → T → Teach): its skills
+   * separated for teaching, each skill's types of questions, and what is taught, tried and practised of each type.
+   * Only the T page and its sheets read it: no phone's board, no student's app, no Correction ("not need to sync").
+   * The row says a unit HAS its stages (Settings → Books marks its T with it); the plan itself is a row of its own, read
+   * only when the T page opens.
+   */
+  teachStages: defineTable({
+    unitId: v.id("units"),
+    skills: v.number(),
+    types: v.number(),
+    by: v.string(),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId"]),
+
+  /** A unit's stages, whole (`TeachPlan`, checked by `stagesProblems` at every save through the Claude link). */
+  teachPlans: defineTable({ unitId: v.id("units"), plan: v.any() }).index("by_unit", ["unitId"]),
+
+  /**
    * The government's own textbook for a unit (23 Nov 2026, convex/lib/gov.ts): the row says a unit HAS one and how
    * big it is. This is all the app ever reads of it (Settings → Books colours the unit's number); the pages
    * themselves are in `govParts` and are read only by the Claude link, for the AI.

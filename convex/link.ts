@@ -41,6 +41,10 @@
 //   line"): `ask` "lessons" reads a unit's lessons and the lines still to voice; `tell` "lesson" saves one lesson's script
 //   (lib/lessons.ts lessonProblem, all or nothing); `tell` "voice" saves clips of its lines (his clone's mp3s with their
 //   word times), each checked against the line it says.
+// - A unit's teaching stages (22 Dec 2026, convex/lib/teachStages.ts; his ask: "stage one, stage two, stage three like
+//   that for each skill"): `tell` "stages" saves a unit's whole plan (`stagesProblems`, all or nothing); `ask` "stages"
+//   says what a unit has, and hands back one skill of it at a time (an answer has a second to seal itself). Only the T
+//   page reads them: no tag, no book, no student's app changes.
 // - The threads link (20 Nov 2026, convex/linkThreads.ts; his ask: "so many pendings and so many follow-ups ... create
 //   the link feature ... same like that"): a link of its own (`scope` "threads", Settings → Community), whose code reads
 //   the open threads and answers them (`ask` "threads" / "thread", `tell` "reply") and nothing else; the books link's
@@ -62,7 +66,9 @@ import { phonePart, phoneShare, readPart, type KeyQ } from "./lib/phone";
 import { BOOK_CSS_MAX, QUESTION_HTML_MAX, unsafeCss, unsafeHtml } from "./lib/questions";
 import { answerNonce, fromB64, KEY_BYTES, seal, unseal } from "./lib/seal";
 import { govWords, partProblem, partSlice, wholeProblem, type GovPart } from "./lib/gov";
+import { placesProblems, stagesProblems, typeCounts, type TeachPlan } from "./lib/teachStages";
 import { dropGov } from "./gov";
+import { putStages, stagesOf } from "./teachStages";
 import { carryKeys, knownFor, sameName, skillCounts, skillHome, skillsProblem, type Skill, type SkillFile, type SkillTag } from "./lib/skills";
 import { keyMaker, videosByKey } from "./lib/skillKeys";
 import { ensureSkb, EXAM_GRADES, olSkKey, sakarathProblem, sameLevels, skGrade, skKey, skNames, SK_TITLE } from "./lib/sakarath";
@@ -426,6 +432,22 @@ export const ask = query({
       if (!p) return sealed(o, { ok: false, error: `${unit.key}: its book has no part ${req.part} (it has ${g.parts}).` });
       // A slice of it (`at` = the letter to start from): a whole part is more than one answer can seal in its second.
       return sealed(o, { ok: true, unit: unit.key, book, part: p.i, n: p.n, ...partSlice(p.b64, req.at) });
+    }
+    if (req.op === "stages") {
+      // A unit's teaching stages: what it has; with `skill` (1, 2 …) that one, whole.
+      const m = await masterOf(ctx, req.unitId);
+      if (typeof m === "string") return sealed(o, { ok: false, error: m });
+      const r = await stagesOf(ctx, m.unit._id);
+      if (typeof req.skill === "number") {
+        const one = r?.plan.skills[req.skill - 1];
+        return sealed(o, one ? { ok: true, unit: m.unit.key, skill: req.skill, of: r!.plan.skills.length, data: one } : { ok: false, error: `${m.unit.key} has no skill ${req.skill} in its stages.` });
+      }
+      const key = await keyRow(ctx, m.unit._id, "master");
+      return sealed(o, {
+        ok: true,
+        unit: m.unit.key,
+        stages: r ? { skills: r.plan.skills.map((x) => ({ ta: x.ta, en: x.en, types: x.types.length })), by: r.by, updatedAt: r.updatedAt, stale: placesProblems(r.plan, m.data, key?.answers ?? null) } : null,
+      });
     }
     if (req.op === "fighter") {
       // A unit's Fighter book print files (2 Dec 2026): every file in (its sha, to compare with what was sent), and every
@@ -808,6 +830,26 @@ async function saveCover(ctx: MutationCtx, row: Row, req: Asked, now: number): P
 }
 
 /**
+ * A unit's teaching stages, whole (22 Dec 2026, convex/lib/teachStages.ts): every rule checked, then the one before is
+ * replaced. Nothing else of the unit is touched: its skill tags, levels, questions and the students' app stay.
+ */
+async function saveStages(ctx: MutationCtx, row: Row, req: Asked, now: number): Promise<Record<string, unknown>> {
+  const m = await masterOf(ctx, req.unitId);
+  if (typeof m === "string") return { ok: false, error: m };
+  const key = await keyRow(ctx, m.unit._id, "master");
+  const plan = req.plan as TeachPlan;
+  const bad = stagesProblems(plan, m.data, key?.answers ?? null);
+  if (bad.length) return { ok: false, error: `${bad.slice(0, 5).join(" ")}${bad.length > 5 ? ` … ${bad.length} things in all.` : ""}` };
+  const made = await putStages(ctx, m.unit._id, plan, row.by, now);
+  const types = plan.skills.flatMap((x) => x.types);
+  const n = types.map(typeCounts).reduce((a, c) => ({ ex: a.ex + c.ex, tries: a.tries + c.tries, todo: a.todo + c.todo, extra: a.extra + c.extra }), { ex: 0, tries: 0, todo: 0, extra: 0 });
+  const session = await currentSession(ctx, now);
+  await log(ctx, session, now, { kind: "book-save", by: "claude", unit: m.unit.key, value: `Claude link (${row.by}): the teaching stages, ${plan.skills.length} skills, ${types.length} types` });
+  await touch(ctx, session, now);
+  return { ok: true, saved: { unit: m.unit.key, skills: plan.skills.length, types: types.length, ...n }, made };
+}
+
+/**
  * One part of one unit's government textbook (23 Nov 2026, convex/lib/gov.ts). Part 0 throws away whatever was there,
  * so while a book is going up the unit shows none; the last part checks that every part arrived and carries the bytes
  * it promised, and only then writes the row that makes the book count as there. All or nothing.
@@ -978,7 +1020,8 @@ async function saveSakarath(ctx: MutationCtx, row: Row, req: Asked, now: number)
 /**
  * Write (the chat tells): `save` = a unit's key (every question's answer and kind) and the questions whose printed HTML
  * changed, checked like an uploaded zip, all or nothing; `skills` = a unit's skills and each question's skill, whole;
- * `workbook` = a whole unit as its skill book (`saveWhole`); `cover` = a unit's cover drawing (`saveCover`).
+ * `workbook` = a whole unit as its skill book (`saveWhole`); `cover` = a unit's cover drawing (`saveCover`); `stages` = a
+ * unit's teaching stages (`saveStages`).
  * The threads link's code: `reply` = a message into a thread (convex/linkThreads.ts).
  * Each request once: an older or the same one is refused.
  */
@@ -1007,7 +1050,9 @@ export const tell = mutation({
             ? await saveCover(ctx, row, o.req, now)
             : o.req.op === "sakarath"
               ? await saveSakarath(ctx, row, o.req, now)
-              : o.req.op === "gov"
+              : o.req.op === "stages"
+                ? await saveStages(ctx, row, o.req, now)
+                : o.req.op === "gov"
                 ? await saveGov(ctx, row, o.req, now)
                 : o.req.op === "fighter"
                   ? await saveFighterPart(ctx, row, o.req)

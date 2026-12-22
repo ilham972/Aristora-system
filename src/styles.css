@@ -14217,6 +14217,20 @@ body.locked.mnx-desk .toasts {
   border-color: var(--green);
   color: #fff;
 }
+/* Three dots under the T: its three teaching stages are there (22 Dec 2026). */
+.unit-list button.ul-t.teach {
+  position: relative;
+}
+.unit-list button.ul-t.teach::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 21px;
+  height: 4px;
+  margin-left: -10.5px;
+  background: radial-gradient(circle at 50% 50%, #fff 1.7px, transparent 2.1px) 0 0 / 7px 4px repeat-x;
+}
 body.sb-on {
   overflow: hidden;
 }
@@ -16379,4 +16393,669 @@ span.vs-play {
     gap: 2px;
     padding: 0 9px 0 6px;
   }
+}
+
+/* ---- The teaching stages on the T page (22 Dec 2026, src/teachStages.tsx; `.stg-*`, the words' own signs from
+   convex/lib/stageText.ts). Two buttons under the top bar (Teach | Question book), the skills' numbers, three stage
+   buttons that never move, then the open stage. Each stage has its colour. ---- */
+.sb-sides {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 8px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--line);
+}
+.sb-sides button {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 800;
+  font-size: 14.5px;
+  line-height: 36px;
+  white-space: nowrap;
+}
+.sb-sides button small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.sb-sides button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(22, 33, 62, 0.18);
+}
+.sb .hrow:has(.stg-pills) {
+  border-top: 1px solid var(--line);
+}
+.stg-pill {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 16px;
+}
+.stg-pill.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.stg-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 7px 8px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.stg-tabs button,
+.stg-pick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  line-height: 1.15;
+}
+.stg-tabs small,
+.stg-pick small {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.stg-tabs b,
+.stg-pick b {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+.stg-tabs button.on {
+  border-color: var(--stg);
+  background: var(--stg);
+  color: #fff;
+}
+.stg-tabs button.on small {
+  color: rgba(255, 255, 255, 0.86);
+}
+.stg-tabs .s1,
+.stg-body.s1 {
+  --stg: var(--theory);
+  --stg-ink: var(--theory-ink);
+  --stg-soft: var(--theory-soft);
+}
+.stg-tabs .s2,
+.stg-body.s2 {
+  --stg: #a96400;
+  --stg-ink: var(--amber-ink);
+  --stg-soft: var(--amber-soft);
+}
+.stg-tabs .s3,
+.stg-body.s3 {
+  --stg: #11843d;
+  --stg-ink: var(--green-ink);
+  --stg-soft: var(--green-soft);
+}
+.stg-body {
+  padding: 12px 10px 48px;
+}
+.stg-stale {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--red-soft);
+  color: var(--red-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.stg-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.stg-num {
+  flex: none;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--stg);
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+}
+.stg-names {
+  flex: 1;
+  min-width: 0;
+}
+.stg-names h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.stg-names small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stg-pdf {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.stg-line {
+  margin: 8px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.stg-line b {
+  color: var(--ink);
+}
+
+/* the plan's words: Tamil a little larger than the app's English, its maths in a book's serif */
+.stg-w {
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+.stg-m {
+  font-family: "STIX Two Text", "Cambria Math", "Noto Serif", "Times New Roman", serif;
+  font-size: 1.12em;
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+}
+.stg-m.w {
+  white-space: normal;
+}
+.stg-m i.v {
+  font-style: italic;
+}
+.stg-m sup,
+.stg-m sub {
+  position: relative;
+  vertical-align: baseline;
+  font-size: 0.7em;
+  line-height: 0;
+}
+.stg-m sup {
+  top: -0.55em;
+}
+.stg-m sub {
+  top: 0.25em;
+}
+.stg-f {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.15;
+}
+.stg-f i {
+  font-style: normal;
+  padding: 0 3px;
+}
+.stg-f i + i {
+  border-top: 1.5px solid currentColor;
+}
+.stg-b {
+  display: inline-block;
+  min-width: 1.7em;
+  height: 1.45em;
+  padding: 0 0.28em;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 5px;
+  background: #fff;
+  line-height: 1.36em;
+  text-align: center;
+  vertical-align: -0.32em;
+}
+.stg-b.f {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-weight: 700;
+  vertical-align: baseline;
+}
+.stg-m sup .stg-b {
+  min-width: 1.5em;
+  height: 1.5em;
+  line-height: 1.4em;
+  vertical-align: 0;
+}
+.stg-c {
+  text-align: center;
+}
+/* the division ladder, as the government's book draws it */
+.stg-lad {
+  display: table;
+  margin: 4px 0 6px;
+  line-height: 1.5;
+}
+.stg-lad > div {
+  display: table-row;
+}
+.stg-lad > div > span {
+  display: table-cell;
+  padding: 0 9px;
+  font-size: 17px;
+}
+.stg-lad > div > span:first-child {
+  min-width: 30px;
+  text-align: right;
+  border-right: 2px solid var(--ink-2);
+}
+.stg-lad > div > span:last-child {
+  min-width: 52px;
+  border-bottom: 2px solid var(--ink-2);
+}
+.stg-lad > div:last-child > span {
+  border-color: transparent;
+}
+.stg-tb {
+  max-width: 100%;
+  margin: 6px 0;
+  border-collapse: collapse;
+  background: #fff;
+}
+.stg-tb th,
+.stg-tb td {
+  padding: 4px 6px;
+  border: 1.5px solid var(--ink-3);
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.stg-tb th {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Stage 1: the notes, then a card a type */
+.stg-notes,
+.stg-type {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.stg-notes h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--stg-ink);
+}
+.stg-notes > div + div {
+  margin-top: 8px;
+}
+.stg-notes .n-key {
+  padding: 7px 10px;
+  border-left: 4px solid var(--stg);
+  border-radius: 4px 10px 10px 4px;
+  background: var(--stg-soft);
+  font-weight: 600;
+}
+.stg-notes .n-eg {
+  padding-left: 14px;
+  font-size: 17.5px;
+  font-weight: 600;
+}
+.stg-fig {
+  padding-left: 14px;
+  line-height: 0;
+}
+.stg-fig svg {
+  max-width: 100%;
+  height: auto;
+}
+.stg-th {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+}
+.stg-no-chip {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--stg);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.stg-tn {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.stg-tn small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.stg-papers {
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink-2);
+  text-align: right;
+}
+.stg-papers small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.stg-ex {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--line);
+}
+.stg-lab {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.stg-w.ask {
+  font-weight: 600;
+}
+.stg-q .stg-w.ask {
+  font-weight: 500;
+}
+.stg-work {
+  margin-top: 6px;
+}
+.stg-step {
+  padding: 3px 0 3px 12px;
+  border-left: 3px solid var(--line);
+}
+.stg-step > .stg-w:first-child {
+  font-size: 17px;
+}
+.stg-w.why {
+  margin-top: -2px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.stg-w.res {
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+.stg-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+.stg-warn > b {
+  flex: none;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+.stg-warn .stg-w {
+  font-size: 15px;
+}
+
+/* Stages 2 and 3: a card a question under its type's name (a tap goes back to its example) */
+.stg-all {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0 0 12px;
+  border: 1.5px solid var(--stg);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--stg-ink);
+  font-weight: 800;
+  font-size: 14px;
+}
+.stg-all.on {
+  background: var(--stg-soft);
+}
+.stg-list {
+  margin: -4px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.stg-list b {
+  color: var(--ink);
+}
+.stg-group {
+  margin: 0 0 16px;
+}
+.stg-th.go {
+  align-items: center;
+  min-height: 40px;
+  margin-bottom: 6px;
+}
+.stg-th.go i {
+  flex: none;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--theory-ink);
+  white-space: nowrap;
+}
+.stg-q {
+  margin: 0 0 8px;
+  padding: 9px 12px 11px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.stg-qh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.stg-qn {
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+}
+.stg-from {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.stg-show {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 17px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+.stg-q.open .stg-show {
+  background: var(--line-2);
+}
+.stg-paper {
+  display: block;
+}
+.stg-only {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--stg-ink);
+}
+.stg-ans {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--line);
+}
+.stg-ans > .stg-work,
+.stg-ans > .stg-work > .res:first-child {
+  margin-top: 0;
+}
+/* a past paper's answer (the workbook's own key) in the same green as ours */
+.stg-key {
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+.stg-pa {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.stg-pa > b {
+  flex: none;
+  min-width: 26px;
+  font-size: 13px;
+}
+.stg-pa > .ka {
+  flex: 1;
+  min-width: 0;
+}
+.stg-key .ka,
+.stg-key .ka p {
+  color: inherit;
+}
+.stg-extra {
+  margin: 0 0 16px;
+}
+.stg-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--ink-3);
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.stg-more span {
+  flex: 1;
+  min-width: 0;
+}
+.stg-more b {
+  display: block;
+  font-size: 14.5px;
+}
+.stg-more small {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.stg-more i {
+  flex: none;
+  font-style: normal;
+}
+.stg-next {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin: 4px 0 18px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.stg-next:disabled {
+  background: var(--line);
+  color: var(--ink-3);
+}
+/* the print sheet: which stage, how much of the unit */
+.stg-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.stg-pick.two {
+  grid-template-columns: 1fr 1fr;
+}
+.stg-pick button.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.stg-pick button.on small {
+  color: rgba(255, 255, 255, 0.8);
+}
+.stg-what {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.stg-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  gap: 8px;
 }

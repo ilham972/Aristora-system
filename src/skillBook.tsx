@@ -6,6 +6,7 @@
 //   how many students got it right, its number in the PDF, and Move (to another group, or to a new group of skills);
 // - the PDF: the whole book (top right) or the open level alone (src/skillPrint.ts), numbered 1, 2, 3 … in this order.
 // The app keeps its own question numbers here (the family app and the class use them); only the PDF numbers again.
+// Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx).
 // Nothing here is connected to the family app or to the workbook's levels (his words: "not synced").
 
 import { Fragment } from "preact";
@@ -33,6 +34,9 @@ import { act, currentRole, may, toast, type Unit } from "./store";
 import { Sheet } from "./ui";
 import { VideoShelf, type VideoList } from "./videoShelf";
 import { LessonCard, type LessonList } from "./lessonCard";
+import type { KeyAnswer } from "../convex/lib/key";
+import type { StagesUnit } from "../convex/teachStages";
+import { TeachStages } from "./teachStages";
 
 type Printed = { css: string | null; qs: Map<number, string>; cover: string | null };
 
@@ -57,6 +61,13 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   // The skills' videos (23 Nov 2026): the open level's under its head; a dot on a level whose skill has one ready.
   const vids = useQuery<VideoList>(api.videos.list, { unitId });
   const lessons = useQuery<LessonList>(api.lessons.list, { unitId });
+  // Teach (22 Dec 2026, the founder: "stage one, stage two, stage three like that for each skill ... when I teach this, I
+  // will use this page"; src/teachStages.tsx) or the question book, two buttons under the top bar. A unit with its
+  // stages opens on Teach. The stages are their own list of skills: the book below keeps its levels ("not synced").
+  const stages = useQuery<StagesUnit | null>(api.teachStages.get, { unitId });
+  const [side, setSide] = useState<"teach" | "book" | null>(null);
+  const view = side ?? (stages === undefined ? null : stages ? "teach" : "book");
+  const key = useQuery<{ answers: KeyAnswer[] } | null>(api.catalog.key, { unitId, stage: "master" }, view !== "teach" || !stages);
 
   const [printed, setPrinted] = useState<Printed | null | "failed">(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -245,10 +256,35 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
           </svg>
         </button>
       </div>
+      <div class="sb-sides" role="tablist" aria-label="Teach or the question book">
+        <button type="button" role="tab" aria-selected={view === "teach"} class={view === "teach" ? "on" : ""} onClick={() => setSide("teach")}>
+          Teach
+          {stages ? <small>{stages.plan.skills.length === 1 ? "1 skill" : `${stages.plan.skills.length} skills`}</small> : null}
+        </button>
+        <button type="button" role="tab" aria-selected={view === "book"} class={view === "book" ? "on" : ""} onClick={() => setSide("book")}>
+          Question book
+          {u && levels.length ? <small>{levels.length === 1 ? "1 level" : `${levels.length} levels`}</small> : null}
+        </button>
+      </div>
       {/* The government's own book for this unit (23 Nov 2026): the extra context a chat reads when it builds
-          this unit's videos from the skills below. The pages come only when he taps Save. */}
-      <GovBook unit={props.unit} gov={props.gov} />
-      {u === undefined ? (
+          this unit's videos from the skills below. The pages come only when he taps Save. In Teach it stands at the
+          stage's end, so the notes start higher on the phone. */}
+      {view === "book" && <GovBook unit={props.unit} gov={props.gov} />}
+      {view === null ? (
+        <p class="muted sb-note">Loading…</p>
+      ) : view === "teach" ? (
+        stages === undefined ? (
+          <p class="muted sb-note">Loading…</p>
+        ) : stages === null ? (
+          <p class="muted sb-note">
+            No teaching stages for this unit yet: Stage 1 the notes and an example of every type, Stage 2 what they try, Stage 3 the practice. Ask Claude: "make the stages for unit {props.unit.key}".
+          </p>
+        ) : (
+          <TeachStages unit={props.unit} stages={stages} printed={printed} answers={key?.answers ?? null}>
+            <GovBook unit={props.unit} gov={props.gov} />
+          </TeachStages>
+        )
+      ) : u === undefined ? (
         <p class="muted sb-note">Loading…</p>
       ) : u === null ? (
         <p class="muted sb-note">

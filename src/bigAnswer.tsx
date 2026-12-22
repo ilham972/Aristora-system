@@ -77,8 +77,9 @@ function fitAnswer(box: HTMLElement, max: number, maxH: number) {
   const heroes = [...box.querySelectorAll<HTMLElement>(".ka-h")];
   box.classList.remove("ka-tight");
   if (!heroes.length || box.clientWidth === 0) return;
+  const top = Math.max(max, LADDER[LADDER.length - 1][0]); // never below the smallest size (a short phone asks for less)
   for (const [px, lines] of LADDER) {
-    if (px > max) continue;
+    if (px > top) continue;
     box.style.fontSize = `${px}px`;
     const tall = heroes.reduce((a, h) => a + h.getBoundingClientRect().height, 0);
     if (tall <= maxH && heroes.every((h) => fits(h, lines))) return;

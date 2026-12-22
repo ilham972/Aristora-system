@@ -16,6 +16,7 @@ import U01_BOOK from "../fixtures/workbook-g8-u01.html?raw";
 import TUTE_BOOK from "../fixtures/tute-skeleton.html?raw";
 import TUTE_JSON from "../fixtures/tute-skeleton.json?raw";
 import { makeCases } from "../cases";
+import { madeUpPlan, own } from "../stagesPlan";
 import { M8_FROM, NOBODY } from "../../convex/lib/bookings";
 import { addPerson, OWNER_TOKEN } from "../helpers";
 import { TEST_RUNS, versionOf } from "../../convex/lib/owlTest";
@@ -5649,6 +5650,250 @@ test("Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside 
   await visible(C.getByText("Level 3 handed in, waiting for correction").first());
   await visible(C.getByText(/the skill book is the workbook now: 8 levels by skill, 57 questions; 1 student's old marks cleared/).first());
   await shot(C, "sb11-history-names");
+  expect(problems).toEqual([]);
+});
+
+test("Teach (22 Dec 2026): Books → T with three dots opens the unit's three stages: notes and an example of every type, what they try, the practice with only the parts asked; answers behind taps; a stage's sheet as a PDF; the question book beside it unchanged; 390/360/320 px", async () => {
+  const backend = await newClass();
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  // Made-up questions in the book's own markup; Q38 a long one in three parts, the second leaning on its first words.
+  const long = `<div class="pq pqc" data-q="38"><div class="bk"><div class="pqh"><span class="qn">38</span><span class="yr">Paper 2021 T2 · Q8</span></div><p class="lead2">A made-up story about two numbers.</p><div class="rp"><span class="rl">i)</span><span>The first made-up part.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div><div class="rp"><span class="rl">ii)</span><span>The second made-up part.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div><div class="rp"><span class="rl">iii)</span><span>The third made-up part.</span><span class="pm">(1 புள்ளி)</span></div><div class="wz" style="height:12mm"></div></div></div>`;
+  const html = (q: number) =>
+    q === 38
+      ? long
+      : q <= 37
+        ? `<div class="si" data-q="${q}"><div class="sih"><span class="qn">${q}</span><div class="sib"><div class="src">Paper 2020 T1 · Q${q}</div><div class="sit">A made-up question ${q}: (−3) + (+${q}) = ?</div><div class="wz" style="height:8mm"></div></div></div></div>`
+        : `<div class="pq pqc" data-q="${q}"><div class="bk"><div class="pqh"><span class="qn">${q}</span><span class="yr">Paper 2021 T2 · Q${q - 30}</span></div><div class="rp"><span class="rl">i)</span><span>A made-up part of question ${q}.</span><span class="pm">(2 புள்ளிகள்)</span></div><div class="wz" style="height:12mm"></div></div></div>`;
+  const qs = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => ({ q: a + i }));
+  const plan = madeUpPlan([
+    [
+      { d: [{ q: 1 }, { q: 2 }, own(31)], e: qs(3, 20) },
+      { d: [{ q: 38, p: ["i"] }, own(32, "பயிற்சி 9.9 · 1")], e: qs(21, 37) },
+    ],
+    [{ d: [{ q: 38, p: ["ii"], lead: true }, { q: 38, p: ["iii"] }, { q: 39 }], e: qs(40, 57) }],
+  ]);
+  const u08 = await backend.t.run(async (ctx) => {
+    const u = (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", "G7-U08")).first())!;
+    const now = Date.now();
+    await ctx.db.insert("skillTags", {
+      unitId: u._id,
+      stage: "master",
+      skills: [{ id: "G7-U08-S1", ta: "பழைய திறன்", en: "An old made-up skill", eg: 1 }],
+      tags: Array.from({ length: 57 }, (_, i) => ({ q: i + 1, s: "G7-U08-S1" })),
+      by: "Owner",
+      updatedAt: now,
+    });
+    for (let q = 1; q <= 57; q++) await ctx.db.insert("questions", { unitId: u._id, stage: "master", q, html: html(q) });
+    await ctx.db.insert("bookCss", { unitId: u._id, stage: "master", css: bookCssOf(TUTE_BOOK), updatedAt: now });
+    for (const k of await ctx.db.query("keys").collect()) if (k.unitId === u._id && k.stage === "master") await ctx.db.delete(k._id);
+    await ctx.db.insert("keys", {
+      unitId: u._id,
+      stage: "master",
+      answers: Array.from({ length: 57 }, (_, i) => i + 1).map((q) =>
+        q <= 37 ? { q, a: `**A${q}**` } : q === 38 ? { q, parts: ["i", "ii", "iii"].map((p, i) => ({ p, a: `**B38${p}**`, m: [2, 2, 1][i] })) } : { q, parts: [{ p: "i", a: `**B${q}**`, m: outOf(KNOWN_WORKBOOKS[0].data, q)! }] },
+      ),
+      updatedAt: now,
+    });
+    await ctx.db.insert("teachStages", { unitId: u._id, skills: 2, types: 3, by: "Owner", updatedAt: now });
+    await ctx.db.insert("teachPlans", { unitId: u._id, plan });
+    return u._id;
+  });
+  expect(await backend.t.query(api.teachStages.get, { token: OWNER_TOKEN, unitId: u08 })).toMatchObject({ stale: "" });
+
+  const C = await phone(backend, "focus");
+  const fits = async (w = 390) => {
+    await C.setViewportSize({ width: w, height: 844 });
+    // Nothing in the page runs past its own edge, and the page itself never scrolls sideways.
+    expect(
+      await C.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(".stg-body");
+        if (!box) return document.documentElement.scrollWidth <= window.innerWidth ? [] : ["the page"];
+        const edge = box.getBoundingClientRect().right;
+        return [...box.querySelectorAll<HTMLElement>("*")].filter((e) => e.getBoundingClientRect().right > edge + 0.5).map((e) => `${e.className}: ${(e.textContent ?? "").slice(0, 30)}`);
+      }),
+      `fits ${w} px`,
+    ).toEqual([]);
+  };
+  await C.getByRole("button", { name: "Settings" }).click();
+  await C.getByRole("button", { name: "Books", exact: true }).click();
+  await C.locator(".grade-row").getByRole("button", { name: /^Grade 7\b/ }).click();
+  // Its T has the three dots; a unit without stages has none.
+  await visible(C.locator(".unit-list li", { hasText: "U08" }).locator(".ul-t.has.teach"));
+  await count(C.locator(".unit-list li", { hasText: "U07" }).locator(".ul-t.teach"), 0);
+  await C.locator(".unit-list li", { hasText: "U08" }).scrollIntoViewIfNeeded();
+  await shot(C, "stg00-books-t-dots");
+  await C.getByRole("button", { name: "U08: skills of its questions; three stages to teach, 2 skills" }).click();
+
+  // It opens on Teach, Stage 1 of the first skill: the notes, then every type with its example and its warning.
+  const P = C.locator(".sb");
+  await visible(P.locator(".stg-tabs"));
+  await textsAre(P.locator(".stg-pill"), ["1", "2"]);
+  expect(await P.locator(".stg-tabs button").evaluateAll((b) => b.map((x) => `${x.getAttribute("aria-selected")} ${x.textContent}`))).toEqual(["true Stage 1Teach", "false Stage 2Try", "false Stage 3Practise"]);
+  await contains(P.locator(".stg-head h2"), "முதல் திறன்");
+  await contains(P.locator(".stg-line"), "2 types, 2 examples.");
+  await count(P.locator(".stg-notes .stg-w"), 3);
+  await count(P.locator(".stg-type"), 2);
+  await count(P.locator(".stg-type .stg-warn"), 2);
+  await textsAre(P.locator(".stg-papers"), ["20×\nin papers", "18×\nin papers"]);
+  await contains(P.locator(".stg-type").first().locator(".stg-ex .res"), String(101 + 501));
+  await fits();
+  await shot(C, "stg01-teach");
+
+  // Stage 2: two of each type, the answers behind a tap; "Type 2" goes back to where it was taught.
+  await P.getByRole("tab", { name: /Stage 2/ }).click();
+  await count(P.locator(".stg-q"), 4);
+  await count(P.locator(".stg-ans"), 0);
+  await P.getByRole("button", { name: "Question 1: show the answer" }).click();
+  await contains(P.locator(".stg-q").first().locator(".stg-ans"), String(102 + 502));
+  await count(P.locator(".stg-ans"), 1);
+  await P.getByRole("button", { name: "Show all answers" }).click();
+  await count(P.locator(".stg-ans"), 4);
+  await P.getByRole("button", { name: "Question 1: hide the answer" }).click();
+  await count(P.locator(".stg-ans"), 3);
+  await fits();
+  await shot(C, "stg02-try");
+  await P.getByRole("button", { name: "Type 2: see how it is taught (Stage 1)" }).click();
+  await until(async () => {
+    const [t, b] = await Promise.all([P.locator('[data-type="1"]').boundingBox(), P.locator(".stg-body").boundingBox()]);
+    return !!t && !!b && t.y >= b.y - 1 && t.y < b.y + b.height - 60;
+  }, "Type 2 on the screen in Stage 1");
+
+  // Stage 3: the past papers' questions as printed, only the part this type asks, and ours; the rest are extra.
+  const paper = (i: number) => P.locator(".stg-q").nth(i).locator(".stg-paper").evaluate((h) => (h.shadowRoot?.textContent ?? "").replace(/\s+/g, " "));
+  await P.getByRole("tab", { name: /Stage 3/ }).click();
+  await count(P.locator(".stg-q"), 5);
+  await until(async () => (await paper(0)).includes("A made-up question 1:"), "Q1 drawn");
+  await contains(P.locator(".stg-line"), "5 questions, 35 extra.");
+  await contains(P.locator(".stg-list"), "In their book: Q1 · Q2 · Q38 i. Only here (board or PDF): questions 3, 5.");
+  // Its first part keeps the words before it; the other parts are not on this skill's page.
+  expect(await paper(3)).toMatch(/A made-up story about two numbers\..*The first made-up part\./);
+  expect(await paper(3)).not.toMatch(/The (second|third) made-up part/);
+  await P.getByRole("button", { name: "Question 4: show the answer" }).click();
+  await textsAre(P.locator(".stg-q").nth(3).locator(".stg-ans"), ["B38i"]);
+  await contains(P.locator(".stg-q").nth(4).locator(".stg-from"), "Like the government book · பயிற்சி 9.9 · 1");
+  await fits();
+  await shot(C, "stg03-practise");
+  await P.getByRole("button", { name: /Extra: 35 more from past papers/ }).click();
+  await count(P.locator(".stg-q"), 40);
+  await P.getByRole("button", { name: /Next skill: 2/ }).click();
+
+  // Skill 2 opens on its Stage 1; a part that leans on the story keeps it, the part after it stands alone.
+  await contains(P.locator(".stg-head h2"), "இரண்டாம் திறன்");
+  await contains(P.locator(".stg-line"), "1 type, 1 example.");
+  await P.getByRole("button", { name: "Next: Stage 2 · Try" }).click();
+  await P.getByRole("button", { name: "Next: Stage 3 · Practise" }).click();
+  await until(async () => /made-up story.*The second made-up part/.test(await paper(0)), "the second part with its story");
+  expect(await paper(0)).not.toMatch(/The (first|third) made-up part/);
+  expect(await paper(1)).toContain("The third made-up part.");
+  expect(await paper(1)).not.toMatch(/made-up story|The (first|second) made-up part/);
+  expect(await P.getByRole("button", { name: "The unit's last skill" }).isDisabled()).toBe(true);
+  for (const w of [360, 320]) {
+    await P.getByRole("button", { name: /all answers/ }).click();
+    await fits(w);
+    await shot(C, `stg04-practise-${w}`);
+  }
+  await fits();
+
+  // Closed and opened again: the same skill and stage.
+  await P.getByRole("button", { name: "Back to Books" }).click();
+  await C.getByRole("button", { name: /^U08: skills of its questions/ }).click();
+  await contains(P.locator(".stg-head h2"), "இரண்டாம் திறன்");
+  expect(await P.getByRole("tab", { name: /Stage 3/ }).getAttribute("aria-selected")).toBe("true");
+
+  // The question book beside it: the unit's own levels, as before.
+  await P.getByRole("tab", { name: /Question book/ }).click();
+  await textsAre(P.locator(".sb-pill small"), ["57"]);
+  await count(P.locator(".stg-body"), 0);
+  await shot(C, "stg05-question-book");
+  await P.getByRole("tab", { name: /^Teach/ }).click();
+  await visible(P.locator(".stg-tabs"));
+
+  // Print or send: the stage, this skill or all; the server first, this phone's print window when it can't.
+  const posted: Record<string, unknown>[] = [];
+  let served: { body: Buffer; pages: number } | null = null;
+  await C.route("**/api/pdf", async (route) => {
+    posted.push(JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>);
+    if (!served) await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "no server here" }) });
+    else await route.fulfill({ status: 200, contentType: "application/pdf", headers: { "X-Pages": String(served.pages), "X-Fonts": "1", "X-Missing": "0" }, body: served.body });
+  });
+  await C.evaluate(() => {
+    (window as unknown as { __printed: number }).__printed = 0;
+    window.print = () => {
+      (window as unknown as { __printed: number }).__printed++;
+    };
+  });
+  await P.getByRole("button", { name: "Print or send Stage 3" }).click();
+  const S = C.locator(".stg-sheet .sheet, .sheet.stg-sheet").first();
+  await contains(S, "G7 U08 · Stage 3 · skill 2");
+  await S.getByRole("radio", { name: /Stage 2/ }).click();
+  await S.getByRole("radio", { name: "All 2 skills" }).click();
+  await contains(S, "G7 U08 · Stage 2 · the whole unit");
+  await shot(C, "stg06-print-sheet");
+  await S.getByRole("button", { name: "Download" }).click();
+  await until(async () => (await C.evaluate(() => (window as unknown as { __printed: number }).__printed)) === 1, "the print window");
+  expect(posted[0]).toMatchObject({ token: OWNER_TOKEN, unitId: u08, stage: 2, only: null, brand: "aristora" });
+  const is503 = (x: string) => x.includes("Failed to load resource: the server responded with a status of 503");
+  await until(async () => problems.some(is503), "Chrome's line for the server's 503");
+  problems.splice(problems.findIndex(is503), 1);
+  const sheet = () =>
+    C.evaluate(() => {
+      const root = document.getElementById("sb-print")!.shadowRoot!;
+      const pages = [...root.querySelectorAll<HTMLElement>(".sbx-page")];
+      return {
+        title: document.title,
+        pages: pages.length,
+        qn: [...root.querySelectorAll(".sbx-col .qn")].map((x) => x.textContent ?? ""),
+        checks: root.querySelectorAll(".sg-ck").length,
+        words: root.textContent ?? "",
+        over: Math.max(...pages.map((p) => { const c = p.querySelector<HTMLElement>(".sbx-col")!; return ([...c.children].at(-1)?.getBoundingClientRect().bottom ?? 0) - c.getBoundingClientRect().bottom; })),
+      };
+    });
+  const two = await sheet();
+  expect(two).toMatchObject({ title: "G7_U08_Stage2", qn: ["1", "2", "3", "4", "1", "2"], checks: 6 });
+  expect(two.over).toBeLessThanOrEqual(1);
+  // No answer on a sheet the students get (the first try's sum).
+  expect(two.words).not.toContain(String(102 + 502));
+  await C.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+  // The PDF server's own code (api/pdf.mjs): each stage, whole or one skill, A4.
+  process.env.PDF_CHROME = playwright.chromium.executablePath();
+  const { makeStagesPdf } = (await import("../../api/pdf.mjs")) as unknown as {
+    makeStagesPdf: (o: { site: string; load: () => Promise<unknown>; stage: number; only?: number | null }) => Promise<{ pdf: Buffer; pages: number; fonts: boolean; missing: number; file: string }>;
+  };
+  const load = async () => ({
+    stages: await backend.t.query(api.teachStages.get, { token: OWNER_TOKEN, unitId: u08 }),
+    printed: await backend.t.query(api.skillBook.questions, { token: OWNER_TOKEN, unitId: u08 }),
+    answers: (await backend.t.query(api.catalog.key, { token: OWNER_TOKEN, unitId: u08, stage: "master" }))!.answers,
+  });
+  const files = [];
+  for (const [stage, only] of [[1, null], [1, 1], [3, 0]] as const) files.push(await makeStagesPdf({ site: site.url, load, stage, only }));
+  expect(files.map((f) => [f.file, f.pages, f.fonts, f.missing])).toEqual([
+    ["G7_U08_Stage1", 2, true, 0], // a page a skill
+    ["G7_U08_Stage1_Skill2", 1, true, 0],
+    ["G7_U08_Stage3_Skill1", 1, true, 0],
+  ]);
+  for (const f of files) expect(f.pdf.subarray(0, 5).toString()).toBe("%PDF-");
+
+  // With the server: the file itself.
+  served = { body: files[0].pdf, pages: files[0].pages };
+  await S.getByRole("radio", { name: /Stage 1/ }).click();
+  const dl = C.waitForEvent("download");
+  await S.getByRole("button", { name: "Download" }).click();
+  expect((await dl).suggestedFilename()).toBe("G7_U08_Stage1.pdf");
+  await visible(C.locator(".toast", { hasText: "G7_U08_Stage1.pdf · 2 pages: in your downloads." }));
+  expect(posted.at(-1)).toMatchObject({ stage: 1, only: null });
+  await C.getByRole("button", { name: "Close" }).last().click();
+
+  // Saved again by a chat with one skill while the page is open: the page follows, on a skill that is there.
+  await backend.t.run(async (ctx) => {
+    const p = (await ctx.db.query("teachPlans").first())!;
+    await ctx.db.patch(p._id, { plan: { v: 1, skills: [plan.skills[0]] } });
+  });
+  await backend.push();
+  await textsAre(P.locator(".stg-pill"), ["1"]);
+  await contains(P.locator(".stg-head h2"), "முதல் திறன்");
+  // Its questions of the second skill have no place now: the page says so.
+  await contains(P.locator(".stg-stale"), "The workbook changed after these stages were made. Q38 ii, iii: in no type.");
   expect(problems).toEqual([]);
 });
 

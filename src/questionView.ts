@@ -163,7 +163,7 @@ export function slotParts(box: HTMLElement, parts: string[]): number[] {
 /** What a long question's steps need: each part's step, how many, the story's first words and whether it has a figure. */
 export type Steps = { of: number[]; n: number; story: string; fig: boolean };
 
-function markSteps(box: HTMLElement, of: number[]): number {
+export function markSteps(box: HTMLElement, of: number[]): number {
   const n = of.length ? Math.max(...of) + 1 : 0;
   if (n < 2 || of.includes(-1)) return 0;
   for (const el of box.querySelectorAll<HTMLElement>("[data-rg]")) {

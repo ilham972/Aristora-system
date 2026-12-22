@@ -9,6 +9,7 @@
 // this site's print page, its script and its fonts.
 //
 //   POST /api/pdf  {"token","unitId","only","brand"} → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came),
+//                  + "stage": 1 | 2 | 3 (22 Dec 2026) → that teaching stage's sheets, `only` = a skill (from 0) or null
 //                                               X-Missing. `brand` (2 Dec 2026): another academy's key; its seal and
 //                                               words come from `brands.get` with the same sign-in (none = ARISTORA)
 //   GET  /api/pdf?health=1                    → {"ok":true,"chrome":"HeadlessChrome/…","ms":…}: Chrome starts and
@@ -30,12 +31,8 @@ export async function launchChrome() {
   return puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: "shell" });
 }
 
-/**
- * The book's PDF. `load()` gives what the T page reads (`skillBook.unit`, `skillBook.questions`); `site` is where the
- * print page is ("https://system.aristora.org").
- */
-export async function makePdf({ site, load, only = null, year = new Date().getFullYear(), launch = launchChrome }) {
-  const { u, printed, brand = null } = await load();
+/** Opens the site's print page, lets one of its functions (`fn`) lay the sheets out from `args`, and prints them to PDF. */
+async function printed({ site, fn, args, launch }) {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -46,14 +43,33 @@ export async function makePdf({ site, load, only = null, year = new Date().getFu
       else void r.abort();
     });
     await page.goto(`${site}/print.html`, { waitUntil: "load", timeout: 25000 });
-    await page.waitForFunction(() => typeof window.aristoraBook === "function", { timeout: 15000 });
-    const done = await page.evaluate((a) => window.aristoraBook(a), { u, css: printed.css, qs: printed.qs.map((x) => [x.q, x.html]), only, year, cover: printed.cover ?? null, brand });
+    await page.waitForFunction((f) => typeof window[f] === "function", { timeout: 15000 }, fn);
+    const done = await page.evaluate((f, a) => window[f](a), fn, args);
     await page.emulateMediaType("print");
     const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true, timeout: 45000 }));
     return { pdf, ...done };
   } finally {
     await browser.close().catch(() => {});
   }
+}
+
+/**
+ * The book's PDF. `load()` gives what the T page reads (`skillBook.unit`, `skillBook.questions`); `site` is where the
+ * print page is ("https://system.aristora.org").
+ */
+export async function makePdf({ site, load, only = null, year = new Date().getFullYear(), launch = launchChrome }) {
+  const { u, printed: p, brand = null } = await load();
+  return printed({ site, launch, fn: "aristoraBook", args: { u, css: p.css, qs: p.qs.map((x) => [x.q, x.html]), only, year, cover: p.cover ?? null, brand } });
+}
+
+/**
+ * A teaching stage's sheets (22 Dec 2026, src/stagePrint.ts): `stages` from `teachStages.get`; for Stage 3 the printed
+ * questions and the key too. `only` = one skill (from 0), null = the whole unit.
+ */
+export async function makeStagesPdf({ site, load, stage, only = null, year = new Date().getFullYear(), launch = launchChrome }) {
+  const { stages, printed: p = null, answers = null, brand = null } = await load();
+  const { grade, code, ta } = stages.unit;
+  return printed({ site, launch, fn: "aristoraStages", args: { unit: { grade, code, ta }, plan: stages.plan, stage, only, css: p?.css ?? null, qs: (p?.qs ?? []).map((x) => [x.q, x.html]), answers, brand, year } });
 }
 
 function json(res, status, body) {
@@ -113,28 +129,38 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Bad request." });
   }
   if (only !== null && !(Number.isInteger(only) && only >= 0 && only < 100)) return json(res, 400, { error: "Bad level." });
+  const stage = args?.stage ?? null;
+  if (stage !== null && ![1, 2, 3].includes(stage)) return json(res, 400, { error: "Bad stage." });
 
   // The caller's own sign-in, checked by the queries before Chrome starts.
   const convex = new ConvexHttpClient(CONVEX_URL);
-  let u;
-  let printed;
+  const ask = (fn, more = {}) => convex.query(fn, { token, unitId, ...more });
+  const needsBook = stage === null || stage === 3;
+  let u; // the skill book's unit, or the unit's teaching stages
+  let book;
+  let key;
   let brand = null;
   try {
-    [u, printed, brand] = await Promise.all([
-      convex.query(anyApi.skillBook.unit, { token, unitId }),
-      convex.query(anyApi.skillBook.questions, { token, unitId }),
+    [u, book, key, brand] = await Promise.all([
+      ask(stage === null ? anyApi.skillBook.unit : anyApi.teachStages.get),
+      needsBook ? ask(anyApi.skillBook.questions) : null,
+      stage === 3 ? ask(anyApi.catalog.key, { stage: "master" }) : null,
       brandKey === "aristora" ? null : convex.query(anyApi.brands.get, { token, key: brandKey }),
     ]);
   } catch (e) {
     const msg = String(e && e.data ? e.data : (e && e.message) || e);
     return json(res, /sign|allow|permission|owner/i.test(msg) ? 403 : 502, { error: msg.slice(0, 200) });
   }
-  if (!u) return json(res, 404, { error: "This unit's questions have no skills yet." });
+  if (!u) return json(res, 404, { error: stage === null ? "This unit's questions have no skills yet." : "This unit has no teaching stages yet." });
+  if (stage !== null && only !== null && only >= u.plan.skills.length) return json(res, 400, { error: "Bad skill." });
   if (brandKey !== "aristora" && !brand) return json(res, 404, { error: "That academy isn't in the app." });
-  if (!printed || !printed.qs || !printed.qs.length) return json(res, 404, { error: "This unit's questions aren't in the app as printed." });
+  if (needsBook && !book?.qs?.length) return json(res, 404, { error: "This unit's questions aren't in the app as printed." });
 
   try {
-    const done = await makePdf({ site, load: async () => ({ u, printed, brand }), only });
+    const done =
+      stage === null
+        ? await makePdf({ site, load: async () => ({ u, printed: book, brand }), only })
+        : await makeStagesPdf({ site, load: async () => ({ stages: u, printed: book, answers: key?.answers ?? null, brand }), stage, only });
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);

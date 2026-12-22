@@ -589,6 +589,9 @@ function Books() {
   // The Fighter book's print files (2 Dec 2026, convex/fighterFiles.ts): F lights for them too, and T opens for them.
   const prints = useQuery<{ unitId: string; brands: string[] }[]>(api.fighterFiles.has, {}) ?? [];
   const printsOf = (u: Unit) => prints.find((p) => p.unitId === u._id)?.brands ?? [];
+  // Its three teaching stages (22 Dec 2026, convex/teachStages.ts): three dots under the T, which opens on Teach.
+  const teach = useQuery<{ unitId: string; skills: number }[]>(api.teachStages.has, {}) ?? [];
+  const teachOf = (u: Unit) => teach.find((x) => x.unitId === u._id)?.skills ?? 0;
   const bookOf = (u: Unit, st: "fighter" | "master") => books.find((b) => b.unitId === u._id && b.stage === st);
   // Its Sakarath book (17 Nov 2026): on a unit of its own (src/store.ts skUnitOf).
   const skBookOf = (u: Unit) => {
@@ -624,7 +627,8 @@ function Books() {
       <p class="muted">
         {grade === OL ? `${list.length} O/L topics by paper part, as on the O/L exam (any student can be given them).` : `${list.length} units.`} In
         the app: theory books (F) {list.filter((u) => bookOf(u, "fighter") || printsOf(u).length).length} · workbooks (M) {done("master")} · answer keys (K) {keys} · questions
-        as printed (Q) {texts} · tagged with skills (T) {list.filter((u) => bookOf(u, "master")?.tagged).length} · Sakarath books (S){" "}
+        as printed (Q) {texts} · tagged with skills (T) {list.filter((u) => bookOf(u, "master")?.tagged).length} · three stages to teach
+        (three dots under the T) {list.filter(teachOf).length} · Sakarath books (S){" "}
         {grade === OL ? `${olSkIn} of its own ${olSk.length} units (at the end)` : list.filter((u) => skBookOf(u)).length}.
       </p>
       {(grade === OL ? [1, 2, 3, 4] : [1, 2, 3, 0]).map((t) => {
@@ -648,6 +652,7 @@ function Books() {
                       .join(" · ")
                   : "No question text yet";
                 const tagged = !!m?.tagged;
+                const stages = teachOf(u);
                 const fp = printsOf(u);
                 const skb = skBookOf(u);
                 // Its number in another colour = the government's own book is in the app for it (his ask: no room
@@ -682,9 +687,15 @@ function Books() {
                     {/* T = its questions carry skills (14 Nov 2026): the unit's book by skill, its pills and its PDF. */}
                     <button
                       type="button"
-                      class={`ul-t${tagged ? " has" : ""}`}
-                      aria-label={tagged ? `${u.code}: skills of its questions` : fp.length ? `${u.code}: its Fighter book` : `${u.code}: not tagged yet`}
-                      onClick={() => (tagged || fp.length ? setSkillsOf(u) : toast(`${u.code} isn't tagged yet: tag it with Claude first ("tag unit ${u.key}").`))}
+                      class={`ul-t${tagged || stages ? " has" : ""}${stages ? " teach" : ""}`}
+                      aria-label={
+                        tagged || stages
+                          ? `${u.code}: skills of its questions${stages ? `; three stages to teach, ${stages} skills` : ""}`
+                          : fp.length
+                            ? `${u.code}: its Fighter book`
+                            : `${u.code}: not tagged yet`
+                      }
+                      onClick={() => (tagged || stages || fp.length ? setSkillsOf(u) : toast(`${u.code} isn't tagged yet: tag it with Claude first ("tag unit ${u.key}").`))}
                     >
                       T
                     </button>

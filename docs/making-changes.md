@@ -21,6 +21,11 @@ SHOTS=<scratchpad>/shots timeout 580 npx vitest run -c vitest.e2e.config.ts   # 
 npx convex codegen --system-udfs --typecheck disable
 ```
 
+   **22 unit tests fail by the calendar, on main too** (since 13 Dec 2026, 9 pm: the O/L paper's sale is over,
+   `appLastAt` in `convex/lib/bookings.ts`, so `bookings.add` refuses): 5 in `bookings.test.ts`, 8 in
+   `onlineStudents.test.ts`, 9 in `trial.test.ts`. Six run-throughs too (the four about the family's page, "Settings →
+   Bookings", "A trial family"). Not your change; any other failure is.
+
    **No packages here** (npm ci fails): run the full check on GitHub. Pick a branch of your own, `ci-<topic>` (any
    `ci-*` runs it; one per chat, so parallel chats don't cancel each other). Push the work there with a throwaway
    commit of options: `git checkout -B ci-tmp HEAD && mkdir -p ci && echo "t0* e0*" > ci/pick && git add ci && git
@@ -392,6 +397,59 @@ node $TSX scripts/skills.ts push $B G8-U05         # check → saved in the app 
   and the tool itself on a made-up unit folder (unit.json, q/001.html …, known.json beside it).
 - `scripts/digitize.ts` sets its carrier branch inside `main()` now, not as the file loads: `skills.ts` imports its
   helpers (`load`, `plain`, `blocks`, `partRanges`, `pull`, `bookList`).
+
+## Teach a unit in three stages (through the Claude link)
+
+22 Dec 2026, his voice note and the note after it (docs/how-it-works.md "Teach"). One unit a chat; what comes out is the
+page he teaches from, so the time goes into the skills and the types, not into the app. The link's code in a file outside
+the repo, `$B` = a folder in the scratchpad (his books' content never enters the repo):
+
+```bash
+TSX=/opt/npm-tools/node_modules/tsx/dist/cli.mjs; export ARISTORA_LINK_FILE=$SCR/link-code; B=$SCR/skills
+node $TSX scripts/stages.ts pull  $B G7-U05        # → $B/G7-U05/sheet.txt (every question, its answer), gov.pdf, stages.json when it has one
+#   write $B/G7-U05/stages.json: { "skills": [ { "ta", "en", "n": [notes], "types": [ … ] } ] } (below)
+node $TSX scripts/stages.ts check $B/G7-U05        # everything wrong at once, every sum run, the balance of each type
+node $TSX scripts/stages.ts read  $B/G7-U05        # the whole plan as one list: read it twice by eye (below)
+node $TSX scripts/stages.ts look  $B/G7-U05        # every word drawn as the phone draws it: look/skill-1.png …
+node $TSX scripts/stages.ts push  $B G7-U05        # check → saved in the app → read back and compared
+```
+
+1. **Read everything first**: sheet.txt to its last line, and every page of gov.pdf as a picture (`pdftoppm -r 100`; the
+   book's font is not text). Decide nothing before both are read.
+2. **The skills**: one method each, in the order he teaches, each standing on the ones before it. Two methods in one skill
+   (base and index with expanding; writing in index form with finding the value) was his complaint about the old
+   separation. A skill of one or two questions is fine here (not in the tags): what counts is one new idea at a time.
+3. **The types of a skill.** The test: *a student who knows the types before this one: would he still stop here and call
+   the teacher?* Yes = a type of its own (a letter with no index beside one that has it; a number in front; the index a
+   letter too; a table to fill). Only the numbers are harder = the same type. Go through every past-paper question and
+   every government-book exercise with it; a type only the government book asks is a type too. The exam's other wordings of
+   one type go in the notes ("as a power of 2", "base 2"), or in a second example.
+4. **Each type**: `ex` 1–2 worked examples (another number, not the papers' or the government book's), `no` the mistake to
+   warn about, `t` 1–3 to try (the first with boxes to fill, the next without), `d` 2–5 in class, `e` the past-paper
+   questions left over. In class: 3 as a rule, 4 for a type the papers love, 2 for a small one; past papers first, a
+   different look each; a type with one or two past-paper questions is filled with the government book's kind with **other
+   numbers**, `"g"` = its exercise ("பயிற்சி 5.2 · 2"). His rule: effective and efficient, never every question.
+5. **Read the list twice** (`read`): (a) each past-paper question under its type: could a student who saw only the
+   "taught" lines above it do it alone, its wording too? (b) our questions beside the government book's pages: none is
+   its own, number for number (its examples too). Both found real misses on the first unit.
+6. **Look at every picture** of `look` (a boxed power, a ladder, a table, a line that breaks in a bad place). Then push,
+   and he checks the T page and a stage's PDF on his phone.
+
+- **The words** (`convex/lib/stageText.ts`): plain signs, never HTML. `$3m^2n^4$` maths (`^` raises one letter, one number
+  or a `{group}`: write `k^{3}2^4`), `[ ]` an empty box, `[7]` the box with its answer, `{1/2}` a fraction, `**bold**`, a
+  new line; a line of its own: `@ladder 2:12 2:6 3:3 :1`, `@table எண்|அடி // $49$|$7$`, `@c $…$`.
+- A note is `{ "k": "p" | "key" | "eg", "t": "…" }` or `{ "k": "fig", "svg": "<svg …>" }`; a step `{ "m": "what goes on
+  the board", "w": "why" }`; one of the workbook's `{ "q": 48, "p": ["iii"] }` (`"lead": true` = with the words before its
+  first part); ours `{ "ask", "a", "g" }`.
+- **`"c"` beside any example or question of ours = its sums as code** (`"4*9*8===288 && 3**2===9"`), `"noc"` beside a type =
+  its warning's: `check` runs them and takes them off before the save. An answer with a number the question doesn't give
+  and no `c` is named under LOOK AGAIN, and so is a question of ours that a past paper asks number for number (`twins`).
+- A plan is replaced whole at each push. A unit that has one: `pull` writes its stages.json from the app (without the
+  `c`), so a correction starts from what he sees.
+- **A question's place follows the workbook's numbers.** A unit made the skill book, or uploaded again, is numbered anew:
+  the T page says what no longer fits; pull, fix the numbers, push.
+- No packages needed (tsx and Playwright from `/opt/npm-tools`). The tool is outside the typecheck: after changing it run
+  the `npx tsc … scripts/skills.ts` line above with `scripts/stages.ts`.
 
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 
