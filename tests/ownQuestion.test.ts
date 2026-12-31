@@ -141,6 +141,8 @@ describe("its line of the answer key", () => {
     // A side of a fraction with a sign in it keeps its brackets: x + 1 over 2 is not x + ½.
     expect(a("${x + 1/2}$")).toBe("**(x + 1)/2**");
     expect(["$x + {1/2}$", "$√{{9/16}}$", "$√{1/2}$", "${{1/2}, {3/4}}$", "${{1/2}/3}$"].map(textWords)).toEqual(["x + 1/2", "√(9/16)", "√(1/2)", "{1/2, 3/4}", "(1/2)/3"]);
+    // A minus in a sum, a hyphen in a word (a skill's English name).
+    expect(textWords("A made-up name: $5-3$, $a-b$, 5 - 3")).toBe("A made-up name: 5−3, a−b, 5 − 3");
   });
   test("a table row by row, what he had to write in bold; a ladder and a column sum in words", () => {
     expect(a("@table எண்|வர்க்கம்|வாசி // $4$|$[16]$|நான்கு // $[5]$|$25$|ஐந்து", "@table எண்|வர்க்கம்|வாசி // $4$|$[ ]$|$[ ]$ // $[ ]$|$25$|ஐந்து")).toBe("எண் | வர்க்கம் | வாசி / 4 | **16** | **நான்கு** / **5** | 25 | ஐந்து");

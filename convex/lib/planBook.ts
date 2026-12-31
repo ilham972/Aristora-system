@@ -207,6 +207,28 @@ export function cutBook(unit: { key: string; grade: number }, book: BookNow, sai
   return { data: made, answers, items, skills: all, tags, plan: planNow, map, levels: bookLevels(unit.key, made, tags, all).levels };
 }
 
+/** The skill an old one became. `same` = it is the same skill still (its English name), whatever its number. */
+export type Became = { id: string; same: boolean };
+/**
+ * Where each skill the unit had went in the cut: to the one of its name, else to the one that took most of its questions (the
+ * first, when two took as many). Another unit's question may carry an old one, and the lessons a student got name them: an id
+ * must never point to another skill, or to none, without anybody choosing it.
+ */
+export function becameOf(row: { skills: readonly Skill[]; tags: readonly SkillTag[] } | null, made: Pick<CutBook, "skills" | "tags" | "map">): Map<string, Became> {
+  const out = new Map<string, Became>();
+  for (const s of row?.skills ?? []) {
+    if (s.mix) continue;
+    const same = made.skills.find((x) => !x.mix && sameName(x.en, s.en));
+    const took = made.skills.map((x) => ({ id: x.id, n: 0 }));
+    for (const t of row!.tags) {
+      if (t.s !== s.id && !t.x?.includes(s.id)) continue;
+      for (const n of made.tags) if (n.q === made.map.get(t.q) && (t.p === undefined || n.p === undefined || n.p === t.p)) took.find((x) => x.id === n.s)!.n++;
+    }
+    out.set(s.id, same ? { id: same.id, same: true } : { id: took.reduce((a, b) => (b.n > a.n ? b : a)).id, same: false });
+  }
+  return out;
+}
+
 /** An object's words with its fields in one order (the database keeps them in its own). */
 const canon = (x: unknown): string =>
   JSON.stringify(x, (_, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
@@ -243,8 +265,9 @@ const several = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
  * level the plan says, every question of ours in it with Teach's answer. Else a few words for the T page and a chat: "Teach has 10 skills,
  * this book has 4.", "3 of Teach's new questions are not in this book." `row` = the book's skills and tags.
  */
-export function apart(plan: TeachPlan | null, key: readonly KeyAnswer[] | null, row: { skills: readonly Skill[]; tags: readonly SkillTag[] } | null, data: MasterData): string {
-  if (!plan) return "";
+export function apart(said: TeachPlan | null, key: readonly KeyAnswer[] | null, row: { skills: readonly Skill[]; tags: readonly SkillTag[] } | null, data: MasterData): string {
+  if (!said) return "";
+  const plan = numbersIn(said, data);
   const own = (row?.skills ?? []).filter((s) => !s.mix);
   const n = plan.skills.length;
   if (own.length !== n) return `Teach has ${several(n, "skill", "skills")}, this book has ${own.length || "none"}.`;
@@ -263,14 +286,14 @@ export function apart(plan: TeachPlan | null, key: readonly KeyAnswer[] | null, 
   let changed = 0;
   eachItem(plan, (x) => {
     if (isBook(x)) return;
-    if (x.n === undefined || !isOurs(data, x.n) || here.has(x.n)) return void missing++;
+    if (x.n === undefined || here.has(x.n)) return void missing++;
     here.add(x.n);
     const { q: _q, ...is } = ownAnswer(x, x.n);
     const { q: _k, ...has } = key?.find((k) => k.q === x.n) ?? { q: 0 };
     if (canon(is) !== canon(has) || (x.m !== undefined && x.m !== outOf(data, x.n))) changed++;
   });
   if (missing) return `${missing} of Teach's new questions ${missing === 1 ? "is" : "are"} not in this book.`;
-  if (changed) return `The answer of ${several(changed, "new question", "new questions")} changed in Teach.`;
+  if (changed) return `${several(changed, "new question has", "new questions have")} another answer in Teach.`;
   const last = lastQuestion(data);
   let left = 0;
   for (let q = firstQuestion(data); q <= last; q++) if (isOurs(data, q) && !here.has(q)) left++;
