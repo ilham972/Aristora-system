@@ -11,7 +11,7 @@
 
 import type { KeyAnswer } from "../convex/lib/key";
 import { textHtml } from "../convex/lib/stageText";
-import { isBook, type BookItem, type StageExample, type StageSkill, type StageType, type TeachPlan } from "../convex/lib/teachStages";
+import { divides, isBook, LADDER_MM, type BookItem, type StageExample, type StageSkill, type StageType, type TeachPlan } from "../convex/lib/teachStages";
 import { printFontsReady } from "./printFonts";
 import { onlyParts } from "./questionParts";
 import { safeFragment } from "./questionView";
@@ -154,10 +154,6 @@ function example(x: StageExample, i: number, of: number): string {
 
 const typeHead = (t: StageType, j: number) => `<div class="sg-ty"><b>வகை ${j + 1}</b><span>${textHtml(t.ta)}</span></div>`;
 
-/** A division ladder needs this much room (mm). */
-const LADDER_MM = 28;
-/** A type worked with a division ladder: its questions need the room, a past paper's too (the book leaves them 8 mm). */
-const divides = (t: StageType) => t.ex.some((x) => x.s.some((s) => s.m.startsWith("@ladder")));
 /** Room to work under a question of ours (mm): none where he fills the printed boxes, a ladder's height where he divides. */
 function room(t: StageType, ask: string): number {
   if (/\[ *\]/.test(ask)) return 0;

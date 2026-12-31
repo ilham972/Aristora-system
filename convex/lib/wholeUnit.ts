@@ -12,16 +12,20 @@
 //   students' marks yet: the engine's easy → hard order inside each group): numbered 1, 2, 3 … by skill, a level a strip
 //   named "3" or "3·2", each question's engine number kept in `was`; the key, the printed questions, the tags and the
 //   lessons' examples in the new numbers.
+// - **With Teach's plan instead of skills and tags** (`plan`, 31 Dec 2026): the unit is saved as the cut of that plan
+//   (lib/planBook.ts: Teach's skills and Types, our own questions among the past papers', Mixed), and the plan with it.
 
 import { checkMaster, firstQuestion, shapeFrom, type MasterData, type PartId } from "./book";
 import { coverProblem } from "./cover";
 import { checkKey, slotProblem, type KeyAnswer } from "./key";
+import { cutBook, madeProblem } from "./planBook";
 import { BOOK_CSS_MAX, QUESTION_HTML_MAX, unsafeCss, unsafeHtml } from "./questions";
 import { keepExamples, skillLevels, skillWorkbook, type SkillLevel } from "./skillBook";
-import { skillsProblem, type KnownSkill, type Skill, type SkillTag } from "./skills";
+import { byTag, skillKept, skillsProblem, tagKept, type KnownSkill, type Skill, type SkillTag } from "./skills";
+import { stagesProblems, type TeachPlan } from "./teachStages";
 
 /** What the chat sends: the engine's book, in the engine's numbers (the same pieces as the phone's upload). */
-export type WholeUnit = {
+type WholeBook = {
   parts: { id: PartId; to: number; each?: number }[];
   levels: { to: number; max: number }[];
   /** Every Part II question's marks (a Part I question's come from its part). */
@@ -29,11 +33,13 @@ export type WholeUnit = {
   answers: KeyAnswer[];
   items: { q: number; html: string }[];
   css: string;
-  skills: Skill[];
-  tags: SkillTag[];
   /** Its cover drawing (25 Nov 2026, lib/cover.ts): the engine's `cover_art()` figure; missing = none sent. */
   cover?: string;
 };
+/** … with the unit's skills and each question's. */
+export type WholeUnit = WholeBook & { skills: Skill[]; tags: SkillTag[] };
+/** … or with Teach's plan instead (31 Dec 2026), in the engine's numbers: Teach and the book are one list then. */
+export type PlannedUnit = WholeBook & { plan: TeachPlan };
 
 /** The skill book a whole unit becomes (what the server writes; `since` is stamped there). */
 export type MadeUnit = {
@@ -49,6 +55,8 @@ export type MadeUnit = {
   levels: SkillLevel[];
   /** Its cover drawing, checked (null: none sent; a unit's drawing in the app stays then). */
   cover: string | null;
+  /** Teach's plan in the book's numbers, when the unit came with one (null: it came with skills and tags). */
+  plan: TeachPlan | null;
 };
 
 /** Every question's printed HTML together, at most (the link's own save cap: lib's twin of link.ts LINK_SAVE_MAX). */
@@ -58,13 +66,17 @@ const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFin
 
 /**
  * A whole unit checked and made into its skill book, or plain words saying the first thing that is wrong. `known` = the
- * skills of other units a question here may carry (lib/skills.ts knownFor).
+ * skills of other units a question here may carry (lib/skills.ts knownFor); `before` = the skills the unit has until now
+ * (with a plan: which of them keep their permanent keys).
  */
-export function makeWholeUnit(unit: { key: string; grade: number }, req: WholeUnit, known: Map<string, KnownSkill>): MadeUnit | string {
-  if (!req || typeof req !== "object") return "No book.";
+export function makeWholeUnit(unit: { key: string; grade: number }, said: WholeUnit | PlannedUnit, known: Map<string, KnownSkill>, before: readonly Skill[] = []): MadeUnit | string {
+  if (!said || typeof said !== "object") return "No book.";
+  const req: WholeBook & Partial<WholeUnit & PlannedUnit> = said;
   const { parts, levels, answers: sent, items: given, css, skills, tags } = req;
-  if (!Array.isArray(parts) || !Array.isArray(levels) || !Array.isArray(sent) || !Array.isArray(given) || typeof css !== "string" || !Array.isArray(skills) || !Array.isArray(tags)) {
-    return "A whole unit needs its parts, levels, answers, questions as printed, style, skills and tags.";
+  const planned = req.plan !== undefined;
+  if (planned && (skills !== undefined || tags !== undefined)) return "A whole unit comes with its skills and tags, or with Teach's plan, not with both.";
+  if (!Array.isArray(parts) || !Array.isArray(levels) || !Array.isArray(sent) || !Array.isArray(given) || typeof css !== "string" || (!planned && (!Array.isArray(skills) || !Array.isArray(tags)))) {
+    return `A whole unit needs its parts, levels, answers, questions as printed, style${planned ? " and Teach's plan" : ", skills and tags"}.`;
   }
   if (parts.some((p) => !p || !isNum(p.to) || (p.each !== undefined && !isNum(p.each))) || levels.some((l) => !l || !isNum(l.to) || !isNum(l.max))) {
     return "The book's parts and levels are not numbers.";
@@ -118,33 +130,36 @@ export function makeWholeUnit(unit: { key: string; grade: number }, req: WholeUn
     if (wrong) return `Question ${k.q}: ${wrong}`;
   }
 
+  const cover = req.cover === undefined ? null : req.cover.trim();
+  if (req.plan !== undefined) {
+    // Teach's plan, as a stages save checks it; then the book is its cut.
+    const wrong = stagesProblems(req.plan, data, answers);
+    if (wrong.length) return `Teach's plan: ${wrong.slice(0, 5).join(" ")}${wrong.length > 5 ? ` … ${wrong.length} things in all.` : ""}`;
+    const cut = cutBook(unit, { data, answers, items: [...html].map(([q, h]) => ({ q, html: h })) }, req.plan, before);
+    return typeof cut === "string" ? cut : { ...cut, css, cover };
+  }
+
   // The skills, as a skills save checks them (every question tagged, each skill used, another unit's skill in the app).
-  const file = {
-    skills: skills.map((s): Skill => ({ id: s?.id, ta: typeof s?.ta === "string" ? s.ta.trim() : s?.ta, en: typeof s?.en === "string" ? s.en.trim() : s?.en, ...(s?.eg !== undefined ? { eg: s.eg } : {}), ...(s?.k !== undefined ? { k: s.k } : {}) })),
-    tags: tags.map((t): SkillTag => ({ q: t?.q, ...(t?.p !== undefined ? { p: t.p } : {}), s: t?.s, ...(Array.isArray(t?.x) && t.x.length ? { x: [...t.x] } : t?.x !== undefined && !Array.isArray(t?.x) ? { x: t.x } : {}) })),
-  };
+  const file = { skills: skills!.map(skillKept), tags: tags!.map(tagKept) };
   const badSkills = skillsProblem(unit.key, data, answers, file, known);
   if (badSkills) return badSkills;
 
   // The skill book, as the owner's switch makes it.
-  const own = file.skills.map((s) => s.id);
-  const { levels: byLevel, number } = skillLevels(unit.key, data, file.tags, own);
+  const { levels: byLevel, number } = skillLevels(unit.key, data, file.tags, file.skills);
   const made = skillWorkbook(data, byLevel.filter((l) => l.qs.length), number);
   if (typeof made === "string") return made;
-  const again = checkMaster(made.data);
-  if (again.length) return again[0];
   const re = (q: number) => made.map.get(q) ?? q;
   const answersN = answers.map((k) => ({ ...k, q: re(k.q) })).sort((a, b) => a.q - b.q);
-  const keyAgain = checkKey(answersN, made.data);
-  if (keyAgain.length) return keyAgain[0];
-  const tagsN = file.tags.map((t) => ({ ...t, q: re(t.q) })).sort((a, b) => a.q - b.q || (a.p ?? "").localeCompare(b.p ?? ""));
+  const tagsN = file.tags.map((t) => ({ ...t, q: re(t.q) })).sort(byTag);
   // A lesson's example: the chat's, in the new numbers; a skill without one gets the plainest question carrying it first.
   const skillsN = keepExamples(
     file.skills.map((s) => (s.eg === undefined ? s : { ...s, eg: re(s.eg) })),
     tagsN,
   );
   const itemsN = [...html].map(([q, h]) => ({ q: re(q), html: h })).sort((a, b) => a.q - b.q);
-  return { data: made.data, answers: answersN, items: itemsN, css, skills: skillsN, tags: tagsN, map: made.map, levels: byLevel, cover: req.cover === undefined ? null : req.cover.trim() };
+  const again = madeProblem(unit.key, { data: made.data, answers: answersN, items: itemsN, skills: skillsN, tags: tagsN }, known);
+  if (again) return again;
+  return { data: made.data, answers: answersN, items: itemsN, css, skills: skillsN, tags: tagsN, map: made.map, levels: byLevel, cover, plan: null };
 }
 
 /**
@@ -154,7 +169,7 @@ export function makeWholeUnit(unit: { key: string; grade: number }, req: WholeUn
 export function levelLines(levels: readonly SkillLevel[], names: ReadonlyMap<string, string>): string[] {
   return levels.map((l) => {
     const name = names.get(l.skill) ?? l.skill;
-    if (!l.qs.length) return `Level ${l.n} · ${name} · no question of its own (each one also needs a later skill): its number is skipped in print`;
+    if (!l.qs.length) return `Level ${l.n} · ${name} · no question of its own (each one also needs ${levels.some((x) => x.mix) ? "another skill: they are in Mixed" : "a later skill"}): its number is skipped in print`;
     const parts = l.parts.length > 1 ? ` · strips ${l.parts.map((p) => `${l.n}·${p.i} (${p.max})`).join(" ")}` : "";
     return `Level ${l.n} · ${name} · Q${l.from === l.to ? l.from : `${l.from}–${l.to}`} · ${l.qs.length} question${l.qs.length === 1 ? "" : "s"} · ${l.max ?? "?"} marks${parts}`;
   });
