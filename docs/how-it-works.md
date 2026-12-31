@@ -3172,8 +3172,8 @@ learning app of our education institute"): one profile, his class times, what he
   tools and every unit's source: the private repository `teach-stages`, docs/making-changes.md "Teach a unit in three
   stages"). The first unit: G7-U05.
   - **Settings → Books → T**: three dots under the T = the unit has its stages (`teachStages.has`: a small row, never the
-    plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was (**Sheets**
-    between them since 31 Dec 2026: "The class of two halls"). A unit
+    plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill (**Sheets** and **Interview**
+    between them since 31 Dec 2026: "A unit's theory sheets and the interview card"). A unit
     without stages opens on the question book, and Teach says what to ask Claude.
   - **Its own list of skills** (his words: "separate the skills perfectly ... not need to sync ... just build here"):
     numbered 1, 2, 3 in the order he teaches. NOT the skill tags: the printed book, Correction, the lessons, the videos
@@ -4489,6 +4489,34 @@ owl with the mood of what it says.
   **Real lines**: the last 20 lines students sent the owl (the grade only), the owl's line before, what it heard,
   said and remembered (🧠); **+ Test** puts one in the test with its meaning. Each answer shows what it would remember
   (🧠); **⭐ Example** and **✎ Better reply** teach Aristoo (above).
+
+## A unit's theory sheets and the interview card (Settings → Books → T → Sheets, Interview; 31 Dec 2026)
+
+His words: "in the sheets tab, you have to put the theory sheet ... whatever I change I can download or edit same like question book",
+"add another tab ... interview, and inside that put this teacher card", "no keys are printed". So a unit's paper is **words in the app**, one row a
+skill, and every PDF is drawn from them at that moment: nothing is uploaded, nothing gets old, no version is chosen by anybody. Rules, pure:
+`convex/lib/theory.ts`; server `convex/theory.ts`; the page `src/theoryTab.tsx` + `src/wordsSheet.tsx`; the paper `src/theoryPrint.ts`, `src/interviewPrint.ts`.
+
+- **The same skills and Types as Teach**, same order, same names (`TheoryOf`): a sheet with a Type more or less than Teach has is refused, and the
+  tab says of a sheet written before Teach changed that it is old (`old`).
+- **A theory sheet is one road** (his note on the first version: "so many boxes left and right and bottom and top, so student will confuse which one I
+  want to read first"): stops numbered 1, 2, 3 … one under the other, full width, each one small thing: look (`see`: words, one big line, worked steps with the why
+  beside each, a chain, columns with arrows, a drawing, the rule), do (`do`: his pencil fills boxes) or the owl's mistake (`no`). **A box means "write here"; nothing else on
+  the sheet has one.** Then the owl's homework (he is the teacher), "say it aloud: why?" (what the interview asks), the guided questions, and two signs.
+  Its head: the skills of the unit crossed off as far as he is, name, number, times, the signs **1 · Interview teacher** (with the Types to look at again) and **2 · Guided questions**.
+  - Answers stand upside down under a **fold** at each side's foot; its height is what the answers need, the same on both sides of a paper. A box in a text is
+    written with its answer in it (`$[7]$`, `[பத்தின்]`): the paper prints it empty as wide as the answer, `blanks` tells the fold.
+  - Whole papers (2, 4, 6 sides), letters drawn smaller only as a last step to save a paper (`z`, never below what a 12-year-old reads).
+  - Black only, a hand's lines (`src/handInk.ts`: the same page always gets the same lines), emojis as outlines and the owl's poses in `src/sheetArt.ts`.
+- **The interview card**: its first side says how an interview goes; then two skills a side: 1 the new question (A, B or C: not the same for two students beside each
+  other), 2 "ஏன்?" with a good answer and a wrong one, then sign, or circle the Type and send back.
+- **On the page** (Books people; `may("books")`): the skills as pills, and four buttons in fixed places: **Change** · **Look** (the pages as they print) · **PDF** · **Share** (to the shop); all sheets of the
+  unit in one file below. In Change every piece he can touch has a dotted line: a tap opens its words with the signs' keys (power, fraction, ×, box …), how it will print, room to write − +, take out / put back; Save writes that
+  one piece (`theory.edit`: checked like the whole sheet, so a sheet can't be broken by a word), **Undo the last** takes it back (`theory.undo`; the last 60 changes are kept).
+  A sheet taken over two papers by his words says so.
+- **A chat sends sheets through the Claude link** (`tell` "theory", one skill at a time, `ask` "theory" to read them; `askTheory`, `saveTheory`): refused with the reason when it breaks a rule, and **refused over words he
+  changed** unless the chat has read them (`base` = the row it read). The process and the text form of a sheet: the private repository `teach-stages`, `reference/theory.md`.
+- **Tables**: `theoryUnits` (one small row a unit: a line a skill, for lists), `theorySheets` (a row a skill: the words, his changes).
 
 ## The class of two halls: its sheets and the Print page (31 Dec 2026)
 

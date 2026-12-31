@@ -6,6 +6,8 @@ The fonts in this folder are the past-paper-workbook engine's own fonts, cut to 
 - baloothambi2-*: Baloo Thambi 2. Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
 - stixtwotext-*, stixtwomath-*: STIX Two. Copyright 2001-2021 The STIX Two Project Authors
   (https://github.com/stipub/stixfonts)
+- the outlines of the emojis in ../sheetArt.ts: Noto Emoji. Copyright 2013, 2022 Google Inc.
+  (https://github.com/googlefonts/noto-emoji)
 
 These are licensed under the SIL Open Font License, Version 1.1 (below).
 

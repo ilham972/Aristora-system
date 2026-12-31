@@ -795,6 +795,14 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **A sheet of paper drawn on the phone (31 Dec 2026, the theory sheets).**
+  - **The page and its measurements live in a shadow root**: `* { box-sizing }` of the app does not reach it; without its own `border-box` the page came out
+    10% too wide on the phone and right on paper. Give the root its own reset.
+  - **Draw the hand's lines last**: `handInk` measures the words, so fonts must be in (`printFontsReady`) and every size settled first. Something that changes its
+    height after (a font size, a fold) leaves boxes standing beside their words.
+  - **Both sides of a paper fold at one line**: the fold's height is worked out for a pair of sides, never for one.
+  - **A caret set in `requestAnimationFrame` after a sign's key closes the phone's keyboard** in some browsers: put it back inside the tap.
+  - Changing `convex/lib/theory.ts`, `src/theoryPrint.ts` or `src/interviewPrint.ts`: run `./st test` in teach-stages too (its writer and its checks use them as they are).
 - **The class of two halls (31 Dec 2026).**
   - **A ticked student (`s.sheet`) has no unit, stage or book in his View**, but his row still holds the old ones: a page that reads
     `v.s.unitId` or `v.s.stage` straight (Whole class, the owner's counts) must skip him by `v.s.sheet`. A new old-way page: ask
