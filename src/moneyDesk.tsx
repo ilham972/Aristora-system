@@ -286,7 +286,7 @@ function DeskFor(props: { pick: DeskPick; view: View | null; acc: Acc | null; gr
   const ready = !!shop && !!cat;
   const nb = v && ready ? bookNeedOf(v, allUnits(), inApp, new Set(shop!.hand[sid] ?? [])) : null;
   const item = nb?.need ? shop?.items.find((i) => i.u === nb.need!.u && i.st === nb.need!.st) : undefined;
-  const nowWords = v && v.unit && (v.stage === "fighter" || v.stage === "master") ? `${unitShort(v.unit._id)}${nb?.fin ? ` · ${nb.fin.words}` : ""}` : "no book now";
+  const nowWords = v && v.unit && (v.stage === "fighter" || v.stage === "master") ? `${unitShort(v.unit._id)}${nb?.fin ? ` · ${nb.fin.words}` : ""}` : v?.s.sheet ? "class of two halls" : "no book now";
   const give = async () => {
     if (!nb?.need) return;
     const { u, st } = nb.need;

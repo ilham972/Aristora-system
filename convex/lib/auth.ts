@@ -45,7 +45,7 @@ const PERM_WORDS: Record<Exclude<Perm, "any">, string> = {
   photos: "Photos (marking what students send from home)",
   consult: "Consultation (calling a student to you, one to one)",
   community: "Community (posts in the students' Us tab)",
-  money: "Money (the Fees and Books pages)",
+  money: "Money (the Fees, Books and Print pages)",
   bookings: "Bookings (the O/L book's families: messages, payments, posting, and that page's settings)",
   owner: "the owner",
 };

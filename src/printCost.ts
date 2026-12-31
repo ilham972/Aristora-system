@@ -12,6 +12,15 @@ export function papersOf(pages: number): number {
 }
 
 /**
+ * The message with the class's sheets (31 Dec 2026, the Print page): one file, every copy inside, so the shop prints it
+ * once: "Please print this file once — A4, both sides." The order is the racks', so nobody has to sort the pile.
+ */
+export function onceCaption(pages: number, paperRs: number): string {
+  const papers = papersOf(pages);
+  return `Please print this file once — A4, both sides. Every copy is inside: keep the order.\n${pages} pages → ${papers} ${papers === 1 ? "paper" : "papers"} × Rs. ${paperRs} = Rs. ${(papers * paperRs).toLocaleString("en-US")}`;
+}
+
+/**
  * The message with the PDF, two lines: "Please print 4 copies — A4, both sides." and the price worked out,
  * "18 pages → 9 papers × Rs. 7 × 4 copies = Rs. 252" (one copy: "… 9 papers × Rs. 7 = Rs. 63").
  */

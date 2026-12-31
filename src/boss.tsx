@@ -187,7 +187,7 @@ function NowTab(props: { board: Board; views: View[]; now: number; load: Load | 
     <>
       <Advice n={n} />
       <div class="boss-tiles three">
-        <Tile v={n.here} k="in class" sub={[n.stages.master ? `${n.stages.master} Master` : null, n.stages.fighter ? `${n.stages.fighter} Fighter` : null].filter(Boolean).join(" · ") || undefined} />
+        <Tile v={n.here} k="in class" sub={[n.stages.master ? `${n.stages.master} Master` : null, n.stages.fighter ? `${n.stages.fighter} Fighter` : null, n.stages.halls ? `${n.stages.halls} two halls` : null].filter(Boolean).join(" · ") || undefined} />
         <Tile v={n.noWork.length} k="no work" tone={n.noWork.length ? "red" : "green"} sub={longest ? `longest ${longest.min} min` : "everyone busy"} />
         <Tile v={n.soon} k="running out" tone={n.soon ? "amber" : undefined} sub="soon" />
       </div>
@@ -655,7 +655,7 @@ function BusinessTab(props: { o: Overview; load: Load; onOpen: (id: string) => v
             <tr>
               <th>Grade</th>
               {mx.used.map((s) => (
-                <th key={s}>{s === "none" ? "No stage" : stageName(s as Stage)}</th>
+                <th key={s}>{s === "none" ? "No stage" : s === "halls" ? "Two halls" : stageName(s as Stage)}</th>
               ))}
               <th>All</th>
             </tr>

@@ -43,6 +43,7 @@ import { OlPicks, olChoices, olMatch, olNo, studentsWork, UploadBooks } from "./
 import { FamilySheet, PhoneAnswers } from "./familySheet";
 import { FamilyAsks } from "./familyAsks";
 import { olMapList, OlMapSheet } from "./olMap";
+import { SheetClassSheet, sheetClassWords } from "./sheetClass";
 import { SexSheet, sexWords } from "./sexSheet";
 import { FeedbackList } from "./feedbackList";
 import { PhotoQueue } from "./photoQueue";
@@ -177,6 +178,7 @@ function Students(props: { views: View[] }) {
   const [moving, setMoving] = useState<string | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const [olSheet, setOlSheet] = useState(false);
+  const [halls, setHalls] = useState(false);
   const [sexSheet, setSexSheet] = useState(false);
   const [confirmDemo, setConfirmDemo] = useState(false);
   // This phone's class (the class, or the test class): its removed students only.
@@ -259,6 +261,18 @@ function Students(props: { views: View[] }) {
         </button>
       )}
       {!testing && (
+        // The class of two halls (31 Dec 2026): who learns from the sheets, one tick a student, any grade.
+        <button type="button" class="shc-line" onClick={() => setHalls(true)}>
+          <span>
+            <b>Class of two halls</b>
+            <small>{sheetClassWords(props.views, grade)}</small>
+          </span>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      )}
+      {!testing && (
         // Boys and girls (8 Nov 2026): who may message whom in Us (his rule: never a boy and a girl student).
         <button type="button" class="sex-line" onClick={() => setSexSheet(true)}>
           <span>
@@ -287,9 +301,10 @@ function Students(props: { views: View[] }) {
                     {isBirthday(v.s.bday, t) && <span class="bday-tag" title="Birthday today"> 🎂</span>}
                     {v.s.demo && <span class="demo-tag">{v.s.test ? "Sim" : "Demo"}</span>}
                     {olGrade && v.s.olMap && !v.s.demo && <span class="ol-tag">O/L</span>}
+                    {v.s.sheet && <span class="ol-tag">Halls</span>}
                   </span>
                   <small>
-                    {typeof v.s.index === "number" ? `#${v.s.index} · ` : ""}Term {v.s.term ?? "?"} · {stageName(v.stage as Stage)}
+                    {typeof v.s.index === "number" ? `#${v.s.index} · ` : ""}Term {v.s.term ?? "?"} · {v.s.sheet ? "Class of two halls" : stageName(v.stage as Stage)}
                     {v.unit ? ` · ${v.unit.code} ${v.unit.en}` : ""}
                   </small>
                   {v.s.testCase && <small class="tcl-case">{v.s.testCase}</small>}
@@ -322,6 +337,7 @@ function Students(props: { views: View[] }) {
         </ul>
       )}
       {moveView && <MoveSheet v={moveView} onClose={() => setMoving(null)} />}
+      {halls && <SheetClassSheet grade={grade} views={props.views} onClose={() => setHalls(false)} />}
       {olSheet && olGrade && <OlMapSheet grade={grade} views={props.views} onClose={() => setOlSheet(false)} />}
       {sexSheet && <SexSheet grade={grade} views={props.views} onClose={() => setSexSheet(false)} />}
       {family && props.views.some((v) => v.s._id === family) && (
@@ -1378,6 +1394,19 @@ function describe(e: Doc<"events">): string {
       return `didn't come, taken off: ${v}`;
     case "money-book":
       return `book ${e.unit ?? ""}: ${v}`;
+    case "sheet-class":
+      // The class of two halls (31 Dec 2026).
+      return v === "on" ? "in the class of two halls from now on: he learns from the sheets" : "no longer in the class of two halls: his books are back";
+    case "sheets-in":
+      return `sheets in the app: ${v}`;
+    case "sheets-off":
+      return `sheets taken off the app: ${v}`;
+    case "sheets-thrown":
+      return `old sheets thrown away: ${v}`;
+    case "money-sheets":
+      return `sheets printed: ${v}`;
+    case "money-unsheets":
+      return `a print of sheets taken back: ${v}`;
     case "money-print":
       return `printed ${e.unit ?? ""}: ${v}`;
     case "money-unprint":

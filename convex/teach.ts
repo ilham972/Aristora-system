@@ -27,7 +27,8 @@ const bookStage = v.union(v.literal("fighter"), v.literal("master"));
 const was = v.union(v.literal("none"), v.literal("skip"), v.literal("eval"), v.literal("theory"));
 type Was = "none" | "skip" | "eval" | "theory";
 
-/** Students in class today who may sit this book's lesson: its grade (OL books: Grades 10 and 11). */
+/** Students in class today who may sit this book's lesson: its grade (OL books: Grades 10 and 11). Never one who learns
+ *  from the sheets (the class of two halls, 31 Dec 2026). */
 async function hereFor(ctx: QueryCtx, unit: Doc<"units">, test: boolean) {
   const grades = unit.grade === OL ? [10, 11] : [unit.grade];
   const all = await ctx.db
@@ -35,7 +36,7 @@ async function hereFor(ctx: QueryCtx, unit: Doc<"units">, test: boolean) {
     .withIndex("by_archived", (q) => q.eq("archived", false))
     .collect();
   const off = !test && (await attendanceOff(ctx));
-  return all.filter((s) => hereNow(s, off) && !!s.test === test && s.grade !== undefined && grades.includes(s.grade)).sort((a, b) => a.name.localeCompare(b.name));
+  return all.filter((s) => hereNow(s, off) && !s.sheet && !!s.test === test && s.grade !== undefined && grades.includes(s.grade)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**

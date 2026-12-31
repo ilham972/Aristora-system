@@ -70,6 +70,7 @@ export function focusPills(views: View[]): Pill[] {
     const waiting = waitingAll(v); // in all his books (he works on several at once)
     let tone: PillTone = "";
     if (v.where === "absent") tone = "home";
+    else if (v.s.sheet) tone = ""; // the class of two halls: here to be signed out, nothing to mark or to choose
     else if (v.kind === "none" && !waiting) tone = "nb";
     else if (v.noWork && v.ms?.needs.includes("correction")) tone = "red";
     else if (waiting) tone = "amber";

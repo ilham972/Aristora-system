@@ -61,8 +61,20 @@ function copyNow(text: string): boolean {
 /**
  * `academies` (2 Dec 2026): more than one = he picks the academy at the top (its seal and words on the PDF); `make` is
  * asked again for the one he picks. `what` names the file ("the whole book", "Fighter book") when it isn't a level.
+ * `once` (31 Dec 2026, the Print page's sheets): a file with every copy inside: its own line and message, no copies to set.
+ * `onSent`: the phone's share list took the file (or, on a computer, it is in the downloads).
  */
-export function ShareSheet(props: { grade: number; code: string; level: number | null; what?: string; academies?: Academy[]; make: (academy: string) => Promise<MadePdf>; onClose: () => void }) {
+export function ShareSheet(props: {
+  grade: number;
+  code: string;
+  level: number | null;
+  what?: string;
+  academies?: Academy[];
+  make: (academy: string) => Promise<MadePdf>;
+  once?: { sub: string; caption: (pages: number) => string };
+  onSent?: () => void;
+  onClose: () => void;
+}) {
   const list = props.academies ?? [];
   const [picked, setAcademy] = useState<string | null>(null);
   const academy = picked ?? lastAcademy(list);
@@ -99,7 +111,7 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
     };
   }, [attempt, academy]);
 
-  const caption = made ? shareCaption(copies, made.pages) : "";
+  const caption = made ? (props.once ? props.once.caption(made.pages) : shareCaption(copies, made.pages)) : "";
   const what = props.what ?? (props.level === null ? "the whole book" : `Level ${props.level}`);
   const step = (d: number) => {
     setTyped(null);
@@ -109,10 +121,12 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
   // Nothing is awaited before the share: a phone allows sharing only inside the tap itself.
   const send = () => {
     if (!made || sending || !copiesOk) return;
-    try {
-      localStorage.setItem(COPIES_KEY, String(copies));
-    } catch {
-      /* private mode */
+    if (!props.once) {
+      try {
+        localStorage.setItem(COPIES_KEY, String(copies));
+      } catch {
+        /* private mode */
+      }
     }
     const copied = copyNow(caption);
     const file = new File([made.blob], `${made.file}.pdf`, { type: "application/pdf" });
@@ -121,7 +135,8 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
       navigator
         .share({ files: [file], text: caption, title: made.file })
         .then(() => {
-          toast(copied ? "The message is copied: in WhatsApp pick the shop, then paste it as the caption." : "In WhatsApp pick the shop, then type the copies as the caption.", "info");
+          toast(copied ? "The message is copied: in WhatsApp pick the shop, then paste it as the caption." : props.once ? "In WhatsApp pick the shop, then send it: A4, both sides, once." : "In WhatsApp pick the shop, then type the copies as the caption.", "info");
+          props.onSent?.();
           props.onClose();
         })
         .catch((e: unknown) => {
@@ -132,13 +147,17 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
       // A computer: the file to its downloads, the message copied (attach the file in WhatsApp and paste).
       saveFile(made.blob, `${made.file}.pdf`);
       toast(`The PDF is in your downloads${copied ? " and the message is copied" : ""}: attach it in the shop's WhatsApp chat.`, "info");
+      if (props.onSent) {
+        props.onSent();
+        props.onClose();
+      }
     }
   };
 
   return (
     <Sheet
       title="Send to the printing shop"
-      sub={`G${props.grade} ${props.code} · ${what}`}
+      sub={props.once ? props.once.sub : `G${props.grade} ${props.code} · ${what}`}
       onClose={props.onClose}
       cls="prs-sheet"
       foot={
@@ -165,7 +184,8 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
         )}
       </p>
 
-      <h3 class="block-title">Copies</h3>
+      {!props.once && <h3 class="block-title">Copies</h3>}
+      {!props.once && (
       <div class="prs-copies">
         <button type="button" class="prs-step" aria-label="One copy less" disabled={copies <= 1} onClick={() => step(-1)}>
           −
@@ -191,6 +211,7 @@ export function ShareSheet(props: { grade: number; code: string; level: number |
           +
         </button>
       </div>
+      )}
       {!copiesOk && <p class="prs-bad">Copies: a number from 1 to {COPIES_MAX}.</p>}
 
       <h3 class="block-title">The message (copied when you tap Send)</h3>

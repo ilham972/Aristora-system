@@ -65,6 +65,7 @@ export const pageId = v.union(
   v.literal("correction"),
   v.literal("fees"),
   v.literal("books"),
+  v.literal("print"),
   v.literal("theory"),
   v.literal("evaluation"),
   v.literal("teach"),
@@ -72,6 +73,12 @@ export const pageId = v.union(
   v.literal("progress"),
   v.literal("us"),
 );
+/** A student's sheet (31 Dec 2026, convex/lib/sheets.ts): theory, practice, skill check, unit test. */
+export const classKind = v.union(v.literal("T"), v.literal("P"), v.literal("C"), v.literal("U"));
+/** The next sheet he gets; N = he had the unit test too: the next unit. */
+export const stepKind = v.union(classKind, v.literal("N"));
+/** One sheet of one version, as the racks and the print files count them. */
+export const sheetOf = { u: v.id("units"), k: classKind, s: v.number(), v: v.number() };
 export const extra = v.union(
   v.literal("students"),
   v.literal("books"),
@@ -651,6 +658,108 @@ export default defineSchema({
   teachPlans: defineTable({ unitId: v.id("units"), plan: v.any() }).index("by_unit", ["unitId"]),
 
   /**
+   * The sheets of the class of two halls (31 Dec 2026, convex/lib/sheets.ts): one small row a unit that has any. `v` = the
+   * version in use and `set` the files it came in (0 = none whole yet), its skills' Tamil names in order; `next` = a version
+   * on its way in, which takes over only once its plan and every file are in. The T page and the Print page read it.
+   */
+  sheetUnits: defineTable({
+    unitId: v.id("units"),
+    v: v.number(),
+    set: v.number(),
+    skills: v.array(v.string()),
+    by: v.string(),
+    updatedAt: v.number(),
+    next: v.optional(v.object({ v: v.number(), set: v.number(), skills: v.array(v.string()), by: v.string(), at: v.number() })),
+  }).index("by_unit", ["unitId"]),
+
+  /** A version's sheets.json (`SheetsPlan`: his questions and answers), read only by a page that needs them. */
+  sheetPlans: defineTable({ unitId: v.id("units"), set: v.number(), v: v.number(), plan: v.any() }).index("by_unit", ["unitId", "set"]),
+
+  /** One row a file of a version (k = its kind, s = its skill or 0); the PDF itself in file storage. */
+  sheetFiles: defineTable({
+    unitId: v.id("units"),
+    set: v.number(),
+    v: v.number(),
+    k: v.string(),
+    s: v.number(),
+    pages: v.number(),
+    bytes: v.number(),
+    sha: v.string(),
+    file: v.id("_storage"),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId", "set", "k", "s"]),
+
+  /** A file on its way in, and its parts (as the Fighter book's): gone once it is stored; `err` = refused, and why. */
+  sheetJobs: defineTable({
+    unitId: v.id("units"),
+    set: v.number(),
+    v: v.number(),
+    k: v.string(),
+    s: v.number(),
+    parts: v.number(),
+    pages: v.number(),
+    bytes: v.number(),
+    sha: v.string(),
+    by: v.string(),
+    state: v.union(v.literal("parts"), v.literal("storing"), v.literal("failed")),
+    err: v.optional(v.string()),
+    at: v.number(),
+  }).index("by_file", ["unitId", "set", "k", "s"]),
+  sheetParts: defineTable({ jobId: v.id("sheetJobs"), i: v.number(), n: v.number(), b: v.bytes() }).index("by_job", ["jobId", "i"]),
+
+  /**
+   * The next sheet each student gets, tapped once a class on the Print page: one row a student and class day. `n` = the T and
+   * P sheets he got since the row before (unset: his first), `c` = his classes since then: his usual number (paceOf).
+   * `used` = the copies this tap took out of the racks, or (`p`) out of a print still "at the shop" (put back when the tap is
+   * changed); `had` = every unit he was in.
+   */
+  sheetSteps: defineTable({
+    sid: v.id("students"),
+    day: v.string(),
+    u: v.id("units"),
+    k: stepKind,
+    s: v.number(),
+    at: v.number(),
+    by: v.optional(v.string()),
+    n: v.optional(v.number()),
+    c: v.optional(v.number()),
+    used: v.array(v.object({ ...sheetOf, p: v.optional(v.id("sheetPrints")) })),
+    had: v.array(v.id("units")),
+  }).index("by_sid", ["sid", "day"]),
+
+  /** Copies in a rack, a sheet and version a row. `cAt` / `cBy` = when they were last counted, and by whom. */
+  sheetRack: defineTable({
+    ...sheetOf,
+    have: v.number(),
+    at: v.number(),
+    cAt: v.optional(v.number()),
+    cBy: v.optional(v.string()),
+  }).index("by_sheet", ["u", "v", "k", "s"]),
+
+  /**
+   * One print file for the shop: every sheet repeated, in the racks' order. making → ready (its PDF kept a day) → sent (at
+   * the shop: its copies are not asked for again) → printed (in the racks, its cost in `cash`). `t` = copies students got
+   * while it still said "at the shop" (Printed forgotten): no longer coming, and not put into the racks.
+   */
+  sheetPrints: defineTable({
+    state: v.union(v.literal("making"), v.literal("ready"), v.literal("failed"), v.literal("sent"), v.literal("printed")),
+    items: v.array(v.object({ ...sheetOf, n: v.number(), t: v.optional(v.number()) })),
+    copies: v.number(),
+    papers: v.number(),
+    pages: v.number(),
+    rs: v.number(),
+    file: v.optional(v.id("_storage")),
+    bytes: v.optional(v.number()),
+    err: v.optional(v.string()),
+    at: v.number(),
+    by: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
+    printedAt: v.optional(v.number()),
+    printedBy: v.optional(v.string()),
+    cash: v.optional(v.id("cash")),
+  }).index("by_state", ["state", "at"]),
+
+  /**
    * The government's own textbook for a unit (23 Nov 2026, convex/lib/gov.ts): the row says a unit HAS one and how
    * big it is. This is all the app ever reads of it (Settings → Books colours the unit's number); the pages
    * themselves are in `govParts` and are read only by the Claude link, for the AI.
@@ -814,6 +923,14 @@ export default defineSchema({
      * Students → his Family sheet). Unset = only shown, fully voiced lessons, like every student.
      */
     lessonTest: v.optional(v.boolean()),
+    /**
+     * He is in the class of two halls (31 Dec 2026; Settings → Students → Class of two halls): he learns from the sheets
+     * (convex/lib/sheets.ts), the Print page counts him, and the old pages leave him alone: no book of his on them, never
+     * out of work, never called. Signing in and the fees stay. Unset = as before.
+     */
+    sheet: v.optional(v.boolean()),
+    /** When he was ticked: a class day before it was one of the old kind. */
+    sheetAt: v.optional(v.number()),
     /** His index number (1001, 1002…, never reused): he types it with his code in the family app. Not secret. */
     index: v.optional(v.number()),
     /**
@@ -860,6 +977,7 @@ export default defineSchema({
     sex: v.optional(sexKind),
   })
     .index("by_archived", ["archived"])
+    .index("by_sheet", ["sheet"])
     .index("by_index", ["index"]),
 
   /**
@@ -2120,7 +2238,8 @@ export default defineSchema({
   /**
    * Money out (9 Nov 2026): print = copies printed at the shop (copies × papers × the paper's cost, his Rs 7), staff = a
    * person paid (`uid`), other = anything else (rent, light). The owner's Business tab adds them up; staff and other are
-   * the owner's only.
+   * the owner's only. A print with `sheets` (31 Dec 2026) is the class's sheets, not a book: no `u` and `st`, `papers` = all
+   * its papers, `copies` = its sheets (taken back on the Print page, never on Books).
    */
   cash: defineTable({
     k: v.union(v.literal("print"), v.literal("staff"), v.literal("other")),
@@ -2134,6 +2253,7 @@ export default defineSchema({
     uid: v.optional(v.id("users")),
     note: v.optional(v.string()),
     by: v.optional(v.string()),
+    sheets: v.optional(v.id("sheetPrints")),
   }).index("by_day", ["day"]),
 
   /**

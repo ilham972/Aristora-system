@@ -76,7 +76,8 @@ let lastTap: { key: string; at: number } | null = null;
 const LESSON_GAP_MS = 12 * 60_000;
 
 export function WholeClassPage(props: { views: View[] }) {
-  const { views } = props;
+  // The class of two halls (31 Dec 2026) learns from its sheets: never counted for a lesson at the board here.
+  const views = props.views.filter((v) => !v.s.sheet);
   const books = useQuery<BookRow[]>(api.catalog.books, {});
   const units = allUnits();
   const counts = hereByGrade(views);

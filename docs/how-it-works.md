@@ -547,7 +547,8 @@ and the phones: `convex/lib/dept.ts`.
   later, another chat). A department's **lead** (`users.lead`) walks from grade to grade; its other people (later) sit
   in the consultation room: their department's Consultation page.
 - **Her own app** (`users.pages`): the pages of her bottom bar, in fixed places (`PAGE_IDS`: Dashboard, Class, Fighter,
-  Master, Correction, Teach, Consult, Us; the owner's own pages too, below), six at most (`MAX_PAGES`: they fit 320 px).
+  Master, Skills, Correction, Fees, Books, Print (31 Dec 2026, in nobody's preset), Teach, Consult, Us; the owner's own pages
+  too, below), six at most (`MAX_PAGES`: they fit 320 px).
   Unset = the app of before (Class, her jobs' pages Correction / Theory / Evaluation, Us): nothing changed for any
   teacher until the owner sets it (the owner's own bar: his default, below).
   Presets (`presetPages`): Fighter lead = his six (Dashboard, Fighter, Correction, Teach, Consult, Us); Master lead =
@@ -788,11 +789,12 @@ server `convex/money.ts`; phones `src/fees.tsx`, `src/books.tsx`, `src/moneyDesk
   printing, the team, other; profit; each against last month), money in each of the last 30 days (`Bars`), students
   (owed to you, red when anyone owes 2 weeks or more; collected = money in ÷ the month's charges; paid ahead), the
   numbers to watch (money a class day, a paying student's month, the students a class day needs to pay the team and the
-  costs, money kept since the fees began), books (charged, printing, books' profit), the team (each teacher: days this
+  costs, money kept since the fees began), books (charged, printing, books' profit; the sheets of the class of two halls
+  on a line of their own, 31 Dec 2026: money out, never the books' profit), the team (each teacher: days this
   month = marked arrived on the Class tab or work of hers in a kept day; her pay, a day's or a month's; earned, paid,
   left; a tap: Pay her now, her pay), other spending (Add: what for and how much; Take back), fees and prices (Change).
 - **The Management dashboard's Money and books card** (Money people and the owner): today's money, who came and
-  hasn't paid, what to print; Fees › and Books › (her tabs, or the pages opened over the owner's bar).
+  hasn't paid, what to print; Fees ›, Books › and Print › (her tabs, or the pages opened over the owner's bar).
 - **His family phone** (`family.me` `fees`): **never on Home** (21 Nov 2026, his ask: "Don't show that in the home
   page. Instead show that inside the profile page below in a subtle way"; a card under today's class from 9 Nov). One
   quiet line in **Me → Your details**, after Birthday (`FeesRow`): "Fees", then "Rs 350 செலுத்த வேண்டியது (1 வகுப்பு)"
@@ -3170,7 +3172,8 @@ learning app of our education institute"): one profile, his class times, what he
   tools and every unit's source: the private repository `teach-stages`, docs/making-changes.md "Teach a unit in three
   stages"). The first unit: G7-U05.
   - **Settings → Books → T**: three dots under the T = the unit has its stages (`teachStages.has`: a small row, never the
-    plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was. A unit
+    plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was (**Sheets**
+    between them since 31 Dec 2026: "The class of two halls"). A unit
     without stages opens on the question book, and Teach says what to ask Claude.
   - **Its own list of skills** (his words: "separate the skills perfectly ... not need to sync ... just build here"):
     numbered 1, 2, 3 in the order he teaches. NOT the skill tags: the printed book, Correction, the lessons, the videos
@@ -4487,6 +4490,67 @@ owl with the mood of what it says.
   said and remembered (🧠); **+ Test** puts one in the test with its meaning. Each answer shows what it would remember
   (🧠); **⭐ Example** and **✎ Better reply** teach Aristoo (above).
 
+## The class of two halls: its sheets and the Print page (31 Dec 2026)
+
+His SOPs and the plan are in the private repository `teach-stages` (`sop/`, `reference/hall.md`, `reference/app-plan.md`): every
+student learns alone from sheets of paper, each at his own speed. The app builds it in three parts; **this is part 1** (the
+sheets in the app, who is in the class, the Print page). Part 2 is the Halls page (Desk, Hall 1, Room 1, Hall 2, Room 2), part 3
+his numbers. The rules, pure and shared by the server, the phones, the tests and the chat's tool: `convex/lib/sheets.ts`; the
+server: `convex/sheets.ts` + `convex/sheetPdf.ts` (Node).
+
+- **A unit's sheets**: for each skill a theory sheet **T** (4 pages) and a practice sheet **P** (2); for the unit the skill
+  check **C** and the unit test **U** (2 each); for the teachers the evaluation card **E** and the keys of Hall 2 (**KH**) and
+  Room 2 (**KR**). Ten skills = 25 files. The name printed on a sheet: `7·05·3 T1` = Grade 7, Unit 5, skill 3, theory, version 1.
+  - Their skills are the T page's (Teach), same names, same order, as many Types: `sheetsProblems` refuses a `sheets.json` whole,
+    in plain words (5 questions on the front, every Type at least once; 5 on the back in pairs with them: front 3 wrong = back 3;
+    nothing twice in a skill; A, B, C on the card; one question a skill in the check; 10 in the test, no Type named).
+  - **All or nothing.** A chat sends `sheets.json`, then each PDF in parts (the Claude link's `tell` "sheets", like the Fighter
+    book's; `scripts/sheets.ts`). They gather in a **set** beside the version in use (`sheetUnits.next`); the version takes over
+    in the moment its plan and every file are in (`takeOver`), then the old set's files leave the storage. A file is checked whole
+    when its last part comes: its sha256, a PDF, the right number of pages, every page an upright A4.
+  - **A version number is never used twice for different paper**: once copies of it were printed, counted or are at the shop
+    (`onPaper`), a changed sheet needs the next number, also after the sheets were taken off.
+- **Settings → Books → T → Sheets** (between Teach and Question book; `src/unitSheets.tsx`; Books people): each skill with its T
+  and P, then the whole unit's two, then the teachers' three; each 👁 on the phone (`openPdf`) and Share to the shop (the T page's
+  own sheet: copies, price). A version on its way says how many files are here and which are not. The owner can take them off.
+- **Who is in this class**: one tick a student (`students.sheet`), Settings → Students → a grade → **Class of two halls**
+  (`src/sheetClass.tsx`, the way the O/L map is ticked; `sheets.setClass`, the owner or Students). **Ticked = the old pages leave
+  him alone**: his board carries no book (`hisBoard`), his row has no unit and no stage (`buildViews`: kind "none", tone "none",
+  "In the class of two halls"), so he is never red, quiet or waiting; his idle clock stops (`dryOf`); a room's call to him is
+  dropped and a new one refused in words; no check-in, no "no teacher yet", not in Consultation, not in a board lesson, no next
+  book to print; on Correction his name is there to sign him in and out, and his paper says there is nothing to mark. He is not on
+  Progress or its poster (his class work is on paper: he would look as if he did nothing). Attendance, the class fee, his phone and
+  its Homework lane stay as they are. Unticked: his book, marks and place are back as they were.
+- **The Print page** (id `print`; whom the owner picks in Settings → Roles; it brings Money, because Printed writes the shop's
+  bill; the owner also from his Dashboard → Management → Print ›; `src/printPage.tsx`, its sums and words `src/printData.ts`):
+  - **Before the first class** nobody has a folder: a class day before his tick (`students.sheetAt`), or before the app knew of any
+    sheet (in a rack, at the shop, or a classmate tapped for that day), was one of the old kind (`here` in `sheets.print`). So the page
+    asks for no folder; everybody starts with the skill check and the first list is ready at once.
+  - **Folders**, after class: the students of the last class day as pills A–Z. The pad shows the picked one's unit: T and P of
+    every skill as squares, last time's next sheet ringed, what he had pale; Skill check, Unit test, Unit finished. **One tap =
+    the next sheet he gets** (`sheets.setNext`), saved at once, and the next name is picked by itself. The same tap again takes it
+    back; the toast has Undo. A sheet he hasn't finished stays in his folder: tap the one after it. One row a student and class
+    day (`sheetSteps`): from it follow how many T and P he did in a class and which copies left the racks (his first tap: one
+    class's sheets at most, `firstClass`; he may have begun before the app counted). (From part 2 on this is known by itself.)
+  - **To print** (`printList`, worked out on the phone): for everyone who came in the last 14 days (not tapped yet: in the last
+    60, or never: a class about to begin, with the holidays before it), from his next sheet on, T and P in turn: **his usual number in a class (the average of his last 3, rounded up; 6 when new) + 2**; up to the unit test, then
+    the next unit of his grade; less the racks, less what is at the shop. The skill checks and unit tests on the way come along,
+    one paper each, not counted in the "+ 2". It is the rule his SOP was run on in the computer (`lib/hall/print.py`:
+    `tests/sheets.test.ts` compares every class of 12 terms). − and + on each sheet. Where the sheets end within 3 classes: a red
+    line names the unit to make, how many students get there and when.
+  - **Share**: one PDF with every copy inside, all copies of a sheet together, in the racks' order (the desk's T first, then Hall
+    2's), made by `sheetPdf.make` (pdf-lib in Node; fifteen copies weigh about as much as one), kept a day (`sheets.sweep`). Its
+    message: print it once, A4, both sides, papers × Rs. Then it is **at the shop**: never asked for twice. **Printed** = the
+    copies in the racks (`sheetRack`) and the bill in `cash` (a print with `sheets`: beside the books on Business, never in their
+    profit). Not printed, Send again, Take back (hers within 12 hours; the owner any time). "Printed already" = without sending.
+    **Printed forgotten**: a sheet a student got that no rack has comes out of the file still at the shop (`take`; `t` on its
+    line), so the next list is right all the same; that file is said in red ("Students have 5 of these copies already") until
+    Printed, which puts only the rest into the racks and the whole bill into the books. The Racks tab asks for it before a count.
+  - **Racks**: one number a slot, saved as it is typed; "All is right" for a rack that is. Asked for on Mondays, or after a week.
+    A new version starts at none; the old copies are said until "Thrown away".
+- **The bill**: nothing of this is on a class phone's board. The Print page reads small rows only (the ticked students by an index,
+  their last visit and taps, the racks); `sheetPlans` (his questions) is read by no page yet.
+
 ## Accounts and security (built 2026-10-28)
 
 **Who.**
@@ -4538,6 +4602,9 @@ owl with the mood of what it says.
   Students). Owner only: `money.setup`, `money.waive`, `money.opening`, `money.setFee`, `money.setFree`,
   `money.absent` for another day, `money.setBook` price, `money.spend`, `money.unspend`, `money.setRate`,
   `money.business`.
+- **The class of two halls (31 Dec 2026):** the Print page brings `money` too: `sheets.print`, `setNext`, `makePrint`,
+  `printFile`, `sent`, `notPrinted`, `printed`, `unprint` (hers within 12 h), `count`, `throwAway`. `sheets.list` / `url` = Books.
+  `sheets.setClass` = Students. Owner only: `sheets.drop`.
 - **Departments and her own app (8 Nov 2026):** `users.dept` (fighter / master / management), `users.lead`,
   `users.pages` (her bottom bar); set by the owner in Settings → Roles (`people.setRole`; `people.add` with them), sent
   to her phone by `auth.me` (`publicUser`: `dept`, `lead`, `pages`, and `photo` = her Us photo's key). The jobs stay the

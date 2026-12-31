@@ -312,7 +312,7 @@ function StudentsTab(props: {
   const pills: NamePill[] = list.map((v) => {
     const n = bookNeedOf(v, allUnits(), props.inApp, props.holds(v.s._id));
     const unpaid = props.acc.find((x) => x.sid === v.s._id)?.b ?? 0;
-    const nowBook = v.unit && (v.stage === "fighter" || v.stage === "master") ? `${unitShort(v.unit._id)}, ${n.fin ? n.fin.words : KIND_WORD[v.stage]}` : "no book";
+    const nowBook = v.unit && (v.stage === "fighter" || v.stage === "master") ? `${unitShort(v.unit._id)}, ${n.fin ? n.fin.words : KIND_WORD[v.stage]}` : v.s.sheet ? "class of two halls" : "no book";
     const next = n.covered ? `has ${unitShort(n.covered.u)}` : n.need ? `next ${unitShort(n.need.u)}${n.st === "now" ? ", needs it now" : n.st === "soon" ? ", soon" : ""}` : "";
     return {
       id: v.s._id,

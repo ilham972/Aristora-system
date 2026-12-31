@@ -423,6 +423,25 @@ runs. Its commands import this repo's rules, page and print as they are (its `.a
 - **Paper is checked by measuring it**: the sheets stand in a shadow root, so a check that asks `document` finds nothing
   and passes. The first one did; `./st test` fails when it finds no sheet.
 
+## A unit's sheets into the app (through the Claude link)
+
+31 Dec 2026 (docs/how-it-works.md "The class of two halls"). The sheets themselves are made in the private repository
+`teach-stages` (`./st sheets <KEY>`: 25 PDFs and `sheets.json`; its `reference/sheets.md`), which sends them with `./st send <KEY>`;
+that calls this repo's tool. Their folder holds his past papers' questions: outside every repository.
+
+```bash
+cd /home/claude/aristora-system && export ARISTORA_LINK_FILE=~/stages-work/link-code   # his code, in a file outside the repo
+T="node node_modules/tsx/dist/cli.mjs scripts/sheets.ts"   # (or /opt/npm-tools/node_modules/tsx/dist/cli.mjs)
+$T what  G7-U05                              # the version in use, one on its way, what was refused
+$T check G7-U05 ../stages-work/G7-U05/sheets # everything the app will check, all at once; nothing is sent
+$T ship  G7-U05 ../stages-work/G7-U05/sheets # sheets.json, then every PDF; ends with "IN THE APP, read back the same"
+```
+
+- Stopped half way (a carrier run failed, "still storing"): run `ship` again; what is stored with the same sha is not sent twice.
+- A changed sheet after copies were printed = the next version, on the paper too (the app refuses the old number).
+- Changing `convex/lib/sheets.ts`'s checker or `convex/lib/stageText.ts`: run `./st test` in teach-stages too (its generator's
+  `sheets.json` must still pass).
+
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 
 A lesson is a script saved in the app (docs/how-it-works.md "A skill's lesson"); his content, so its source lives in
@@ -776,6 +795,16 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **The class of two halls (31 Dec 2026).**
+  - **A ticked student (`s.sheet`) has no unit, stage or book in his View**, but his row still holds the old ones: a page that reads
+    `v.s.unitId` or `v.s.stage` straight (Whole class, the owner's counts) must skip him by `v.s.sheet`. A new old-way page: ask
+    `v.unit` / `v.stage` and he is left alone by itself.
+  - **pdf-lib pauses** every 100 objects with a timer: under a test's fake clock `PDFDocument.load` never ends. The server's code
+    opens with `ParseSpeeds.Fastest` and saves with `objectsPerTick: Infinity`; do the same in a test. A cut PDF loads fine and
+    throws only when its pages are asked for: check pages inside the same try.
+  - **convex-test can't store two files at the same instant** ("Write outside of transaction"): in a test, run the scheduled
+    functions after each upload. The real server can.
+  - **`HRow`'s `data-u` is a colour** (red, amber or ""), not an id.
 - **A new permission must be reachable on Settings → Roles, or it is worse than missing** (30 Nov 2026, Bookings): the
   extra existed in `convex/lib/auth.ts` and in Settings → People's old tick list, but the Roles page (the one he uses)
   never offered it — so he could not give it, and worse, `RoleSheet` rebuilds `can` from the ticks it shows, so saving

@@ -145,7 +145,7 @@ export function Book(props: { role: Role; v: View; onMove: () => void; onCorrect
           {v.unit ? `Grade ${v.unit.grade} · ${v.unit.code} ${v.unit.en}` : `Grade ${v.s.grade ?? "?"}`}
         </b>
         <span>
-          {STAGES.find((x) => x.id === v.stage)?.name ?? "No stage"}
+          {v.s.sheet ? "Class of two halls" : (STAGES.find((x) => x.id === v.stage)?.name ?? "No stage")}
           {v.unit?.ta ? ` · ${v.unit.ta}` : ""}
         </span>
       </p>
@@ -180,7 +180,7 @@ export function Book(props: { role: Role; v: View; onMove: () => void; onCorrect
       </div>
       {v.kind === "fighter" && <FighterBook role={role} v={v} />}
       {v.kind === "master" && <MasterBook role={role} v={v} onCorrect={props.onCorrect} />}
-      {v.kind === "none" && <p class="muted">{v.line}</p>}
+      {v.kind === "none" && !v.s.sheet && <p class="muted">{v.line}</p>}
     </div>
   );
 }
@@ -289,7 +289,7 @@ export function Register(props: {
                   onClick={() => setOpen(isOpen ? null : v.s._id)}
                 >
                   <span class={`strip-tag st-${v.stage ?? "none"}`}>
-                    <b>{STAGES.find((x) => x.id === v.stage)?.short ?? "?"}</b>
+                    <b>{v.s.sheet ? "2H" : (STAGES.find((x) => x.id === v.stage)?.short ?? "?")}</b>
                     {v.tag}
                   </span>
                   {needs.length > 0 && (

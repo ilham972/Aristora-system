@@ -77,7 +77,8 @@ export type NowData = {
   rooms: Record<RoomKey, RoomNow>;
   lost: { name: string; room: string; min: number }[];
   toSend: number;
-  stages: Record<"fighter" | "master" | "other", number>;
+  /** `halls`: the class of two halls (31 Dec 2026), whatever stage he had before. */
+  stages: Record<"fighter" | "master" | "halls" | "other", number>;
   grades: { grade: number; n: number }[];
   advice: { tone: Tone; text: string }[];
 };
@@ -177,8 +178,8 @@ export function nowOf(board: Board, views: View[], now: number, load: Load | nul
       min: Math.round((now - (c.sentAt ?? now)) / 60_000),
     }));
   const toSend = board.calls.filter((c) => c.status === "requested" && !c.pull).length;
-  const stages = { fighter: 0, master: 0, other: 0 };
-  for (const v of here) stages[stageOf(v.s.stage)]++;
+  const stages = { fighter: 0, master: 0, halls: 0, other: 0 };
+  for (const v of here) stages[v.s.sheet ? "halls" : stageOf(v.s.stage)]++;
   const byGrade = new Map<number, number>();
   for (const v of here) if (v.s.grade) byGrade.set(v.s.grade, (byGrade.get(v.s.grade) ?? 0) + 1);
   const grades = [...byGrade.entries()].map(([grade, n]) => ({ grade, n })).sort((a, b) => a.grade - b.grade);
@@ -282,10 +283,11 @@ export function risksOf(students: OStudent[], now: number, since: number): Risk[
 
 /** Students by grade and stage: the shape of the centre. */
 export function matrixOf(students: OStudent[]) {
-  const stages = ["fighter", "master", "legend", "sprint", "none"] as const;
+  const stages = ["fighter", "master", "legend", "sprint", "halls", "none"] as const;
+  const at = (s: OStudent) => (s.sheet ? "halls" : (s.stage ?? "none"));
   const rows = [6, 7, 8, 9, 10, 11].map((grade) => {
     const g = students.filter((s) => s.grade === grade);
-    const n = Object.fromEntries(stages.map((st) => [st, g.filter((s) => (s.stage ?? "none") === st).length])) as Record<(typeof stages)[number], number>;
+    const n = Object.fromEntries(stages.map((st) => [st, g.filter((s) => at(s) === st).length])) as Record<(typeof stages)[number], number>;
     return { grade, total: g.length, n };
   });
   const used = stages.filter((st) => rows.some((r) => r.n[st] > 0));

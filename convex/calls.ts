@@ -117,6 +117,8 @@ export const create = mutation({
       }
       const reject = (reason: string) => rejected.push({ studentId: id, name: s.name, reason });
       if (!hereNow(s, off)) { reject("isn't signed in. Ask Correction to sign them in first"); continue; }
+      // The class of two halls (31 Dec 2026): his evaluation is Room 1's, never a call of the old rooms.
+      if (s.sheet) { reject("is in the class of two halls: the rooms don't call him"); continue; }
       const target = consult ? undefined : args.books?.find((b) => b.studentId === id);
       const place = target ? await bookPlace(ctx, s, target.unitId, target.stage) : await placeOf(ctx, s);
       // A check-in or a consultation needs no book in the app (Legend, Exam Sprint on paper: she looks at his paper).

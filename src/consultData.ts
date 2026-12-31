@@ -113,7 +113,8 @@ export const isMineNow = (v: View, me: string | null) => v.calls.some((c) => c.c
 export function consultRows(views: readonly View[], kind: ConsultKind, me: string | null, scope: Scope = null, redFirst = false, show?: Show): ConsultRow[] {
   const rows: ConsultRow[] = [];
   for (const v of views) {
-    if (v.where === "absent" || isMineNow(v, me)) continue;
+    // The class of two halls (31 Dec 2026): his evaluation is Room 1's, so he is nobody's consultation to call.
+    if (v.where === "absent" || v.s.sheet || isMineNow(v, me)) continue;
     // A department's page (8 Nov 2026): a student with no work counts as red only when his book is that department's.
     const n = countOf(waitsOf(v, kind, scope, show));
     rows.push({ v, n, red: v.noWork && (n > 0 || inScope(v, scope)), busy: busyWith(v, me), lastAt: v.s.consultAt ?? null });

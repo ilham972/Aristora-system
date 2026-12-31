@@ -6604,9 +6604,10 @@ body.locked.tp-padded .toasts {
   white-space: nowrap;
 }
 /* Settings → Students → O/L map (4 Nov 2026): the line above a Grade 10/11 list, the tag on a ticked name, the sheet.
-   .sex-line (8 Nov 2026) is the Boys and girls line below it, same look. */
+   .sex-line (8 Nov 2026) is the Boys and girls line below it, .shc-line (31 Dec 2026) the class of two halls: same look. */
 .olm-line,
-.sex-line {
+.sex-line,
+.shc-line {
   width: 100%;
   display: flex;
   align-items: center;
@@ -6623,17 +6624,20 @@ body.locked.tp-padded .toasts {
   font: inherit;
 }
 .olm-line > span,
-.sex-line > span {
+.sex-line > span,
+.shc-line > span {
   display: grid;
   gap: 1px;
   min-width: 0;
 }
 .olm-line b,
-.sex-line b {
+.sex-line b,
+.shc-line b {
   font-size: 16px;
 }
 .olm-line small,
-.sex-line small {
+.sex-line small,
+.shc-line small {
   font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
@@ -6641,7 +6645,8 @@ body.locked.tp-padded .toasts {
   text-overflow: ellipsis;
 }
 .olm-line svg,
-.sex-line svg {
+.sex-line svg,
+.shc-line svg {
   flex: none;
   color: var(--ink-3);
 }
@@ -16401,7 +16406,7 @@ span.vs-play {
 .sb-sides {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1.75fr;
   gap: 4px;
   margin: 8px;
   padding: 3px;
@@ -17144,4 +17149,485 @@ span.vs-play {
   display: grid;
   grid-template-columns: 1fr 1fr 1.3fr;
   gap: 8px;
+}
+
+/* ---- The class of two halls (31 Dec 2026): the T page's Sheets (src/unitSheets.tsx, `.ush-*`) and the Print page
+   (src/printPage.tsx, `.prt-*`; its frame, names and pad are the desk's, `.mnx-*`). T = theory, blue; P = practice, the
+   rooms' violet: the two colours are the two racks'. ---- */
+.ush {
+  padding: 0 12px calc(24px + env(safe-area-inset-bottom));
+}
+.ush-v {
+  margin: 6px 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ush-v b {
+  flex: none;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+.ush-next {
+  margin: 6px 0;
+}
+.ush-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ush-sk {
+  padding: 9px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.ush-sk > p {
+  display: flex;
+  gap: 8px;
+  font: 700 14.5px/1.35 var(--font);
+}
+.ush-sk > p > b {
+  flex: none;
+  min-width: 20px;
+  font: 700 18px/1.1 var(--cond);
+}
+.ush-sk > p > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ush-two {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ush-cell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 14px;
+  background: var(--theory-soft);
+}
+.ush-cell.k-P {
+  background: var(--evaluation-soft);
+}
+.ush-cell > b {
+  font: 700 18px/1 var(--cond);
+}
+.ush-cell > small {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ush-cell.k-T > b,
+.prt-l.k-T {
+  color: var(--theory-ink);
+}
+.ush-cell.k-P > b,
+.prt-l.k-P {
+  color: var(--evaluation-ink);
+}
+.ush-off {
+  margin: 18px 0 0;
+}
+
+.prt-day {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font: 600 13px/1.25 var(--font);
+  color: var(--ink-2);
+}
+.prt-day b {
+  font: 700 15.5px/1.2 var(--font);
+  color: var(--ink);
+}
+.prt-h {
+  margin: 6px 2px 0;
+}
+.prt-h small {
+  font: 600 12.5px/1 var(--font);
+  color: var(--ink-3);
+}
+.prt-help {
+  line-height: 1.4;
+}
+/* His pad: who, his units in one line, every sheet of the open unit as a square, then the check, the test, finished. */
+.prt-units {
+  gap: 6px;
+  height: 38px;
+}
+.prt-u {
+  flex: none;
+  max-width: 78vw;
+  height: 36px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--ink);
+  font: 600 13.5px/1.3 var(--font);
+  white-space: nowrap;
+}
+.prt-u b {
+  flex: none;
+  font: 700 16px/1 var(--cond);
+}
+.prt-u span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prt-u.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.prt-nounit {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  font: 600 13px/1.25 var(--font);
+  color: var(--ink-2);
+}
+.prt-road {
+  display: grid;
+  gap: 5px 3px;
+  align-items: center;
+}
+.prt-l {
+  font: 700 17px/1 var(--cond);
+}
+.prt-c {
+  position: relative;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 17px/1 var(--cond);
+  touch-action: manipulation;
+}
+.prt-road.two .prt-c {
+  height: 39px;
+}
+.prt-c.k-T {
+  border-color: #b9c8f6;
+}
+.prt-c.k-P {
+  border-color: #d7c1fb;
+}
+.prt-c.past {
+  border-color: transparent;
+  background: var(--line-2);
+  color: var(--ink-3);
+}
+.prt-c.was {
+  border: 3px solid var(--amber);
+}
+.prt-c.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.prt-c:disabled {
+  opacity: 0.4;
+}
+.prt-c:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.prt-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 5px;
+}
+.prt-ends .prt-c {
+  height: 42px;
+  font: 700 13.5px/1.1 var(--font);
+}
+.prt-go {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font: 700 14px/1 var(--font);
+}
+/* To print */
+.prt-say {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prt-say > span {
+  flex: 1;
+  min-width: 0;
+}
+.prt-say > .btn {
+  flex: none;
+}
+.prt-end b {
+  display: block;
+}
+.prt-shop {
+  border-color: var(--theory);
+}
+.prt-shop h3 small {
+  font: 600 12.5px/1.2 var(--font);
+  color: var(--ink-3);
+}
+.prt-shop.late {
+  border-color: var(--red);
+}
+.prt-shop .prt-forgot,
+.prt-shop .prt-ask {
+  font: 700 13.5px/1.35 var(--font);
+  color: var(--red-ink);
+}
+.prt-shop .prt-ask {
+  color: var(--amber-ink);
+}
+.prt-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.prt-acts .btn {
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 13.5px;
+  white-space: normal;
+  line-height: 1.15;
+}
+.prt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.prt-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 7px 8px 7px 12px;
+}
+.prt-line + .prt-line {
+  border-top: 1px solid var(--line-2);
+}
+.prt-line.none {
+  background: var(--ground);
+}
+.prt-what {
+  min-width: 0;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.prt-what b {
+  font: 700 18px/1.1 var(--cond);
+  white-space: nowrap;
+}
+.prt-line.none .prt-what b {
+  color: var(--ink-2);
+}
+.prt-what small {
+  font: 600 12px/1.25 var(--font);
+  color: var(--ink-2);
+}
+.prt-n {
+  display: grid;
+  grid-template-columns: 42px 38px 42px;
+  align-items: center;
+  justify-items: center;
+  row-gap: 3px;
+}
+.prt-n button {
+  width: 42px;
+  height: 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 21px/1 var(--font);
+  touch-action: manipulation;
+}
+.prt-n button:disabled {
+  opacity: 0.35;
+}
+.prt-n b {
+  font: 700 22px/1 var(--cond);
+}
+.prt-n small {
+  grid-column: 1 / -1;
+  font: 600 11.5px/1.1 var(--font);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.prt-who {
+  grid-column: 1 / -1;
+  padding: 2px 0 4px;
+  font: 600 13px/1.4 var(--font);
+  color: var(--ink-2);
+}
+.prt-all {
+  align-self: flex-start;
+  padding: 8px 4px;
+}
+.prt-last {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+}
+.prt-last li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+}
+.prt-last .link-btn {
+  flex: none;
+}
+.prt-sendrow {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 6px;
+}
+.prt-done {
+  min-width: 0;
+  height: 58px;
+  padding: 0 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink-2);
+  font: 700 13.5px/1.2 var(--font);
+}
+.prt-done.sure {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.prt-done:disabled {
+  opacity: 0.4;
+}
+/* Racks: a slot a sheet, five in a line */
+.prt-page[data-mode="racks"] {
+  padding-bottom: 18px;
+}
+.prt-racks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.prt-rackcard h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.prt-rh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.prt-rh b {
+  font: 700 13.5px/1.2 var(--font);
+  color: var(--ink-2);
+}
+.prt-rh .link-btn:disabled {
+  color: var(--green-ink);
+  opacity: 1;
+}
+.prt-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.prt-slot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 2px 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+}
+.prt-slot span {
+  font: 700 12px/1 var(--font);
+  color: var(--ink-3);
+}
+.prt-slot input {
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  text-align: center;
+  font: 700 21px/1 var(--cond);
+}
+.prt-slot.zero input {
+  color: var(--ink-3);
+}
+.prt-slot.ok {
+  border-color: var(--green);
+}
+.prt-slot:focus-within {
+  border-color: var(--theory);
+  box-shadow: 0 0 0 1.5px var(--theory);
+}
+@media (max-width: 340px) {
+  .prt-sendrow {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .prt-n {
+    grid-template-columns: 38px 34px 38px;
+  }
+  .prt-n button {
+    width: 38px;
+  }
+  .prt-ends .prt-c {
+    font-size: 12.5px;
+  }
+  .ush-cell > small {
+    display: none;
+  }
+  .ush-cell > b {
+    flex: 1;
+  }
 }

@@ -175,10 +175,16 @@ export function BusinessTab(props: { cfg: { fee: number; from: string; paper: nu
         <h3>Books</h3>
         <div class="boss-tiles three money">
           <Tile v={rs(m.bookA)} k="books charged" sub={`${m.bookN} given`} />
-          <Tile v={rs(m.printA)} k="printing" sub={`${m.copies} copies`} />
+          <Tile v={rs(m.printA - m.sheetA)} k="printing" sub={`${m.copies} copies`} />
           <Tile v={rs(m.bookProfit)} k="books' profit" tone={m.bookProfit < 0 ? "red" : m.bookProfit > 0 ? "green" : undefined} />
         </div>
         <p class="boss-note">Printing = copies × papers × {rs(b.cfg.paper)} a paper (the Books page's Printed). Each book's price is yours: Books → Stock.</p>
+        {/* The class of two halls (31 Dec 2026): its sheets are nobody's book, so they never touch the books' profit. */}
+        {m.sheetA > 0 && (
+          <p class="boss-note mn-sheets">
+            Sheets of the class of two halls (the Print page): {m.sheetPapers} papers = <b>{rs(m.sheetA)}</b>, beside the books.
+          </p>
+        )}
       </section>
 
       <section class="boss-card">

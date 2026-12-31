@@ -254,7 +254,7 @@ export function rupees(n: number): string {
 // ---- The month's numbers (the owner's Business tab) ----
 
 export type CashKind = "print" | "staff" | "other";
-export type CashRow = { _id: string; k: CashKind; a: number; day: string; at: number; uid?: string; copies?: number; papers?: number; u?: string; st?: BookStage };
+export type CashRow = { _id: string; k: CashKind; a: number; day: string; at: number; uid?: string; copies?: number; papers?: number; u?: string; st?: BookStage; /** The class's sheets (31 Dec 2026), not a book. */ sh?: true };
 
 export type MonthMoney = {
   /** Money students gave. */
@@ -266,9 +266,11 @@ export type MonthMoney = {
   classN: number;
   bookA: number;
   bookN: number;
-  /** Money out: printing (and copies), staff, other. */
+  /** Money out: printing (books' copies; of it, the class's sheets and their papers), staff, other. */
   printA: number;
   copies: number;
+  sheetA: number;
+  sheetPapers: number;
   staffA: number;
   otherA: number;
   outA: number;
@@ -296,6 +298,8 @@ export function monthMoney(fees: readonly FeeRow[], cash: readonly CashRow[]): M
   const inA = pays.reduce((s, r) => s + r.a, 0);
   const sum = (k: CashKind) => cash.filter((c) => c.k === k).reduce((s, c) => s + c.a, 0);
   const printA = sum("print");
+  const sheets = cash.filter((c) => c.k === "print" && c.sh);
+  const sheetA = sheets.reduce((s, c) => s + c.a, 0);
   const staffA = sum("staff");
   const otherA = sum("other");
   const outA = printA + staffA + otherA;
@@ -314,7 +318,9 @@ export function monthMoney(fees: readonly FeeRow[], cash: readonly CashRow[]): M
     bookA,
     bookN: books.length,
     printA,
-    copies: cash.filter((c) => c.k === "print").reduce((s, c) => s + (c.copies ?? 0), 0),
+    copies: cash.filter((c) => c.k === "print" && !c.sh).reduce((s, c) => s + (c.copies ?? 0), 0),
+    sheetA,
+    sheetPapers: sheets.reduce((s, c) => s + (c.papers ?? 0), 0),
     staffA,
     otherA,
     outA,
@@ -322,7 +328,7 @@ export function monthMoney(fees: readonly FeeRow[], cash: readonly CashRow[]): M
     collect: due > 0 ? Math.round((inA / due) * 100) : null,
     classDays,
     perDay: classDays > 0 ? Math.round(inA / classDays) : null,
-    bookProfit: bookA - printA,
+    bookProfit: bookA - (printA - sheetA),
     byDay,
     offN: fees.filter((r) => r.k === "off").length,
   };

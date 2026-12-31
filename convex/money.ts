@@ -191,7 +191,7 @@ export const shop = query({
       ...(r.baseAt !== undefined ? { countedAt: r.baseAt } : {}),
     }));
     const prints = (await ctx.db.query("cash").collect())
-      .filter((c) => c.k === "print")
+      .filter((c) => c.k === "print" && c.u && c.st) // the books' (a print of the class's sheets is the Print page's)
       .sort((a, b) => b.at - a.at)
       .slice(0, 30)
       .map((c) => ({ id: c._id, u: c.u!, st: c.st!, copies: c.copies ?? 0, papers: c.papers ?? 0, a: c.a, at: c.at, ...(c.by ? { by: c.by } : {}) }));
@@ -273,6 +273,7 @@ export const business = query({
           ...(c.uid ? { uid: c.uid } : {}),
           ...(c.copies !== undefined ? { copies: c.copies } : {}),
           ...(c.papers !== undefined ? { papers: c.papers } : {}),
+          ...(c.sheets ? { sh: true } : {}),
         }),
       ),
     });

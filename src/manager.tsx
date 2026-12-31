@@ -460,7 +460,7 @@ function hallWords(p: HallPill, now: number): string {
   else if (p.held) bits.push(p.held.why);
   if (p.noTeacher) bits.push(`no teacher yet, here ${mShort(now - (p.v.s.lastInAt ?? now))}`);
   if (p.quiet) bits.push(`no mark for ${mShort(p.v.quietMs ?? 0)}`);
-  if (p.offApp) bits.push("on paper");
+  if (p.offApp && !p.v.s.sheet) bits.push("on paper"); // the class of two halls: his line says it
   if (p.finished) bits.push("finished his book");
   return bits.join(" · ") || p.v.line;
 }

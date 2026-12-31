@@ -167,6 +167,9 @@ export function tagOf(s: Student, unit: Unit | null): string {
 
 const sectionName = (id: string | null) => (id ? `${id} theory` : "theory");
 
+/** The class of two halls (31 Dec 2026): what every old page says of a student who learns from the sheets. */
+export const TWO_HALLS = "In the class of two halls";
+
 /** A class with no activity for this long is over, even if nobody tapped End the session (as on the server). */
 export const STALE_MS = 4 * 60 * 60_000;
 
@@ -185,14 +188,16 @@ export function buildViews(board: Board, now: number): View[] {
     byStudent.set(c.studentId, list);
   }
   const views = board.students.map((s): View => {
-    const unit = unitOf(s.unitId);
-    const stage = (s.stage ?? null) as Stage | null;
+    // The class of two halls (31 Dec 2026, `sheet`): he learns from his sheets, so no book of his is read here. He is never
+    // out of work, quiet, waiting or called: only signed in or not (his marks and his book wait, untouched).
+    const unit = s.sheet ? null : unitOf(s.unitId);
+    const stage = (s.sheet ? null : (s.stage ?? null)) as Stage | null;
     const f = stage === "fighter" ? fighterOf(s) : null;
     const mb = stage === "master" ? masterOf(s) : null;
     const st = f ? statusOf(s) : null;
     const marks = f ? marksOf(s) : {};
     const saved = f ? savedMarks(s) : undefined;
-    const mm = masterStateOf(s);
+    const mm = s.sheet ? EMPTY_MASTER : masterStateOf(s);
     const ms = mb ? computeMaster(mm, mb) : null;
     const kind: Kind = st ? "fighter" : ms ? "master" : "none";
     const pending = st ? st.pending : ms ? ms.pending : [];
@@ -278,8 +283,9 @@ export function buildViews(board: Board, now: number): View[] {
       }
     } else {
       tone = "none";
-      line =
-        stage === "legend" || stage === "sprint"
+      line = s.sheet
+        ? TWO_HALLS
+        : stage === "legend" || stage === "sprint"
           ? `${stageName(stage)}: in the app soon`
           : unit
             ? `No ${stage === "master" ? "workbook" : "theory book"} for ${unit.code} in the app yet`

@@ -22,6 +22,7 @@ import { deptNow } from "./deskData";
 import { Dashboard } from "./dash";
 import { FeesPage } from "./fees";
 import { BooksPage, redCopies, useBooksData } from "./books";
+import { PrintPage } from "./printPage";
 import { barPages, isTeachDept, PAGE_LABEL, type PageId } from "../convex/lib/dept";
 import { correctionSends, leadSends } from "./callRoute";
 import { useFeedbackNew } from "./feedbackList";
@@ -52,8 +53,8 @@ import { PdfHost } from "./pdfView";
  * Theory and Evaluation) only on his bar (convex/lib/dept.ts OWNER_PAGES).
  */
 type TabId = PageId;
-/** fees / books: the owner's (or a Money person's) Fees and Books pages when they aren't on the bar (his Dashboard opens them). */
-type Page = "board" | "register" | "settings" | "progress" | "boss" | "teach" | "consult" | "fees" | "books";
+/** fees / books / print: the owner's (or a Money person's) pages when they aren't on the bar (his Dashboard opens them). */
+type Page = "board" | "register" | "settings" | "progress" | "boss" | "teach" | "consult" | "fees" | "books" | "print";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "class", label: "Class" },
@@ -76,7 +77,7 @@ function loadStart(): { tab: TabId | null; page: Page } {
     if (r === "theory" || r === "evaluation") return { tab: r, page: "board" };
     // Her own app's pages (8 Nov 2026), and the owner's own ones ("register" is his Register tab; the Register page of the
     // top bar is kept as "class").
-    if (r === "dash" || r === "fighter" || r === "master" || r === "skills" || r === "teach" || r === "consult" || r === "fees" || r === "books") return { tab: r, page: "board" };
+    if (r === "dash" || r === "fighter" || r === "master" || r === "skills" || r === "teach" || r === "consult" || r === "fees" || r === "books" || r === "print") return { tab: r, page: "board" };
     if (r === "boss" || r === "progress" || r === "register") return { tab: r, page: "board" };
     if (r === "focus") return { tab: "correction", page: "board" };
     // ("manager": the Manager tab of 2–3 Nov 2026, now the Class tab.)
@@ -194,6 +195,17 @@ function BooksMark() {
       <path d="M4 4.5h5.5v15H4z" />
       <path d="M9.5 6.5l5-1.5 4.5 14.5-5 1.5z" />
       <path d="M4 8.5h5.5" />
+    </svg>
+  );
+}
+
+/** The Print tab's mark (31 Dec 2026): a printer with its sheet. */
+function PrintMark() {
+  return (
+    <svg class="tab-plan" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 8.5V3.5h10v5" />
+      <path d="M7 17H4.5a1.5 1.5 0 0 1-1.5-1.5V10a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 10v5.5a1.5 1.5 0 0 1-1.5 1.5H17" />
+      <path d="M7 13.5h10v7H7z" />
     </svg>
   );
 }
@@ -327,7 +339,7 @@ export function App() {
     (page === "boss" && !isOwner) ||
     (page === "teach" && !canTeach) ||
     (page === "consult" && !canConsult) ||
-    ((page === "fees" || page === "books") && !canMoney)
+    ((page === "fees" || page === "books" || page === "print") && !canMoney)
       ? backTo
       : page;
   const base: Home = shown === "register" || shown === "board" ? shown : backTo;
@@ -340,9 +352,9 @@ export function App() {
     if (shown === "board" || shown === "register") setBackTo(shown);
     setPage(p);
   };
-  /** A page of the bar, or (Fees, Books not on her bar) the same page opened over it: the Dashboard's buttons. */
+  /** A page of the bar, or (Fees, Books, Print not on her bar) the same page opened over it: the Dashboard's buttons. */
   const openPage = (t: TabId) => {
-    if (tabs.some((x) => x.id === t) || (t !== "fees" && t !== "books")) {
+    if (tabs.some((x) => x.id === t) || (t !== "fees" && t !== "books" && t !== "print")) {
       setTab(t);
       setBackTo("board");
       setPage("board");
@@ -779,6 +791,8 @@ export function App() {
         <FeesPage board={board} views={views} now={now} />
       ) : shown === "books" ? (
         <BooksPage board={board} views={views} now={now} />
+      ) : shown === "print" ? (
+        <PrintPage />
       ) : tab === "us" ? null : tab === "class" ? (
         <ManagerPage board={board} views={views} now={now} canManage={isManager} meId={user._id} />
       ) : tab === "correction" ? (
@@ -795,6 +809,8 @@ export function App() {
         <FeesPage board={board} views={views} now={now} />
       ) : tab === "books" ? (
         <BooksPage board={board} views={views} now={now} />
+      ) : tab === "print" ? (
+        <PrintPage />
       ) : tab === "boss" ? (
         <BossPage board={board} views={views} now={now} />
       ) : tab === "progress" ? (
@@ -826,7 +842,7 @@ export function App() {
               ? away
                 ? chatNew
                 : 0
-              : !away || r.id === "dash" || r.id === "teach" || r.id === "skills" || r.id === "boss" || r.id === "progress" || r.id === "register" || r.id === "fees"
+              : !away || r.id === "dash" || r.id === "teach" || r.id === "skills" || r.id === "boss" || r.id === "progress" || r.id === "register" || r.id === "fees" || r.id === "print"
               ? 0
               : r.id === "books"
                 ? booksRed
@@ -871,6 +887,8 @@ export function App() {
                 <FeesMark />
               ) : r.id === "books" ? (
                 <BooksMark />
+              ) : r.id === "print" ? (
+                <PrintMark />
               ) : (
                 <span class="tab-mark" aria-hidden="true" />
               )}

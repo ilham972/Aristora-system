@@ -192,6 +192,8 @@ export const overview = query({
             name: s.name,
             grade: s.grade ?? null,
             stage: s.stage ?? null,
+            /** In the class of two halls (31 Dec 2026): his stage is the old way's. */
+            sheet: !!s.sheet,
             unit: u ? u.code : null,
             created: s._creationTime,
             lastInAt: s.lastInAt ?? null,

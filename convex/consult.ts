@@ -125,7 +125,7 @@ export const totals = query({
         .query("students")
         .withIndex("by_archived", (q) => q.eq("archived", false))
         .collect()
-    ).filter((s) => !!s.test === test && !((live || off) && hereNow(s, off)));
+    ).filter((s) => !!s.test === test && !s.sheet && !((live || off) && hereNow(s, off)));
     const cache = new Map<string, Doc<"books"> | null>();
     const bookOf = async (unitId: Id<"units">, stage: "fighter" | "master") => {
       const k = `${unitId}:${stage}`;

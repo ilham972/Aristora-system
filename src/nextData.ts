@@ -80,6 +80,7 @@ export function nowOf(v: View, now: number): { tone: Tone; text: string } {
     if (v.quiet) return { tone: "yellow", text: `Quiet${mins(v.quietMs)}` };
     return { tone: "green", text: `On Level ${lvLabel(v.ms.current!)}` };
   }
+  if (v.s.sheet) return { tone: "none", text: "Two halls" };
   return { tone: "none", text: v.stage === "legend" || v.stage === "sprint" ? stageName(v.stage) : "No book yet" };
 }
 

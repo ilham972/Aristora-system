@@ -429,7 +429,7 @@ function CorrectionDash(props: { views: View[]; now: number; me: Me; mine: boole
 
 /**
  * The Management department's money and books (9 Nov 2026): today's money, who came and hasn't paid, what to print; its
- * two pages one tap away (on her bar, or opened over it).
+ * pages one tap away (on her bar, or opened over it), with the Print page of the class of two halls (31 Dec 2026).
  */
 function MoneyCard(props: { views: View[]; onOpen: Open }) {
   const fees = useQuery<FeeBoard>(api.money.board, {});
@@ -459,6 +459,9 @@ function MoneyCard(props: { views: View[]; onOpen: Open }) {
         </button>
         <button type="button" class="btn ghost small" onClick={() => props.onOpen("books")}>
           Books ›
+        </button>
+        <button type="button" class="btn ghost small" onClick={() => props.onOpen("print")}>
+          Print ›
         </button>
       </div>
     </section>

@@ -210,9 +210,11 @@ export function needOf(v0: View): { kind: TaskKind; v: View } {
   return { kind: "visit", v: home };
 }
 
-/** No Theory or Evaluation teacher has seen him today, and he has been here an hour (his premium feeling). */
+/** No Theory or Evaluation teacher has seen him today, and he has been here an hour (his premium feeling). Never in the
+ *  class of two halls (31 Dec 2026): his evaluation is Room 1's. */
 export function noTeacherYet(v: View, now: number): boolean {
   const home = v.home ?? v;
+  if (home.s.sheet) return false;
   if (home.where !== "hall" || home.s.lastInAt === undefined || now - home.s.lastInAt < NO_TEACHER_MS) return false;
   return !seenToday(home, "theory", now) && !seenToday(home, "evaluation", now);
 }

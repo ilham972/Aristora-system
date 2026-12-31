@@ -37,7 +37,7 @@ import { isSkbGrade, realGrade, skbFor, skGrade } from "../convex/lib/sakarath";
 import { errorText, mutate } from "./backend";
 import { Book } from "./board";
 import { CallsBand } from "./correction";
-import { fmtMin, tagOf, waitingAll, type View } from "./derive";
+import { fmtMin, tagOf, TWO_HALLS, waitingAll, type View } from "./derive";
 import {
   autoLevel,
   bookId,
@@ -1706,7 +1706,7 @@ function PaperHead(props: { v: View; later?: () => void; onCard: () => void }) {
           </button>
         </div>
       </header>
-      <BookRow v={v.home ?? v} open={bookId(v)} openStage={v.stage} />
+      {!v.s.sheet && <BookRow v={v.home ?? v} open={bookId(v)} openStage={v.stage} />}
       {isSkView(v) && <SkRow home={v.home ?? v} open={bookId(v)!} />}
       {v.where === "absent" && <SignedOut v={v} />}
       {race && raceBook && raceStage && (
@@ -2146,6 +2146,15 @@ function OverView(props: { v: View; drafts: Draft[] | undefined; head: Component
 /** No book in the app for his stage and unit (or Legend, Exam Sprint): say so, and how to choose his unit. */
 function NoBookView(props: { v: View; head: ComponentChildren; onUnit: () => void }) {
   const { v } = props;
+  // The class of two halls (31 Dec 2026): his sheets are corrected there; here he is only signed in and out.
+  if (v.s.sheet) {
+    return (
+      <div class="fc-paper">
+        {props.head}
+        <Empty title={TWO_HALLS}>His sheets are corrected in Room 2: nothing to mark here.</Empty>
+      </div>
+    );
+  }
   const title =
     v.stage === "legend" || v.stage === "sprint"
       ? `${STAGES.find((x) => x.id === v.stage)?.name}: full papers on paper for now`

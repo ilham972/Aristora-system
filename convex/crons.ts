@@ -12,6 +12,8 @@
 // 5 XP = 1 coin (`coins.payday`, 20 a run; the first pay ran once when the Shop came, from `race.fill`).
 // The flame shield (14 Nov 2026): every day at 00:01 in Sri Lanka (18:31 UTC) a shield keeps the flame of a student who
 // holds one and had no Level yesterday (`coins.shields`: only the wallets holding one).
+// The sheets' print files (31 Dec 2026): every day at 01:05 in Sri Lanka (19:35 UTC) those older than a day go, and uploads
+// nobody finished (`sheets.sweep`).
 // The AI check (14 Nov 2026): every day at 00:45 in Sri Lanka (19:15 UTC) threads older than 3 days go with their photos
 // (`ai.sweep`).
 
@@ -30,6 +32,7 @@ crons.weekly("the week's most improved in Us", { dayOfWeek: "sunday", hourUTC: 1
 crons.daily("drop app time older than two months", { hourUTC: 19, minuteUTC: 5 }, internal.online.sweep, {});
 crons.daily("drop AI checks older than three days", { hourUTC: 19, minuteUTC: 15 }, internal.ai.sweep, {});
 crons.daily("drop the owl's old chat lines and clips", { hourUTC: 19, minuteUTC: 25 }, internal.owl.sweep, {});
+crons.daily("drop the shop's print files older than a day", { hourUTC: 19, minuteUTC: 35 }, internal.sheets.sweep, {});
 crons.interval("the AI takes the cards it never checked (its switch on)", { minutes: 30 }, internal.ai.autoSweep, {});
 crons.weekly("pay day: last week's XP pays coins", { dayOfWeek: "sunday", hourUTC: 18, minuteUTC: 45 }, internal.coins.payday, {});
 crons.daily("a flame shield keeps yesterday's flame", { hourUTC: 18, minuteUTC: 31 }, internal.coins.shields, {});

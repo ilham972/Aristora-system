@@ -30,7 +30,9 @@ export const board = query({
     for (const b of await ctx.db.query("books").collect()) if (unitIds.has(b.unitId)) books.set(`${b.unitId}:${b.stage}`, b);
 
     const students = (await ctx.db.query("students").withIndex("by_archived", (q) => q.eq("archived", false)).collect())
-      .filter((s) => s.grade === args.grade && !!s.test === !!args.test)
+      // The class of two halls (31 Dec 2026): his class work is on the sheets, so here (and on the poster parents see) he
+      // would look as if he did nothing.
+      .filter((s) => s.grade === args.grade && !!s.test === !!args.test && !s.sheet)
       .sort((a, b) => a.name.localeCompare(b.name));
     const came = new Set(
       (await ctx.db.query("attendance").withIndex("by_day", (q) => q.eq("day", today)).collect()).map((x) => x.studentId),
@@ -110,7 +112,7 @@ export const book = query({
     const today = slDay(now);
     const came = new Set((await ctx.db.query("attendance").withIndex("by_day", (q) => q.eq("day", today)).collect()).map((x) => x.studentId));
     const students = (await ctx.db.query("students").withIndex("by_archived", (q) => q.eq("archived", false)).collect()).filter(
-      (s) => !!s.test === !!args.test,
+      (s) => !!s.test === !!args.test && !s.sheet, // the class of two halls: nothing of his waits in a book here
     );
     const rows = [];
     for (const s of students) {

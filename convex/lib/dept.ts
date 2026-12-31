@@ -38,6 +38,7 @@ export type PageId =
   | "correction"
   | "fees"
   | "books"
+  | "print"
   | "theory"
   | "evaluation"
   | "teach"
@@ -56,6 +57,7 @@ export const PAGE_IDS: readonly PageId[] = [
   "correction",
   "fees",
   "books",
+  "print",
   "theory",
   "evaluation",
   "teach",
@@ -86,6 +88,7 @@ export const PAGE_LABEL: Record<PageId, string> = {
   correction: "Correction",
   fees: "Fees",
   books: "Books",
+  print: "Print",
   theory: "Theory",
   evaluation: "Evaluation",
   teach: "Teach",
@@ -106,6 +109,7 @@ export const PAGE_HELP: Record<PageId, string> = {
   correction: "Homework (photos from home) and Class (papers in the hall)",
   fees: "the students' class fees and book money: who paid today, who owes, one sheet to take it (the owner: the business)",
   books: "printed books: what to print, who has which book, who finishes soon, books not paid, the stock",
+  print: "the class of two halls: each student's next sheet after class, what to print, one file for the shop, the racks",
   theory: "the old Theory page: her room with Call, Arrived and Done",
   evaluation: "the old Evaluation page: her room with Call, Arrived and Done",
   teach: "freestyle teaching at the board: any grade, book, section or level",
@@ -160,19 +164,20 @@ export function jobsFor(pages: readonly PageId[], manager: boolean): Tab[] {
 
 /**
  * The extras the owner ticks himself in Settings → Roles ("Also"): every extra no page brings with it. Photos,
- * Consultation and Money are not here because `extrasFor` gives them with Correction, Consult, and Fees or Books.
+ * Consultation and Money are not here because `extrasFor` gives them with Correction, Consult, and Fees, Books or Print.
  * Together the two must cover every extra there is (tests/desk.test.ts): one left out of both is a permission he can
  * never give on that page, and worse, saving anyone's app there takes it away again (30 Nov 2026, Bookings was).
  */
 export const TICK_EXTRAS = ["students", "books", "reports", "feedback", "community", "bookings"] as const satisfies readonly Extra[];
 export type TickExtra = (typeof TICK_EXTRAS)[number];
 
-/** The extras her pages need: Correction's Homework mode = Photos; the Consultation page = Consultation; Fees and Books = Money. */
+/** The extras her pages need: Correction's Homework mode = Photos; the Consultation page = Consultation; Fees, Books and
+ *  Print (its Printed writes the shop's bill into the books) = Money. */
 export function extrasFor(pages: readonly PageId[]): Extra[] {
   const x: Extra[] = [];
   if (pages.includes("correction")) x.push("photos");
   if (pages.includes("consult")) x.push("consult");
-  if (pages.includes("fees") || pages.includes("books")) x.push("money");
+  if (pages.includes("fees") || pages.includes("books") || pages.includes("print")) x.push("money");
   return x;
 }
 
@@ -191,7 +196,7 @@ export function withNeeds(pages: readonly PageId[], tabs: readonly Tab[], can: r
   if (pages.includes("teach") && !t.has("theory") && !t.has("evaluation")) t.add("theory");
   if (pages.includes("correction") && !t.has("correction") && !c.has("photos")) t.add("correction");
   if (pages.includes("consult")) c.add("consult");
-  if (pages.includes("fees") || pages.includes("books")) c.add("money");
+  if (pages.includes("fees") || pages.includes("books") || pages.includes("print")) c.add("money");
   return {
     tabs: (["correction", "theory", "evaluation", "manager"] as Tab[]).filter((x) => t.has(x)),
     can: (["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings"] as Extra[]).filter((x) => c.has(x)),

@@ -469,6 +469,7 @@ export async function wipeStudent(ctx: MutationCtx, s: Doc<"students">) {
   for (const p of await ctx.db.query("progress").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(p._id);
   for (const a of await ctx.db.query("attendance").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(a._id);
   for (const h of await ctx.db.query("handouts").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(h._id);
+  for (const x of await ctx.db.query("sheetSteps").withIndex("by_sid", (q) => q.eq("sid", s._id)).collect()) await ctx.db.delete(x._id);
   for (const d of await ctx.db.query("drafts").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(d._id);
   for (const c of await ctx.db.query("claims").withIndex("by_paper", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(c._id);
   await ctx.db.delete(s._id);
@@ -505,8 +506,10 @@ export async function refresh(
  * Is he out of work, and what would give him work again? (Legend / Exam Sprint and missing books: not tracked.)
  * A student works on several books at once (30 Oct 2026): his book now blocked is not "out of work" while a book
  * given to him (Books given) still has work.
+ * The class of two halls (31 Dec 2026, `sheet`): he works on his sheets, never out of work here.
  */
 export async function dryOf(ctx: QueryCtx, s: Doc<"students">): Promise<{ dry: boolean; needs: string[] }> {
+  if (s.sheet) return { dry: false, needs: [] };
   const p = await placeOf(ctx, s);
   if (!p.book) return { dry: false, needs: [] };
   let out: { dry: boolean; needs: string[] };

@@ -193,6 +193,8 @@ async function hisBoard(
     }
     return cache.get(key) ?? null;
   };
+  // The class of two halls (31 Dec 2026): he learns from his sheets; no old page reads a book of his (his marks stay).
+  if (s.sheet) return { progress, books, more, given, sk };
   const mine = calls.filter((c) => c.studentId === s._id);
   if (hereNow(s, off)) {
     // A book a room has him for travels while the call lasts (so her card shows that book, even with nothing left).
