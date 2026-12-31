@@ -18,12 +18,24 @@ import { lastQuestion, type KeyAnswer } from "./key";
  * example). `k` = its permanent key (23 Nov 2026, the videos: "skill 2 will become skill 3"): the id carries the skill's
  * number, which may change; the key never does, so a video (and anything else attached to a skill) follows the skill.
  */
-export type Skill = { id: string; ta: string; en: string; eg?: number; k?: string };
+export type Skill = {
+  id: string;
+  ta: string;
+  en: string;
+  eg?: number;
+  k?: string;
+  /** Its Types, in the T page's order (31 Dec 2026: the question book is cut from Teach's own list, lib/planBook.ts). */
+  types?: SkillType[];
+  /** The unit's last entry, "Mixed": no tag carries it; its level holds the questions that need two of the unit's skills or more. */
+  mix?: true;
+};
+export type SkillType = { ta: string; en: string };
 /**
  * A question's skills: `s` = the main one (the step that decides it), `x` = the others its solution uses (two at most);
  * `p` = one part of a long question (the key's label), when its parts need different skills.
+ * `t` = its Type (1, 2 …) in that main skill.
  */
-export type SkillTag = { q: number; p?: string; s: string; x?: string[] };
+export type SkillTag = { q: number; p?: string; s: string; x?: string[]; t?: number };
 export type SkillFile = { skills: Skill[]; tags: SkillTag[] };
 /** A skill another unit owns, as a question here may carry it. */
 export type KnownSkill = { unit: string; ta: string; en: string };

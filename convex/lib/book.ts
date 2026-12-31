@@ -44,6 +44,8 @@ export interface MasterLevel {
   name?: string;
   /** A skill workbook's level: its skill ("G8-U05-S3"). */
   skill?: string;
+  /** The Mixed level (31 Dec 2026): questions that need two of the unit's skills or more; said as "Mixed", never "S11". */
+  mix?: true;
 }
 
 export interface MasterData {

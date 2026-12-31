@@ -21,7 +21,7 @@
 // Pure rules, shared by the server, the page, the print and the chat's tools (the private repo teach-stages: docs/making-changes.md).
 
 import { firstQuestion, type MasterData } from "./book";
-import type { KeyAnswer } from "./key";
+import type { Ans, KeyAnswer } from "./key";
 import { unsafeHtml } from "./questions";
 import { textProblem, textWords } from "./stageText";
 
@@ -39,7 +39,20 @@ export type StageTry = { q: string; fig?: string; a: string; afig?: string; s?: 
  */
 export type BookItem = { q: number; p?: string[]; lead?: true };
 /** Stage 3: a question of our own; `g` = the government book's exercise it follows, with other numbers. */
-export type OwnItem = { ask: string; fig?: string; a: string; afig?: string; s?: StageStep[]; g?: string };
+export type OwnItem = {
+  ask: string;
+  fig?: string;
+  a: string;
+  afig?: string;
+  s?: StageStep[];
+  g?: string;
+  /** In the question book (31 Dec 2026, lib/planBook.ts): its marks (else a short question's), the room to write (mm; else
+   *  worked out), how the phone takes its answer, and its number there (`n` is written by the cut, never by a chat). */
+  m?: number;
+  mm?: number;
+  k?: Ans;
+  n?: number;
+};
 export type StageItem = BookItem | OwnItem;
 
 export type StageType = {

@@ -234,6 +234,7 @@ export const masterData = v.object({
       /** A skill workbook's level (23 Nov 2026): its name ("3", or "3·2" for a big skill's part) and its skill. */
       name: v.optional(v.string()),
       skill: v.optional(v.string()),
+      mix: v.optional(v.literal(true)),
     }),
   ),
   marks: v.optional(v.record(v.string(), v.number())),
@@ -494,8 +495,18 @@ export default defineSchema({
     unitId: v.id("units"),
     stage: bookStage,
     /** k = the skill's permanent key (23 Nov 2026, lib/skills.ts carryKeys): its videos follow it, whatever its number. */
-    skills: v.array(v.object({ id: v.string(), ta: v.string(), en: v.string(), eg: v.optional(v.number()), k: v.optional(v.string()) })),
-    tags: v.array(v.object({ q: v.number(), p: v.optional(v.string()), s: v.string(), x: v.optional(v.array(v.string())) })),
+    skills: v.array(
+      v.object({
+        id: v.string(),
+        ta: v.string(),
+        en: v.string(),
+        eg: v.optional(v.number()),
+        k: v.optional(v.string()),
+        types: v.optional(v.array(v.object({ ta: v.string(), en: v.string() }))),
+        mix: v.optional(v.literal(true)),
+      }),
+    ),
+    tags: v.array(v.object({ q: v.number(), p: v.optional(v.string()), s: v.string(), x: v.optional(v.array(v.string())), t: v.optional(v.number()) })),
     by: v.string(),
     updatedAt: v.number(),
   }).index("by_book", ["unitId", "stage"]),
