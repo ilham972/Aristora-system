@@ -24,56 +24,20 @@ import type { PrintBoard, PrintKid } from "../convex/sheets";
 
 export type PrintUnit = PrintBoard["units"][number];
 
-const byName = (a: PrintKid, b: PrintKid) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-
-/** The units on a student's pad: those of his grade with sheets (Grades 10 and 11: the O/L topics too), and the one he is in. */
+/** A student's units: those of his grade with sheets (Grades 10 and 11: the O/L topics too), and the one he is in. */
 export function unitsOfKid(d: Pick<PrintBoard, "units">, k: Pick<PrintKid, "grade" | "at">): PrintUnit[] {
   return d.units.filter((u) => u.u === k.at?.u || u.grade === k.grade || (u.grade === 12 && k.grade >= 10));
 }
 
-/** His next sheet is one the unit has no more (a new version with fewer skills): it must be tapped again. */
-export function offRoad(d: Pick<PrintBoard, "units">, k: Pick<PrintKid, "at">): boolean {
-  const u = k.at ? d.units.find((x) => x.u === k.at!.u) : undefined;
-  return !!u && placeOn(u.n, k.at!) < 0;
-}
-/** A folder still to tap: not tapped since his class (or his sheet is gone), and his grade has sheets to tap. */
-export const toTap = (d: Pick<PrintBoard, "units">, k: PrintKid) => (!k.done || offRoad(d, k)) && unitsOfKid(d, k).length > 0;
-
-/** The folders: those of the open class (A–Z: names never move), then everyone else of this class (new ones too). */
-export function foldersOf(d: Pick<PrintBoard, "kids" | "day" | "units">): { now: PrintKid[]; rest: PrintKid[]; left: number } {
-  const now = d.kids.filter((k) => d.day !== null && k.day === d.day).sort(byName);
-  const rest = d.kids.filter((k) => !now.includes(k)).sort(byName);
-  return { now, rest, left: now.filter((k) => toTap(d, k)).length };
-}
-
-/** The next folder to tap after this one: the first not tapped yet, going on A–Z from him (null: all are done). */
-export function nextFolder(d: Pick<PrintBoard, "units">, now: readonly PrintKid[], after: string | null): string | null {
-  const at = now.findIndex((k) => k.id === after);
-  const round = [...now.slice(at + 1), ...now.slice(0, at + 1)];
-  return round.find((k) => toTap(d, k) && k.id !== after)?.id ?? null;
-}
-
-/** The unit his pad opens on: the one he is in; finished or new = the first of his he hasn't had; else the last. */
-export function unitFor(units: readonly PrintUnit[], k: Pick<PrintKid, "at" | "had">): PrintUnit | null {
-  const at = units.find((u) => u.u === k.at?.u);
-  if (at && k.at!.k !== "N") return at;
-  return units.find((u) => u.u !== at?.u && !k.had.includes(u.u)) ?? at ?? units[units.length - 1] ?? null;
-}
-
-/** "4 T", "C", "✓": his next sheet on his pill, as its printed name has it (skill, then letter). */
-export function stepShort(at: Step | null): string {
-  if (!at) return "";
-  return at.k === "N" ? "unit ✓" : at.s ? `${at.s} ${at.k}` : at.k;
-}
-
-/** "next: 7·05·4 T1", "new: he starts with the skill check": beside his name on the pad. */
-export function stepWords(d: Pick<PrintBoard, "units">, k: Pick<PrintKid, "at" | "grade">): string {
-  if (!k.at) return unitsOfKid(d, k).length ? "new: he starts with the skill check" : "no sheets for his grade yet";
-  const u = d.units.find((x) => x.u === k.at!.u);
-  if (!u) return "his unit's sheets are not in the app any more";
-  if (offRoad(d, k)) return `version ${u.v} has no skill ${k.at.s}: tap his next sheet`;
-  if (k.at.k === "N") return `${sheetName(u, { k: "U", s: 0 }, u.v).split(" ")[0]} is finished: the next unit`;
-  return `next: ${sheetName(u, k.at as { k: ClassKind; s: number }, u.v)}`;
+/**
+ * The last class ran on paper, or half of it: of the students who came and went home again, how many nobody tapped on the
+ * Halls page. The list can't know their next sheet before they are put right (null: it knows enough). One or two who sat
+ * with one sheet the whole class need no tap: three of them, and a quarter of the class, is another story.
+ */
+export function untapped(d: Pick<PrintBoard, "kids" | "day" | "units">): { none: number; came: number } | null {
+  const came = d.kids.filter((k) => d.day !== null && k.day === d.day && !k.here && unitsOfKid(d, k).length > 0);
+  const none = came.filter((k) => !k.done).length;
+  return none >= 3 && none * 4 >= came.length ? { none, came: came.length } : null;
 }
 
 /** Copies in the racks now of the versions in use, and copies at the shop, by sheet. */
@@ -201,6 +165,3 @@ export function countState(d: Pick<PrintBoard, "rack" | "today">, dayOf: (at: nu
   const monday = new Date(`${d.today}T00:00:00Z`).getUTCDay() === 1;
   return { last, due: (monday && last?.day !== d.today) || (!!last && dayNo(d.today) - dayNo(last.day) > 7) };
 }
-
-/** "Theory sheet, skill 4": a sheet in words, for a button only a screen reader or a test reads. */
-export const refWords = (r: { k: string; s: number }) => (r.k === "N" ? "The unit is finished" : `${KIND_NAMES[r.k as ClassKind]}${r.s ? `, skill ${r.s}` : ""}`);

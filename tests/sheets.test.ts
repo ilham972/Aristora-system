@@ -359,6 +359,18 @@ describe("the sheets on the server", () => {
       const inAt = Date.now() - daysAgo * DAY;
       await ctx.db.insert("attendance", { studentId, day: slDay(inAt), inAt, outAt: inAt + 2 * 3_600_000 });
     });
+  /** The next sheet he gets is this one: put right on the Halls page from his folder (one tap here until 1 Jan 2027). */
+  let puts = 0;
+  const next = (sid: Id<"students">, u: Id<"units">, k: "T" | "P" | "C" | "N", s: number) =>
+    t.mutation(api.halls.tap, {
+      sid,
+      id: `put-right-${++puts}`,
+      o: "put",
+      put:
+        k === "P" ? { u, k: "S", s, p: "door" }
+        : k === "N" ? { u, k: "U", s: 0, p: "desk" }
+        : { u, k: k === "T" && s > 1 ? "S" : "C", s: k === "T" ? s - 1 : 0, p: "desk", to: { u, k, s } },
+    });
   const page = () => t.query(api.sheets.print, {});
   /** The list as the page makes it (the page's own sums: src/printData.ts). */
   const list = async () => listOf(await page());
@@ -479,6 +491,26 @@ describe("the sheets on the server", () => {
     expect(short(await list())).toBe("");
   }, 60_000);
 
+  test("a version in use: its questions and answers, a row a skill for the halls; the version before stays (a student may hold its sheet); off the app, all go", async () => {
+    await send(u05, "G7-U05", U5, [2, 1]);
+    const rows = () => raw.run(async (ctx) => (await ctx.db.query("sheetSkills").collect()).map((r) => `${r.v} ${r.k}${r.s || ""}`));
+    expect(await rows()).toEqual(["1 S1", "1 S2", "1 C", "1 U"]);
+    const plan = sheetsFor("G7-U05", plainPlan([2, 1]));
+    expect(await t.query(api.halls.paper, { u: u05, v: 1, k: "S", s: 2 })).toEqual({ k: "S", d: plan.skills[1] });
+    expect(await t.query(api.halls.paper, { u: u05, v: 1, k: "C", s: 0 })).toEqual({ k: "C", d: plan.check });
+    for (const v of [2, 3, 4]) await send(u05, "G7-U05", U5, [2, 1], v);
+    expect([...new Set((await rows()).map((x) => x[0]))]).toEqual(["2", "3", "4"]);
+    // A unit that came in before these rows existed: read out of its whole plan.
+    await raw.run(async (ctx) => {
+      for (const r of await ctx.db.query("sheetSkills").collect()) await ctx.db.delete(r._id);
+    });
+    expect(await t.query(api.halls.paper, { u: u05, v: 4, k: "S", s: 1 })).toMatchObject({ k: "S", d: { ta: plan.skills[0].ta } });
+    await send(u05, "G7-U05", U5, [2, 1], 5);
+    await t.mutation(api.sheets.drop, { unitId: u05 });
+    expect(await rows()).toEqual([]);
+    expect(await t.query(api.halls.paper, { u: u05, v: 5, k: "S", s: 1 })).toBeNull();
+  }, 60_000);
+
   test("printed while the same number was on its way in again: the printed one stays", async () => {
     await send(u05, "G7-U05", U5, [1]);
     const plan = plainPlan([1]);
@@ -569,7 +601,7 @@ describe("the sheets on the server", () => {
     }
   }, 60_000);
 
-  test("one tap a folder: how fast he is, what left the racks; a wrong tap put right; the same tap again takes it back", async () => {
+  test("the sheet he gets next: how fast he is, what left the racks; a wrong place put right", async () => {
     await send(u05, "G7-U05", U5, [1, 1, 1]);
     const kumar = await kid("Kumar");
     await came(kumar, 0);
@@ -581,27 +613,20 @@ describe("the sheets on the server", () => {
     expect(short(await list())).toBe("U×1");
     // His first class: he got the check, T1, P1 and stopped at T2.
     vi.setSystemTime(Date.now() + 60_000);
-    expect(await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "T", s: 2 })).toEqual({ next: "7·05·2 T1" });
+    await next(kumar, u05, "T", 2);
     expect(await him()).toMatchObject({ at: { u: u05, k: "T", s: 2 }, pace: 6, done: true });
     expect(await have()).toBe("C:1 T1:1 P1:1 T2:2 P2:2 T3:2 P3:2");
-    // A wrong tap: the right one takes its place, the racks follow.
-    await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "P", s: 1 });
+    // Wrong: the right one takes its place, the racks follow.
+    await next(kumar, u05, "P", 1);
     expect(await have()).toBe("C:1 T1:1 P1:2 T2:2 P2:2 T3:2 P3:2");
-    // Undo of the first tap, late: the right one stays (another phone put him right meanwhile).
-    expect(await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "T", s: 2, undo: true })).toEqual({ next: null });
     expect(await him()).toMatchObject({ at: { k: "P", s: 1 }, done: true });
-    // The same again: no tap.
-    expect(await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "P", s: 1 })).toEqual({ next: null });
-    expect(await him()).toMatchObject({ at: null, done: false });
-    expect(await have()).toBe("C:2 T1:2 P1:2 T2:2 P2:2 T3:2 P3:2");
-    await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "P", s: 1 });
 
-    // Two classes later (nobody tapped him in between): 4 sheets in 2 classes = 2 a class.
+    // Two classes later (they ran on paper): 4 sheets in 2 classes = 2 a class.
     vi.setSystemTime(Date.now() + 5 * DAY);
     await came(kumar, 2);
     await came(kumar, 0);
     expect(await him()).toMatchObject({ done: false });
-    await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "P", s: 3 });
+    await next(kumar, u05, "P", 3);
     expect(await him()).toMatchObject({ at: { k: "P", s: 3 }, pace: 2, done: true });
     expect(await have()).toBe("C:1 T1:1 P1:1 T2:1 P2:1 T3:1 P3:2");
     const steps = await raw.run((ctx) => ctx.db.query("sheetSteps").collect());
@@ -609,14 +634,14 @@ describe("the sheets on the server", () => {
     // Finished: the next unit.
     vi.setSystemTime(Date.now() + 2 * DAY);
     await came(kumar, 0);
-    expect(await t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "N", s: 0 })).toEqual({ next: "N" });
+    await next(kumar, u05, "N", 0);
     expect(await him()).toMatchObject({ at: { u: u05, k: "N" }, had: [u05] });
     // A sheet of no unit in the app, a skill that isn't there: refused.
-    await expect(t.mutation(api.sheets.setNext, { sid: kumar, u: u06, k: "T", s: 1 })).rejects.toThrow(/not in the app/);
-    await expect(t.mutation(api.sheets.setNext, { sid: kumar, u: u05, k: "T", s: 4 })).rejects.toThrow(/not in the app/);
+    await expect(next(kumar, u06, "T", 1)).rejects.toThrow(/that unit has no sheets in the app/);
+    await expect(next(kumar, u05, "T", 4)).rejects.toThrow(/which sheet does he get next/);
     // Not in this class: refused.
     const other = await kid("Mala", { sheet: undefined });
-    await expect(t.mutation(api.sheets.setNext, { sid: other, u: u05, k: "T", s: 1 })).rejects.toThrow(/not in the class of two halls/);
+    await expect(next(other, u05, "T", 1)).rejects.toThrow(/not in the class of two halls/);
   }, 60_000);
 
   test("the shop's file: the right pages in the right order, all copies of a sheet together; sent, printed, and tomorrow only what is missing", async () => {
@@ -664,7 +689,7 @@ describe("the sheets on the server", () => {
     // The next class: half do 2 skills, half 1; two were away. Tomorrow's list asks only for what the racks lack.
     vi.setSystemTime(Date.now() + 2 * DAY);
     for (const k of kids.slice(0, 13)) await came(k);
-    for (const [i, k] of kids.slice(0, 13).entries()) await t.mutation(api.sheets.setNext, { sid: k, u: u05, k: "T", s: i < 7 ? 3 : 2 });
+    for (const [i, k] of kids.slice(0, 13).entries()) await next(k, u05, "T", i < 7 ? 3 : 2);
     // By hand, 6 + 2 sheets each: seven at T3 need T3 to P5 and the unit test after it, six at T2 need T2 to P5 (their eight
     // are full), two are still at the start. The racks hold T1 2, T2 8, T3 15, T4 15, C 2, P1 2, P2 8, P3 15, P4 15: enough.
     expect(short(await list())).toBe("T5×13 P5×13 U×7");
@@ -688,27 +713,27 @@ describe("the sheets on the server", () => {
     vi.setSystemTime(Date.now() + DAY);
     for (const k of [a, b]) await came(k);
     vi.setSystemTime(Date.now() + 2 * 3_600_000);
-    // After the class the folders are tapped; Printed is not.
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "T", s: 3 });
-    await t.mutation(api.sheets.setNext, { sid: b, u: u05, k: "P", s: 2 });
+    // After the class (it ran on paper) each is put right from his folder; Printed is not tapped.
+    await next(a, u05, "T", 3);
+    await next(b, u05, "P", 2);
     const left = async () => (await page()).shop[0].items.map((x) => `${x.k}${x.s || ""}:${x.n - (x.t ?? 0)}`).join(" ");
     expect(await left()).toBe("T1:0 T2:0 T3:2 C:0 P1:0 P2:1 P3:2 U:2");
     // Nobody lacks a sheet: Asha T3 P3 U, Bala P2 T3 P3 U. The shop's copies that are still there cover them, no more.
     const now = await list();
     expect(now.map((l) => `${l.k}${l.s || ""}:${l.who.length}/${l.coming}/${l.n}`)).toEqual(["T3:2/2/0", "P2:1/1/0", "P3:2/2/0", "U:2/2/0"]);
     // A wrong tap put right, still before Printed: the copies go back to the shop's.
-    await t.mutation(api.sheets.setNext, { sid: b, u: u05, k: "T", s: 2 });
+    await next(b, u05, "T", 2);
     expect(await left()).toBe("T1:0 T2:1 T3:2 C:0 P1:0 P2:1 P3:2 U:2");
-    await t.mutation(api.sheets.setNext, { sid: b, u: u05, k: "P", s: 2 });
+    await next(b, u05, "P", 2);
     // Printed at last: only what is really left goes into the racks, the whole bill into the books.
     await t.mutation(api.sheets.printed, { id });
     const racks = async () => (await page()).rack.map((r) => `${r.k}${r.s || ""}:${r.have}`).sort().join(" ");
     expect(await racks()).toBe("C:0 P1:0 P2:1 P3:2 T1:0 T2:0 T3:2 U:2");
     expect(await raw.run((ctx) => ctx.db.query("cash").collect())).toMatchObject([{ a: 15 * 7 + 7 * 7, copies: 16 }].map((x) => ({ ...x, a: 22 * 7 })));
-    // His tap changed after Printed: the copy goes back into the rack. Printed taken back: as it was at the shop.
-    await t.mutation(api.sheets.setNext, { sid: b, u: u05, k: "T", s: 2 });
+    // Put right after Printed: the copy goes back into the rack. Printed taken back: as it was at the shop.
+    await next(b, u05, "T", 2);
     expect(await racks()).toBe("C:0 P1:0 P2:1 P3:2 T1:0 T2:1 T3:2 U:2");
-    await t.mutation(api.sheets.setNext, { sid: b, u: u05, k: "P", s: 2 });
+    await next(b, u05, "P", 2);
     await t.mutation(api.sheets.unprint, { id });
     expect(await left()).toBe("T1:0 T2:0 T3:2 C:0 P1:0 P2:1 P3:2 U:2");
     // A file sent after the class can't be where he got his sheets from.
@@ -716,7 +741,7 @@ describe("the sheets on the server", () => {
     const id2 = await t.mutation(api.sheets.makePrint, { items: [{ u: u05, k: "T", s: 1, n: 5 }] });
     await run();
     await t.mutation(api.sheets.sent, { id: id2 });
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "P", s: 3 });
+    await next(a, u05, "P", 3);
     expect((await page()).shop[0].items.map((x) => x.t ?? 0)).toEqual([0]);
   }, 60_000);
 
@@ -753,19 +778,19 @@ describe("the sheets on the server", () => {
     expect((await folders())[1]).toBe(`Asha ${first} counted, Bala - counted, Chitra - counted`);
   }, 60_000);
 
-  test("the first class ran on paper before the app: one folder tapped opens the others of that day", async () => {
+  test("the first class ran on paper before the app: one student put right, and that day was a class of this kind for all of them", async () => {
     await send(u05, "G7-U05", U5, [1]);
     const [a, b] = [await kid("Asha", { sheet: undefined }), await kid("Bala", { sheet: undefined })];
     await came(a);
     await came(b);
     await t.mutation(api.sheets.setClass, { studentIds: [a, b], on: true });
     expect((await page()).day).toBeNull();
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "P", s: 1 });
+    await next(a, u05, "P", 1);
     const p = await page();
     expect([p.day, p.kids.map((k) => [k.name, k.day === p.day, k.done])]).toEqual([slDay(Date.now()), [["Asha", true, true], ["Bala", true, false]]]);
   }, 60_000);
 
-  test("before anybody was tapped: who came in the last 60 days, and who has never come; who left long ago is not printed for", async () => {
+  test("before anybody had a sheet: who came in the last 60 days, and who has never come; who left long ago is not printed for", async () => {
     await send(u05, "G7-U05", U5, [1]);
     await came(await kid("Before the holidays"), 40);
     await came(await kid("Left in September"), 110);
@@ -773,33 +798,33 @@ describe("the sheets on the server", () => {
     expect((await page()).kids.map((k) => [k.name, k.counted])).toEqual([["Before the holidays", true], ["Left in September", false], ["Starts next week", true]]);
   }, 60_000);
 
-  test("a sign-in taken back after the tap, a tap before he ever came: the next tap still takes its place; begun in the middle: one class's sheets leave the racks", async () => {
+  test("a sign-in taken back after his sheet, a sheet before he ever came: the next one still takes its place; begun in the middle: one class's sheets leave the racks", async () => {
     await send(u05, "G7-U05", U5, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
     const a = await kid("Asha");
     await came(a, 2);
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "T", s: 2 });
+    await next(a, u05, "T", 2);
     await came(a, 0);
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "T", s: 3 });
+    await next(a, u05, "T", 3);
     // "Didn't come" on the Fees page: today's visit goes. Tapped again: today's tap is the one put right, not Wednesday's.
     await raw.run(async (ctx) => {
       const v = (await ctx.db.query("attendance").withIndex("by_student", (q) => q.eq("studentId", a)).collect()).at(-1)!;
       await ctx.db.delete(v._id);
     });
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "P", s: 2 });
+    await next(a, u05, "P", 2);
     expect((await page()).kids[0].at).toMatchObject({ k: "P", s: 2 });
     expect(await raw.run(async (ctx) => (await ctx.db.query("sheetSteps").collect()).length)).toBe(2);
     // New, tapped on Friday and again on Monday, never here yet: one tap, no class measured.
     const n = await kid("New");
-    await t.mutation(api.sheets.setNext, { sid: n, u: u05, k: "C", s: 0 });
+    await next(n, u05, "C", 0);
     vi.setSystemTime(Date.now() + 3 * DAY);
-    await t.mutation(api.sheets.setNext, { sid: n, u: u05, k: "T", s: 1 });
+    await next(n, u05, "T", 1);
     expect((await page()).kids.find((k) => k.name === "New")).toMatchObject({ at: { k: "T", s: 1 }, pace: 6 });
     // He had begun on paper before the app knew: his first tap at skill 9 takes the last eight sheets, not all sixteen.
     const old = await kid("Raj");
     await t.mutation(api.sheets.printed, { items: [1, 2, 3, 4, 5, 6, 7, 8].flatMap((s) => (["T", "P"] as const).map((k) => ({ u: u05, k, s, n: 1 }))) });
     vi.setSystemTime(Date.now() + 60_000);
     await came(old);
-    await t.mutation(api.sheets.setNext, { sid: old, u: u05, k: "T", s: 9 });
+    await next(old, u05, "T", 9);
     expect((await page()).rack.filter((r) => r.have === 0).map((r) => `${r.k}${r.s}`).sort()).toEqual(["P5", "P6", "P7", "P8", "T5", "T6", "T7", "T8"]);
   }, 60_000);
 
@@ -810,7 +835,7 @@ describe("the sheets on the server", () => {
     await t.mutation(api.sheets.printed, { items: [{ u: u05, k: "T", s: 1, n: 4 }] });
     vi.setSystemTime(Date.now() + 60_000);
     expect(await t.mutation(api.sheets.count, { items: [{ u: u05, k: "T", s: 1, n: 9 }] })).toBe(1);
-    await t.mutation(api.sheets.setNext, { sid: a, u: u05, k: "P", s: 1 });
+    await next(a, u05, "P", 1);
     // She took her T1 before the count: the count saw the slot without it.
     expect((await page()).rack).toMatchObject([{ k: "T", s: 1, have: 9, cBy: "Owner" }]);
     await expect(t.mutation(api.sheets.count, { items: [{ u: u05, k: "T", s: 1, n: -1 }] })).rejects.toThrow(/whole number/);
@@ -877,12 +902,10 @@ describe("the sheets on the server", () => {
     const b = asPhone(raw, BOOKS);
     const n = asPhone(raw, NONE);
     await expect(m.query(api.sheets.print, {})).resolves.toMatchObject({ units: [{ code: "U05", v: 1 }] });
-    await expect(m.mutation(api.sheets.setNext, { sid: a, u: u05, k: "T", s: 1 })).resolves.toEqual({ next: "7·05·1 T1" });
     await expect(m.query(api.sheets.list, { unitId: u05 })).rejects.toThrow();
     await expect(b.query(api.sheets.list, { unitId: u05 })).resolves.toMatchObject({ v: 1 });
     for (const who of [b, n]) {
       await expect(who.query(api.sheets.print, {})).rejects.toThrow();
-      await expect(who.mutation(api.sheets.setNext, { sid: a, u: u05, k: "T", s: 1 })).rejects.toThrow();
       await expect(who.mutation(api.sheets.makePrint, { items: [{ u: u05, k: "T", s: 1, n: 1 }] })).rejects.toThrow();
       await expect(who.mutation(api.sheets.printed, { items: [{ u: u05, k: "T", s: 1, n: 1 }] })).rejects.toThrow();
       await expect(who.mutation(api.sheets.count, { items: [{ u: u05, k: "T", s: 1, n: 1 }] })).rejects.toThrow();

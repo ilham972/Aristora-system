@@ -1,0 +1,1008 @@
+/// <reference types="vite/client" />
+// The Halls page (1 Jan 2027, part 2 of the class of two halls), acted out on five simulated phones at once: Desk, Hall 1,
+// Room 1, Hall 2, Room 2, each a teacher of her own. The four walks of his SOPs (a new student, one mistake, a red sheet, one
+// who stopped in the middle last time), a whole class tapped by all five at the same moment, weak data, two phones on one
+// student, Undo, Put him right, the rehearsal, and every post on four sizes of phone. Made-up sheets only (the repo is public).
+
+import { mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import type { Place, Post, Put } from "../../convex/lib/halls";
+import { savePapers } from "../../convex/lib/hallSeats";
+import type { SheetsPlan } from "../../convex/lib/sheets";
+import { addPerson, OWNER_TOKEN } from "../helpers";
+import { putSheets } from "../sheetsPlan";
+import { makeBackend, playwright, serveDist } from "./harness";
+
+type Page = import("playwright").Page;
+type Browser = import("playwright").Browser;
+type L = import("playwright").Locator;
+
+const modules = import.meta.glob("../../convex/**/*.ts");
+const SHOTS = process.env.SHOTS ?? resolve("test-results/shots");
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const SIZES = [
+  [390, 844],
+  [375, 667],
+  [360, 740],
+  [320, 568],
+] as const;
+/** Ten made-up skills, some with long names (a phone's hardest case). */
+const SKILLS = [
+  "முழு எண்களை இறங்கு வரிசையில் எழுதுதல்",
+  "இடப்பெறுமானம்",
+  "ஆயிரங்களில் மட்டந்தட்டல், பின்பு விடையை மதிப்பிடல்",
+  "ஒற்றை, இரட்டை எண்கள்",
+  "எண்கோட்டில் இரண்டு எண்களுக்கு நடுவில் உள்ள எண்ணைக் காணல்",
+  "கூட்டல்",
+  "கழித்தல்",
+  "பெருக்கல்",
+  "மீதியுடன் வகுத்தல்",
+  "சொற்கணக்குகள்",
+];
+const TYPES = [2, 1, 3, 4, 2, 1, 1, 1, 1, 1];
+
+let browser: Browser;
+let site: { url: string; close: () => Promise<void> };
+const problems: string[] = [];
+
+beforeAll(async () => {
+  await mkdir(SHOTS, { recursive: true });
+  site = await serveDist(resolve("dist"));
+  browser = await playwright.chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+  await site?.close();
+});
+
+/** The five who work in the class, each with her own sign-in and the Halls page; the manager also has Fees and Print. */
+const TEAM: Record<Post, { name: string; token: string }> = {
+  desk: { name: "Dina", token: "dina-halls-token-0123456789abcdefghijklmnop" },
+  hall1: { name: "Hema", token: "hema-halls-token-0123456789abcdefghijklmnop" },
+  room1: { name: "Eva", token: "eva-halls-token-0123456789abcdefghijklmnopq" },
+  hall2: { name: "Hari", token: "hari-halls-token-0123456789abcdefghijklmnop" },
+  room2: { name: "Cora", token: "cora-halls-token-0123456789abcdefghijklmnop" },
+};
+const POST_NAME: Record<Post, string> = { desk: "Desk", hall1: "Hall 1", room1: "Room 1", hall2: "Hall 2", room2: "Room 2" };
+
+/** Words and sums as long as real ones: two parts, a box to fill, the working before the answer. All made up here. */
+const LONG: { q: string; a: string }[] = [
+  { q: "$12 + 5 × 2$ இன் பெறுமானத்தைக் காண்க.", a: "$5 × 2 = 10$ , $12 + 10 =$ **$22$**" },
+  { q: "இடைவெளியை நிரப்புக.   $8 + [ ] = 15$", a: "$8 + [7] = 15$" },
+  { q: "ஒரு பெட்டியில் $24$ பேனாக்கள் உள்ளன.\ni. $3$ பெட்டிகளில் எத்தனை பேனாக்கள்?\nii. அவற்றை $8$ பேருக்குச் சமமாகப் பிரித்தால் ஒருவருக்கு எத்தனை?", a: "i. $24 × 3 =$ **$72$**\nii. $72 ÷ 8 =$ **$9$**" },
+  { q: "$4730$ ஐக் கிட்டிய நூறுக்கு மட்டந்தட்டுக.", a: "$30$ ஐ விட்டுவிடுக: **$4700$**" },
+  { q: "“ஏழாயிரத்து முப்பத்து நான்கு” என்பதை எண்களில் எழுதுக.", a: "$7034$" },
+];
+const CARD = {
+  why: "எண்ணின் கடைசி இரண்டு இலக்கத்தைப் பார்க்க வேண்டும். அது ஐம்பதை விடக் குறைவு என்றால் நூறு மாறாது; ஐம்பது அல்லது அதற்கு மேல் என்றால் ஒரு நூறு கூடும்.",
+  good: "முப்பது ஐம்பதை விடக் குறைவு. அதனால் நூறு அப்படியே இருக்கும்.",
+  wrong: "“எப்பவும் ஒரு நூறு கூட்டணும்” என்று சொன்னால்",
+};
+/** The made-up plan with those words in it: still five and five, still each question's Type. */
+function longWords(plan: SheetsPlan): SheetsPlan {
+  return {
+    ...plan,
+    skills: plan.skills.map((s) => ({
+      ...s,
+      types: s.types.map((_, i) => ["add first, then multiply", "round to the hundred", "fill the box", "words into numbers"][i % 4]),
+      guided: s.types.flatMap((_, i) => [{ type: i + 1, a: LONG[(i * 2) % 5].a }, { type: i + 1, a: LONG[(i * 2 + 1) % 5].a }]),
+      front: s.front.map((x, i) => ({ ...x, ...LONG[i] })),
+      back: s.back.map((x, i) => ({ ...x, ...LONG[(i + 2) % 5] })),
+      card: { ...s.card, ...CARD, ask: s.card.ask.map((x, i) => ({ ...x, ...LONG[[0, 3, 4][i]] })) as typeof s.card.ask },
+    })),
+    test: plan.test.map((x, i) => ({ ...x, ...LONG[i % 5] })),
+    check: plan.check.map((x, i) => ({ ...x, ...LONG[(i + 1) % 5] })),
+  };
+}
+
+type B = ReturnType<typeof makeBackend>;
+/** The class: the owner, the five, one made-up unit in the app the way the Claude link leaves it. */
+async function newClass(types: number[] = TYPES): Promise<B & { unit: Id<"units"> }> {
+  const backend = makeBackend(modules);
+  await addPerson(backend.t, { name: "Owner", token: OWNER_TOKEN, role: "owner", pages: ["dash", "halls", "correction", "fees", "print", "us"] });
+  await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
+  await backend.t.mutation(api.money.setup, { token: OWNER_TOKEN, fee: 350, paper: 7, start: "today" });
+  for (const [post, p] of Object.entries(TEAM)) await addPerson(backend.t, { ...p, tabs: [], can: post === "desk" ? ["halls", "money"] : ["halls"], pages: post === "desk" ? ["halls", "fees", "print"] : ["halls"] });
+  const unit = await putSheets(backend.t, "G7-U05", types, 1, SKILLS.slice(0, types.length));
+  await backend.t.run(async (ctx) => {
+    const row = (await ctx.db.query("sheetPlans").withIndex("by_unit", (q) => q.eq("unitId", unit)).first())!;
+    const plan = longWords(row.plan as SheetsPlan);
+    await ctx.db.patch(row._id, { plan });
+    await savePapers(ctx, unit, 1, plan);
+  });
+  return { ...backend, unit };
+}
+
+async function phone(backend: B, role: string, token: string, size: { width: number; height: number } = PHONE.viewport): Promise<Page> {
+  const ctx = await browser.newContext({ ...PHONE, viewport: size });
+  await backend.attach(ctx);
+  await ctx.addInitScript(
+    ([r, tk]) => {
+      if (sessionStorage.getItem("aristora.test.started")) return;
+      sessionStorage.setItem("aristora.test.started", "1");
+      localStorage.setItem("aristora.role", r!);
+      localStorage.setItem("aristora.token", tk!);
+    },
+    [role, token] as const,
+  );
+  // Headless Chrome has no voices: record what the phone would say.
+  await ctx.addInitScript(() => {
+    const said: string[] = [];
+    const none = () => undefined;
+    const fake = { speaking: false, pending: false, paused: false, getVoices: () => [], speak: (u: SpeechSynthesisUtterance) => void (u.text.trim() && said.push(u.text)), cancel: none, pause: none, resume: none, addEventListener: none, removeEventListener: none };
+    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+    (window as unknown as { __said: string[] }).__said = said;
+  });
+  const page = await ctx.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning") problems.push(`[${role} ${m.type()}] ${m.text()}`);
+  });
+  page.on("pageerror", (e) => problems.push(`[${role} pageerror] ${e.message}`));
+  await page.goto(site.url);
+  return page;
+}
+/** A teacher's phone, at her post. */
+async function at(backend: B, post: Post, size?: { width: number; height: number }): Promise<Page> {
+  const p = await phone(backend, "halls", TEAM[post].token, size);
+  await posts(p).getByRole("button", { name: new RegExp(`^${POST_NAME[post]}`) }).click();
+  await until(async () => (await p.locator(".hls-page").getAttribute("data-mode")) === post, `${post} open`);
+  return p;
+}
+const posts = (p: Page) => p.getByRole("navigation", { name: "Posts" });
+
+async function until(check: () => Promise<boolean>, what: string, timeout = 8000) {
+  const end = Date.now() + timeout;
+  let last: unknown;
+  while (Date.now() < end) {
+    try {
+      if (await check()) return;
+    } catch (e) {
+      last = e;
+    }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  throw new Error(`Timed out waiting for: ${what}${last ? ` (${String(last)})` : ""}`);
+}
+const visible = (l: L) => l.first().waitFor({ state: "visible", timeout: 8000 });
+const count = (l: L, n: number) => until(async () => (await l.count()) === n, `${n} of ${l}`);
+const contains = async (l: L, text: string) => {
+  let seen = "";
+  await until(async () => (seen = (await l.first().innerText()).replace(/\s+/g, " ")).includes(text), `"${text}" in ${l}`).catch((e: Error) => {
+    throw new Error(`${e.message}; on screen: ${JSON.stringify(seen)}`);
+  });
+};
+const shot = async (p: Page, name: string, full = false) => {
+  await p.waitForTimeout(260);
+  return p.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: full });
+};
+const toast = (p: Page, text: string | RegExp) => p.locator(".toast", { hasText: text });
+const said = (p: Page) => p.evaluate(() => (window as unknown as { __said: string[] }).__said);
+
+/** Grade 7 students of the class of two halls, signed in. */
+async function kids(backend: B, names: string[], o: { grade?: number; here?: boolean } = {}): Promise<Record<string, Id<"students">>> {
+  const out: Record<string, Id<"students">> = {};
+  for (const name of names) {
+    out[name] = await backend.t.mutation(api.students.add, { token: OWNER_TOKEN, name, grade: o.grade ?? 7, term: 1 });
+  }
+  await backend.t.mutation(api.sheets.setClass, { token: OWNER_TOKEN, studentIds: Object.values(out), on: true });
+  if (o.here !== false) for (const id of Object.values(out)) await backend.t.mutation(api.students.setPresent, { token: OWNER_TOKEN, id, present: true });
+  return out;
+}
+let tapNo = 0;
+/** He is where the paper says, since so many minutes; `x` = his wrong questions, `ty` = the circled Types. */
+async function place(backend: B, sid: Id<"students">, put: Omit<Put, "u"> & { u: string }, minutes: number, more: { x?: number[]; ty?: number[]; away?: true; tries?: number; g?: boolean; skip?: number[] } = {}) {
+  await backend.t.mutation(api.halls.tap, { token: OWNER_TOKEN, sid, id: `place-${String(++tapNo).padStart(8, "0")}`, o: "put", put: put as never });
+  await backend.t.run(async (ctx) => {
+    const d = (await ctx.db.query("sheetSeats").withIndex("by_sid", (q) => q.eq("sid", sid)).first())!;
+    const since = Date.now() - minutes * 60_000 - 5000;
+    await ctx.db.patch(d._id, { since, q: since, ...(d.dry !== undefined ? { dry: since } : {}), ...more, last: undefined });
+  });
+}
+const seatOf = (backend: B, sid: Id<"students">) => backend.t.run(async (ctx) => (await ctx.db.query("sheetSeats").withIndex("by_sid", (q) => q.eq("sid", sid)).first())!);
+
+const padOf = (p: Page) => p.locator(".hls-pad");
+const who = (p: Page) => padOf(p).locator(".mnx-who > b");
+const main = (p: Page) => padOf(p).locator(".hls-main");
+const alt = (p: Page) => padOf(p).locator(".hls-alt");
+const nameOf = (p: Page, name: string) => p.locator(`.hls-page .mnx-p[data-name="${name}"]`);
+const pick = async (p: Page, name: string) => {
+  await until(async () => (await nameOf(p, name).count()) === 1, `${name} once on the page`);
+  if ((await nameOf(p, name).getAttribute("aria-pressed")) !== "true") await nameOf(p, name).click();
+  await contains(who(p), name);
+};
+/** The big button for him: it says this, and is tapped (after the pad has stood still a moment, as a finger does). */
+const does = async (p: Page, name: string, label: string) => {
+  await contains(who(p), name);
+  await contains(main(p), label);
+  await p.waitForTimeout(400);
+  await main(p).click();
+};
+
+/** Nothing runs off the side; the pad is whole above the tabs; every button on it is big enough for a thumb. */
+async function fits(p: Page): Promise<string> {
+  return await p.evaluate(() => {
+    const w = window.innerWidth;
+    const bad: string[] = [];
+    if (document.documentElement.scrollWidth > w) bad.push(`the page is ${document.documentElement.scrollWidth} wide`);
+    for (const x of document.querySelectorAll<HTMLElement>(".hls-page button, .hls-page input, .hls-page .hls-card, .hls-him button")) {
+      if (x.closest(".hrow, .prt-units")) continue;
+      const r = x.getBoundingClientRect();
+      if (r.width > 0 && (r.right > w + 0.5 || r.left < -0.5)) bad.push(`out: ${x.getAttribute("aria-label") ?? x.textContent}`);
+    }
+    const pad = document.querySelector(".hls-pad");
+    const tabs = document.querySelector(".tabs");
+    if (pad) {
+      const b = pad.getBoundingClientRect();
+      const end = tabs ? tabs.getBoundingClientRect().top : window.innerHeight;
+      if (b.bottom > end + 0.5) bad.push(`the pad ends ${Math.round(b.bottom - end)} px under the tabs`);
+      for (const x of pad.querySelectorAll<HTMLElement>("button")) {
+        const r = x.getBoundingClientRect();
+        if (r.width < 30 || r.height < 26) bad.push(`small: ${x.getAttribute("aria-label") ?? x.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`);
+        for (const y of x.querySelectorAll<HTMLElement>("b, small")) if (y.scrollWidth > y.clientWidth + 1 && getComputedStyle(y).display !== "inline") bad.push(`cut: ${y.textContent}`);
+      }
+      const stick = document.querySelector(".mnx-stick")!.getBoundingClientRect();
+      const room = b.top - stick.bottom;
+      if (room < 140) bad.push(`only ${Math.round(room)} px between the posts and the pad`);
+    }
+    // The five posts stand on one line, whole.
+    for (const x of document.querySelectorAll<HTMLElement>(".hls-seg .segc-b")) if (x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().height > 46) bad.push(`post cut: ${x.textContent}`);
+    return bad.join(" | ");
+  });
+}
+
+const NAMES = ["Asha", "Bala", "Deepa", "Fathima", "Hana", "Ilham K", "Kumar", "Mala", "Nila", "Priya", "Raj", "Sana", "Tharun", "Vimal", "Zara"];
+
+/** Fifteen students all over the halls, some for a while. */
+async function fullClass(backend: B & { unit: Id<"units"> }) {
+  const u = backend.unit;
+  const id = await kids(backend, NAMES);
+  const S = (s: number, p: Place, more: Partial<Put> = {}) => ({ u, k: "S" as const, s, p, ...more });
+  // Room 1 first: its chairs would fill by themselves.
+  await place(backend, id["Ilham K"], S(4, "first"), 3);
+  await place(backend, id["Kumar"], S(4, "first"), 2);
+  await place(backend, id["Hana"], S(1, "first"), 5);
+  await place(backend, id["Fathima"], S(3, "next"), 4);
+  await place(backend, id["Asha"], S(3, "desk", { to: { u, k: "T", s: 4 } }), 1);
+  await place(backend, id["Bala"], S(2, "learn"), 12);
+  await place(backend, id["Deepa"], S(5, "learn"), 23);
+  await place(backend, id["Mala"], S(4, "fix"), 3, { ty: [2] });
+  await place(backend, id["Nila"], S(4, "rescue"), 4, { ty: [1], tries: 2 });
+  await place(backend, id["Priya"], S(3, "door"), 2);
+  await place(backend, id["Raj"], S(3, "exam"), 7);
+  await place(backend, id["Sana"], S(2, "hand"), 1);
+  await place(backend, id["Tharun"], S(4, "repair"), 3, { x: [3] });
+  await place(backend, id["Vimal"], S(4, "back"), 2, { x: [1] });
+  await place(backend, id["Zara"], S(4, "red"), 0, { x: [1, 3, 5] });
+  return id;
+}
+
+test("every post with fifteen students in class, on four sizes of phone", async () => {
+  problems.length = 0;
+  const backend = await newClass();
+  await fullClass(backend);
+  for (const post of ["desk", "hall1", "room1", "hall2", "room2"] as const) {
+    const p = await at(backend, post);
+    await visible(who(p));
+    await p.waitForTimeout(300);
+    for (const [w, h] of SIZES) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await shot(p, `h1-${post}-${w}`);
+      if (w === 390 || w === 320) await shot(p, `h1-${post}-${w}-full`, true);
+      expect.soft(await fits(p), `${post} at ${w}`).toBe("");
+    }
+    await p.context().close();
+  }
+  expect(problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- the four walks
+
+type Five = Record<Post, Page>;
+const five = async (backend: B): Promise<Five> => ({ desk: await at(backend, "desk"), hall1: await at(backend, "hall1"), room1: await at(backend, "room1"), hall2: await at(backend, "hall2"), room2: await at(backend, "room2") });
+/** Every name once on a phone, and every phone says the same about him: nobody is in two places. */
+async function oneplace(P: Five, names: string[]) {
+  const seen = async () => {
+    const all: Record<string, string[]> = {};
+    for (const [post, p] of Object.entries(P)) {
+      const here = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => [(x as HTMLElement).dataset.name!, (x as HTMLElement).dataset.place!] as const));
+      const twice = here.map((x) => x[0]).filter((n, i, a) => a.indexOf(n) !== i);
+      if (twice.length) return `${twice.join(", ")} twice on ${post}`;
+      if (post === "desk" && JSON.stringify(here.map((x) => x[0])) !== JSON.stringify([...names].sort())) return `the desk shows ${here.map((x) => x[0]).join(", ")}`;
+      for (const [n, place] of here) (all[n] ??= []).push(place);
+    }
+    const bad = Object.entries(all).filter(([, places]) => new Set(places).size > 1);
+    return bad.map(([n, places]) => `${n}: ${places.join(" / ")}`).join("; ");
+  };
+  let last = "";
+  await until(async () => (last = await seen()) === "", "every name in one place").catch(() => {
+    throw new Error(`A name in two places: ${last}`);
+  });
+}
+const hears = async (p: Page, words: string | RegExp) => {
+  await until(async () => (await said(p)).some((x) => (typeof words === "string" ? x === words : words.test(x))), `the phone says "${words}"`).catch(async (e: Error) => {
+    throw new Error(`${e.message}; it said ${JSON.stringify(await said(p))}`);
+  });
+};
+const row = (p: Page, title: string) => p.locator(`.hls-page [aria-label^="${title}"]`);
+const namesIn = async (l: L, list: string[]) => {
+  let seen: string[] = [];
+  await until(async () => JSON.stringify((seen = await l.locator(".mnx-p").evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!)))) === JSON.stringify(list), `${list.join(", ")} in ${l}`).catch((e: Error) => {
+    throw new Error(`${e.message}; on screen: ${seen.join(", ")}`);
+  });
+};
+/** Room 2: he comes in, these answers are wrong, saved. */
+const corrects = async (p: Page, name: string, wrong: number[], label: string) => {
+  await nameOf(p, name).click();
+  await visible(row(p, "Here with their papers").locator(`.mnx-p[data-name="${name}"]`));
+  await contains(who(p), name);
+  for (const q of wrong) await padOf(p).getByRole("button", { name: `Question ${q} is wrong` }).click();
+  await does(p, name, label);
+};
+
+test("the four walks of the SOPs on five phones at once: a new student through a whole unit, one mistake, a red sheet, one who stopped in the middle last time", async () => {
+  problems.length = 0;
+  const backend = await newClass([2, 1, 3]);
+  // Deepa was here before: signed, her guided questions still open, when the class ended.
+  const last = await kids(backend, ["Deepa"]);
+  await place(backend, last.Deepa, { u: backend.unit, k: "S", s: 2, p: "guided" }, 30);
+  await backend.t.mutation(api.students.setPresent, { token: OWNER_TOKEN, id: last.Deepa, present: false });
+  const id = await kids(backend, ["Asha", "Bala", "Chitra"]);
+  const P = await five(backend);
+  const { desk: D, hall1: H1, room1: R1, hall2: H2, room2: R2 } = P;
+  await oneplace(P, ["Asha", "Bala", "Chitra"]);
+
+  // Walk 4 begins at the desk: + Sign in, and she goes on where she stopped, her minutes from now.
+  await D.getByRole("button", { name: /^Attendance/ }).last().click();
+  await D.locator(".att-sheet, .sheet").getByRole("button", { name: /Deepa/ }).first().click();
+  await D.locator(".sheet").getByRole("button", { name: "Close" }).first().click();
+  await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
+  expect(await nameOf(D, "Deepa").getAttribute("aria-label")).toBe("Deepa: signed, finishing his guided questions · just now");
+  await shot(D, "h2-01-desk-start");
+
+  // Walk 1: Asha is new. First the skill check, in Hall 2.
+  await contains(D.locator(".hls-head"), "3 without work");
+  await contains(alt(D), "All 3 given");
+  await contains(padOf(D), "new");
+  await does(D, "Asha", "To Hall 2: 7·05 C1");
+  await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · writing the skill check");
+  await namesIn(row(H2, "In the exam"), ["Asha"]);
+  await contains(R2.locator(".hls-head"), "1 still writing: tap his name when he comes in");
+
+  // Bala and Chitra came with a sheet from the paper days: put right, once each.
+  for (const n of ["Bala", "Chitra"]) {
+    await pick(D, n);
+    await padOf(D).getByRole("button", { name: new RegExp(`^More about ${n}`) }).click();
+    const S = D.locator(".hls-him");
+    await S.getByRole("button", { name: "Theory sheet, skill 1" }).click();
+    if (n === "Bala") await shot(D, "h2-02-put-right");
+    await S.getByRole("button", { name: "Learning it" }).click();
+    await count(S, 0);
+    await contains(padOf(D).locator(".hls-last"), `${n}: put right · learning his theory sheet`);
+  }
+  await namesIn(row(H1, "Learning"), ["Bala", "Chitra"]);
+  await contains(D.locator(".hls-head"), "All 4 have work");
+
+  // Room 2 corrects the check: skill 2 signed, 1 and 3 not.
+  await nameOf(R2, "Asha").click();
+  await count(R2.locator(".hls-answers li"), 3);
+  await contains(R2.locator(".hls-answers li").nth(1), "Skill 2");
+  await contains(main(R2), "3 of 3 signed");
+  await R2.getByRole("button", { name: "Answer 1: right" }).click(); // on the answer itself …
+  await padOf(R2).getByRole("button", { name: "Question 3 is wrong" }).click(); // … or on its square
+  await R2.getByRole("button", { name: "Answer 3: wrong" }).waitFor();
+  await shot(R2, "h2-03-skill-check");
+  await does(R2, "Asha", "1 of 3 signed");
+  await contains(D.locator(".hls-head"), "1 without work · Asha just now, Desk");
+  await contains(padOf(D), "7·05 skill check ✓");
+  await does(D, "Asha", "Give 7·05·1 T1");
+  await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · learning his theory sheet");
+
+  // Hall 1: Bala has both done at once; the chairs are free, so he is called before anybody sends him.
+  await pick(H1, "Bala");
+  await contains(main(H1), "Theory is done");
+  await alt(H1).click(); // Guided too
+  await hears(D, "Bala, Room 1.");
+  await hears(R1, "Bala is coming to you.");
+  await contains(R1.locator(".hls-seat"), "talks Bala");
+  await pick(H1, "Chitra");
+  await does(H1, "Chitra", "Theory is done");
+  await hears(D, "Bala and Chitra, Room 1."); // a moment after his: both names, or his would be cut off
+  await count(R1.locator(".hls-seat"), 2);
+  // Never the same question: one has A, the other B.
+  const letter = (n: string) => R1.locator(`.hls-seat[aria-label="${n} in Room 1"] .hls-abc .on`);
+  await contains(letter("Bala"), "A");
+  await contains(letter("Chitra"), "B");
+  expect(await R1.locator('.hls-seat[aria-label="Chitra in Room 1"]').getByRole("button", { name: "Question A: the other one has it" }).isDisabled()).toBe(true);
+  // His answer and the why are open; of her only the question, until he leaves.
+  await count(R1.locator('.hls-seat[aria-label="Bala in Room 1"] .hls-why > p'), 3);
+  await count(R1.locator('.hls-seat[aria-label="Chitra in Room 1"] .hls-why'), 0);
+  await shot(R1, "h2-04-room1");
+  await pick(H1, "Asha");
+  await does(H1, "Asha", "Theory is done");
+  await contains(D.locator(".hls-r1"), "Next Asha");
+  await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
+
+  // Room 1: Bala is signed; Asha gets his chair. Chitra: Type 2 circled.
+  await does(R1, "Bala", "Signature 1");
+  await hears(D, /\bAsha, Room 1\.$/);
+  await contains(D.locator(".hls-r1"), "Next –");
+  await contains(who(R1), "Chitra");
+  await R1.waitForTimeout(400);
+  await padOf(R1).getByRole("button", { name: /^Not yet: circle Type 2/ }).click();
+  await namesIn(row(H1, "Repairing a Type"), ["Chitra"]);
+  await contains(who(R1), "Asha");
+  await contains(main(R1), "first his guided questions");
+  await does(R1, "Asha", "Signature 1");
+  await contains(R1.locator(".hls-none"), "Both chairs are free.");
+  await contains(R1.locator(".hls-head"), "Nobody waits: walk in Hall 1");
+
+  // Hall 2's door: Bala's guided questions, every answer with its Type.
+  await contains(H2.locator(".hls-head"), "1 at your table");
+  await contains(H2.locator(".hls-card"), "Guided questions: every answer");
+  await count(H2.locator(".hls-keys li"), 4);
+  await namesIn(row(H2, "Signed, still"), ["Deepa", "Asha"]);
+  await shot(H2, "h2-05-door");
+  await does(H2, "Bala", "Practice sheet given");
+  // Walk 4: Deepa has finished hers.
+  await pick(H1, "Deepa");
+  await does(H1, "Deepa", "Guided questions done");
+  await does(H2, "Deepa", "Practice sheet given");
+  await namesIn(row(H2, "In the exam"), ["Bala", "Deepa"]);
+  await pick(H1, "Asha");
+  await does(H1, "Asha", "Guided questions done");
+  await does(H2, "Asha", "Practice sheet given");
+  await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
+
+  // Walk 2: one mistake. Front 3, explained; Back 3 is the same Type; signature 2; the next theory sheet.
+  await corrects(R2, "Bala", [3], "80%");
+  await contains(H2.locator(".hls-card"), "Front 3");
+  await contains(H2.locator(".hls-twin"), "Back 3: the same Type");
+  await shot(H2, "h2-06-mistake");
+  await does(H2, "Bala", "Explained");
+  await pick(H2, "Bala");
+  await contains(H2.locator(".hls-card"), "He does the back side alone");
+  await does(H2, "Bala", "Signature 2");
+  await contains(padOf(D), "7·05·1 ✓");
+  await does(D, "Bala", "Give 7·05·2 T1");
+
+  // Walk 4 ends: 100%, straight to the desk.
+  await corrects(R2, "Deepa", [], "100%");
+  await does(D, "Deepa", "Give 7·05·3 T1");
+
+  // Walk 3: Chitra comes back from her repair: First at once, a question of the circled Type, her second try.
+  await pick(H1, "Chitra");
+  await contains(H1.locator(".hls-card"), "The circled Type");
+  await contains(H1.locator(".hls-card"), "Type 2 round to the hundred");
+  await does(H1, "Chitra", "Raised again");
+  await contains(R1.locator(".hls-seat"), "2nd try · Type 2");
+  await contains(main(R1), "first his guided questions"); // she had not finished them
+  await pick(H1, "Chitra").catch(() => undefined); // in Room 1 now: not in Hall 1's lists
+  await does(R1, "Chitra", "Signature 1");
+  await pick(H1, "Chitra");
+  await does(H1, "Chitra", "Guided questions done");
+  await does(H2, "Chitra", "Practice sheet given");
+  // Three wrong: the button is red and says what to write.
+  await nameOf(R2, "Chitra").click();
+  await contains(who(R2), "Chitra");
+  for (const q of [1, 2, 5]) await padOf(R2).getByRole("button", { name: `Question ${q} is wrong` }).click();
+  await contains(main(R2), "RED: 2 of 5");
+  await shot(R2, "h2-07-red");
+  await does(R2, "Chitra", "RED: 2 of 5");
+  await contains(H2.locator(".hls-card"), "A red sheet: don't explain");
+  await contains(H2.locator(".hls-card"), "circle Type 1 and 2 on his theory sheet");
+  await shot(H2, "h2-08-red");
+  await does(H2, "Chitra", "Theory sheet back");
+  await pick(H1, "Chitra");
+  await contains(padOf(H1).locator(".hls-state"), "repairing Type 1 and 2");
+  await does(H1, "Chitra", "Raised again");
+  await contains(R1.locator(".hls-seat"), "after a red sheet · Type 1, 2");
+  await does(R1, "Chitra", "Signature 1");
+  // The back of her own practice sheet is her exam now.
+  await contains(H2.locator(".hls-card"), "Signature 1 is new");
+  await does(H2, "Chitra", "His sheet given back");
+  await contains(H2.locator(".hls-card, .hls-row").first(), "Table");
+  await nameOf(R2, "Chitra").click();
+  await visible(R2.getByRole("list", { name: "Chitra's answers, back side" }));
+  await padOf(R2).getByRole("button", { name: "Question 4 is wrong" }).click();
+  await does(R2, "Chitra", "4 of 5");
+  await contains(H2.locator(".hls-card"), "Back 4");
+  await contains(H2.locator(".hls-card"), "Then one with new numbers on the small board.");
+  await H2.waitForTimeout(400);
+  await alt(H2).click(); // Signature 2 at once
+  await does(D, "Chitra", "Give 7·05·2 T1");
+
+  // Walk 1 goes on: 100%; skill 2 was signed on the check: straight to Hall 2 for its practice sheet.
+  await corrects(R2, "Asha", [], "100%");
+  await contains(main(D), "signed on the skill check: no theory sheet");
+  await does(D, "Asha", "To Hall 2: 7·05·2 P1");
+  await contains(H2.locator(".hls-card"), "Signed on the skill check");
+  await does(H2, "Asha", "Practice sheet given");
+  await corrects(R2, "Asha", [], "100%");
+  await does(D, "Asha", "Give 7·05·3 T1");
+  await pick(H1, "Asha");
+  await H1.waitForTimeout(400);
+  await alt(H1).click(); // Guided too
+  await does(R1, "Asha", "Signature 1");
+  await does(H2, "Asha", "Practice sheet given");
+  await corrects(R2, "Asha", [], "100%");
+  // After the last skill the unit test: seven of ten, her Types one by one, and the unit is finished.
+  await contains(main(D), "the unit test");
+  await does(D, "Asha", "To Hall 2: 7·05 U1");
+  await nameOf(R2, "Asha").click();
+  await count(R2.locator(".hls-answers li"), 10);
+  await count(padOf(R2).locator(".hls-squares button"), 10);
+  await contains(main(R2), "10 of 10");
+  for (const q of [2, 6, 9]) await padOf(R2).getByRole("button", { name: `Question ${q} is wrong` }).click();
+  await shot(R2, "h2-09-unit-test");
+  await does(R2, "Asha", "7 of 10");
+  await contains(H2.locator(".hls-card"), "The wrong Types, one by one");
+  await count(H2.locator(".hls-pairs > li"), 3);
+  await shot(H2, "h2-10-unit-test-types");
+  await does(H2, "Asha", "Explained");
+  await pick(H2, "Asha");
+  await does(H2, "Asha", "Signature 2");
+  await contains(padOf(D), "7·05 finished");
+  await contains(main(D), "Other work");
+  await contains(main(D), "no sheet left for him in the app");
+  await shot(D, "h2-11-unit-finished");
+  await does(D, "Asha", "Other work");
+  await contains(D.locator(".hls-head"), "All 4 have work");
+  await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
+
+  // What the walks left behind: every skill's story, true to what was tapped.
+  const runs = await backend.t.run(async (ctx) => await ctx.db.query("sheetRuns").collect());
+  const of = (n: string, k: "S" | "C" | "U", s: number) => runs.find((r) => r.sid === ({ ...id, ...last } as Record<string, string>)[n] && r.k === k && r.s === s)!;
+  expect(of("Bala", "S", 1)).toMatchObject({ front: [3], tries: 0, reds: 0, sig1: expect.any(Number), sig2: expect.any(Number), done: expect.any(Number) });
+  expect(of("Chitra", "S", 1)).toMatchObject({ front: [1, 2, 5], back: [4], tries: 1, reds: 1, done: expect.any(Number) });
+  expect(of("Asha", "C", 0)).toMatchObject({ x: [1, 3], done: expect.any(Number) });
+  expect(of("Asha", "S", 2)).toMatchObject({ skip: true, front: [], done: expect.any(Number) });
+  expect(of("Asha", "U", 0)).toMatchObject({ x: [2, 6, 9], done: expect.any(Number) });
+  expect(of("Deepa", "S", 2).ev.map((e) => e.o)).toEqual(["put", "home", "here", "guided", "out", "in", "marks"]);
+  for (const p of Object.values(P)) expect(await p.locator(".toast.error").count()).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- all five tapped at the same moment
+
+/** Always the same number for the same words, 0 to 99: how a student does on a paper. */
+const luck = (words: string) => [...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 100;
+/** His wrong answers on a side of a practice sheet: mostly none, now and then one, now and then a red sheet. */
+const wrongs = (name: string, sheet: string, side: string): number[] => {
+  const n = luck(`${name} ${sheet} ${side}`);
+  return n < 60 ? [] : n < 85 ? [(n % 5) + 1] : [1, 2 + (n % 4)];
+};
+
+test("a class of eight through a whole unit, all five phones tapped by their own teachers at the same moment: everybody finishes, no tap is lost, the racks are right", async () => {
+  problems.length = 0;
+  const backend = await newClass([2, 3]);
+  const names = ["Asha", "Bala", "Chitra", "Deepa", "Hana", "Kumar", "Raj", "Zara"];
+  const id = await kids(backend, names);
+  const u = backend.unit;
+  await backend.t.mutation(api.sheets.count, { token: OWNER_TOKEN, items: [["C", 0], ["T", 1], ["T", 2], ["P", 1], ["P", 2], ["U", 0]].map(([k, s]) => ({ u, k: k as "T", s: s as number, n: 20 })) });
+  const P = await five(backend);
+  let taps = 0;
+  const refused: string[] = [];
+  let over = false;
+  const word = async (l: L) => ((await l.textContent({ timeout: 400 }).catch(() => "")) ?? "").trim();
+  /** One teacher: looks, thinks a moment, taps; what the app refuses is written down. */
+  const works = async (post: Post, turn: (p: Page, name: string, label: string) => Promise<boolean>) => {
+    const p = P[post];
+    while (!over) {
+      const name = await word(who(p));
+      const label = await word(main(p));
+      const did = await turn(p, name, label).catch(() => false);
+      if (did) taps++;
+      for (const x of await p.locator(".toast.error").allInnerTexts()) {
+        refused.push(`${post}: ${x}`);
+        await p.locator(".toast.error").first().click({ timeout: 300 }).catch(() => undefined);
+      }
+      await p.waitForTimeout(did ? 60 : 120);
+    }
+  };
+  /** The big button, once the pad has stood still for him. */
+  const press = async (p: Page, name: string, label: string): Promise<boolean> => {
+    await p.waitForTimeout(370);
+    if ((await word(who(p))) !== name || (await word(main(p))) !== label || (await main(p).isDisabled())) return false;
+    await main(p).click({ timeout: 500 });
+    return true;
+  };
+  /** Somebody in her lists, picked by hand. */
+  const take = async (p: Page, places: Place[]): Promise<boolean> => {
+    const all = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => ({ n: (x as HTMLElement).dataset.name!, p: (x as HTMLElement).dataset.place! })));
+    const one = all.find((x) => places.includes(x.p as Place));
+    if (!one) return false;
+    await nameOf(p, one.n).click({ timeout: 500 });
+    await p.waitForTimeout(60);
+    const [name, label] = [await word(who(p)), await word(main(p))];
+    return name === one.n && !(await main(p).isDisabled()) && (await main(p).click({ timeout: 500 }).then(() => !!label));
+  };
+  const began = Date.now();
+  const teachers = Promise.all([
+    works("desk", async (p, name, label) => (/^(Give|To Hall 2|Other work)/.test(label) ? await press(p, name, label) : false)),
+    works("hall1", async (p, name, label) => (label.startsWith("Sat with him") ? await press(p, name, label) : await take(p, ["learn", "next", "guided", "fix"]))),
+    works("room1", async (p, name, label) => {
+      if (!label.startsWith("Signature 1")) return false;
+      const card = await word(p.locator(`.hls-seat[aria-label="${name} in Room 1"] .hls-who`));
+      // Now and then a "why" that is not right yet: a Type circled, at most twice.
+      const again = !/3rd try/.test(card) && luck(`${name} ${card} why`) < 30;
+      if (!again) return await press(p, name, label);
+      await p.waitForTimeout(370);
+      if ((await word(who(p))) !== name) return false;
+      await padOf(p).getByRole("button", { name: /^Not yet: circle Type 1/ }).click({ timeout: 500 });
+      return true;
+    }),
+    works("hall2", async (p, name, label) => (label && label !== "–" && !label.startsWith("Room 2") && !label.startsWith("Signature 2") ? await press(p, name, label) : await take(p, ["back"]))),
+    works("room2", async (p, name) => {
+      const at = await p.locator(`.hls-page .mnx-p[data-name="${name}"]`).getAttribute("data-place", { timeout: 300 }).catch(() => null);
+      if (at !== "hand") {
+        const writing = await p.locator('.hls-page .mnx-p[data-place="exam"]').evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!));
+        if (!writing.length) return false;
+        await nameOf(p, writing[0]).click({ timeout: 500 });
+        return true;
+      }
+      const sheet = await word(padOf(p).locator(".mnx-who > span"));
+      const side = (await word(p.locator(".hls-answers"))) && (await p.locator(".hls-answers").getAttribute("aria-label"))!.includes("back") ? "back" : "front";
+      const wrong = / C1$/.test(sheet) ? (luck(name) % 2 ? [1, 2] : [2]) : / U1$/.test(sheet) ? (luck(name) % 3 ? [4] : [2, 5, 7]) : wrongs(name, sheet, side);
+      for (const q of wrong) await padOf(p).getByRole("button", { name: `Question ${q} is wrong` }).click({ timeout: 500 });
+      return await press(p, name, await word(main(p)));
+    }),
+  ]);
+  const seats = () => backend.t.run(async (ctx) => await ctx.db.query("sheetSeats").collect());
+  const finished = async () => (await seats()).every((x) => x.p === "other" && x.k === "U");
+  await until(finished, "everybody finished the unit and does other work", 240_000).catch(async (e: Error) => {
+    over = true;
+    await teachers;
+    for (const [post, p] of Object.entries(P)) await shot(p, `h3-stuck-${post}`);
+    throw new Error(`${e.message}: ${(await seats()).map((x) => `${x.name} ${x.k}${x.s} ${x.p}`).join(", ")}; refused: ${refused.join(" | ")}`);
+  });
+  over = true;
+  await teachers;
+  console.log(`${taps} taps in ${Math.round((Date.now() - began) / 1000)} s; refused: ${refused.join(" | ") || "none"}`);
+
+  // Nobody was refused for nothing: only a tap whose student another phone had just moved.
+  for (const x of refused) expect(x).toMatch(/ by now /);
+  await oneplace(P, names);
+  await contains(P.desk.locator(".hls-head"), "All 8 have work"); // (the next unit has no sheets yet: past papers)
+  const runs = await backend.t.run(async (ctx) => await ctx.db.query("sheetRuns").collect());
+  const left = Object.fromEntries((await backend.t.run(async (ctx) => await ctx.db.query("sheetRack").collect())).map((r) => [`${r.k}${r.s || ""}`, r.have]));
+  let reds = 0;
+  const used: Record<string, number> = { C: 8, U: 8, T1: 0, T2: 0, P1: 8, P2: 8 };
+  for (const n of names) {
+    for (const s of [1, 2]) {
+      const r = runs.find((x) => x.sid === id[n] && x.k === "S" && x.s === s)!;
+      const front = wrongs(n, `7·05·${s} P1`, "front");
+      expect([n, s, r.front]).toEqual([n, s, front]);
+      expect([n, s, r.reds, !!r.sig1 || !!r.skip, !!r.done]).toEqual([n, s, r.reds, true, true]);
+      expect(!!r.sig2).toBe(front.length === 1 || (front.length > 1 && wrongs(n, `7·05·${s} P1`, "back").length > 0));
+      if (front.length > 1) reds++;
+      // His theory sheet left the desk's rack, unless the check signed the skill and no red sheet asked for it.
+      if (!r.skip || front.length > 1) used[`T${s}`]++;
+    }
+    expect(runs.filter((x) => x.sid === id[n]).every((x) => x.done !== undefined)).toBe(true);
+  }
+  expect(reds).toBeGreaterThan(0); // the walk had red sheets in it
+  expect(Object.fromEntries(Object.entries(left).map(([k, have]) => [k, 20 - have]))).toEqual(used);
+  await shot(P.desk, "h3-everybody-finished");
+  expect(problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- weak data, two phones, Undo
+
+/** The phone loses its signal: a tap waits, as the app's own connection waits. Back again: everything held goes. */
+const signal = (p: Page, on: boolean) =>
+  p.evaluate((ok) => {
+    type Send = (n: string, a: unknown) => Promise<unknown>;
+    const w = window as unknown as { __ARISTORA_TEST_BACKEND__: { mutation: Send }; __send?: Send; __held?: (() => void)[] };
+    const b = w.__ARISTORA_TEST_BACKEND__;
+    w.__send ??= b.mutation.bind(b);
+    w.__held ??= [];
+    b.mutation = ok ? w.__send : (n, a) => new Promise((res, rej) => w.__held!.push(() => void w.__send!(n, a).then(res, rej)));
+    if (ok) for (const f of w.__held.splice(0)) f();
+  }, on);
+const placeOf = (p: Page, name: string, place: Place) => until(async () => (await nameOf(p, name).getAttribute("data-place")) === place, `${name}: ${place}`);
+
+test("weak data: a tap shows at once, is kept over a closed page and counts at its own minute; two phones on one student; Undo of one tap, of all at once, of somebody else's", async () => {
+  problems.length = 0;
+  const backend = await newClass();
+  const id = await kids(backend, ["Asha", "Bala", "Chitra"]);
+  for (const n of ["Asha", "Bala", "Chitra"]) await place(backend, id[n], { u: backend.unit, k: "S", s: 1, p: "learn" }, 10);
+  const H1 = await at(backend, "hall1");
+  const D = await at(backend, "desk");
+
+  // No signal in the hall: two taps on Asha. Her phone goes on as if nothing were wrong, and says what waits.
+  await signal(H1, false);
+  await pick(H1, "Asha");
+  await does(H1, "Asha", "Theory is done");
+  await placeOf(H1, "Asha", "next");
+  await pick(H1, "Asha");
+  await does(H1, "Asha", "Guided questions done");
+  await placeOf(H1, "Asha", "first");
+  await contains(padOf(H1).locator(".hls-wait"), "2 to send");
+  await shot(H1, "h4-01-no-signal");
+  await placeOf(D, "Asha", "learn");
+  const kept = Date.now();
+  // The page closed and opened again: both go, in their order, at their own minutes; a chair was free: she is called.
+  await H1.reload();
+  await contains(D.locator(".hls-r1"), "Asha");
+  await count(H1.locator(".hls-wait"), 0);
+  await until(async () => (await H1.evaluate(() => localStorage.getItem("aristora.hallTaps"))) === null, "nothing waits on the phone any more");
+  const run = await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id.Asha)).collect()).find((r) => r.k === "S")!);
+  expect(run.ev.map((e) => e.o)).toEqual(["put", "theory", "send", "guided"]);
+  expect(run.ev[1].at).toBeLessThan(kept);
+  expect(await H1.locator(".hls-page").getAttribute("data-mode")).toBe("hall1"); // the phone keeps its post
+
+  // A tap that waited while another phone moved him: refused in words, and the page shows what is true.
+  await signal(H1, false);
+  await pick(H1, "Bala");
+  await does(H1, "Bala", "Theory is done");
+  await placeOf(H1, "Bala", "next");
+  await pick(D, "Bala");
+  await padOf(D).getByRole("button", { name: /^More about Bala/ }).click();
+  await D.locator(".hls-him").getByRole("button", { name: "At the rescue table" }).click();
+  await placeOf(D, "Bala", "rescue");
+  await signal(H1, true);
+  await visible(toast(H1, "Bala is at the rescue table by now (Dina, just now)."));
+  await placeOf(H1, "Bala", "rescue");
+  await shot(H1, "h4-02-refused");
+
+  // The same tap on two phones: one of them changes nothing, and nobody has to read about it.
+  await toast(H1, "Bala is").click().catch(() => undefined);
+  await pick(H1, "Chitra");
+  await pick(D, "Chitra");
+  await H1.waitForTimeout(400);
+  await Promise.all([main(H1).click(), main(D).click()]);
+  await placeOf(D, "Chitra", "room1");
+  await count(H1.locator(".toast.error"), 0);
+  await count(D.locator(".toast.error"), 0);
+  const chitra = await seatOf(backend, id.Chitra);
+  expect(chitra).toMatchObject({ p: "room1", last: { o: "theory" } });
+
+  // Undo: her own last tap on the pad (the other phone may have been first: whoever's tap counted has it) …
+  const first = chitra.last!.by === "Hema" ? H1 : D;
+  await contains(padOf(first).locator(".hls-last"), "Chitra: theory done");
+  await padOf(first).getByRole("button", { name: "Undo" }).click();
+  await placeOf(D, "Chitra", "learn");
+  await placeOf(H1, "Chitra", "learn");
+  expect(await nameOf(H1, "Chitra").getAttribute("aria-label")).toContain("10 min"); // her minutes go on where they were
+  await contains(D.locator(".hls-r1"), "free");
+  // … somebody else's, behind ⋯, with who it was.
+  await pick(H1, "Chitra");
+  await does(H1, "Chitra", "Theory is done");
+  await placeOf(D, "Chitra", "room1");
+  await pick(D, "Chitra");
+  await padOf(D).getByRole("button", { name: /^More about Chitra/ }).click();
+  await contains(D.locator(".hls-undo"), "theory done (Hema, just now)");
+  await D.locator(".hls-undo").getByRole("button", { name: "Undo" }).click();
+  await placeOf(H1, "Chitra", "learn");
+
+  // The class begins: everybody new gets the check with one tap, and one Undo takes it back from all of them.
+  const more = await kids(backend, ["Deepa", "Hana", "Raj"]);
+  await backend.push();
+  await contains(who(D), "Deepa");
+  await contains(alt(D), "All 3 given");
+  await D.waitForTimeout(400);
+  await alt(D).click();
+  for (const n of Object.keys(more)) await placeOf(D, n, "exam");
+  await contains(padOf(D).locator(".hls-last"), "3 students have their sheet");
+  await padOf(D).getByRole("button", { name: "Undo" }).click();
+  for (const n of Object.keys(more)) await placeOf(D, n, "desk");
+  await contains(alt(D), "All 3 given");
+  await count(D.locator(".toast.error"), 0);
+  expect(problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- two teachers at one post
+
+test("three papers wait: Hall 2's teacher comes to correct too; each phone has its own paper and shows whom the other one has; nobody's marks land on somebody else", async () => {
+  problems.length = 0;
+  const backend = await newClass();
+  const names = ["Asha", "Bala", "Chitra", "Deepa"];
+  const id = await kids(backend, names);
+  // Everybody writes the same paper: a wrong name would look right.
+  for (const [i, n] of names.entries()) await place(backend, id[n], { u: backend.unit, k: "S", s: 1, p: "exam" }, 9 - i);
+  const R2 = await at(backend, "room2");
+  const H2 = await at(backend, "hall2");
+  // The four come in one after the other; Cora begins with the first, and her phone says so.
+  for (const n of names) {
+    await nameOf(R2, n).click();
+    await placeOf(R2, n, "hand");
+  }
+  await contains(who(R2), "Asha");
+  await until(async () => (await seatOf(backend, id.Asha)).held?.by === "Cora", "Asha is Cora's");
+  // Hari has nobody at his table: his line sends him over, and his pad has the next paper, not hers.
+  await contains(H2.locator(".hls-head"), "4 papers wait in Room 2: correct too");
+  await H2.locator(".hls-head").getByRole("button", { name: "Room 2 ›" }).click();
+  await contains(who(H2), "Bala");
+  await contains(nameOf(H2, "Asha"), "Cora");
+  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Hari", "Bala is Hari's");
+  await contains(nameOf(R2, "Bala"), "Hari");
+  await shot(R2, "h7-01-cora");
+  await shot(H2, "h7-02-hari");
+  // Cora is done: her next one is Chitra, Bala is with Hari.
+  await does(R2, "Asha", "100%");
+  await contains(who(R2), "Chitra");
+  // Chitra went to Hari's chair all the same: he taps her name, she is his, and Bala whom he left goes on Cora's pad.
+  await until(async () => (await seatOf(backend, id.Chitra)).held?.by === "Cora", "Chitra is Cora's next");
+  await nameOf(H2, "Chitra").click();
+  await contains(who(R2), "Bala");
+  await contains(nameOf(R2, "Chitra"), "Hari");
+  await padOf(H2).getByRole("button", { name: "Question 2 is wrong" }).click();
+  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Cora", "Bala is Cora's now");
+  await does(H2, "Chitra", "80%");
+  await contains(who(H2), "Deepa");
+  await does(R2, "Bala", "100%");
+  await does(H2, "Deepa", "100%");
+  const seen = async (n: string) => (await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id[n])).collect())[0].ev.filter((e) => e.o === "marks").map((e) => [e.by, (e.x ?? []).join()])));
+  expect(await Promise.all(names.map(seen))).toEqual([[["Cora", ""]], [["Cora", ""]], [["Hari", "2"]], [["Hari", ""]]]);
+  for (const p of [R2, H2]) await count(p.locator(".toast.error"), 0);
+  expect(problems).toEqual([]);
+});
+
+// ---------------------------------------------------------------- the desk's other work
+
+test("the desk: put right from a folder of someone who is not here, sign in, other work, went home and back; the voice and the red number while she takes fees; the old rooms' calls are not hers", async () => {
+  problems.length = 0;
+  const backend = await newClass();
+  const u = backend.unit;
+  const id = await kids(backend, ["Asha", "Bala", "Chitra"]);
+  await kids(backend, ["Vimal", "Zara"], { here: false });
+  const D = await at(backend, "desk");
+
+  // Not in class: the folders after a class on paper.
+  await D.getByRole("button", { name: "Not in class: put somebody right" }).click();
+  const others = D.locator(".hls-others");
+  await contains(others, "Vimal new");
+  await others.locator('.mnx-p[data-name="Vimal"]').click();
+  await contains(padOf(D), "new: he starts with the skill check");
+  await padOf(D).getByRole("button", { name: "Put him right", exact: true }).click();
+  const S = D.locator(".hls-him");
+  await contains(S, "not in class");
+  await S.getByRole("button", { name: "Practice sheet, skill 4" }).click();
+  for (const [w, h] of SIZES) {
+    await D.setViewportSize({ width: w, height: h });
+    expect.soft(await fits(D), `put right at ${w}`).toBe("");
+    await shot(D, `h5-01-put-right-${w}`);
+  }
+  await D.setViewportSize(PHONE.viewport);
+  await S.getByRole("button", { name: "A mistake to explain" }).click();
+  await contains(others, "Vimal P4");
+  // He comes after all: signed in from here, and he stands where his paper says.
+  await others.locator('.mnx-p[data-name="Vimal"]').click();
+  await contains(padOf(D).locator(".hls-state"), "next time he starts here: P4");
+  await padOf(D).getByRole("button", { name: /^Sign him in/ }).click();
+  await placeOf(D, "Vimal", "repair");
+  await contains(D.locator(".hls-head"), "4 without work");
+
+  // No sheet for him in the rack: other work, and he is nobody's red number until the shop has been.
+  await does(D, "Asha", "To Hall 2: 7·05 C1");
+  await pick(D, "Bala");
+  await contains(alt(D), "Other work");
+  await D.waitForTimeout(400);
+  await alt(D).click();
+  await placeOf(D, "Bala", "other");
+  await contains(D.locator(".hls-head"), "2 without work");
+  await pick(D, "Bala");
+  await contains(main(D), "To Hall 2: 7·05 C1"); // the sheet came
+
+  // Went home, by mistake: Undo, and he is where he was.
+  await padOf(D).getByRole("button", { name: /^More about Bala/ }).click();
+  await S.getByRole("button", { name: "Went home" }).click();
+  await count(D.locator('.hls-grid .mnx-p[data-name="Bala"]'), 0);
+  await contains(others, "Bala C"); // his folder is with the others now
+  await toast(D, "Bala went home. He starts here next time.").getByRole("button", { name: "Undo" }).click();
+  await count(others.locator('.mnx-p[data-name="Bala"]'), 0);
+  await placeOf(D, "Bala", "desk"); // other work was for then: a sheet comes first
+
+  // She takes fees: her phone still says who goes into Room 1, and the tab counts who sits without work.
+  await place(backend, id.Chitra, { u, k: "S", s: 1, p: "learn" }, 5);
+  await backend.push();
+  await D.locator(".tabs .tab.fees").click();
+  await visible(D.locator(".mnx-page:not(.hls-page)"));
+  await contains(D.locator(".tabs .tab.halls"), "2");
+  // The owner looks from home, at the desk too: his phone is not the desk's, it says nothing.
+  const O = await phone(backend, "halls", OWNER_TOKEN);
+  await count(O.locator(".hls-grid .mnx-p"), 4);
+  const H1 = await at(backend, "hall1");
+  await pick(H1, "Chitra");
+  await does(H1, "Chitra", "Theory is done");
+  await hears(D, "Chitra, Room 1.");
+  await shot(D, "h5-02-fees");
+  await placeOf(O, "Chitra", "room1");
+  // She helps in Hall 1 now (somebody else has the desk): her phone takes no voice with her.
+  await place(backend, id.Asha, { u, k: "S", s: 1, p: "fix" }, 2);
+  await backend.push();
+  await D.locator(".tabs .tab.halls").click();
+  await posts(D).getByRole("button", { name: /^Hall 1/ }).click();
+  await pick(D, "Asha");
+  await does(D, "Asha", "Raised again");
+  await contains(O.locator(".hls-r1"), "Asha");
+  await D.waitForTimeout(1500);
+  expect(await said(D)).toEqual(["Chitra, Room 1."]);
+  expect(await said(O)).toEqual([]);
+  await posts(D).getByRole("button", { name: /^Desk/ }).click();
+
+  // The one hall of before runs beside it: its calls are for its own people.
+  for (const [name, grade] of [["Old hall", 8], ["Ticked by nobody", 7]] as const) {
+    const s = await backend.t.mutation(api.students.add, { token: OWNER_TOKEN, name, grade, term: 1 });
+    await backend.t.mutation(api.students.setPresent, { token: OWNER_TOKEN, id: s, present: true });
+  }
+  await backend.push();
+  await D.waitForTimeout(500);
+  expect((await said(D)).filter((x) => !/Room 1\.$/.test(x))).toEqual([]);
+  // A Grade 7 student signed in whom nobody ticked: the desk is told; Grade 8 has no sheets, so its students are elsewhere.
+  await contains(D.locator(".hls-missed"), "Signed in, but not in the class of two halls: Ticked by nobody.");
+  await shot(D, "h5-03-not-ticked");
+  expect(await nameOf(D, "Old hall").count()).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test("the owner: Halls from the Dashboard, a rehearsal with made-up students, the page given to a teacher in Settings → Roles", async () => {
+  problems.length = 0;
+  const backend = await newClass([2, 1, 3]);
+  await backend.t.run(async (ctx) => {
+    // His bar as it is before he picks his own pages.
+    const o = (await ctx.db.query("users").collect()).find((x) => x.role === "owner")!;
+    await ctx.db.patch(o._id, { pages: undefined });
+  });
+  await addPerson(backend.t, { name: "Nila", token: "nila-halls-token-0123456789abcdefghijklmnop", tabs: ["correction"], can: [] });
+  await kids(backend, ["Kumar"], { here: false });
+  const O = await phone(backend, "dash", OWNER_TOKEN);
+  await O.locator(".dash-seg .segc-b", { hasText: "Management" }).click();
+  await O.locator(".dash-money").getByRole("button", { name: "Halls ›" }).click();
+  await visible(O.locator(".hls-page"));
+  await contains(O.locator(".mnx-empty"), "Nobody is in class. Tap + Sign in.");
+  await contains(O.locator(".hls-reh"), "Rehearse with your team.");
+  await shot(O, "h6-01-rehearse");
+  await O.getByRole("button", { name: "5 students", exact: true }).click();
+  await contains(O.locator(".hls-reh.on"), "Rehearsal. The demo students count nowhere.");
+  await count(O.locator(".hls-grid .mnx-p"), 5);
+  await contains(O.locator(".top"), "0"); // in class: nobody
+  await O.waitForTimeout(400);
+  await contains(alt(O), "All 5 given");
+  await alt(O).click();
+  await contains(O.locator(".hls-head"), "All 5 have work");
+  // The Class page says that the halls are at work, and opens them.
+  await O.locator(".tabs .tab.class").click();
+  await contains(O.locator(".hls-banner"), "Two halls: 5 students · all have work");
+  await shot(O, "h6-01-class-page");
+  await O.locator(".hls-banner").click();
+  await visible(O.locator(".hls-page"));
+  // The others play their posts.
+  const R2 = await at(backend, "room2");
+  await contains(R2.locator(".hls-reh.on"), "Rehearsal.");
+  expect(await R2.getByRole("button", { name: "End it" }).count()).toBe(0);
+  await corrects(R2, "Asha demo", [1, 3], "1 of 3 signed");
+  await does(O, "Asha demo", "Give 7·05·1 T1");
+  await shot(O, "h6-02-rehearsal");
+  await O.setViewportSize({ width: 320, height: 568 });
+  expect.soft(await fits(O), "the rehearsal at 320").toBe("");
+  await shot(O, "h6-02-rehearsal-320");
+  await O.setViewportSize(PHONE.viewport);
+  // Nothing of it reaches the print list or the numbers.
+  expect(await backend.t.run(async (ctx) => (await ctx.db.query("sheetSteps").collect()).length)).toBe(0);
+  await O.getByRole("button", { name: "End it" }).click();
+  await O.waitForTimeout(600);
+  await O.getByRole("button", { name: "Sure? Tap again" }).click();
+  await contains(O.locator(".mnx-empty"), "Nobody is in class.");
+  await count(R2.locator(".mnx-p"), 0);
+  expect(await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").collect()).length)).toBe(0);
+
+  // Nila has no Halls page; the owner gives it to her, and her phone has it at once.
+  const N = await phone(backend, "class", "nila-halls-token-0123456789abcdefghijklmnop");
+  await visible(N.locator(".tabs"));
+  expect(await N.locator(".tabs .tab.halls").count()).toBe(0);
+  await O.getByRole("button", { name: "Settings" }).click();
+  await O.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Roles" }).click();
+  await O.locator(".role-p", { hasText: "Nila" }).click();
+  await O.locator(".role-sheet label", { hasText: /^Halls/ }).first().click();
+  await shot(O, "h6-03-roles");
+  await O.locator(".role-sheet").getByRole("button", { name: "Save" }).click();
+  await visible(N.locator(".tabs .tab.halls"));
+  await N.locator(".tabs .tab.halls").click();
+  await visible(N.locator(".hls-page"));
+  expect(problems).toEqual([]);
+});

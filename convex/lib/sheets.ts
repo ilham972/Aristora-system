@@ -324,8 +324,8 @@ export function firstClass<T extends { k: string }>(got: readonly T[]): T[] {
   return out;
 }
 
-/** One student for the print list. `had`: the units he has been in. */
-export type SheetKid = { id: string; name: string; grade: number; at: Step | null; had: readonly string[]; pace: number };
+/** One student for the print list. `had`: the units he has been in; `skip`: the skills of his unit signed on its check. */
+export type SheetKid = { id: string; name: string; grade: number; at: Step | null; had: readonly string[]; skip?: readonly number[]; pace: number };
 
 /** The units with sheets he goes through: the one he is in, then those of his grade he hasn't had, in the syllabus' order. */
 export function unitsFor(kid: Pick<SheetKid, "grade" | "at" | "had">, units: readonly SheetUnit[]): SheetUnit[] {
@@ -335,11 +335,15 @@ export function unitsFor(kid: Pick<SheetKid, "grade" | "at" | "had">, units: rea
   return now ? [now, ...rest] : rest;
 }
 
-/** His road from the next sheet on, unit after unit. */
+/** His road from the next sheet on, unit after unit; a skill signed on the skill check needs no theory sheet. */
 function ahead(kid: SheetKid, units: readonly SheetUnit[]): { u: SheetUnit; k: ClassKind; s: number }[] {
   return unitsFor(kid, units).flatMap((x, i) => {
-    const from = i === 0 && kid.at?.u === x.u ? Math.max(0, placeOn(x.n, kid.at)) : 0;
-    return roadOf(x.n).slice(from).map((r) => ({ u: x, ...r }));
+    const his = i === 0 && kid.at?.u === x.u;
+    const from = his ? Math.max(0, placeOn(x.n, kid.at!)) : 0;
+    return roadOf(x.n)
+      .slice(from)
+      .filter((r) => !(his && r.k === "T" && kid.skip?.includes(r.s)))
+      .map((r) => ({ u: x, ...r }));
   });
 }
 

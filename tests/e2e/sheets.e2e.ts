@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // The class of two halls (31 Dec 2026), acted out on simulated phones: a made-up unit's sheets on the T page, the tick in
-// Settings, the Print page after class (one tap a folder, the list, one PDF for the shop, the racks, the money), and a
+// Settings, the Print page after class (the list, one PDF for the shop, the racks, the money), and a
 // ticked student on the old pages. Made-up sheets only (the repo is public).
 
 import { mkdir, readFile } from "node:fs/promises";
@@ -236,11 +236,25 @@ test("Sheets on the T page: Teach | Sheets | Question book; every sheet to previ
 
 const NAMES = ["Asha", "Bala", "Deepa", "Fathima", "Hana", "Ilham K", "Kumar", "Mala", "Nila", "Priya", "Raj", "Sana", "Tharun", "Vimal", "Zara"];
 
-test("Print: the class ticked in Settings; one tap a folder; what 15 new students need; one PDF with every copy in the racks' order; at the shop, printed, taken back; the next class asks only for what is missing", async () => {
+let puts = 0;
+/** His folder put right: the sheet he gets next, as the Halls page's desk says it (its own run-through: halls.e2e.ts). */
+const next = (backend: B, sid: Id<"students">, u: Id<"units">, k: "T" | "P" | "N", s: number) =>
+  backend.t.mutation(api.halls.tap, {
+    token: OWNER_TOKEN,
+    sid,
+    id: `folder-${String(++puts).padStart(8, "0")}`,
+    o: "put",
+    put:
+      k === "P" ? { u, k: "S", s, p: "door" }
+      : k === "N" ? { u, k: "U", s: 0, p: "desk" }
+      : { u, k: s > 1 ? "S" : "C", s: s - 1, p: "desk", to: { u, k, s } },
+  });
+
+test("Print: the class ticked in Settings; what 15 new students need; one PDF with every copy in the racks' order; at the shop, printed, taken back; the next class asks only for what is missing", async () => {
   problems.length = 0;
   const backend = await newClass();
   await backend.t.mutation(api.money.setup, { token: OWNER_TOKEN, fee: 350, paper: 7, start: "today" });
-  await putSheets(backend.t, "G7-U05", [2, 1, 3, 1, 2, 1, 1, 1, 1, 1], 1, SKILLS);
+  const u05 = await putSheets(backend.t, "G7-U05", [2, 1, 3, 1, 2, 1, 1, 1, 1, 1], 1, SKILLS);
   const C = await phone(backend, "print");
   // Nobody ticked yet: the page says where.
   await contains(C.locator(".mnx-empty"), "Settings → Students → a grade → Class of two halls");
@@ -272,43 +286,13 @@ test("Print: the class ticked in Settings; one tap a folder; what 15 new student
   await shot(C, "pr02-students");
   await C.getByRole("button", { name: "Print", exact: true }).click();
 
-  // Before the first class: they were in class today, but the old one: nobody has a folder, no folder is asked for. The
-  // first list is ready, from the skill check on.
+  // Before the first class: they were in class today, but the old one: nobody is asked for. The first list is ready, from the
+  // skill check on.
   const seg = (name: RegExp) => C.locator(".prt-page .mn-seg").getByRole("button", { name });
-  const names = C.locator(".mnx-names").first().locator(".mnx-p > span");
-  await textsAre(names, NAMES);
-  await contains(C.locator(".prt-day"), "No class with sheets yet");
-  await contains(C.locator(".prt-h"), "The students");
-  expect((await seg(/^Folders/).innerText()).trim()).toBe("Folders");
-  await contains(seg(/^To print/), "135");
-  const pad = C.locator(".prt-pad");
-  await contains(pad.locator(".mnx-who"), "The first list is ready");
-  await shot(C, "pr02-first-list");
-  await pad.getByRole("button", { name: "To print ›" }).click();
-  await contains(C.locator(".prt-sendpad .mnx-who"), "135 copies");
+  await textsAre(C.locator(".prt-page .mn-seg .segc-b"), ["To print 135", "Racks"]);
   await count(C.locator(".boss-say.t-amber"), 0);
-  await seg(/^Folders/).click();
-  // A name tapped all the same (his first class ran on paper before the app): his unit opens.
-  await C.locator('.mnx-p[data-name="Asha"]').click();
-  await contains(pad.locator(".mnx-who"), "Asha");
-  await contains(pad.locator(".mnx-who"), "new: he starts with the skill check");
-  for (const [w, h] of [[390, 844], [375, 667], [360, 740], [320, 568]] as const) {
-    await C.setViewportSize({ width: w, height: h });
-    expect(await fits(C)).toBe("");
-    // The pad is whole on the screen, above the tabs; at least two rows of names stay to be tapped.
-    const g = await C.evaluate(() => {
-      const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
-      return { room: r(".prt-pad").top - r(".mnx-stick").bottom, end: r(".tabs").top - r(".prt-ends").bottom, tap: Math.min(...[...document.querySelectorAll(".prt-c")].map((x) => x.getBoundingClientRect().width)) };
-    });
-    expect(g.end).toBeGreaterThanOrEqual(0);
-    expect(g.room).toBeGreaterThan(84);
-    expect(g.tap).toBeGreaterThan(24);
-    await shot(C, `pr03-folders-${w}`);
-  }
-  await C.setViewportSize({ width: 390, height: 844 });
 
-  // To print: 13 papers a new student, Rs 1,365.
-  await seg(/^To print/).click();
+  // 13 papers a new student, Rs 1,365.
   await contains(C.locator(".prt-sendpad .mnx-who"), "135 copies");
   await contains(C.locator(".prt-sendpad .mnx-who"), "195 papers · A4, both sides");
   const sheets = C.locator(".prt-line .prt-what > b");
@@ -381,56 +365,34 @@ test("Print: the class ticked in Settings; one tap a folder; what 15 new student
   await count(shop, 0);
   await shot(C, "pr07-printed");
 
-  // Its copies are here: ready for the class, nothing to send.
-  await seg(/^Folders/).click();
-  await contains(pad.locator(".mnx-who"), "Ready for the first class");
-  await count(pad.locator(".prt-go"), 0);
-  await seg(/^To print/).click();
-  // The class: after it, one tap a folder. The next name comes by itself; the racks go down.
+  // The class ran on paper: everybody came and went home again, nobody was tapped. The list says what comes first, and where.
   for (const present of [true, false]) for (const id of ids) await backend.t.mutation(api.students.setPresent, { token: OWNER_TOKEN, id, present });
   await backend.push();
-  await contains(C.locator(".boss-say.t-amber"), "15 folders of today's class are not tapped yet.");
-  await contains(seg(/^Folders/), "15");
-  await C.locator(".prt-say").getByRole("button", { name: "Folders" }).click();
-  await contains(C.locator(".prt-day"), "0 of 15 folders tapped");
-  const square = (name: RegExp) => pad.getByRole("button", { name });
-  await contains(pad.locator(".mnx-who"), "Asha");
-  await square(/^Theory sheet, skill 3,/).click();
-  await visible(toast(C, "Asha: next 7·05·3 T1."));
-  await contains(pad.locator(".mnx-who"), "Bala");
-  await contains(C.locator('.mnx-p[data-name="Asha"]'), "3 T");
-  // A double tap never lands on the next student.
-  await C.waitForTimeout(400);
-  await square(/^Theory sheet, skill 2,/).dblclick({ delay: 20 });
-  await contains(pad.locator(".mnx-who"), "Deepa");
-  await contains(C.locator('.mnx-p[data-name="Bala"]'), "2 T");
-  await contains(C.locator(".prt-day"), "2 of 15 folders tapped");
-  // A wrong tap: Undo, he is picked again.
-  await C.waitForTimeout(400);
-  await square(/^Practice sheet, skill 8,/).click();
-  await toast(C, "Deepa: next 7·05·8 P1.").getByRole("button", { name: "Undo" }).click();
-  await contains(pad.locator(".mnx-who"), "Deepa");
-  await contains(pad.locator(".mnx-who"), "new: he starts with the skill check");
-  await C.waitForTimeout(400);
-  for (const [i, name] of NAMES.slice(2).entries()) {
-    await contains(pad.locator(".mnx-who"), name);
-    await C.waitForTimeout(380);
-    await (i < 5 ? square(/^Theory sheet, skill 3,/) : square(/^Theory sheet, skill 2,/)).click();
-    await contains(C.locator(`.mnx-p[data-name="${name}"]`), i < 5 ? "3 T" : "2 T");
+  const paper = C.locator(".boss-say.t-amber");
+  await contains(paper, "Nobody was tapped on the Halls page in today's class: the list can't know their next sheet.");
+  for (const w of [390, 320]) {
+    await C.setViewportSize({ width: w, height: 740 });
+    expect(await fits(C)).toBe("");
+    await shot(C, `pr08-on-paper-${w}`);
   }
-  await contains(pad.locator(".mnx-who"), "All folders are done");
-  await contains(C.locator(".prt-day"), "every folder is tapped");
-  await shot(C, "pr08-all-done");
-  // A folder looked at again: his next sheet dark, what he had pale.
-  await C.locator('.mnx-p[data-name="Fathima"]').click();
-  await contains(pad.locator(".mnx-who"), "next: 7·05·3 T1");
-  await count(pad.locator(".prt-c.on"), 1);
-  await count(pad.locator(".prt-c.past"), 5);
-  await shot(C, "pr09-one-again");
-  await C.locator('.mnx-p[data-name="Fathima"]').click();
+  await C.setViewportSize({ width: 390, height: 844 });
+  await paper.getByRole("button", { name: "Halls ›" }).click();
+  await C.getByRole("button", { name: "Not in class: put somebody right" }).click();
+  await count(C.locator(".hls-others .mnx-p"), 15);
+  await C.getByRole("button", { name: "Print", exact: true }).click();
+  // Fifteen folders put right: six go on with skill 3, nine with skill 2; their copies are out of the racks.
+  for (const [i, name] of NAMES.entries()) {
+    await next(backend, ids[i], u05, "T", i === 0 || (i > 1 && i < 7) ? 3 : 2);
+    if (i === 6) {
+      await backend.push();
+      await contains(paper, "8 of the 15 who came were not tapped on the Halls page in today's class");
+    }
+    expect(name).toBeTruthy();
+  }
+  await backend.push();
+  await count(paper, 0);
 
   // The next list, by hand: 6 at T3, 9 at T2, each 6 + 2 sheets; the racks lack only skill 5 and 6. Nobody has unit 6 yet.
-  await C.locator(".prt-page .mn-seg").getByRole("button", { name: /^To print/ }).click();
   await contains(C.locator(".prt-end"), "Grade 7: Unit 6 (");
   await contains(C.locator(".prt-end"), "15 students get there: all in 3 classes.");
   await textsAre(sheets, ["7·05·5 T1", "7·05·6 T1", "7·05·5 P1", "7·05·6 P1"]);
@@ -454,7 +416,7 @@ test("Print: the class ticked in Settings; one tap a folder; what 15 new student
   expect(problems).toEqual([]);
 });
 
-test("Print, weeks later: last time's sheet ringed, two grades and two units, who was not there, where the sheets end; the racks counted slot by slot; an old version thrown away; a person with this page alone", async () => {
+test("Print, weeks later: two grades and two units, who was not there, where the sheets end; the racks counted slot by slot; an old version thrown away; a person with this page alone", async () => {
   problems.length = 0;
   const backend = await newClass();
   await backend.t.mutation(api.money.setup, { token: OWNER_TOKEN, fee: 350, paper: 7, start: "today" });
@@ -495,47 +457,15 @@ test("Print, weeks later: last time's sheet ringed, two grades and two units, wh
   await addPerson(backend.t, { name: "Kavi", token: "kavi-sheets-token-0123456789abcdefghijklmnop", tabs: [], can: ["money"], pages: ["print", "us"] });
   const C = await phone(backend, "print", "kavi-sheets-token-0123456789abcdefghijklmnop");
   await textsAre(C.locator(".tabs .tab > span:not(.tab-badge)"), ["Print", "Us"]);
-  const names = (i: number) => C.locator(".mnx-names").nth(i).locator(".mnx-p");
-  const pad = C.locator(".prt-pad");
-  await textsAre(names(0), ["Hana 7", "Kumar 7", "Mala 8", "Tara 9 no sheets"]);
-  await textsAre(names(1), ["Ravi 7 4 T"]);
-  // Hana: last time her next was skill 3's theory: ringed; what she had is pale.
-  await contains(pad.locator(".mnx-who"), "Hana");
-  await contains(pad.locator(".mnx-who"), "next: 7·05·3 T1");
-  await textsAre(pad.locator(".prt-c.was"), ["3"]);
-  await count(pad.locator(".prt-c.past"), 5);
-  expect(await pad.getByRole("button", { name: /^Theory sheet, skill 3,.*his next sheet last time/ }).count()).toBe(1);
-  await shot(C, "pr20-ringed");
-  await pad.getByRole("button", { name: /^Practice sheet, skill 5,/ }).click();
-  // Kumar goes over into the next unit: its pill, its twelve skills in two lines of six; every square is on the screen.
-  await contains(pad.locator(".mnx-who"), "Kumar");
-  await C.waitForTimeout(400);
-  await pad.locator(".prt-u", { hasText: "06" }).click();
-  await count(pad.locator(".prt-road .prt-c"), 24);
-  for (const [w, h] of [[390, 844], [320, 640]] as const) {
-    await C.setViewportSize({ width: w, height: h });
-    expect(await fits(C)).toBe("");
-    await shot(C, `pr21-twelve-skills-${w}`);
-  }
-  await C.setViewportSize({ width: 390, height: 844 });
-  await pad.getByRole("button", { name: /^Practice sheet, skill 1,/ }).click();
-  await visible(toast(C, "Kumar: next 7·06·1 P1."));
-  // Mala finished Grade 8's only unit: tapped again as finished. Tara's grade has no sheets: nothing to tap, nobody waits for
-  // her folder.
-  await contains(pad.locator(".mnx-who"), "Mala");
-  await contains(pad.locator(".mnx-who"), "8·01 is finished: the next unit");
-  await C.waitForTimeout(400);
-  await pad.getByRole("button", { name: "The unit is finished (his next sheet last time)" }).click();
-  await contains(pad.locator(".mnx-who"), "All folders are done");
-  await contains(C.locator(".prt-day"), "every folder is tapped");
-  await C.locator('.mnx-p[data-name="Tara"]').click();
-  await contains(pad.locator(".prt-nounit"), "Grade 9 has no unit with sheets in the app yet.");
-  expect(await pad.locator(".prt-c:not(:disabled)").count()).toBe(0);
-  await shot(C, "pr22-no-unit");
+  // The class since: Hana goes on with skill 5's practice sheet, Kumar with the next unit's first, Mala finished Grade 8's only
+  // unit; Tara's grade has no sheets.
+  await next(backend, hana, u05, "P", 5);
+  await next(backend, kumar, u06, "P", 1);
+  await next(backend, mala, u1, "N", 0);
+  await backend.push();
 
   // To print: where the sheets end, in red, the soonest first.
   const seg = (name: RegExp) => C.locator(".prt-page .mn-seg").getByRole("button", { name });
-  await seg(/^To print/).click();
   await count(C.locator(".prt-end"), 2);
   await contains(C.locator(".prt-end").nth(0), "Grade 8: Unit 2 (");
   await contains(C.locator(".prt-end").nth(0), "1 student gets there: Mala now.");
@@ -703,7 +633,7 @@ test("Where the owner finds the Print page: Dashboard → Management → Print �
   await open.scrollIntoViewIfNeeded();
   await shot(O, "rl01-dashboard");
   await open.click();
-  await contains(O.locator(".prt-pad .mnx-who"), "The first list is ready");
+  await contains(O.locator(".prt-sendpad .mnx-who"), "8 copies");
   expect(await fits(O)).toBe("");
   await shot(O, "rl02-from-the-dashboard");
   // On his bar: Print is offered under his pages, but six are on it already.
@@ -722,7 +652,7 @@ test("Where the owner finds the Print page: Dashboard → Management → Print �
   await sheet.getByRole("button", { name: "Save" }).click();
   await until(async () => JSON.stringify(await bar()) === JSON.stringify(["Dashboard", "Class", "Master", "Correction", "Print", "Us"]), "Print on his bar");
   await O.locator(".tabs .tab", { hasText: "Print" }).click();
-  await contains(O.locator(".prt-pad .mnx-who"), "The first list is ready");
+  await contains(O.locator(".prt-sendpad .mnx-who"), "8 copies");
   await O.setViewportSize({ width: 320, height: 640 });
   expect(await fits(O)).toBe("");
   await shot(O, "rl04-on-his-bar-320");

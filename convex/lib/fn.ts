@@ -10,9 +10,12 @@
 //   too; as it ends their fees follow (convex/lib/feeRows.ts: a day he came = a class, a printed book = its price).
 // - The class list (20 Nov 2026, convex/lib/roster.ts): a student added or deleted, or his `archived` / `test` written,
 //   builds the list the teachers' board reads again as it ends.
+// - The class of two halls (1 Jan 2027, convex/lib/hallSeats.ts): a student signed in or out, ticked, renamed or moved to
+//   another grade: his seat follows as it ends, whichever page did it.
 
 import { internalMutation as rawInternalMutation, mutation as rawMutation, type MutationCtx } from "../_generated/server";
 import { syncFees } from "./feeRows";
+import { noSeatWrites, noteSeat, syncSeats, type SeatWrites } from "./hallSeats";
 import { syncHelp } from "./help";
 import { afterWrites, noWrites, RACE_IDENTITY, type RaceWrites } from "./raceRows";
 import { rebuildRoster, ROSTER_FIELDS } from "./roster";
@@ -21,9 +24,9 @@ type Writer = (...a: unknown[]) => Promise<unknown>;
 
 /**
  * The ctx with its db watched (writes noted in `w`; the students whose fees may change in `money`; `list.dirty` once the
- * class list may have changed).
+ * class list may have changed; who came, went or is called otherwise now in `seats`).
  */
-export function watched(ctx: MutationCtx, w: RaceWrites, money?: Set<string>, list?: { dirty: boolean }): MutationCtx {
+export function watched(ctx: MutationCtx, w: RaceWrites, money?: Set<string>, list?: { dirty: boolean }, seats?: SeatWrites): MutationCtx {
   const db = ctx.db;
   const isProgress = (id: string) => db.normalizeId("progress", id) !== null;
   const isStudent = (id: string) => db.normalizeId("students", id) !== null;
@@ -37,6 +40,7 @@ export function watched(ctx: MutationCtx, w: RaceWrites, money?: Set<string>, li
           else if (table === "students") {
             w.students.add(id);
             if (list) list.dirty = true;
+            if (seats) noteSeat(seats, id, value as Record<string, unknown>);
           }
           else if (money && (table === "attendance" || table === "handouts")) money.add((value as { studentId: string }).studentId);
           return id;
@@ -52,6 +56,7 @@ export function watched(ctx: MutationCtx, w: RaceWrites, money?: Set<string>, li
           if (list && isStudent(id) && (prop === "replace" || !value || ROSTER_FIELDS.some((k) => k in value))) list.dirty = true;
           // His name, grade or removal reach his account row (the Fees lists never read the students' rows).
           if (money && isStudent(id) && (prop === "replace" || !value || "name" in value || "grade" in value || "archived" in value)) money.add(id);
+          if (seats && value && isStudent(id)) noteSeat(seats, id, value);
         };
       }
       if (prop === "delete") {
@@ -85,12 +90,14 @@ function wrap<B>(builder: B): B {
       const w = noWrites();
       const money = new Set<string>();
       const list = { dirty: false };
-      const res = await handler(watched(ctx, w, money, list), args);
+      const seats = noSeatWrites();
+      const res = await handler(watched(ctx, w, money, list, seats), args);
       await afterWrites(ctx, w, Date.now());
       if (list.dirty) await rebuildRoster(ctx);
       // Online explanations (12 Nov 2026): a question explained in class closes its thread for him by itself.
       if (w.progress.size) await syncHelp(ctx, w.progress, Date.now());
       if (money.size) await syncFees(ctx, money, Date.now());
+      await syncSeats(ctx, seats, Date.now());
       return res;
     };
     return (builder as unknown as (d: unknown) => unknown)(typeof def === "function" ? run : { ...def, handler: run });

@@ -460,6 +460,11 @@ function MoneyCard(props: { views: View[]; onOpen: Open }) {
         <button type="button" class="btn ghost small" onClick={() => props.onOpen("books")}>
           Books ›
         </button>
+        {may("halls") && (
+          <button type="button" class="btn ghost small" onClick={() => props.onOpen("halls")}>
+            Halls ›
+          </button>
+        )}
         <button type="button" class="btn ghost small" onClick={() => props.onOpen("print")}>
           Print ›
         </button>

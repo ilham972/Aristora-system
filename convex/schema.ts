@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { PLACES } from "./lib/halls";
 
 export const markState = v.union(
   v.literal("taught"),
@@ -66,6 +67,7 @@ export const pageId = v.union(
   v.literal("fees"),
   v.literal("books"),
   v.literal("print"),
+  v.literal("halls"),
   v.literal("theory"),
   v.literal("evaluation"),
   v.literal("teach"),
@@ -79,6 +81,11 @@ export const classKind = v.union(v.literal("T"), v.literal("P"), v.literal("C"),
 export const stepKind = v.union(classKind, v.literal("N"));
 /** One sheet of one version, as the racks and the print files count them. */
 export const sheetOf = { u: v.id("units"), k: classKind, s: v.number(), v: v.number() };
+/** The halls (1 Jan 2027, convex/lib/halls.ts): what he is on (a skill, the skill check, the unit test) and his place. */
+export const seatOn = v.union(v.literal("S"), v.literal("C"), v.literal("U"));
+export const seatPlace = v.union(...PLACES.map((p) => v.literal(p)));
+/** The sheet he gets next, at the desk. */
+export const seatGive = v.object({ u: v.id("units"), k: classKind, s: v.number() });
 export const extra = v.union(
   v.literal("students"),
   v.literal("books"),
@@ -89,6 +96,7 @@ export const extra = v.union(
   v.literal("community"),
   v.literal("money"),
   v.literal("bookings"),
+  v.literal("halls"),
 );
 /**
  * One line of the Us tab (7 Nov 2026): the owl's own (a birthday, a Stage finished, a first level at home, back in
@@ -725,7 +733,112 @@ export default defineSchema({
     c: v.optional(v.number()),
     used: v.array(v.object({ ...sheetOf, p: v.optional(v.id("sheetPrints")) })),
     had: v.array(v.id("units")),
+    /** The skills of `u` signed on his skill check (1 Jan 2027): no theory sheet of these is printed for him. */
+    skip: v.optional(v.array(v.number())),
   }).index("by_sid", ["sid", "day"]),
+
+  /**
+   * The halls (1 Jan 2027, convex/lib/halls.ts `Seat`): where each student of the class of two halls is, one row each, kept
+   * over the classes. `here` = in class now (it follows his sign-in, convex/lib/hallSeats.ts `syncSeats`): the posts' phones
+   * read only these. `name` and `grade` are his row's; `last` = the last tap on him, for the words and Undo; `demo` = a
+   * rehearsal's made-up student: in no number, on no print list.
+   */
+  sheetSeats: defineTable({
+    sid: v.id("students"),
+    name: v.string(),
+    grade: v.number(),
+    demo: v.optional(v.boolean()),
+    here: v.boolean(),
+    inAt: v.optional(v.number()),
+    last: v.optional(v.object({ id: v.string(), o: v.string(), at: v.number(), by: v.string() })),
+    // The teacher who has him in front of her now (`halls.hold`): the next tap ends it.
+    held: v.optional(v.object({ by: v.string(), at: v.number() })),
+    u: v.optional(v.id("units")),
+    k: seatOn,
+    s: v.number(),
+    p: seatPlace,
+    since: v.number(),
+    dry: v.optional(v.number()),
+    q: v.number(),
+    g: v.boolean(),
+    tries: v.number(),
+    back: v.boolean(),
+    skip: v.array(v.number()),
+    x: v.array(v.number()),
+    ty: v.array(v.number()),
+    ask: v.optional(v.number()),
+    asked: v.array(v.number()),
+    to: v.optional(seatGive),
+    lane: v.optional(v.union(v.literal("first"), v.literal("next"))),
+    away: v.optional(v.boolean()),
+    tv: v.number(),
+    pv: v.number(),
+    had: v.array(v.id("units")),
+  })
+    .index("by_here", ["here"])
+    .index("by_sid", ["sid"]),
+
+  /**
+   * The story of one skill (or check, or test) of a student: every tap with its time, who tapped, the place it led to (`ev`;
+   * "home" and "here" = he left and came again in the middle of it), and what came of it: how often Room 1 sent him back
+   * (`tries`), red sheets (`reds`), the wrong questions of the front and the back the first time (`front`, `back`), of the
+   * check or the test (`x`), both signatures, when it was done; `skip` = his theory sheet was skipped. No page reads these
+   * live: his numbers are worked out of them after class.
+   */
+  sheetRuns: defineTable({
+    sid: v.id("students"),
+    demo: v.optional(v.boolean()),
+    u: v.id("units"),
+    k: seatOn,
+    s: v.number(),
+    v: v.number(),
+    at: v.number(),
+    up: v.number(),
+    tries: v.number(),
+    reds: v.number(),
+    skip: v.optional(v.boolean()),
+    front: v.optional(v.array(v.number())),
+    back: v.optional(v.array(v.number())),
+    x: v.optional(v.array(v.number())),
+    sig1: v.optional(v.number()),
+    sig2: v.optional(v.number()),
+    done: v.optional(v.number()),
+    ev: v.array(
+      v.object({
+        o: v.string(),
+        p: seatPlace,
+        at: v.number(),
+        by: v.optional(v.string()),
+        t: v.optional(v.number()),
+        ask: v.optional(v.number()),
+        x: v.optional(v.array(v.number())),
+        g: v.optional(v.boolean()),
+      }),
+    ),
+  })
+    .index("by_sid", ["sid", "u", "k", "s"])
+    .index("by_up", ["up"]),
+
+  /**
+   * The last tap on each student, to take it back within two minutes: his seat, his story and his print row as they were, and
+   * the copies it moved. `ids` = the last taps' own numbers: a tap a phone sends twice (weak data) counts once.
+   */
+  sheetUndo: defineTable({
+    sid: v.id("students"),
+    ids: v.array(v.string()),
+    tap: v.optional(
+      v.object({
+        id: v.string(),
+        at: v.number(),
+        seat: v.any(),
+        run: v.optional(v.object({ id: v.id("sheetRuns"), before: v.any() })),
+        step: v.optional(v.any()),
+      }),
+    ),
+  }).index("by_sid", ["sid"]),
+
+  /** A version's questions and answers, a row a skill (k S), the skill check (C) and the unit test (U): a post reads one. */
+  sheetSkills: defineTable({ unitId: v.id("units"), v: v.number(), k: seatOn, s: v.number(), d: v.any() }).index("by_unit", ["unitId", "v", "k", "s"]),
 
   /** Copies in a rack, a sheet and version a row. `cAt` / `cBy` = when they were last counted, and by whom. */
   sheetRack: defineTable({

@@ -11346,6 +11346,11 @@ body.tm-on .toasts {
     width: 17px;
     height: 17px;
   }
+  /* No class on: the 0 says it; the words would stand on the fifth icon. */
+  .top-left.five + .top-meta .clock.off,
+  .top-left.five + .top-meta .top-stat.zero .ts-sep {
+    display: none;
+  }
 }
 
 /* ---------- Settings → Race (7 Nov 2026): gifts to give, last week's champions and their poster, the prizes ---------- */
@@ -13030,6 +13035,7 @@ body.locked.mnx-desk .toasts {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.35; /* a tail (Priya, Raj) is not cut */
 }
 .mnx-p > small {
   flex: none;
@@ -17629,5 +17635,905 @@ span.vs-play {
   }
   .ush-cell > b {
     flex: 1;
+  }
+}
+
+/* ---------- The Halls page (1 Jan 2027, src/halls.tsx, `.hls-*`; its frame, names and pad are the desk's, `.mnx-*`). Red = no
+   work. T = a theory sheet, blue; P = a practice sheet, violet, as on the Print page. The pad's two buttons never move: the
+   small one left, the big one right; Room 1's Types and Room 2's squares stand above them. ---------- */
+.hls-seg .segc-b {
+  position: relative;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 14px;
+}
+.hls-seg .segc-b:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.hls-seg .segc-b:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.hls-seg .segc-b em {
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--red);
+  color: #fff;
+  font: 700 12px/18px var(--cond);
+  box-shadow: 0 0 0 2px var(--ground);
+}
+/* Nobody waits there, but somebody sits there: Room 1 while its teacher helps in Hall 1. */
+.hls-seg .segc-b em.in {
+  background: var(--evaluation);
+}
+.hls-page .hls-seg {
+  overflow: visible;
+}
+.hls-head {
+  margin: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 14px/1.2 var(--font);
+  color: var(--ink-2);
+}
+.hls-head > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.hls-head.red > span {
+  color: var(--red-ink);
+}
+.hls-go {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 13.5px/1 var(--font);
+}
+.hls-body {
+  gap: 9px;
+}
+.hls-none {
+  margin: 4px 2px;
+  font: 600 14.5px/1.35 var(--font);
+  color: var(--ink-2);
+}
+.hls-missed {
+  font-size: 13px;
+  color: var(--amber-ink);
+}
+/* A name: the paper in his hand, his minutes. */
+.hls-p {
+  padding: 0 10px;
+  gap: 6px;
+}
+.hls-p > em {
+  flex: none;
+  font: 700 13px/1 var(--cond);
+  font-style: normal;
+  color: var(--ink-3);
+}
+.hls-p > em.k-T {
+  color: var(--theory);
+}
+.hls-p > em.k-P {
+  color: var(--evaluation);
+}
+.hls-p.hls-red {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+.hls-p.hls-red > small {
+  color: var(--red-ink);
+}
+.hls-p.hls-slow {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+.hls-p.hls-slow > small {
+  color: var(--amber-ink);
+}
+.hls-p.hls-room {
+  border-color: var(--evaluation);
+  background: var(--evaluation-soft);
+}
+.hls-p.hls-far {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+.hls-p.on {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.hls-p.on > em,
+.hls-p.on > small {
+  color: #d6dbe6;
+}
+/* The desk: a tile a name, A–Z, three a line: nobody's name moves when another one's minutes grow. */
+.hls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.hls-grid > .hls-p {
+  justify-content: space-between;
+  padding: 0 9px;
+  border-radius: 13px;
+}
+.hls-grid > .hls-p > span {
+  flex: 1 1 0;
+  text-align: left;
+}
+.hls-grid > .hls-p.long > span {
+  font-size: 12.5px;
+}
+/* The rooms and Hall 2: a list a line, its name before it, always in the same place. */
+.hls-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hls-row {
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: 67px minmax(0, 1fr);
+  align-items: center;
+}
+.hls-row > h3 {
+  margin: 0 0 0 2px;
+  font: 700 13px/1.15 var(--font);
+  color: var(--ink-2);
+}
+.hls-row > span {
+  font: 600 13.5px/1 var(--font);
+  color: var(--ink-3);
+}
+.hls-line {
+  gap: 6px;
+}
+.hls-line > .hls-p {
+  flex: none;
+}
+.hls-list h3 {
+  margin: 0 0 5px 2px;
+  font: 700 13px/1.2 var(--font);
+  color: var(--ink-2);
+}
+/* The desk: Room 1's two chairs and its two lists. */
+.hls-r1 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 9px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.hls-r1 > b {
+  font: 700 14.5px/1 var(--font);
+}
+.hls-r1 > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.hls-r1 > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 600 13.5px/1.3 var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-r1 > p > b {
+  display: inline-block;
+  min-width: 34px;
+  color: var(--ink);
+}
+.hls-r1 > p.red {
+  color: var(--red-ink);
+}
+.hls-chair {
+  min-width: 0;
+  height: 38px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border: 1.5px solid var(--evaluation);
+  border-radius: 11px;
+  background: var(--evaluation-soft);
+  color: var(--ink);
+  font: 700 14.5px/1 var(--font);
+}
+.hls-chair > span {
+  min-width: 0;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hls-chair > small {
+  flex: none;
+  font: 700 13px/1 var(--cond);
+  color: var(--evaluation-ink);
+}
+.hls-chair.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.hls-chair.on > small {
+  color: #d6dbe6;
+}
+.hls-chair.free {
+  justify-content: center;
+  border: 1.5px dashed var(--line);
+  background: none;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.hls-others > .link-btn {
+  padding: 4px 2px;
+  font-size: 13.5px;
+}
+.hls-others .mnx-names {
+  margin-top: 6px;
+}
+/* A card: what she needs for the picked student. */
+.hls-card {
+  padding: 10px 12px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.hls-card h3 {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 14.5px/1.2 var(--font);
+}
+.hls-card h3 small {
+  flex: none;
+  font: 700 13px/1 var(--cond);
+  color: var(--ink-3);
+}
+.hls-say {
+  margin: 0;
+  font: 600 14.5px/1.4 var(--font);
+  color: var(--ink-2);
+}
+.hls-say + .hls-say {
+  margin-top: 5px;
+}
+.hls-missing {
+  margin: 6px 0;
+}
+.hls-type {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--theory-soft);
+  color: var(--theory-ink);
+  font: 700 12.5px/1.25 var(--font);
+  font-style: normal;
+}
+.hls-type small {
+  font-weight: 600;
+  font-size: 12.5px;
+}
+/* An answer: the bold in it is the answer itself, large; the working stays small. */
+.hls-ans .stg-w {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.hls-ans .stg-w b {
+  font-size: 1.5em;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--theory-ink);
+}
+.hls-ans.all .stg-w {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--theory-ink);
+}
+.hls-keys,
+.hls-pairs,
+.hls-answers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hls-keys > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line-2);
+}
+.hls-keys > li:first-child {
+  border-top: 0;
+}
+.hls-keys > li > b {
+  font: 700 15px/1 var(--cond);
+  color: var(--ink-3);
+}
+.hls-keys .hls-ans.all .stg-w {
+  font-size: 18px;
+}
+.hls-pairs > li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--line-2);
+}
+.hls-pairs p {
+  margin: 0 0 4px;
+}
+.hls-pairs p > b {
+  margin-right: 4px;
+  font: 700 15px/1.2 var(--font);
+}
+.hls-twin {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--green-soft);
+}
+.hls-twin > b {
+  display: block;
+  margin-bottom: 3px;
+  font: 700 13px/1.2 var(--font);
+  color: var(--green-ink);
+}
+.hls-twin .hls-ans .stg-w b,
+.hls-twin .hls-ans.all .stg-w {
+  color: var(--green-ink);
+}
+/* Room 1: a chair. The picked one shows everything; the other one the question he writes. */
+.hls-seat {
+  padding: 8px 12px 9px;
+}
+.hls-seat.on {
+  border-color: var(--evaluation);
+  box-shadow: inset 0 0 0 1px var(--evaluation);
+}
+.hls-seat > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hls-who {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 7px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.hls-who > small {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--line-2);
+  color: var(--ink-2);
+  font: 700 11.5px/1.2 var(--font);
+}
+.hls-seat.on .hls-who > small {
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+}
+.hls-who > b {
+  font: 700 17px/1.2 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-who > span {
+  grid-column: 1 / -1;
+  font: 600 12.5px/1.2 var(--font);
+  color: var(--ink-3);
+}
+.hls-abc {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.hls-abc button {
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink-2);
+  font: 700 15px/1 var(--font);
+}
+.hls-abc button.on {
+  border-color: var(--evaluation);
+  background: var(--evaluation);
+  color: #fff;
+}
+.hls-abc button:disabled {
+  opacity: 0.35;
+}
+.hls-q {
+  margin-top: 6px;
+}
+.hls-q .stg-w {
+  font-size: 17px;
+  font-weight: 600;
+}
+.hls-why {
+  margin-top: 6px;
+  padding-top: 3px;
+  border-top: 1px solid var(--line-2);
+}
+.hls-why .stg-w {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.hls-why p {
+  margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 4px;
+}
+.hls-why p > i {
+  font: 700 15px/1.45 var(--font);
+  font-style: normal;
+  color: var(--evaluation);
+}
+.hls-why .ok > i {
+  color: var(--green);
+}
+.hls-why .no > i {
+  color: var(--red);
+}
+/* Room 2: his answers, one a line; a tap marks it wrong. */
+.hls-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hls-answers button {
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+.hls-answers button > b {
+  font: 700 17px/1 var(--cond);
+}
+.hls-answers button > small {
+  max-width: 74px;
+  font: 600 12px/1.2 var(--font);
+  color: var(--ink-3);
+  text-align: right;
+}
+.hls-answers button > i {
+  grid-column: 4;
+  width: 22px;
+  font: 700 19px/1 var(--font);
+  font-style: normal;
+  color: var(--green);
+  text-align: center;
+}
+.hls-answers button.bad {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+.hls-answers button.bad > i {
+  color: var(--red);
+}
+/* The pad. */
+.hls-pad.fc-pad.mnx-pad {
+  gap: 5px;
+}
+.hls-last {
+  margin: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 12.5px/1 var(--font);
+  color: var(--ink-3);
+}
+.hls-last > span {
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-last > .link-btn {
+  flex: none;
+  padding: 6px 4px 6px 12px;
+  font-size: 14px;
+}
+.hls-wait {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font: 700 11.5px/1.1 var(--font);
+  font-style: normal;
+}
+.hls-pad .mnx-who > span {
+  font: 700 14px/1.4 var(--cond);
+}
+.hls-state {
+  margin: -3px 0 1px;
+  min-height: 17px;
+  font: 600 13.5px/1.25 var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-state.red {
+  color: var(--red-ink);
+  font-weight: 700;
+}
+.hls-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 7px;
+}
+.hls-alt,
+.hls-main {
+  min-width: 0;
+  height: 58px;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 16px;
+  text-align: center;
+}
+.hls-alt {
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.hls-alt > b {
+  font: 700 14.5px/1.15 var(--font);
+}
+.hls-main {
+  border: 0;
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(22, 33, 62, 0.14);
+}
+.hls-main > b {
+  max-width: 100%;
+  font: 700 18px/1.25 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-main > small {
+  max-width: 100%;
+  font: 600 12px/1.45 var(--font);
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hls-main > small:empty {
+  display: none;
+}
+.hls-main.go {
+  background: var(--ink);
+}
+.hls-main.amber {
+  background: var(--amber);
+  color: #2b1b00;
+}
+.hls-main.red {
+  background: var(--red);
+}
+.hls-alt:disabled {
+  opacity: 0.45;
+}
+.hls-main:disabled {
+  background: var(--line);
+  color: var(--ink-3);
+  box-shadow: none;
+}
+.hls-alt:active:not(:disabled),
+.hls-main:active:not(:disabled),
+.hls-types button:active:not(:disabled),
+.hls-squares button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* Five places, however many Types the skill has: Type 1 is always where it was. */
+.hls-types {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.hls-types.many {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.hls-types.many button > span {
+  display: none;
+}
+.hls-types button {
+  min-width: 0;
+  height: 44px;
+  padding: 0 2px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--red-ink);
+  font: 700 13.5px/1.1 var(--font);
+}
+.hls-types button:first-child {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.hls-types button.his {
+  border-color: var(--red);
+}
+.hls-types button:disabled {
+  opacity: 0.45;
+}
+.hls-squares {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.hls-squares button {
+  height: 46px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 20px/1 var(--cond);
+}
+.hls-squares.two button {
+  height: 40px;
+}
+.hls-squares button.bad {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.hls-squares button:disabled {
+  opacity: 0.4;
+}
+/* Behind ⋯: his own page. */
+.hls-him .block-title {
+  margin-bottom: 0;
+}
+.hls-undo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--line-2);
+  font: 600 14px/1.3 var(--font);
+}
+.hls-ends.prt-ends {
+  grid-template-columns: 1fr 1fr;
+}
+.hls-choices {
+  display: grid;
+  gap: 7px;
+}
+.hls-choices .btn {
+  width: 100%;
+  min-height: 46px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.hls-skill {
+  margin: 2px 0 0;
+  font: 700 15px/1.4 var(--font);
+}
+.hls-tick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 2px;
+  font: 600 14px/1.3 var(--font);
+}
+.hls-tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.hls-leave {
+  margin-top: 4px;
+}
+/* On the Class page: the halls, one tap away. */
+.hls-banner {
+  width: calc(100% - 24px);
+  min-height: 44px;
+  margin: 10px 12px 0;
+  padding: 6px 8px 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 14.5px/1.3 var(--font);
+  text-align: left;
+}
+.hls-banner.red > span {
+  color: var(--red-ink);
+}
+.hls-banner > b {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+}
+/* The teachers' rehearsal. */
+.hls-reh {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--evaluation);
+  border-radius: 14px;
+  background: var(--card);
+}
+.hls-reh .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+.hls-reh.on .btn {
+  flex: none;
+  padding: 0 12px;
+}
+.hls-reh p {
+  margin: 0 0 8px;
+  font: 600 14px/1.4 var(--font);
+  color: var(--ink-2);
+}
+.hls-reh.on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--evaluation-soft);
+  font: 600 13.5px/1.3 var(--font);
+  color: var(--evaluation-ink);
+}
+@media (min-width: 560px) {
+  .hls-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-height: 700px) {
+  .hls-seg .segc-b {
+    height: 34px;
+  }
+  .hls-page .mnx-stick {
+    gap: 3px;
+    padding-bottom: 4px;
+  }
+  .hls-head {
+    min-height: 30px;
+  }
+  .hls-go {
+    height: 30px;
+  }
+  .hls-body {
+    gap: 7px;
+  }
+  .hls-p,
+  .hls-row {
+    min-height: 36px;
+  }
+  .hls-chair {
+    height: 32px;
+  }
+  /* The two lists for Room 1 side by side. */
+  .hls-r1 {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 6px 9px;
+  }
+  .hls-r1 > p {
+    grid-column: auto;
+  }
+  .hls-r1 > p:first-of-type {
+    max-width: 38vw;
+  }
+  .hls-answers {
+    gap: 5px;
+  }
+  .hls-answers button {
+    min-height: 44px;
+    padding: 3px 10px;
+  }
+  .hls-last {
+    height: 18px;
+  }
+  .hls-alt,
+  .hls-main {
+    height: 50px;
+  }
+  .hls-types button {
+    height: 40px;
+  }
+  .hls-squares button {
+    height: 42px;
+  }
+  .hls-squares.two button {
+    height: 36px;
+  }
+}
+@media (max-width: 345px) {
+  .hls-seg .segc-b {
+    font-size: 12.5px;
+  }
+  .hls-head {
+    font-size: 13px;
+  }
+  .hls-p {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .hls-main > b {
+    font-size: 16px;
+  }
+  .hls-alt > b {
+    font-size: 13px;
+  }
+  .hls-types button {
+    font-size: 12px;
+  }
+  .hls-types button:first-child {
+    font-size: 11.5px;
+  }
+  .hls-abc button {
+    width: 34px;
   }
 }

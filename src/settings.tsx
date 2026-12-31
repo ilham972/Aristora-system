@@ -1407,6 +1407,10 @@ function describe(e: Doc<"events">): string {
       return `sheets printed: ${v}`;
     case "money-unsheets":
       return `a print of sheets taken back: ${v}`;
+    case "rehearsal":
+      return `rehearsal in the halls: ${v}`;
+    case "rehearsal-end":
+      return `rehearsal over: ${v} deleted`;
     case "money-print":
       return `printed ${e.unit ?? ""}: ${v}`;
     case "money-unprint":
@@ -1563,6 +1567,7 @@ const EXTRA_NAMES: Record<Extra, string> = {
   community: "Community",
   money: "Money",
   bookings: "Bookings",
+  halls: "Halls",
 };
 /** What each job opens (everyone has the Class tab and the Register). */
 const TAB_HELP: Record<Job, string> = {
@@ -1581,6 +1586,7 @@ const EXTRA_HELP: Record<Extra, string> = {
   community: "writes posts in the students' Us tab, pins and removes lines (every teacher cheers and gives shout-outs)",
   money: "the Fees and Books pages: takes the students' fees and book money, gives books, records printing (never the business numbers or staff pay: the owner's)",
   bookings: "Settings → Bookings: messages each family on WhatsApp, marks paid, posted and arrived, and that page's own Settings (price, bank details, the words he sends) and Remove",
+  halls: "the Halls page: the five posts of the class of two halls, and signing students in",
 };
 
 function canWords(p: { role: string; tabs: Job[]; can: Extra[]; dept?: Dept | null; lead?: boolean; pages?: PageId[] | null }): string {
