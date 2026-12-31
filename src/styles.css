@@ -15000,6 +15000,71 @@ body.sb-on {
   margin: 6px 0 0;
 }
 
+/* The class of two halls on Correction (31 Dec 2026): the units of his grade in one row where another student's books are
+   (the open one by its name, the others by their number, as on his sheet); what she tells him once a practice sheet is
+   saved; a question's Type on his theory sheet, on its card's top line and under a part's name. */
+.fc-hl {
+  flex: none;
+  font: 700 13px/1 var(--font);
+  color: var(--ink-3);
+}
+.fc-bk.fc-hu {
+  min-width: 36px;
+  padding: 0 9px;
+  justify-content: center;
+}
+.fc-bk.fc-hu.on span {
+  max-width: 11em;
+  font-size: 13.5px;
+}
+.fc-bk.fc-hu.gap {
+  margin-left: 6px;
+}
+.fc-bk.fc-hu.going {
+  border-color: var(--ink);
+  opacity: 0.55;
+}
+.fc-bk.fc-hu[data-u="amber"]:not(.on) {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+.fc-hall {
+  padding: 11px 12px;
+  border-radius: 12px;
+  font: 700 20px/1.3 var(--font);
+  text-wrap: balance;
+}
+.fc-hall.ok {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+.fc-hall.no {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+.fc-qmeta.fc-tyl {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.fc-ty {
+  font-size: 14px;
+  color: var(--ink);
+}
+.fc-plt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+.fc-plt small {
+  font: 700 11px/1 var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
 /* Progress → Sakarath (21 Nov 2026): the third view, gold like the book's S everywhere else; the whole book as one race
    (a block per unit), a term's units as the Term grid's squares in gold. The poster button is an icon on phones so the
    three views and it stay in one row at 320 px. */

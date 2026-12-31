@@ -6,9 +6,10 @@ import { api } from "../convex/_generated/api";
 import { levelOutOf, lvLabel, PART_NAME } from "../convex/lib/book";
 import { boldRuns, type KeyAnswer } from "../convex/lib/key";
 import { levelWaits, partTotals } from "../convex/lib/master";
-import { isSkGrade } from "../convex/lib/sakarath";
+import { levelSkill } from "../convex/lib/hall";
 import { mutate } from "./backend";
 import type { View } from "./derive";
+import { isHallView, noRoom } from "./focusData";
 import { useQuery } from "./live";
 import { act, currentRole, toast, type Role } from "./store";
 import { Sheet } from "./ui";
@@ -216,29 +217,36 @@ export function MasterBook(props: { role: Role; v: View; onCorrect: (level: numb
   const mb = v.mb!;
   const ms = v.ms!;
   const totals = partTotals(mb);
+  // A book by skill has its parts as runs inside its levels (a level may hold both): one list, or levels would be missing.
+  const lists = mb.skills
+    ? [{ key: "skills", name: "Every level", from: mb.levels[0]?.from ?? 1, to: mb.levels[mb.levels.length - 1]?.to ?? 1, tot: null, levels: mb.levels }]
+    : mb.parts.map((p) => ({
+        key: p.id as string,
+        name: PART_NAME[p.id],
+        from: p.from,
+        to: p.to,
+        tot: `${ms.byPart[p.id]?.got ?? "–"} / ${totals[p.id]}`,
+        levels: mb.levels.filter((l) => l.from >= p.from && l.to <= p.to),
+      }));
   return (
     <div class="mtable">
-      {mb.parts.map((p) => {
-        const levels = mb.levels.filter((l) => l.from >= p.from && l.to <= p.to);
-        const ps = ms.byPart[p.id];
+      {lists.map((p) => {
         return (
-          <div key={p.id} class="mt-part">
+          <div key={p.key} class="mt-part">
             <div class="mt-head">
-              <b>{PART_NAME[p.id]}</b>
+              <b>{p.name}</b>
               <span>
                 Q{p.from}–{p.to}
               </span>
-              <span class="mt-tot">
-                {ps ? ps.got : "–"} / {totals[p.id]}
-              </span>
+              {p.tot && <span class="mt-tot">{p.tot}</span>}
             </div>
             <div class="mt-levels">
-              {levels.map((l) => {
+              {p.levels.map((l) => {
                 const lv = v.mm.lv[String(l.n)];
                 const state = lv?.fixed ? "fixed" : lv?.done ? "waiting" : lv?.pre ? "before" : ms.current?.n === l.n ? "current" : "later";
                 // Corrected, and lost marks still wait for a teacher: "E 2" (Evaluation) or "T 1" (Theory). A Sakarath book
-                // (19 Nov 2026) goes to no room: no badge.
-                const w = lv?.fixed && !(v.unit && isSkGrade(v.unit.grade)) ? levelWaits(v.mm, l) : null;
+                // (19 Nov 2026) and a practice sheet of the class of two halls go to no room: no badge.
+                const w = lv?.fixed && !noRoom(v) ? levelWaits(v.mm, l) : null;
                 const wait = w?.evaluation ? `E ${w.evaluation}` : w?.theory ? `T ${w.theory}` : "";
                 return (
                   <button
@@ -257,6 +265,7 @@ export function MasterBook(props: { role: Role; v: View; onCorrect: (level: numb
                     <span>Level {lvLabel(l)}</span>
                     <small>
                       {l.from}–{l.to}
+                      {l.mix ? ` · ${levelSkill("", l)}` : ""}
                     </small>
                     <b>
                       {lv?.fixed ? lv.got : state === "waiting" ? "…" : state === "before" ? "✓" : "–"} / {l.max}
@@ -277,7 +286,7 @@ export function MasterBook(props: { role: Role; v: View; onCorrect: (level: numb
       </div>
       <p class="muted small">
         Corrected so far: {ms.sofar.got} / {ms.sofar.max}
-        {ms.sofar.pct !== null ? ` (${ms.sofar.pct}%)` : ""}. Lost marks waiting for Evaluation:{" "}
+        {ms.sofar.pct !== null ? ` (${ms.sofar.pct}%)` : ""}. {isHallView(v) ? "Wrong:" : noRoom(v) ? "Lost marks:" : "Lost marks waiting for Evaluation:"}{" "}
         {ms.pending.length ? ms.pending.map((q) => `Q${q}`).join(", ") : "none"}.
       </p>
     </div>
