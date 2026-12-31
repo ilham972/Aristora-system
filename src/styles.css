@@ -15050,8 +15050,18 @@ body.sb-on {
   line-height: 1.2;
 }
 .fc-ty {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   color: var(--ink);
+}
+/* "4 marks · 2 parts": no room for the parts (320 px) and they go to a second line, which is not shown. */
+.fc-tym {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.2em;
+  overflow: hidden;
+  white-space: pre;
 }
 .fc-plt {
   display: flex;

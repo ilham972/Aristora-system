@@ -202,7 +202,7 @@ async function hisBoard(
   // The class of two halls (31 Dec 2026): he learns from his sheets; no other page reads a book of his (his marks stay).
   // Correction marks his practice sheets: the question book of the unit he is in comes along for it alone.
   if (s.sheet) {
-    const h = await hallOf(ctx, s, hereNow(s, off), bookOf, Date.now());
+    const h = await hallOf(ctx, s, hereNow(s, off), bookOf, Date.now);
     if (h) for (const b of h.books) books[`${b.unitId}:master`] = b;
     hall = h?.part ?? null;
     return { progress, books, more, given, sk, hall };

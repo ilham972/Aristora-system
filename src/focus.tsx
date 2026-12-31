@@ -983,7 +983,8 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
       return;
     }
     setPaper(null);
-    if (wasMarking) toast(`${main.s.name}: that book has nothing more to correct now. Marks given were kept.`);
+    // (The class of two halls: another corrector opened other units of his meanwhile. One tap opens it again.)
+    if (wasMarking) toast(main.s.sheet ? `${main.s.name}'s paper was closed: tap his name again. Marks given were kept.` : `${main.s.name}: that book has nothing more to correct now. Marks given were kept.`);
   }, [moved]);
   // Moved from here: open his new book as soon as the board shows him there.
   const arrived = paper?.kind === "wait" && !!main && main.s.unitId === paper.unitId && main.s.stage === paper.stage;
@@ -1958,6 +1959,9 @@ function HallRow(props: { home: View; open: string | null; units: string[] | und
   const ids = new Set([...(props.units ?? []), ...home.hall.map((b) => b.unit!._id as string)]);
   const list = [...ids].map((id) => unitOf(id)).filter((u): u is Unit => !!u).sort(byRoad);
   const half = halfUnits(home, props.drafts);
+  if (!list.length) return null; // his grade has no question book yet: the paper says so
+  /** The number as his sheet has it; Grade 10 and 11 have the O/L topics too: "OL 5" beside their own 5. */
+  const no = (u: Unit) => `${u.grade === OL ? "OL " : ""}${unitNo(u.code)}`;
   return (
     <div class="fc-bookrow fc-hallrow">
       <b class="fc-hl" aria-hidden="true">
@@ -1974,7 +1978,7 @@ function HallRow(props: { home: View; open: string | null; units: string[] | und
               class={`fc-bk fc-hu${on ? " on" : ""}${going === u._id ? " going" : ""}${i > 0 && list[i - 1].term !== u.term ? " gap" : ""}`}
               data-u={half.has(u._id) ? "amber" : undefined}
               aria-pressed={on}
-              aria-label={`Unit ${unitNo(u.code)} ${name}${on ? ", on this paper" : ""}${half.has(u._id) ? ", a sheet marked part of the way" : ""}`}
+              aria-label={`Unit ${no(u)} ${name}${on ? ", on this paper" : ""}${half.has(u._id) ? ", a sheet marked part of the way" : ""}`}
               onClick={async () => {
                 if (on || going) return;
                 setGoing(u._id);
@@ -1982,7 +1986,7 @@ function HallRow(props: { home: View; open: string | null; units: string[] | und
                 setGoing(null);
               }}
             >
-              <i>{unitNo(u.code)}</i>
+              <i>{no(u)}</i>
               {on && <span lang="ta">{name}</span>}
             </button>
           );
@@ -2297,14 +2301,14 @@ function NoBookView(props: { v: View; head: ComponentChildren; onUnit: () => voi
     return (
       <div class="fc-paper">
         {props.head}
-        {v.where === "absent" ? (
-          <Empty title={TWO_HALLS}>His practice sheets open here when he is signed in.</Empty>
-        ) : no ? (
+        {no ? (
           <Empty title={`Unit ${unitNo(no.code)} has no question book yet`}>
             {none ? "The owner makes it: Settings → Books → T." : "Is his sheet from another unit? Tap its number above."}
           </Empty>
         ) : none ? (
           <Empty title={`No question book for Grade ${v.s.grade ?? "?"} yet`}>His practice sheets are its levels. The owner makes it: Settings → Books → T.</Empty>
+        ) : v.where === "absent" ? (
+          <Empty title={TWO_HALLS}>To mark a sheet he left here, tap its unit above.</Empty>
         ) : (
           <Empty title={TWO_HALLS}>Tap the unit on his practice sheet above.</Empty>
         )}
@@ -2367,7 +2371,8 @@ function Marking(props: {
   const each = marksOfLevel(v, level);
   const qs = questionsOf(level);
   const at = Math.min(paper.at, qs.length);
-  useCardInView(`${level.n}:${at}:${v.where === "absent"}`); // the signed-out line comes or goes: the card moves
+  // (The signed-out line comes or goes: the card moves. A practice sheet saved: what she tells him comes into view.)
+  useCardInView(`${level.n}:${at}:${v.where === "absent"}:${!!paper.said}`);
   // A corrected level shows what the teachers did with each lost question (E = Evaluation, T = Theory).
   const fixedLevel = !!v.mm.lv[String(level.n)]?.fixed;
   if (!each) {
@@ -2660,7 +2665,8 @@ function QuestionCard(props: {
       </>
     );
   }
-  const marksLine = `${max} mark${max === 1 ? "" : "s"}${parts ? ` · ${parts.length} parts` : ""}`;
+  const marksWord = `${max} mark${max === 1 ? "" : "s"}`;
+  const partsWord = parts ? ` · ${parts.length} parts` : "";
   const blank = (
     <button
       type="button"
@@ -2683,10 +2689,13 @@ function QuestionCard(props: {
             types?.all ? (
               <>
                 <b class="fc-ty">{types.all}</b>
-                {marksLine}
+                <span class="fc-tym">
+                  <span>{marksWord}</span>
+                  <span>{partsWord}</span>
+                </span>
               </>
             ) : (
-              marksLine
+              `${marksWord}${partsWord}`
             )
           }
           metaCls={types?.all ? "fc-tyl" : undefined}
@@ -2858,7 +2867,6 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
       // other level opens by itself: the next one is a sheet he hasn't got yet.
       lock.current = Date.now() + TAP_GUARD_MS * 2;
       setPaper({ ...paper, given, remark: { ...given }, said: res.said, at: qs.length, saving: false, carriedFrom: undefined, resumed: undefined });
-      window.scrollTo(0, 0);
       return;
     }
     // On to the next level by itself (he did two or three without correcting); after the last, the unit's marks. A

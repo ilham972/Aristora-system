@@ -83,6 +83,7 @@ export async function putHallBook(t: TestConvex<typeof schema>, key: string, o: 
     if (o.old) return unit._id;
     await ctx.db.insert("keys", { unitId: unit._id, stage: "master", answers: HALL_KEY, updatedAt: now });
     for (const k of HALL_KEY) await ctx.db.insert("questions", { unitId: unit._id, stage: "master", q: k.q, html: html(k) });
+    await ctx.db.insert("bookCss", { unitId: unit._id, stage: "master", css: ".rp{display:flex;gap:2mm}.rl{width:9mm}.qn{font-weight:700;margin-right:2mm}", updatedAt: now });
     await ctx.db.insert("skillTags", { unitId: unit._id, stage: "master", skills: HALL_SKILLS(key), tags: HALL_TAGS(key), by: "test", updatedAt: now });
     return unit._id;
   });

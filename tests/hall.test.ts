@@ -103,7 +103,7 @@ describe("the rules (pure)", () => {
     const q10 = typeWords(KEY, tags, at(3), 10);
     expect([q10.all, q10.part("i"), q10.part("ii"), q10.part("iv")]).toEqual(["Types 2, 3", "Type 2", "Type 3", ""]);
     const q13 = typeWords(KEY, tags, at(5), 13);
-    expect([q13.all, q13.part("i"), q13.part("iii"), q13.part("iv")]).toEqual(["S1 + S2 + S3", "S1 · Type 2", "S2 · Type 3", "S3 · Type 1"]);
+    expect([q13.all, q13.part("i"), q13.part("iii"), q13.part("iv")]).toEqual(["S1, S2, S3", "S1 · Type 2", "S2 · Type 3", "S3 · Type 1"]);
     // A unit without Types says nothing.
     expect(typeWords(KEY, tags.map(({ t: _t, ...x }) => x), at(5), 13).all).toBe("");
   });
@@ -272,7 +272,7 @@ describe("the board carries his practice sheets' book, for Correction only", () 
     expect((await his(mala)).hall?.at).toBe(u06);
   });
 
-  test("gone home: the book leaves with him, unless a sheet is marked part of the way; saved, it leaves too", async () => {
+  test("gone home: the book leaves with him, unless a sheet is marked part of the way; marked or opened after he went, it stays a while (what she tells him is on her screen)", async () => {
     await t.mutation(api.hall.open, { id: kumar, unitId: u08 });
     advance(1);
     await t.mutation(api.students.setPresent, { id: kumar, present: false });
@@ -285,12 +285,19 @@ describe("the board carries his practice sheets' book, for Correction only", () 
     expect([h.at, h.units]).toEqual([u06, [u06]]);
     await save(kumar, u06, 2);
     await t.mutation(api.focus.drop, { studentId: kumar, unitId: u06, level: 2 });
-    expect((await his(kumar)).hall).toBeNull();
-    // A level to take back after he left: she asks for the book, and it comes.
-    advance(1);
-    await t.mutation(api.hall.open, { id: kumar, unitId: u06 });
     h = (await his(kumar)).hall!;
-    expect([h.at, h.units]).toEqual([u06, [u06]]);
+    expect([h.at, h.units, h.rows[0].m!.lv["2"].got]).toEqual([u06, [u06], 8]);
+    // Another sheet he left, of another unit: she opens it from the row and saves it; both papers stay.
+    advance(1);
+    await t.mutation(api.hall.open, { id: kumar, unitId: u05 });
+    h = (await his(kumar)).hall!;
+    expect([h.at, h.units]).toEqual([u06, [u06, u05]]);
+    await save(kumar, u05, 1);
+    h = (await his(kumar)).hall!;
+    expect([h.at, h.units]).toEqual([u05, [u05, u06]]);
+    // Three hours later nothing of his is on the board any more.
+    advance(181);
+    expect((await his(kumar)).hall).toBeNull();
   });
 
   test("another unit is opened for a ticked student only, of his grade, with a question book; the row lists those units in order", async () => {

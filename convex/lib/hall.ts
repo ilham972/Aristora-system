@@ -119,7 +119,7 @@ export function typeWords(unitKey: string, tags: readonly SkillTag[], l: Pick<Ma
   if (kinds.length < 2) return { all: kinds[0] ?? "", part: () => "" };
   const own = !l.mix && mine.every((t) => t.s === l.skill);
   return {
-    all: own ? `Types ${[...new Set(mine.map((t) => t.t as number))].sort((a, b) => a - b).join(", ")}` : [...new Set(mine.map((t) => skillLabel(unitKey, t.s)))].join(" + "),
+    all: own ? `Types ${[...new Set(mine.map((t) => t.t as number))].sort((a, b) => a - b).join(", ")}` : [...new Set(mine.map((t) => skillLabel(unitKey, t.s)))].join(", "),
     part: (p) => {
       const t = mine.find((x) => x.p === p);
       return t ? one(t) : "";

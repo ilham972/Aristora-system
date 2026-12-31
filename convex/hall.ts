@@ -24,7 +24,7 @@ type BookOf = (unitId: UnitId, stage: "master") => Promise<Doc<"books"> | null>;
  */
 export type HallPart = { at: UnitId | null; no?: UnitId; units: UnitId[]; rows: Doc<"progress">[] };
 
-/** A unit opened from Correction's row stays on the board this long (a paper open, a level to take back). */
+/** A unit opened from Correction's row (gone home: or marked) stays on the board this long: a paper open, a level to take back. */
 export const SEE_MS = 3 * 60 * 60_000;
 
 /** A grade's units in the syllabus' order (Grade 10 and 11: the O/L topics after them). */
@@ -38,13 +38,14 @@ async function unitsOf(ctx: QueryCtx, grade: number): Promise<Doc<"units">[]> {
 
 /**
  * What the board carries for a ticked student (null: nothing). Here: the question book of the unit he is in, and the one
- * last tapped, marked or opened when that is another (a paper open on a phone, a level to take back). Gone home: only a book of his with a
- * level half marked, so her marks don't wait for him to come back, or one she opened since (a level to take back).
+ * last tapped, marked or opened when that is another (a paper open on a phone, a level to take back). Gone home: only a
+ * book of his with a level half marked, so her marks don't wait for him to come back, and one opened or marked since he
+ * went (a sheet he left here, a level to take back).
  * The unit he is in: his last tap on the Print page (the next sheet he gets; "finished" = the unit after it), or the unit he
  * was marked in last, whichever is newer: he may begin the next unit in the middle of a class, and the Print page hears of
  * it only that evening. Every level of it corrected: the unit after it. Neither: his grade's first unit with a question book.
  */
-export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, bookOf: BookOf, now: number): Promise<{ part: HallPart; books: Doc<"books">[] } | null> {
+export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, bookOf: BookOf, now: () => number): Promise<{ part: HallPart; books: Doc<"books">[] } | null> {
   const book = async (u: UnitId) => {
     const b = await bookOf(u, "master");
     return isQuestionBook(b) ? b : null;
@@ -61,12 +62,13 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
     return null;
   };
 
+  /** Opened or marked a moment ago, gone home: since he went. (The time is read only when there is something to ask of it.) */
+  const recent = async (x: Doc<"students">["hall"]): Promise<UnitId[]> =>
+    x && now() - x.at < SEE_MS && (here || x.at >= ((await lastVisit(ctx, s._id))?.outAt ?? 0)) && (await book(x.u)) ? [x.u] : [];
+
   let at: UnitId | null = null;
   let no: UnitId | null = null;
-  const also: UnitId[] = [];
-  const opened = s.hallSee && now - s.hallSee.at < SEE_MS && (await book(s.hallSee.u)) ? s.hallSee : null;
-  const see = opened && (here || opened.at >= ((await lastVisit(ctx, s._id))?.outAt ?? 0)) ? opened.u : null;
-  if (see) also.push(see);
+  const also = await recent(s.hallSee);
   if (here) {
     const step = await ctx.db.query("sheetSteps").withIndex("by_sid", (q) => q.eq("sid", s._id)).order("desc").first();
     const tap = step && (await his(step.u)) ? step : null;
@@ -83,10 +85,10 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
     if (tap) also.push(tap.u);
     if (last) also.push(last.u);
   } else {
-    also.push(...(await halfMarked(ctx, s, book)));
-    // His paper opens on what is half marked; a unit only opened (she took a level back) comes along the same.
-    at = also[see ? 1 : 0] ?? see;
-    if (!at) return null;
+    // His paper opens on what is half marked, else on what was marked or opened since he went.
+    also.unshift(...(await halfMarked(ctx, s, book)), ...(await recent(s.hall)));
+    if (!also.length) return null;
+    at = also[0];
   }
 
   const rows: Doc<"progress">[] = [];
