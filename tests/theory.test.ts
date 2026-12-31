@@ -29,6 +29,14 @@ describe("a box holds its answer", () => {
     expect(sheetTextProblem("$[7]$ : [சொல்]")).toBe("");
     expect(sheetTextProblem("$[7$")).toMatch(/never closes/);
   });
+  test("a ladder's and a column sum's boxes are numbers, with no dollars round them; a word beside them stays a word", () => {
+    const t = "$49$ ஐ வகுக்க: [ஏழு]\n@ladder 7:49 7:[7] :1\n@sum 47 | + [38] | = 85";
+    expect(blanks(t)).toEqual({ show: "$49$ ஐ வகுக்க: \uE000\n@ladder 7:49 7:[ ] :1\n@sum 47 | + [ ] | = 85", answers: ["ஏழு", "$7$", "$38$"], size: [2, 1, 2] });
+    expect(sheetTextProblem(t)).toBe("");
+    expect(blanks("@ladder 2:[8] 2:4 2:2 :1").answers).toEqual(["$8$"]);
+    // A table's cells are words, unless they say they are maths.
+    expect(blanks("@table a|b // [சொல்]|$[5]$").answers).toEqual(["சொல்", "$5$"]);
+  });
   test("room to write: its own, else a line under boxes and three without", () => {
     expect([roomOf({ q: "$2 = [2]$" }), roomOf({ q: "$2$ ஐ எழுதுக" }), roomOf({ q: "x", mm: 0 })]).toEqual([5, 13, 0]);
   });

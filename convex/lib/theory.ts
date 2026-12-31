@@ -109,9 +109,12 @@ export function blanks(text: string): { show: string; answers: string[]; /** Let
         continue;
       }
       const inner = piece.slice(i + 1, j).trim();
-      if (inner) answers.push(n % 2 ? `$${inner}$` : inner);
+      // A division ladder and a column sum hold numbers without dollars ("@ladder 2:12 2:[6]"): their boxes are maths too.
+      const from = piece.lastIndexOf("\n", i) + 1;
+      const maths = n % 2 === 1 || ((n === 0 || from > 0) && /^@(?:ladder|sum)\b/.test(piece.slice(from, i)));
+      if (inner) answers.push(maths ? `$${inner}$` : inner);
       else answers.push("");
-      out += n % 2 ? "[ ]" : LINE_MARK;
+      out += maths ? "[ ]" : LINE_MARK;
       i = j + 1;
     }
     return out;
