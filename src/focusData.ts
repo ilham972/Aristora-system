@@ -15,6 +15,7 @@
 
 import { levelOutOf, lvLabel, type Fighter, type MasterLevel, type SectionData } from "../convex/lib/book";
 import { heldBy, type Claim } from "../convex/lib/claims";
+import { slDay } from "../convex/lib/day";
 import { sheetOf } from "../convex/lib/hall";
 import type { KeyAnswer, KeyPart } from "../convex/lib/key";
 import { homeToCheck, type MLevel, type MQ, type MState } from "../convex/lib/master";
@@ -553,18 +554,21 @@ export function hallNext(v: View, done: readonly number[] = []): MasterLevel | n
 
 /**
  * What she tells him once a level is saved, in his class's words. A big skill's practice sheet is several levels (3·1, 3·2):
- * the words for the whole sheet come with its last one, with what he lost on all of them; until then `next` = the strip of
- * the same sheet that opens now. `pre` = levels that save counted as done before the app.
+ * the words for the whole sheet come with its last one, with what he lost on all of them today (a strip corrected another
+ * day was explained that day); until then `next` = the strip of the same sheet that opens now. `pre` = levels that save
+ * counted as done before the app.
  */
 export type HallSaid = { good: boolean; text: string; next: MasterLevel | null };
-export function hallSaid(v: View, l: MasterLevel, given: Record<number, Given>, pre: readonly number[] = []): HallSaid {
+export function hallSaid(v: View, l: MasterLevel, given: Record<number, Given>, now: number, pre: readonly number[] = []): HallSaid {
   const each = marksOfLevel(v, l) ?? [];
   const wrong = questionsOf(l).filter((q, i) => !isFreeQ(v, q) && marksOf(given[q]) < (each[i] ?? 0));
   let left: MasterLevel | null = null;
   for (const x of v.mb ? sheetOf(v.mb, l) : []) {
     if (x.n === l.n) continue;
-    if (v.mm.lv[String(x.n)]?.fixed) wrong.push(...questionsOf(x).filter((q) => v.mm.q[String(q)]?.lost));
-    else if (!left && !fixedOrPre(v, x.n) && !pre.includes(x.n)) left = x;
+    const at = v.mm.lv[String(x.n)]?.fixed;
+    if (at) {
+      if (slDay(at) === slDay(now)) wrong.push(...questionsOf(x).filter((q) => v.mm.q[String(q)]?.lost));
+    } else if (!left && !fixedOrPre(v, x.n) && !pre.includes(x.n)) left = x;
   }
   const good = wrong.length === 0;
   const lost = `Wrong: ${wrong.sort((a, b) => a - b).map((q) => `Q${q}`).join(", ")}.`;

@@ -7,7 +7,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
-import { checkMaster, KNOWN_WORKBOOKS, PILOT_FIGHTER, type MasterData } from "../convex/lib/book";
+import { checkMaster, KNOWN_WORKBOOKS, PILOT_FIGHTER, type MasterData, type MasterLevel } from "../convex/lib/book";
 import { slDay } from "../convex/lib/day";
 import { bookDone, byRoad, classOnly, forHall, hallBefore, hallExplained, inClass, isQuestionBook, levelSkill, sheetOf, typeWords } from "../convex/lib/hall";
 import { checkKey } from "../convex/lib/key";
@@ -18,6 +18,7 @@ import { bookToOpen, booksIn, draftOf, autoLevel, focusNeeds, focusPills, halfMa
 import { waitingAll, withBooks } from "../src/derive";
 import { HALL_DATA, HALL_KEY, HALL_TAGS, hallItems, putHallBook } from "./hallBook";
 import { addPerson, asOwner, asPhone } from "./helpers";
+import { meter, trace, wakes } from "./scale/meter";
 import { asView } from "./views";
 
 const KEY = "G7-U05";
@@ -258,6 +259,28 @@ describe("the board carries his practice sheets' book, for Correction only", () 
     expect((await his(kumar)).hall!.units).toEqual([u06]);
   });
 
+  test("cheap for every phone: once he is marked, his part of the board reads that one book and that one row; a draft's mark and another student's save run it on no phone", async () => {
+    // Months of the old class behind him, and the Print page's taps.
+    await raw.run(async (ctx) => {
+      for (const u of (await ctx.db.query("units").withIndex("by_grade", (q) => q.eq("grade", 7)).collect()).filter((x) => ![u05, u06, u08].includes(x._id)).slice(0, 9)) {
+        await ctx.db.insert("progress", { studentId: kumar, unitId: u._id, stage: "master", marks: {}, m: { q: {}, lv: { "1": { done: 5, fixed: 5, got: 8 } } }, startedAt: 1, updatedAt: 1 });
+      }
+    });
+    await tap(kumar, u05, "P", 1);
+    advance(5);
+    await save(kumar, u05, 1);
+    meter();
+    const part = await trace(() => his(kumar));
+    expect(part.value.hall?.rows).toHaveLength(1);
+    expect([part.trace.tables.books.docs, part.trace.tables.progress.docs, part.trace.tables.sheetSteps.docs]).toEqual([1, 1, 1]);
+    const draft = await trace(() => t.mutation(api.focus.mark, { studentId: kumar, unitId: u05, level: 2, set: [{ q: 5, g: 2 }], by: "correction" }));
+    expect(draft.trace.writes.map((w) => w.table)).toContain("drafts");
+    expect(wakes(part.trace, draft.trace.writes)).toBe(false);
+    const mala = await kid("Mala");
+    expect(wakes(part.trace, (await trace(() => save(mala, u05, 1))).trace.writes)).toBe(false);
+    expect(wakes(part.trace, (await trace(() => save(kumar, u05, 2))).trace.writes)).toBe(true); // (his own save does)
+  });
+
   test("ticked after months in the old class: the question book he was corrected in last, read from his marks", async () => {
     const mala = await kid("Mala", { sheet: false });
     await raw.run(async (ctx) => {
@@ -483,37 +506,43 @@ describe("what the Correction page makes of it", () => {
     expect([...halfUnits(v, [draft("Kumar", "u5", 5), draft("Kumar", "u6", 1), draft("Mala", "u8", 1)])].sort()).toEqual(["u5", "u6"]);
   });
 
+  /** What she tells him, a minute after his other sheets were corrected (`fixed` = 1). */
+  const says = (v: View, l: MasterLevel, given: Record<number, Given>, pre?: number[], now = MIN) => hallSaid(v, l, given, now, pre);
+
   test("what she tells him after Save: all right, the next theory sheet; lost marks, Hall 2; before the Mixed sheet and after it", () => {
     const v = halls("Kumar", { u5: none }).hall[0];
-    expect(hallSaid(v, at(1), all(1))).toEqual({ good: true, text: "100%: the next theory sheet.", next: null });
-    expect(hallSaid(v, at(1), all(1, { 3: { g: 0 }, 4: { g: 2 } }))).toEqual({ good: false, text: "Wrong: Q3, Q4. Hall 2 explains.", next: null });
+    expect(says(v, at(1), all(1))).toEqual({ good: true, text: "100%: the next theory sheet.", next: null });
+    expect(says(v, at(1), all(1, { 3: { g: 0 }, 4: { g: 2 } }))).toEqual({ good: false, text: "Wrong: Q3, Q4. Hall 2 explains.", next: null });
     // A blank is wrong, a part left blank too.
-    expect(hallSaid(v, at(1), all(1, { 2: { g: 0, dk: true }, 4: { g: 2, dk: true, dkp: ["iii"] } })).text).toBe("Wrong: Q2, Q4. Hall 2 explains.");
+    expect(says(v, at(1), all(1, { 2: { g: 0, dk: true }, 4: { g: 2, dk: true, dkp: ["iii"] } })).text).toBe("Wrong: Q2, Q4. Hall 2 explains.");
     const before = halls("Kumar", { u5: { q: {}, lv: fixed(1, 2, 3) } }).hall[0];
-    expect(hallSaid(before, at(4), all(4)).text).toBe("100%: now the Mixed sheet.");
+    expect(says(before, at(4), all(4)).text).toBe("100%: now the Mixed sheet.");
     const last = halls("Kumar", { u5: { q: {}, lv: fixed(1, 2, 3, 4) } }).hall[0];
-    expect(hallSaid(last, at(5), all(5)).text).toBe("100%: the unit is finished.");
+    expect(says(last, at(5), all(5)).text).toBe("100%: the unit is finished.");
     expect(hallNext(last, [5])).toBeNull();
     // An earlier sheet still to correct: the unit is not finished.
     const hole = halls("Kumar", { u5: { q: {}, lv: fixed(1, 2, 3) } }).hall[0];
-    expect(hallSaid(hole, at(5), all(5)).text).toBe("100%.");
+    expect(says(hole, at(5), all(5)).text).toBe("100%.");
     expect(hallNext(hole, [5])?.name).toBe("3");
     // A question out of the syllabus gives everyone its marks: never wrong.
     const free = { ...v, mb: { ...DATA, free: [3] } as MasterData } as View;
-    expect(hallSaid(free, at(1), all(1, { 3: { g: 0 } })).good).toBe(true);
+    expect(says(free, at(1), all(1, { 3: { g: 0 } })).good).toBe(true);
   });
 
   test("a big skill's sheet in two strips: the words for the whole sheet come with the last one, whichever is saved first", () => {
     const one = halls("Kumar", { u5: { q: {}, lv: fixed(1) } }).hall[0];
-    expect(hallSaid(one, at(2), all(2))).toMatchObject({ good: true, text: "All right. Now Level 2·2.", next: { name: "2·2" } });
-    expect(hallSaid(one, at(2), all(2, { 6: { g: 1 } }))).toMatchObject({ good: false, text: "Wrong: Q6. Now Level 2·2.", next: { name: "2·2" } });
+    expect(says(one, at(2), all(2))).toMatchObject({ good: true, text: "All right. Now Level 2·2.", next: { name: "2·2" } });
+    expect(says(one, at(2), all(2, { 6: { g: 1 } }))).toMatchObject({ good: false, text: "Wrong: Q6. Now Level 2·2.", next: { name: "2·2" } });
     const two = halls("Kumar", { u5: { q: { "6": { got: 1, max: 2, lost: true, t: 1 } }, lv: fixed(1, 2) } }).hall[0];
-    expect(hallSaid(two, at(3), all(3))).toEqual({ good: false, text: "Wrong: Q6. Hall 2 explains.", next: null });
-    expect(hallSaid(two, at(3), all(3, { 10: { g: 3 } })).text).toBe("Wrong: Q6, Q10. Hall 2 explains.");
+    expect(says(two, at(3), all(3))).toEqual({ good: false, text: "Wrong: Q6. Hall 2 explains.", next: null });
+    expect(says(two, at(3), all(3, { 10: { g: 3 } })).text).toBe("Wrong: Q6, Q10. Hall 2 explains.");
+    // The first strip was corrected another day: Hall 2 explained it that day, only today's is said.
+    expect(says(two, at(3), all(3), [], 25 * 60 * MIN).text).toBe("100%: the next theory sheet.");
+    expect(says(two, at(3), all(3, { 10: { g: 3 } }), [], 25 * 60 * MIN).text).toBe("Wrong: Q10. Hall 2 explains.");
     // The second strip saved first: the first one is next, not the next skill (as another student's paper would).
-    expect(hallSaid(one, at(3), all(3))).toMatchObject({ text: "All right. Now Level 2·1.", next: { name: "2·1" } });
+    expect(says(one, at(3), all(3))).toMatchObject({ text: "All right. Now Level 2·1.", next: { name: "2·1" } });
     expect(nextOpen(one, 3)?.name).toBe("3");
     // That save counted the strips before it as done before the app: nothing of the sheet is left.
-    expect(hallSaid(one, at(3), all(3), [2]).next).toBeNull();
+    expect(says(one, at(3), all(3), [2]).next).toBeNull();
   });
 });

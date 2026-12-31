@@ -579,7 +579,7 @@ async function saveLevel(v: View, p: MasterPaper, l: MasterLevel, auto: boolean)
   const sk = isSkView(v);
   const where = sk ? `Sakarath ${unitNo(v.unit!.code)} · ` : "";
   // A practice sheet of the class of two halls: what she tells him (Hall 2, or the next sheet).
-  const said = isHallView(v) ? hallSaid(v, l, withFree(v, l, p.given), res.pre) : null;
+  const said = isHallView(v) ? hallSaid(v, l, withFree(v, l, p.given), serverNow(), res.pre) : null;
   const sent = said
     ? ` ${said.text}`
     : sk
@@ -903,13 +903,14 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
   const grades = gradesOf(pills.map((p) => p.v));
   const [grade, setGrade] = useFocusGrade(grades, gradesOf(views));
   const shown = pills.filter((p) => p.v.s.grade === grade);
-  // The class of two halls: the units of this grade with a question book (the row on a ticked student's paper), asked for
-  // once, before a name is tapped: the row is there with the paper.
-  const hallUnits = useQuery<{ grade: number; units: string[] }>(api.hall.units, { grade: grade ?? 0 }, grade === null || !views.some((x) => x.s.sheet && x.s.grade === grade));
   // The ⌂ lane (5 Nov 2026, his call): photos from home, in a lane of its own, for the owner and Photos people only.
   // Someone with Photos but not the Correction job sees only the lane.
   const canPhotos = may("photos");
   const hallOk = may("correction");
+  // The class of two halls: the units of this grade with a question book (the row on a ticked student's paper), asked for
+  // once, before a name is tapped: the row is there with the paper. (Nothing is asked where nobody of the grade is ticked.)
+  const anyHalls = hallOk && grade !== null && views.some((x) => x.s.sheet && x.s.grade === grade);
+  const hallUnits = useQuery<{ grade: number; units: string[] }>(api.hall.units, { grade: grade ?? 0 }, !anyHalls);
   const laneList = useLaneList(canPhotos, views);
   const ls = useLaneState();
   const home = canPhotos && (ls.on || !hallOk);

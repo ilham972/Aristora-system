@@ -15074,6 +15074,19 @@ body.sb-on {
   color: var(--ink-2);
   white-space: nowrap;
 }
+/* In the printed question (its icon on) the part's name is printed right above its answer: only the Type, in one line. */
+.bq-inline > .fc-part:not([data-loose]) > .fc-plt {
+  flex-direction: row;
+  gap: 5px;
+}
+.bq-inline > .fc-part:not([data-loose]) > .fc-plt > .fc-pl {
+  display: none;
+}
+.bq-inline > .fc-part[data-loose] > .fc-plt > .fc-pl {
+  min-width: 26px;
+  padding: 3px 5px;
+  font-size: 14px;
+}
 
 /* Progress → Sakarath (21 Nov 2026): the third view, gold like the book's S everywhere else; the whole book as one race
    (a block per unit), a term's units as the Term grid's squares in gold. The poster button is an icon on phones so the

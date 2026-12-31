@@ -50,6 +50,12 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
     const b = await bookOf(u, "master");
     return isQuestionBook(b) ? b : null;
   };
+  /** His work in a unit's question book, read once. */
+  const read = new Map<UnitId, Doc<"progress"> | null>();
+  const work = async (u: UnitId) => {
+    if (!read.has(u)) read.set(u, await progressFor(ctx, s._id, u, "master"));
+    return read.get(u) ?? null;
+  };
   /** A unit of his grade: last year's taps and marks say nothing of where he is now. */
   const his = async (u: UnitId) => {
     const unit = await ctx.db.get(u);
@@ -79,7 +85,7 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
       else no = tap.u; // never another unit by itself: marks would land in the wrong one
     } else if (last) {
       const b = await book(last.u);
-      const row = await progressFor(ctx, s._id, last.u, "master");
+      const row = await work(last.u);
       at = b && row && bookDone(masterState(row), b.data) ? ((await next(last.u, tap?.had ?? [])) ?? last.u) : last.u;
     } else at = await next(null, []);
     if (tap) also.push(tap.u);
@@ -97,7 +103,7 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
     const b = await book(u);
     if (!b) continue;
     books.push(b);
-    const row = await progressFor(ctx, s._id, u, "master");
+    const row = await work(u);
     if (row) rows.push(row);
   }
   return no || books.length ? { part: { at, ...(no ? { no } : {}), units: books.map((b) => b.unitId), rows }, books } : null;

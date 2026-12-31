@@ -839,6 +839,20 @@ test("His practice sheets on Correction (31 Dec 2026): a ticked student opens on
   await count(F.locator(".mt-w"), 0);
   await contains(F.locator(".mtable"), "Wrong: Q3, Q4, Q13.");
   await widths("hl08-unit-finished");
+  // A sheet opened again from there and changed, as any corrected level: the words are said again.
+  await tap(F.locator(".mt-lv", { hasText: "Level 1" }));
+  await contains(line, "Level 1 · Q1–4 · S1 · corrected 6 / 9");
+  await contains(F.locator(".fc-hall.no"), "Wrong: Q3, Q4.");
+  await contains(F.locator(".fc-sum"), "Corrected before. Tap a question above to change its marks.");
+  await tap(F.locator(".fc-strip button").nth(2));
+  await tap(F.getByRole("button", { name: "Q3: 2 of 2" }));
+  await contains(F.locator(".fc-save"), "Save changes · Kumar · 8 / 9");
+  await tap(F.locator(".fc-save"));
+  await visible(toast(F, "Changed: Kumar, Level 1, 8 / 9. Wrong: Q4. Hall 2 explains."));
+  await contains(F.locator(".fc-hall.no"), "Wrong: Q4. Hall 2 explains.");
+  expect((await work(kumar, u05))?.lv["1"]).toMatchObject({ got: 8 });
+  await tap(F.locator(".fc-next"));
+  await contains(F.locator(".fc-over-k"), "UNIT 5 FINISHED");
 
   // Every other page leaves him alone: nothing waits on the Correction tab, he is plain on the Class tab.
   await count(F.locator('.tab[aria-label^="Correction"] .tab-badge'), 0);
