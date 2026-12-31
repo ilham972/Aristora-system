@@ -15,11 +15,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { actor, viewer } from "./lib/auth";
-import { activeCalls, cleanBy, currentSession, fail, getStudent, lastVisit, log, refresh, touch } from "./lib/backend";
+import { activeCalls, bookFor, cleanBy, currentSession, fail, getStudent, lastVisit, log, masterState, refresh, touch } from "./lib/backend";
 import { DAY_MS, SL_OFFSET_MS, slDay } from "./lib/day";
 import { feeCfg } from "./lib/feeRows";
 import { internalMutation, mutation } from "./lib/fn";
 import { govWords, wholeProblem } from "./lib/gov";
+import { hallExplained, isQuestionBook } from "./lib/hall";
 import { PAPER_DEFAULT, rupees } from "./lib/money";
 import { fromB64 } from "./lib/seal";
 import {
@@ -354,6 +355,18 @@ export const drop = mutation({
 /** At most this many ticked in one tap. */
 export const CLASS_MAX = 200;
 
+/**
+ * What he lost on practice sheets while he was ticked was explained in Hall 2: once he is unticked, no room of the old class
+ * finds it waiting (31 Dec 2026, his sheets are marked on Correction; lib/hall.ts).
+ */
+async function leaveHalls(ctx: MutationCtx, s: Doc<"students">, now: number) {
+  for (const p of await ctx.db.query("progress").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) {
+    const b = p.stage === "master" && p.m && p.updatedAt >= (s.sheetAt ?? 0) ? await bookFor(ctx, p.unitId, "master") : null;
+    const m = isQuestionBook(b) ? hallExplained(masterState(p), b.data, s.sheetAt ?? 0, now) : null;
+    if (m) await ctx.db.patch(p._id, { m });
+  }
+}
+
 /** One tick a student: he is in the class of two halls (or no longer). His books and marks stay as they are, unread. */
 export const setClass = mutation({
   args: { token, studentIds: v.array(v.id("students")), on: v.boolean(), by: v.optional(v.string()) },
@@ -367,7 +380,8 @@ export const setClass = mutation({
       const s = await getStudent(ctx, id);
       if (args.on && (s.test || s.demo || s.archived)) fail(`${s.name} is not one of the class's own students.`);
       if (!!s.sheet === args.on) continue;
-      await ctx.db.patch(s._id, { sheet: args.on || undefined, sheetAt: args.on ? now : undefined });
+      if (!args.on) await leaveHalls(ctx, s, now);
+      await ctx.db.patch(s._id, { sheet: args.on || undefined, sheetAt: args.on ? now : undefined, ...(args.on ? {} : { hall: undefined, hallSee: undefined }) });
       // A room that called him and hasn't got him yet: nobody has to send him any more.
       if (args.on) for (const c of await activeCalls(ctx, s._id)) if (c.status === "requested") await ctx.db.patch(c._id, { status: "cancelled", endedAt: now });
       await log(ctx, session, now, { kind: "sheet-class", by: cleanBy(args.by), studentId: s._id, name: s.name, value: args.on ? "on" : "off" });

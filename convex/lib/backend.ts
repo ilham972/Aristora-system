@@ -9,6 +9,7 @@ import { DAY_MS, SL_OFFSET_MS, slDay } from "./day";
 import { computeMaster, EMPTY_MASTER, homeToCheck, type MState } from "./master";
 import { computeStatus } from "./status";
 import { isSkGrade } from "./sakarath";
+import { forHall, isQuestionBook } from "./hall";
 import { digestOf, type Digest } from "./boss";
 import { wipeChats } from "./chat";
 import { backMoment } from "./us";
@@ -166,19 +167,23 @@ export async function workPlace(
 /**
  * A workbook of his to correct, hand in or mark: his book now, or another workbook he has work in (he works on several
  * at once). Correcting another book never moves him (31 Oct 2026): two correctors can each have one of his books open.
+ * `first` (a mark is being saved): in the class of two halls his practice sheets are his grade's question books, so his row
+ * in one is made with his first mark there, never by looking (31 Dec 2026).
  */
 export async function masterPlace(
   ctx: MutationCtx,
   student: Doc<"students">,
   unitId: Id<"units"> | undefined,
   now: number,
+  first = false,
 ): Promise<{ unit: Doc<"units">; book: Doc<"books">; progress: Doc<"progress"> }> {
   if (!unitId || (unitId === student.unitId && student.stage === "master")) return await workPlace(ctx, student, "master", unitId, now);
   const unit = await ctx.db.get(unitId);
   if (!unit) fail("That unit no longer exists.");
   const book = await bookFor(ctx, unit._id, "master");
   if (!book) fail(`${unit.key} has no workbook in the app.`);
-  const progress = await progressFor(ctx, student._id, unit._id, "master");
+  const sheets = first && !!student.sheet && isQuestionBook(book) && forHall(unit.grade, student.grade);
+  const progress = sheets ? await ensureProgress(ctx, student._id, unit._id, "master", now) : await progressFor(ctx, student._id, unit._id, "master");
   if (!progress) fail(`${student.name} has no work in ${unit.key}.`);
   return { unit, book, progress };
 }

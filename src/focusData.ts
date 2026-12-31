@@ -13,8 +13,10 @@
 // mark (a level marked to the end saves itself); the level opens by itself (a draft, else the oldest handed in, else
 // the one he is on) and the next level opens after each save; any level can be opened from the level bar.
 
-import { levelOutOf, type Fighter, type MasterLevel, type SectionData } from "../convex/lib/book";
+import { levelOutOf, lvLabel, type Fighter, type MasterLevel, type SectionData } from "../convex/lib/book";
 import { heldBy, type Claim } from "../convex/lib/claims";
+import { slDay } from "../convex/lib/day";
+import { sheetOf } from "../convex/lib/hall";
 import type { KeyAnswer, KeyPart } from "../convex/lib/key";
 import { homeToCheck, type MLevel, type MQ, type MState } from "../convex/lib/master";
 import { isSkGrade } from "../convex/lib/sakarath";
@@ -33,7 +35,7 @@ const byName = (a: View, b: View) => a.s.name.localeCompare(b.s.name, undefined,
 export type PillTone =
   /** Nothing to do until his handed-in level is corrected. */
   | "red"
-  /** A level handed in, waiting. */
+  /** A level handed in, waiting (the class of two halls: a practice sheet marked part of the way). */
   | "amber"
   /** Theory book with questions to mark. */
   | "th"
@@ -59,18 +61,18 @@ export function homeAll(v: View): number {
  * gone home with handed-in levels still to correct (their papers stayed). Every stage: the corrector may have to
  * change a student's unit or stage (his paper is from another unit).
  */
-export function focusPills(views: View[]): Pill[] {
+export function focusPills(views: View[], drafts?: readonly Draft[] | null): Pill[] {
   const here: View[] = [];
   const gone: View[] = [];
   for (const v of views) {
     if (v.where !== "absent") here.push(v);
-    else if (v.ms?.waiting.length) gone.push(v);
+    else if (v.ms?.waiting.length || halfMarked(v, drafts).length) gone.push(v);
   }
   const pill = (v: View): Pill => {
     const waiting = waitingAll(v); // in all his books (he works on several at once)
     let tone: PillTone = "";
     if (v.where === "absent") tone = "home";
-    else if (v.s.sheet) tone = ""; // the class of two halls: here to be signed out, nothing to mark or to choose
+    else if (v.s.sheet) tone = halfMarked(v, drafts).length ? "amber" : ""; // the class of two halls: he never waits, her own half-marked sheet does
     else if (v.kind === "none" && !waiting) tone = "nb";
     else if (v.noWork && v.ms?.needs.includes("correction")) tone = "red";
     else if (waiting) tone = "amber";
@@ -465,9 +467,12 @@ export function bookId(v: View): string | undefined {
   return (v.unit?._id ?? v.s.unitId) as string | undefined;
 }
 
-/** Every book of his with a view: his book now, his other books with work, his printed Sakarath book's units. */
+/**
+ * Every book of his with a view: his book now, his other books with work, his printed Sakarath book's units. In the class of
+ * two halls the question books of his practice sheets come first (his main view has no book).
+ */
 export function booksIn(v: View): View[] {
-  return [v, ...v.others, ...(v.sk ?? [])];
+  return [...(v.hall ?? []), v, ...v.others, ...(v.sk ?? [])];
 }
 
 // ---- The printed Sakarath book on Correction (19 Nov 2026) ----
@@ -514,6 +519,66 @@ export function skNext(v: View, units: readonly { _id: string }[], at: string): 
   return units.slice(i + 1).find((u) => !mine.get(u._id)?.ms?.finished)?._id ?? null;
 }
 
+// ---- The class of two halls on Correction (31 Dec 2026, convex/lib/hall.ts) ----
+
+/** A question book of a ticked student: its levels are his practice sheets. */
+export const isHallView = (v: View): boolean => !!v.s.sheet && v.kind === "master";
+
+/** No room takes this book's lost marks: a Sakarath book's stay on it; Hall 2 explains a practice sheet's. */
+export const noRoom = (v: View): boolean => isSkView(v) || isHallView(v);
+
+/** His practice sheets marked part of the way, the newest first: all that ever waits for her of a ticked student. */
+export function halfMarked(v: View, drafts: readonly Draft[] | null | undefined): Draft[] {
+  if (!v.s.sheet) return [];
+  const open = (d: Draft) => (v.hall ?? []).some((b) => bookId(b) === d.unitId && b.mb!.levels.some((l) => l.n === d.level) && !b.mm.lv[String(d.level)]?.fixed);
+  return (drafts ?? []).filter((d) => d.studentId === v.s._id && Object.keys(d.q).length > 0 && open(d)).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** The units of his with such a sheet (of a book that isn't here only the drafts can tell): amber on his row of units. */
+export function halfUnits(v: View, drafts: readonly Draft[] | null | undefined): Set<string> {
+  const here = new Set((v.hall ?? []).map(bookId));
+  const away = (drafts ?? []).filter((d) => d.studentId === v.s._id && Object.keys(d.q).length > 0 && !here.has(d.unitId));
+  return new Set([...halfMarked(v, drafts), ...away].map((d) => d.unitId));
+}
+
+/** The question book a tap on his name opens: one with a sheet marked part of the way, else the unit he is in. */
+export function hallToOpen(v: View, drafts: readonly Draft[] | null | undefined): View | null {
+  const of = (unitId: string | null | undefined) => (unitId ? (v.hall ?? []).find((b) => bookId(b) === unitId) : undefined);
+  return of(halfMarked(v, drafts)[0]?.unitId) ?? of(v.hallAt) ?? null;
+}
+
+/** The first practice sheet of this unit still to correct, in order; `done` = levels just saved (the board may not show them yet). */
+export function hallNext(v: View, done: readonly number[] = []): MasterLevel | null {
+  return v.mb?.levels.find((l) => !done.includes(l.n) && !fixedOrPre(v, l.n)) ?? null;
+}
+
+/**
+ * What she tells him once a level is saved, in his class's words. A big skill's practice sheet is several levels (3·1, 3·2):
+ * the words for the whole sheet come with its last one, with what he lost on all of them today (a strip corrected another
+ * day was explained that day); until then `next` = the strip of the same sheet that opens now. `pre` = levels that save
+ * counted as done before the app.
+ */
+export type HallSaid = { good: boolean; text: string; next: MasterLevel | null };
+export function hallSaid(v: View, l: MasterLevel, given: Record<number, Given>, now: number, pre: readonly number[] = []): HallSaid {
+  const each = marksOfLevel(v, l) ?? [];
+  const wrong = questionsOf(l).filter((q, i) => !isFreeQ(v, q) && marksOf(given[q]) < (each[i] ?? 0));
+  let left: MasterLevel | null = null;
+  for (const x of v.mb ? sheetOf(v.mb, l) : []) {
+    if (x.n === l.n) continue;
+    const at = v.mm.lv[String(x.n)]?.fixed;
+    if (at) {
+      if (slDay(at) === slDay(now)) wrong.push(...questionsOf(x).filter((q) => v.mm.q[String(q)]?.lost));
+    } else if (!left && !fixedOrPre(v, x.n) && !pre.includes(x.n)) left = x;
+  }
+  const good = wrong.length === 0;
+  const lost = `Wrong: ${wrong.sort((a, b) => a - b).map((q) => `Q${q}`).join(", ")}.`;
+  if (left) return { good, text: `${good ? "All right." : lost} Now Level ${lvLabel(left)}.`, next: left };
+  if (!good) return { good, text: `${lost} Hall 2 explains.`, next: null };
+  const after = v.mb?.levels.find((x) => x.n > l.n && x.skill !== l.skill);
+  const then = after ? (after.mix ? "now the Mixed sheet" : "the next theory sheet") : hallNext(v, [l.n, ...pre]) ? "" : "the unit is finished";
+  return { good, text: then ? `100%: ${then}.` : "100%.", next: null };
+}
+
 /** The view a paper is on: his book now, or one of his other books (null: he left, or that book has nothing now). */
 export function viewOfPaper(views: readonly View[], p: { studentId: string; unitId: string | null; kind?: string }): View | null {
   const v = views.find((x) => x.s._id === p.studentId);
@@ -528,14 +593,20 @@ export function viewOfPaper(views: readonly View[], p: { studentId: string; unit
  * Which of his books opens when his name is tapped, without moving him (each corrector's paper is her own): his book
  * now when it has something to correct, else another book with a level handed in, else one marked at home; a book
  * another corrector has open is skipped when another one has work. `held`: the only book with work is hers (ask her).
- * Nothing to correct anywhere: his book now (the level he is on, or the unit's marks).
+ * Nothing to correct anywhere: his book now (the level he is on, or the unit's marks). A student of the class of two halls:
+ * the question book of his practice sheets (`hallToOpen`).
  */
 export function bookToOpen(
   v: View,
   claims: readonly Claim[] | null | undefined,
   me: string | null | undefined,
   now: number,
+  drafts?: readonly Draft[] | null,
 ): { view: View; held: Claim | null; skipped: Claim | null } {
+  if (v.s.sheet) {
+    const b = hallToOpen(v, drafts);
+    return { view: b ?? v, held: b ? heldBy(claims, me, v.s._id, bookId(b), now) : null, skipped: null };
+  }
   const here = v.where !== "absent";
   const handedIn = (b: View) => !!b.ms?.waiting.length;
   const atHome = (b: View) => here && homeLevels(b).length > 0;

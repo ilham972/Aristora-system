@@ -39,6 +39,7 @@ import {
 import schema from "../convex/schema";
 import { shipSheets, whatIs } from "../scripts/sheets";
 import { listOf } from "../src/printData";
+import { HALL_DATA, HALL_SKILLS, HALL_TAGS } from "./hallBook";
 import { addPerson, asOwner, asPhone } from "./helpers";
 import { madeUpSheet, pageOf, plainPlan, sheetsFor } from "./sheetsPlan";
 
@@ -1015,37 +1016,62 @@ describe("who is in the class of two halls: the old pages leave him alone", () =
     expect(await raw.run(async (ctx) => [(await ctx.db.get(demo)) === null, (await ctx.db.query("sheetSteps").collect()).length])).toEqual([true, 0]);
   });
 
-  test("his row on every page: never red, never waiting, never the next one to send", async () => {
-    const { buildViews } = await import("../src/derive");
+  test("his row on every page: never red, never waiting, never the next one to send; his practice sheets half corrected change nothing of it", async () => {
+    const { buildViews, evalQueue, theoryGroups, waitingAll, withBooks } = await import("../src/derive");
     const { managerPlan } = await import("../src/managerData");
     const { consultRows } = await import("../src/consultData");
-    const { focusPills } = await import("../src/focusData");
+    const { focusNeeds, focusPills } = await import("../src/focusData");
     const { nowOf, nextOf } = await import("../src/nextData");
     const { nowOf: ownerNow } = await import("../src/bossData");
     const { bookNeedOf } = await import("../src/moneyData");
+    const { needsOf } = await import("../src/grades");
+    const { lessonQueue, stuckList, tagMap, triesOf } = await import("../src/pathData");
+    const { computeMaster } = await import("../convex/lib/master");
     const now = Date.now();
     // Two hours in class, no teacher has seen him, an idle clock left on his row by an older phone: still nothing.
     const kid = { _id: "k", name: "Kumar", grade: 7, term: 1, stage: "master", unitId: "u", present: true, archived: false, idleMs: 0, lastInAt: now - 120 * MIN, lastActivityAt: now - 120 * MIN, sheet: true };
     const board = { students: [kid], progress: {}, books: {}, calls: [], session: { _id: "s", startedAt: now - 120 * MIN, lastActivityAt: now }, legacy: false } as unknown as Parameters<typeof buildViews>[0];
     const views = buildViews(board, now);
     expect(views[0]).toMatchObject({ kind: "none", unit: null, stage: null, tone: "none", line: "In the class of two halls", noWork: false, quiet: false, where: "hall", signed: true });
-    expect(nowOf(views[0], now)).toEqual({ tone: "none", text: "Two halls" });
-    expect(nextOf(views[0], now, 3)).toEqual([]);
-    // Correction: his name is there (she signs him out), plain, nothing waiting.
-    expect(focusPills(views).map((p) => [p.v.s.name, p.tone, p.waiting])).toEqual([["Kumar", "", 0]]);
-    // The Class tab: a free teacher is offered nobody, he is not "no teacher yet".
+    // Again with his practice sheets on the board (`hall`, 31 Dec 2026): a level handed in, one corrected with lost marks, one
+    // marked at home, every other one done: in the old class he would be red, waiting, to explain and with tries to mark.
+    const data = HALL_DATA("G7-U05");
+    const lost = { got: 0, max: 2, lost: true, t: now - 60 * MIN };
+    const m = { q: { "1": lost, "5": { ...lost, rt: now - 30 * MIN } }, lv: { "1": { done: 1, fixed: now - 60 * MIN, got: 7 }, "2": { done: 1, fixed: now - 60 * MIN, got: 6 }, "3": { done: now - 40 * MIN }, "4": { done: 1, fixed: 1, home: 1, got: 5 }, "5": { done: 1, fixed: 1, got: 7 } } };
+    const u5 = { _id: "u5", code: "U05", key: "G7-U05", grade: 7, term: 1, order: 5, en: "A made-up unit", ta: "அலகு" };
+    const book = { ...views[0], unit: u5, stage: "master", kind: "master", home: views[0], mb: data, mm: m, raw: m, ms: computeMaster(m, data), pending: computeMaster(m, data).pending } as unknown as (typeof views)[0];
+    const full = [{ ...views[0], hall: [book], hallAt: "u5" }];
     const team = [{ id: "n", name: "Nila", jobs: ["evaluation" as const, "theory" as const], inAt: now - 60 * MIN }];
-    const plan = managerPlan(board, views, now, team, { lessonMs: 12 * MIN });
-    expect(plan.tasks).toEqual([]);
-    expect(plan.starving).toBe(0);
-    expect(plan.hall.map((h) => [h.heat, h.noTeacher, h.quiet])).toEqual([[null, false, false]]);
+    const tags = tagMap([{ unitId: "u5", key: "G7-U05", grade: 7, skills: HALL_SKILLS("G7-U05"), tags: HALL_TAGS("G7-U05") }]);
+    // (The same book as a book of the old class is seen by all of them: the test can fail.)
+    const old = [{ ...views[0], s: { ...views[0].s, sheet: undefined }, others: [book] }] as typeof views;
+    expect([waitingAll(old[0]), evalQueue(old, now).length, triesOf(old[0], tags).todo.length, needsOf("correction", board, old, now).size]).toEqual([1, 1, 1, 1]);
+    for (const vs of [views, full]) {
+      expect(nowOf(vs[0], now)).toEqual({ tone: "none", text: "Two halls" });
+      expect(nextOf(vs[0], now, 3)).toEqual([]);
+      // Correction: his name is there, plain, nothing waiting; nothing on her tab's count nor on a grade's badge.
+      expect(focusPills(vs).map((p) => [p.v.s.name, p.tone, p.waiting, p.home])).toEqual([["Kumar", "", 0, 0]]);
+      expect([waitingAll(vs[0]), focusNeeds(vs).size, withBooks(vs).length]).toEqual([0, 0, 1]);
+      // Evaluation, Theory, the skills' lessons and tries: nobody has him.
+      expect([evalQueue(vs, now), theoryGroups(vs), lessonQueue(vs, tags), stuckList(vs, tags)]).toEqual([[], [], [], []]);
+      expect(triesOf(vs[0], tags)).toEqual({ todo: [], lesson: [], stuck: [] });
+      for (const role of ["correction", "theory", "evaluation"] as const) expect(needsOf(role, board, vs, now).size).toBe(0);
+      // The Class tab: a free teacher is offered nobody, he is not "no teacher yet".
+      const plan = managerPlan(board, vs, now, team, { lessonMs: 12 * MIN });
+      expect(plan.tasks).toEqual([]);
+      expect(plan.starving).toBe(0);
+      expect(plan.hall.map((h) => [h.heat, h.noTeacher, h.quiet])).toEqual([[null, false, false]]);
+      // Consultation: not among the names to call. Books: no next book to print. The owner's page: counted apart, no level
+      // waiting.
+      expect(consultRows(vs, "evaluation", "n")).toEqual([]);
+      expect(bookNeedOf(vs[0], [], () => true, new Set()).st).toBe("none");
+      const o = ownerNow(board, vs, now, null);
+      expect(o.stages).toEqual({ fighter: 0, master: 0, halls: 1, other: 0 });
+      expect(JSON.stringify(o)).toBe(JSON.stringify(ownerNow(board, views, now, null)));
+    }
     // The same student not ticked, for the same teacher: a check-in is offered (the test tells the two apart).
     const other = buildViews({ ...board, students: [{ ...kid, sheet: undefined }] } as never, now);
     expect(managerPlan(board, other, now, team, { lessonMs: 12 * MIN }).tasks.map((x) => x.kind)).toEqual(["visit"]);
-    // Consultation: not among the names to call. Books: no next book to print. The owner's page: counted apart.
-    expect(consultRows(views, "evaluation", "n")).toEqual([]);
     expect(consultRows(other, "evaluation", "n")).toHaveLength(1);
-    expect(bookNeedOf(views[0], [], () => true, new Set()).st).toBe("none");
-    expect(ownerNow(board, views, now, null).stages).toEqual({ fighter: 0, master: 0, halls: 1, other: 0 });
   });
 });

@@ -12,6 +12,7 @@ import { mutation } from "./lib/fn";
 import { actor, viewer } from "./lib/auth";
 import { asMaster, cleanBy, currentSession, fail, getStudent, masterPlace, masterState, mustHoldBook, touch } from "./lib/backend";
 import { claimLive } from "./lib/claims";
+import { hallMoved, inClass } from "./lib/hall";
 import { levelOutOf, lvLabel } from "./lib/book";
 import { draftMark } from "./schema";
 
@@ -64,13 +65,15 @@ export const mark = mutation({
     const clear = args.clear ?? [];
     if (args.set.length + clear.length > 100) fail("Too many questions at once.");
     const student = await getStudent(ctx, args.studentId);
-    const { unit, book: doc, progress } = await masterPlace(ctx, student, args.unitId, now);
+    const { unit, book: doc, progress } = await masterPlace(ctx, student, args.unitId, now, args.set.length > 0);
     await mustHoldBook(ctx, me, student, unit, now);
     const book = asMaster(doc);
     const l = book.levels.find((x) => x.n === args.level);
     if (!l) fail("That level is not in this workbook.");
     const m = masterState(progress);
-    if (m.lv[String(l.n)]?.fixed) fail(`Level ${lvLabel(l)} is already corrected. Change it on the Correction tab.`);
+    // The class of two halls: a level only his phone marked at home is a practice sheet still to mark (lib/hall.ts).
+    const closed = (n: number) => (student.sheet ? inClass(m.lv[String(n)]) : !!m.lv[String(n)]?.fixed);
+    if (closed(l.n)) fail(`Level ${lvLabel(l)} is already corrected. Change it on the Correction tab.`);
     const each = levelOutOf(book, l);
     if (!each) fail("This workbook doesn't list each question's marks: correct this level on the Correction tab.");
     const inLevel = (q: number) => Number.isInteger(q) && q >= l.from && q <= l.to;
@@ -79,10 +82,10 @@ export const mark = mutation({
     // Drafts of a level corrected meanwhile are stale: gone. His other books' drafts stay (another corrector may be
     // marking one of them right now), unless nobody touched them for two days.
     for (const d of all) {
-      const stale = d.unitId === unit._id ? !!m.lv[String(d.level)]?.fixed : now - d.updatedAt > DRAFT_KEEP_MS;
+      const stale = d.unitId === unit._id ? closed(d.level) : now - d.updatedAt > DRAFT_KEEP_MS;
       if (stale) await ctx.db.delete(d._id);
     }
-    const mine = all.find((d) => d.unitId === unit._id && d.level === l.n && !m.lv[String(d.level)]?.fixed) ?? null;
+    const mine = all.find((d) => d.unitId === unit._id && d.level === l.n && !closed(d.level)) ?? null;
     const q: Record<string, Infer<typeof draftMark>> = { ...(mine?.q ?? {}) };
     for (const it of args.set) {
       if (!inLevel(it.q)) fail(`Question ${it.q} is not in Level ${lvLabel(l)}.`);
@@ -114,8 +117,12 @@ export const mark = mutation({
     } else {
       await ctx.db.insert("drafts", { studentId: student._id, unitId: unit._id, level: l.n, q, updatedAt: now, ...(by ? { by } : {}) });
     }
-    // Marks on his questions mean he is working: not "quiet" (at most once a minute: each write wakes every phone).
-    if (args.set.length && now - (student.lastActivityAt ?? 0) >= 60_000) await ctx.db.patch(student._id, { lastActivityAt: now });
+    // Marks on his questions mean he is working: not "quiet" (at most once a minute: each write wakes every phone). In the
+    // class of two halls the unit he is marked in is written with its first mark: the board then brings that book.
+    const moved = !!student.sheet && args.set.length > 0 && student.hall?.u !== unit._id;
+    if (moved || (args.set.length && now - (student.lastActivityAt ?? 0) >= 60_000)) {
+      await ctx.db.patch(student._id, { lastActivityAt: now, ...(moved ? hallMoved(student, unit._id, now) : {}) });
+    }
     await touch(ctx, await currentSession(ctx, now), now);
     return true;
   },

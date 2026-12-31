@@ -9,6 +9,7 @@ import { EMPTY_MASTER, type MState } from "../convex/lib/master";
 import { computeStatus, type Mark, type Marks, type Status } from "../convex/lib/status";
 import { SIGNED_OUT } from "../convex/lib/auth";
 import type { Dept, PageId } from "../convex/lib/dept";
+import type { HallPart } from "../convex/hall";
 import type { SimInfo } from "../convex/sim";
 import { isSkbGrade, isSkGrade, skbGrade, skGrade } from "../convex/lib/sakarath";
 import { OL } from "../convex/lib/syllabus";
@@ -31,6 +32,11 @@ export type Board = {
   given?: Record<string, { unitId: Id<"units">; stage: "fighter" | "master"; work: boolean; done?: boolean }[]>;
   /** Students in class holding the printed Sakarath book (19 Nov 2026): their rows in its units, for Correction. */
   sk?: Record<string, Progress[]>;
+  /**
+   * The class of two halls (31 Dec 2026): a ticked student's question books, whose levels are his practice sheets: the unit
+   * he is in and his work there, for Correction (missing on an old server).
+   */
+  hall?: Record<string, HallPart>;
   calls: Call[];
   /** stats[room][key]: each room's score for this class (src/score.ts); missing on an old server. */
   session: { _id: Id<"sessions">; startedAt: number; lastActivityAt: number; stats?: Record<string, Record<string, number>> } | null;
@@ -233,8 +239,9 @@ type His = {
   more: Progress[] | null;
   given: NonNullable<Board["given"]>[string] | null;
   sk?: Progress[] | null;
+  hall?: HallPart | null;
 };
-type Light = Omit<Board, "students" | "legacy" | "progress" | "books" | "more" | "given" | "sk" | "tests">;
+type Light = Omit<Board, "students" | "legacy" | "progress" | "books" | "more" | "given" | "sk" | "hall" | "tests">;
 type List = { ids: string[]; tests: number };
 function startBoard(): () => void {
   void ensureData();
@@ -257,6 +264,7 @@ function startBoard(): () => void {
     const more: NonNullable<Board["more"]> = {};
     const given: NonNullable<Board["given"]> = {};
     const sk: NonNullable<Board["sk"]> = {};
+    const hall: NonNullable<Board["hall"]> = {};
     for (const id of list.ids) {
       const h = his.get(id);
       // His part not here yet (a slow phone, after 4 s): he joins the board when it comes.
@@ -267,13 +275,14 @@ function startBoard(): () => void {
       if (h.more) more[id] = h.more;
       if (h.given) given[id] = h.given;
       if (h.sk) sk[id] = h.sk;
+      if (h.hall) hall[id] = h.hall;
     }
     // Students from before grades and stages: the phone runs setup.ensure first (it used to be the server's `legacy`).
     const legacy = students.some((s) => !s.stage);
     if (legacy) void ensureData();
     // The open calls of this board's class only (the server sends both classes': the real one's and the simulation's).
     const ours = new Set(list.ids);
-    board = { ...light, calls: light.calls.filter((c) => ours.has(c.studentId)), tests: list.tests, students, legacy, progress, books, more, given, sk };
+    board = { ...light, calls: light.calls.filter((c) => ours.has(c.studentId)), tests: list.tests, students, legacy, progress, books, more, given, sk, hall };
     boardError = null;
     emit();
   }

@@ -957,12 +957,20 @@ export default defineSchema({
     lessonTest: v.optional(v.boolean()),
     /**
      * He is in the class of two halls (31 Dec 2026; Settings → Students → Class of two halls): he learns from the sheets
-     * (convex/lib/sheets.ts), the Print page counts him, and the old pages leave him alone: no book of his on them, never
-     * out of work, never called. Signing in and the fees stay. Unset = as before.
+     * (convex/lib/sheets.ts), the Print page counts him, his practice sheets are marked on Correction (convex/lib/hall.ts),
+     * and the other pages leave him alone: no book of his on them, never out of work, never called. Signing in and the fees
+     * stay. Unset = as before.
      */
     sheet: v.optional(v.boolean()),
     /** When he was ticked: a class day before it was one of the old kind. */
     sheetAt: v.optional(v.number()),
+    /**
+     * His practice sheets on Correction (31 Dec 2026, convex/hall.ts): `hall` = the unit whose question book he was marked in
+     * last (written with a first mark, so the board needn't read every row of his to know it), `hallSee` = the one a
+     * corrector opened from the row of units on his paper (it comes along for a while; nothing of his is written by looking).
+     */
+    hall: v.optional(v.object({ u: v.id("units"), at: v.number() })),
+    hallSee: v.optional(v.object({ u: v.id("units"), at: v.number() })),
     /** His index number (1001, 1002…, never reused): he types it with his code in the family app. Not secret. */
     index: v.optional(v.number()),
     /**

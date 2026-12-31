@@ -20,13 +20,16 @@
 //    saved like the Class rows' circles (marks.setMany).
 // 5. "Saved on this phone" (↶ after the grades): Take back within 30 minutes (a level: workbook.uncorrect, its marks then
 //    wait for the right student; theory marks: put back as they were).
+// A student of the class of two halls (31 Dec 2026): his practice sheets are the levels of his unit's question book, marked
+// here like any workbook's: the units of his grade in one row instead of his books, no room for his lost marks (Hall 2
+// explains them), and after Save what she tells him (src/focusData.ts `hallSaid`; the why: convex/lib/hall.ts).
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Fighter, lvLabel, PART_NAME, partOf, type MasterLevel } from "../convex/lib/book";
-import { skillLabel } from "../convex/lib/skillBook";
+import { byRoad, levelSkill, typeWords } from "../convex/lib/hall";
 import { awayWords, homeToCheck, levelWaits, teachState, tookWords, type TeachState } from "../convex/lib/master";
 import { isBirthday, slClock, slDate, slDay } from "../convex/lib/day";
 import { claimLive, CLAIM_PING_MS, type Claim } from "../convex/lib/claims";
@@ -34,6 +37,7 @@ import type { KeyAnswer } from "../convex/lib/key";
 import type { Mark, MarkState } from "../convex/lib/status";
 import { OL, OL_PARTS, olNumber, termOf } from "../convex/lib/syllabus";
 import { isSkbGrade, realGrade, skbFor, skGrade } from "../convex/lib/sakarath";
+import type { SkillTag } from "../convex/lib/skills";
 import { errorText, mutate } from "./backend";
 import { Book } from "./board";
 import { CallsBand } from "./correction";
@@ -88,10 +92,18 @@ import {
   type Pill,
   booksOf,
   booksIn,
+  halfMarked,
+  halfUnits,
+  hallNext,
+  hallSaid,
+  hallToOpen,
+  isHallView,
   isSkView,
+  noRoom,
   skLook,
   skNext,
   skPick,
+  type HallSaid,
 } from "./focusData";
 import { BookRaceSheet } from "./bookRace";
 import { dropDraft, flushFocus, queueDraft, setFighterMark } from "./focusSave";
@@ -126,7 +138,7 @@ import { bookDocAt,
 } from "./store";
 import { tone } from "./tones";
 import { Empty, GRADES, Sheet } from "./ui";
-import { TriesButton } from "./tries";
+import { TriesButton, useTags } from "./tries";
 import { HomeButton, HomeNames, LaneBody, laneGrades, setLaneOn, useLaneList, useLaneState } from "./homeLane";
 import { lvText } from "./levelNames";
 
@@ -155,6 +167,8 @@ type MasterPaper = {
   saving?: boolean;
   /** A corrected level opened again: its saved marks. Changes stay on this phone until "Save changes". */
   remark?: Record<number, Given>;
+  /** The class of two halls: this practice sheet was just saved to its end: what she tells him, until the next paper. */
+  said?: HallSaid;
 };
 
 type FighterPaper = {
@@ -333,7 +347,7 @@ async function stillHere() {
 
 /** Open this book of his (one of his books, without moving him), unless another corrector has it: then ask her. */
 function openBook(v: View, now: number) {
-  const unitId = bookId(v);
+  const unitId = v.s.sheet && !isHallView(v) ? undefined : bookId(v); // (a ticked student with no book here: nothing to hold)
   const c = unitId ? (latestClaims ?? []).find((x) => x.studentId === v.s._id && x.unitId === unitId) : undefined;
   if (c && unitId && c.userId !== meId() && claimLive(c, serverNow())) {
     const { name, tag } = bookWords(v.s._id, unitId);
@@ -465,7 +479,7 @@ function paperFor(v: View, now: number): Paper {
       : all.findIndex((q) => v.f!.typeOf(q) === "solo" && v.marks[String(q)]?.s !== "right");
     return { kind: "fighter", studentId: v.s._id, unitId: bookId(v)!, qs: all, at: Math.max(0, first), base: {} };
   }
-  if (v.kind !== "master") return { kind: "none", studentId: v.s._id, unitId: v.s.unitId ?? null, stage: v.stage };
+  if (v.kind !== "master") return { kind: "none", studentId: v.s._id, unitId: v.s.sheet ? null : (v.s.unitId ?? null), stage: v.stage };
   const fits = carryLevel(carry, v, now);
   if (fits && carry) {
     const c = carry;
@@ -529,7 +543,7 @@ async function saveLevel(v: View, p: MasterPaper, l: MasterLevel, auto: boolean)
   await flushFocus();
   const qs = questionsOf(l);
   const route = routeOf(p.to);
-  const before = beforeOf(v.mm, l);
+  const before = beforeOf(v.raw ?? v.mm, l);
   const res = await act(() =>
     mutate(api.workbook.correct, {
       studentId: v.s._id,
@@ -564,9 +578,15 @@ async function saveLevel(v: View, p: MasterPaper, l: MasterLevel, auto: boolean)
   // A Sakarath book (19 Nov 2026): no room takes it, so its lost marks are only said, kept on his book.
   const sk = isSkView(v);
   const where = sk ? `Sakarath ${unitNo(v.unit!.code)} · ` : "";
-  const sent = sk ? go("Lost marks", [...res.theory, ...res.evaluation].sort((a, b) => a - b)) : `${go("Theory", res.theory)}${go("Evaluation", res.evaluation)}`;
+  // A practice sheet of the class of two halls: what she tells him (Hall 2, or the next sheet).
+  const said = isHallView(v) ? hallSaid(v, l, withFree(v, l, p.given), serverNow(), res.pre) : null;
+  const sent = said
+    ? ` ${said.text}`
+    : sk
+      ? go("Lost marks", [...res.theory, ...res.evaluation].sort((a, b) => a - b))
+      : `${go("Theory", res.theory)}${go("Evaluation", res.evaluation)}`;
   toast(`${p.remark ? "Changed" : "Saved"}: ${v.s.name}, ${where}Level ${lvLabel(l)}, ${res.got} / ${res.max}.${sent}${pre}${auto ? " (saved as you moved on)" : ""}`);
-  return res;
+  return { ...res, said };
 }
 
 /** "1–3", "1, 4": level numbers, short. */
@@ -612,8 +632,10 @@ function leave() {
  * his books at the same time. A book another corrector has open is skipped; if it's the only one, ask her for it.
  */
 function openFor(v: View, now: number) {
-  if (openPaper && openPaper.studentId === v.s._id && openPaper.kind !== "wait") return;
-  const pick = bookToOpen(v, latestClaims, meId(), serverNow());
+  // (A practice sheet just saved is done: his name again opens the next one he brings.)
+  const done = openPaper?.kind === "over" || (openPaper?.kind === "master" && !!openPaper.said);
+  if (openPaper && openPaper.studentId === v.s._id && openPaper.kind !== "wait" && !(v.s.sheet && done)) return;
+  const pick = bookToOpen(v, latestClaims, meId(), serverNow(), latestDrafts);
   openBook(pick.view, now);
   if (pick.skipped && !pick.held) {
     const was = bookWords(v.s._id, pick.skipped.unitId);
@@ -669,6 +691,31 @@ function openSakarath(home: View, grade: number) {
   else toast("This Sakarath book has no unit in the app yet.");
 }
 
+/**
+ * A question book of a ticked student (31 Dec 2026): the one the board has, else the server is asked to bring it along
+ * (hall.open; nothing of his is written) and it is here as soon as the board shows it. Null: refused, or no longer wanted.
+ */
+async function bringHall(studentId: string, unitId: string, wanted: () => boolean = () => true): Promise<View | null> {
+  const find = () => latestViews.find((x) => x.s._id === studentId)?.hall.find((b) => bookId(b) === unitId) ?? null;
+  const had = find();
+  if (had) return had;
+  const ok = await act(() => mutate(api.hall.open, { id: studentId as Id<"students">, unitId: unitId as Id<"units">, by: currentRole() }));
+  if (!ok) return null;
+  for (let k = 0; k < 50 && wanted(); k++) {
+    const b = find();
+    if (b) return b;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+
+/** Another unit's practice sheets of his, from the row of units on his paper. Another name tapped meanwhile wins. */
+async function openHall(home: View, unitId: string): Promise<void> {
+  const mine = () => !openPaper || openPaper.studentId === home.s._id;
+  const b = await bringHall(home.s._id, unitId, mine);
+  if (b && mine()) openBook(b, serverNow());
+}
+
 /** Move him to another stage or unit (his paper is from there): the page opens it as soon as the board shows it. */
 async function moveTo(v: View, stage: Stage, u: Unit): Promise<boolean> {
   // The open paper's marks reach the server first (they stay with the unit he leaves).
@@ -707,9 +754,12 @@ async function openTwin(v: View, stage: "fighter" | "master"): Promise<void> {
 
 /** Take a saved level back (after the corrector confirmed): it goes back to how it was; its marks wait for the right student. */
 async function takeBackLevel(s: SavedLevel): Promise<boolean> {
-  const v = viewOfPaper(latestViews, s);
+  let v = viewOfPaper(latestViews, s);
+  // The class of two halls: he is in another unit since, or gone home: his book of then is asked for.
+  const halls = !!latestViews.find((x) => x.s._id === s.studentId)?.s.sheet;
+  if (!v && halls) v = await bringHall(s.studentId, s.unitId);
   if (!v) {
-    toast(`${s.name}'s book is not open here now. Use Class at the top (tap his name).`, "error");
+    toast(halls ? `${s.name}'s book didn't come. Try again in a moment.` : `${s.name}'s book is not open here now. Use Class at the top (tap his name).`, "error");
     return false;
   }
   const fixed = v.mm.lv[String(s.level)]?.fixed;
@@ -718,7 +768,7 @@ async function takeBackLevel(s: SavedLevel): Promise<boolean> {
     return false;
   }
   if (Math.abs(fixed - s.at) > 2 * 60_000) {
-    toast(`${s.name}'s Level ${lvText(s.unitId, s.level)} was corrected again since. Open it on Class at the top (tap his name).`, "error");
+    toast(`${s.name}'s Level ${lvText(s.unitId, s.level)} was corrected again since. ${halls ? "Tap his name, then that level, to change it." : "Open it on Class at the top (tap his name)."}`, "error");
     return false;
   }
   const ok = await act(() =>
@@ -849,7 +899,7 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
     if (x) clearToasts();
     setSheetNow(x);
   };
-  const pills = focusPills(views);
+  const pills = focusPills(views, drafts);
   const grades = gradesOf(pills.map((p) => p.v));
   const [grade, setGrade] = useFocusGrade(grades, gradesOf(views));
   const shown = pills.filter((p) => p.v.s.grade === grade);
@@ -857,6 +907,10 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
   // Someone with Photos but not the Correction job sees only the lane.
   const canPhotos = may("photos");
   const hallOk = may("correction");
+  // The class of two halls: the units of this grade with a question book (the row on a ticked student's paper), asked for
+  // once, before a name is tapped: the row is there with the paper. (Nothing is asked where nobody of the grade is ticked.)
+  const anyHalls = hallOk && grade !== null && views.some((x) => x.s.sheet && x.s.grade === grade);
+  const hallUnits = useQuery<{ grade: number; units: string[] }>(api.hall.units, { grade: grade ?? 0 }, !anyHalls);
   const laneList = useLaneList(canPhotos, views);
   const ls = useLaneState();
   const home = canPhotos && (ls.on || !hallOk);
@@ -903,6 +957,7 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
 
   // His paper no longer fits: removed, his book moved (by Move, from any phone), or that book has nothing more now.
   // It never follows him to another book by itself: each corrector opens what she wants.
+  // (A ticked student without a book here waits for one: signed in again, or his grade's first question book.)
   const moved =
     !!paper &&
     paper.kind !== "wait" &&
@@ -910,7 +965,7 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
       (paper.kind === "master" && v.kind !== "master") ||
       (paper.kind === "fighter" && v.kind !== "fighter") ||
       (paper.kind === "over" && v.kind !== "master") ||
-      (paper.kind === "none" && (v.kind !== "none" || (v.s.unitId ?? null) !== paper.unitId || v.stage !== paper.stage)));
+      (paper.kind === "none" && (v.s.sheet ? !!hallToOpen(v.home ?? v, drafts) : v.kind !== "none" || (v.s.unitId ?? null) !== paper.unitId || v.stage !== paper.stage)));
   useEffect(() => {
     if (!moved || !paper) return;
     if (!main) {
@@ -919,12 +974,18 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
       return;
     }
     const wasMarking = paper.kind === "master" || paper.kind === "fighter";
+    if (main.s.sheet && (paper.kind === "none" || !main.hall.length)) {
+      // The class of two halls: his book is here now, or it left with him (gone home: one tap signs him in again).
+      openBook(hallToOpen(main, drafts) ?? main, now);
+      return;
+    }
     if (paper.kind === "none") {
       setPaper(paperFor(main, now));
       return;
     }
     setPaper(null);
-    if (wasMarking) toast(`${main.s.name}: that book has nothing more to correct now. Marks given were kept.`);
+    // (The class of two halls: another corrector opened other units of his meanwhile. One tap opens it again.)
+    if (wasMarking) toast(main.s.sheet ? `${main.s.name}'s paper was closed: tap his name again. Marks given were kept.` : `${main.s.name}: that book has nothing more to correct now. Marks given were kept.`);
   }, [moved]);
   // Moved from here: open his new book as soon as the board shows him there.
   const arrived = paper?.kind === "wait" && !!main && main.s.unitId === paper.unitId && main.s.stage === paper.stage;
@@ -1017,7 +1078,15 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
             </div>
           )}
           {paper && v ? (
-            <PaperView key={`${paper.studentId}`} v={v} paper={paper} drafts={drafts} now={now} onSheet={setSheet} />
+            <PaperView
+              key={`${paper.studentId}`}
+              v={v}
+              paper={paper}
+              drafts={drafts}
+              now={now}
+              onSheet={setSheet}
+              hallUnits={hallUnits && hallUnits.grade === v.s.grade ? hallUnits.units : undefined}
+            />
           ) : (
             shown.length > 0 && <p class="fc-hint">Tap the name on the paper.</p>
           )}
@@ -1186,7 +1255,7 @@ function NameBar(props: {
   names?: ComponentChildren;
 }) {
   const { pills, drafts } = props;
-  const marking = (v: View) => (drafts ?? []).some((d) => d.studentId === v.s._id && Object.keys(d.q).length > 0);
+  const marking = (v: View) => (v.s.sheet ? halfMarked(v, drafts).length > 0 : (drafts ?? []).some((d) => d.studentId === v.s._id && Object.keys(d.q).length > 0));
   return (
     <div class="fc-namerow">
       {props.lead}
@@ -1201,9 +1270,9 @@ function NameBar(props: {
             const d = marking(p.v);
             // Another corrector has one of his books open: her first letter; dim when it's his only book to correct.
             const other = on ? null : heldOne(p.v, props.claims, props.me, props.now);
-            const busy = !!other && !!bookToOpen(p.v, props.claims, props.me, props.now).held;
+            const busy = !!other && !!bookToOpen(p.v, props.claims, props.me, props.now, drafts).held;
             const words = [
-              p.tone ? TONE_WORDS[p.tone] : "",
+              p.tone && !(p.v.s.sheet && p.tone === "amber") ? TONE_WORDS[p.tone] : "",
               p.waiting > 1 ? `${p.waiting} levels handed in` : "",
               d ? "marked part of the way" : "",
               p.home ? `${p.home} marked at home, to check` : "",
@@ -1541,7 +1610,7 @@ function SavedSheet(props: { now: number; onClose: () => void }) {
   const what = (s: Saved) =>
     s.kind === "level" ? (
       <>
-        <b>{s.name}</b> · L{s.level} · {s.got} / {s.max}
+        <b>{s.name}</b> · L{lvText(s.unitId, s.level)} · {s.got} / {s.max}
       </>
     ) : (
       <>
@@ -1615,14 +1684,22 @@ function SavedSheet(props: { now: number; onClose: () => void }) {
 
 // ---- One paper ----
 
-function PaperView(props: { v: View; paper: Paper; drafts: Draft[] | undefined; now: number; onSheet: (s: SheetName) => void }) {
+function PaperView(props: {
+  v: View;
+  paper: Paper;
+  drafts: Draft[] | undefined;
+  now: number;
+  onSheet: (s: SheetName) => void;
+  /** The class of two halls: his grade's units with a question book (undefined: on their way). */
+  hallUnits: string[] | undefined;
+}) {
   const { v, paper, now } = props;
   const head = (later?: () => void) => (
-    <PaperHead v={v} later={later} onCard={() => props.onSheet("card")} />
+    <PaperHead v={v} later={later} onCard={() => props.onSheet("card")} drafts={props.drafts} hallUnits={props.hallUnits} />
   );
   if (paper.kind === "fighter" && v.kind === "fighter") return <FighterPaperView v={v} paper={paper} head={head()} />;
   if (paper.kind === "master" && v.kind === "master") return <MasterPaperView v={v} paper={paper} drafts={props.drafts} now={now} head={head} />;
-  if (paper.kind === "over" && v.kind === "master") return <OverView v={v} drafts={props.drafts} head={head()} />;
+  if (paper.kind === "over" && v.kind === "master") return <OverView v={v} drafts={props.drafts} head={head()} hallUnits={props.hallUnits} />;
   if (paper.kind === "wait") {
     return (
       <div class="fc-paper">
@@ -1631,7 +1708,7 @@ function PaperView(props: { v: View; paper: Paper; drafts: Draft[] | undefined; 
       </div>
     );
   }
-  return <NoBookView v={v} head={head()} onUnit={() => props.onSheet("unit")} />;
+  return <NoBookView v={v} head={head()} onUnit={() => props.onSheet("unit")} hallUnits={props.hallUnits} />;
 }
 
 /**
@@ -1642,14 +1719,15 @@ function PaperView(props: { v: View; paper: Paper; drafts: Draft[] | undefined; 
  * him and Books given, went on 9 Nov 2026, his ask: books are given on the Books page now, with their money. Move him
  * stays: Marks → Move, and "Choose his stage and unit" when he has no book.)
  */
-function PaperHead(props: { v: View; later?: () => void; onCard: () => void }) {
+function PaperHead(props: { v: View; later?: () => void; onCard: () => void; drafts: Draft[] | undefined; hallUnits: string[] | undefined }) {
   const { v } = props;
   const [busy, setBusy] = useState(false);
   const [race, setRace] = useState(false);
   const away = v.where === "absent";
   // The whole class in this book, question by question (2 Nov 2026, his ask): she checks her correction; Share for the group.
+  // (Not the class of two halls: that sheet has no ticked student in it.)
   const raceBook = bookId(v);
-  const raceStage = v.stage === "fighter" || v.stage === "master" ? v.stage : null;
+  const raceStage = !v.s.sheet && (v.stage === "fighter" || v.stage === "master") ? v.stage : null;
   // He went home (1 Nov 2026, his ask: no more + → find him → sign out): one tap, here beside Marks. His paper stays
   // open with "Signed out … Sign him in", so a wrong tap is undone in one tap too. Pale (never gone) when he is out.
   const goHome = async () => {
@@ -1706,7 +1784,11 @@ function PaperHead(props: { v: View; later?: () => void; onCard: () => void }) {
           </button>
         </div>
       </header>
-      {!v.s.sheet && <BookRow v={v.home ?? v} open={bookId(v)} openStage={v.stage} />}
+      {v.s.sheet ? (
+        <HallRow home={v.home ?? v} open={isHallView(v) ? bookId(v)! : null} units={props.hallUnits} drafts={props.drafts} />
+      ) : (
+        <BookRow v={v.home ?? v} open={bookId(v)} openStage={v.stage} />
+      )}
       {isSkView(v) && <SkRow home={v.home ?? v} open={bookId(v)!} />}
       {v.where === "absent" && <SignedOut v={v} />}
       {race && raceBook && raceStage && (
@@ -1866,6 +1948,56 @@ function SkRow(props: { home: View; open: string }) {
 }
 
 /**
+ * The class of two halls (31 Dec 2026): the units of his grade that have a question book, in ONE row where another
+ * student's books are: the open one dark, by its number and name, the others by their number, as it is printed on his sheet
+ * ("7·05·3": unit 5). It opens on the unit he is in; one tap opens another's practice sheets (he is moved nowhere). An amber
+ * number = a sheet there is marked part of the way.
+ */
+function HallRow(props: { home: View; open: string | null; units: string[] | undefined; drafts: Draft[] | undefined }) {
+  const { home, open } = props;
+  /** The unit tapped, until its book is here. */
+  const [going, setGoing] = useState<string | null>(null);
+  const ids = new Set([...(props.units ?? []), ...home.hall.map((b) => b.unit!._id as string)]);
+  const list = [...ids].map((id) => unitOf(id)).filter((u): u is Unit => !!u).sort(byRoad);
+  const half = halfUnits(home, props.drafts);
+  if (!list.length) return null; // his grade has no question book yet: the paper says so
+  /** The number as his sheet has it; Grade 10 and 11 have the O/L topics too: "OL 5" beside their own 5. */
+  const no = (u: Unit) => `${u.grade === OL ? "OL " : ""}${unitNo(u.code)}`;
+  return (
+    <div class="fc-bookrow fc-hallrow">
+      <b class="fc-hl" aria-hidden="true">
+        Unit
+      </b>
+      <HRow as="nav" class="fc-books" label={`${home.s.name}'s practice sheets: the unit on his sheet`} list={`${home.s._id}:${props.units ? "all" : ""}`} at={open}>
+        {list.map((u, i) => {
+          const on = u._id === open;
+          const name = u.ta || u.en;
+          return (
+            <button
+              key={u._id}
+              type="button"
+              class={`fc-bk fc-hu${on ? " on" : ""}${going === u._id ? " going" : ""}${i > 0 && list[i - 1].term !== u.term ? " gap" : ""}`}
+              data-u={half.has(u._id) ? "amber" : undefined}
+              aria-pressed={on}
+              aria-label={`Unit ${no(u)} ${name}${on ? ", on this paper" : ""}${half.has(u._id) ? ", a sheet marked part of the way" : ""}`}
+              onClick={async () => {
+                if (on || going) return;
+                setGoing(u._id);
+                await openHall(home, u._id);
+                setGoing(null);
+              }}
+            >
+              <i>{no(u)}</i>
+              {on && <span lang="ta">{name}</span>}
+            </button>
+          );
+        })}
+      </HRow>
+    </div>
+  );
+}
+
+/**
  * His paper while he is signed out (never signed in today, or gone home): his lost marks reach no teacher, because
  * Evaluation and Theory only see students in class. One tap signs him in.
  */
@@ -1875,7 +2007,7 @@ function SignedOut(props: { v: View }) {
   return (
     <p class="fc-out" role="status">
       <span>
-        <b>Signed out:</b> Evaluation and Theory don't see him.
+        <b>Signed out:</b> {v.s.sheet ? "he is not in class now." : "Evaluation and Theory don't see him."}
       </span>
       <button
         type="button"
@@ -1920,8 +2052,8 @@ function LevelBar(props: { v: View; open: number | null; drafts: Draft[] | undef
         const on = props.open === l.n;
         const got = v.mm.lv[String(l.n)]?.got;
         // Corrected, and lost marks still wait: a dot (violet = Evaluation, blue = Theory). A Sakarath book goes to no
-        // room (19 Nov 2026): no dots.
-        const w = look === "fixed" && !isSkView(v) ? levelWaits(v.mm, l) : { evaluation: 0, theory: 0 };
+        // room (19 Nov 2026), nor does a practice sheet of the class of two halls: no dots.
+        const w = look === "fixed" && !noRoom(v) ? levelWaits(v.mm, l) : { evaluation: 0, theory: 0 };
         const wait = w.evaluation ? " w-eval" : w.theory ? " w-theory" : "";
         const waitWords = w.evaluation ? `, ${w.evaluation} waiting for Evaluation` : w.theory ? `, ${w.theory} waiting for Theory` : "";
         const home = homeToCheck(v.mm.lv[String(l.n)]);
@@ -1931,7 +2063,7 @@ function LevelBar(props: { v: View; open: number | null; drafts: Draft[] | undef
             type="button"
             class={`fc-lb ${look}${mark}${wait}${home ? " home" : ""}${on ? " on" : ""}${newPart(i) ? " gap" : ""}`}
             aria-pressed={on}
-            aria-label={`Level ${lvLabel(l)}, Q${l.from}–${l.to}: ${home ? "marked at home, to check" : LOOK_WORDS[look]}${look === "fixed" ? `, ${got ?? 0} of ${l.max}${waitWords}` : ""}`}
+            aria-label={`Level ${lvLabel(l)}${l.mix ? ", Mixed" : ""}, Q${l.from}–${l.to}: ${home ? "marked at home, to check" : LOOK_WORDS[look]}${look === "fixed" ? `, ${got ?? 0} of ${l.max}${waitWords}` : ""}`}
             onClick={() => props.onPick(l.n)}
           >
             {lvLabel(l)}
@@ -1946,11 +2078,14 @@ function LevelBar(props: { v: View; open: number | null; drafts: Draft[] | undef
 function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: number; remark: boolean; onClear?: () => void }) {
   const { v, l, look, now } = props;
   const lv = v.mm.lv[String(l.n)];
-  // A skill workbook's level says its skill ("S3"), a workbook's its part ("Part II").
+  // Done at home first (⌂): said, with what his phone saw; not on a practice sheet, which is a paper of its own.
+  const home = !!lv?.home && !isHallView(v);
+  // A skill workbook's level says its skill ("S3", or "Mixed"), a workbook's its part ("Part II").
   const part = v.mb!.skills ? null : partOf(v.mb!, l.from)?.id;
-  const skill = v.mb!.skills && l.skill ? ` · ${skillLabel(v.unit?.key ?? "", l.skill)}` : "";
+  const sk = v.mb!.skills ? levelSkill(v.unit?.key ?? "", l) : "";
+  const skill = sk ? ` · ${sk}` : "";
   const state =
-    (props.remark || look === "fixed") && lv?.home
+    (props.remark || look === "fixed") && home && lv
       ? `⌂ marked at home ${lv.got ?? 0} / ${l.max}${lv.hc ? " · checked" : " · to check"}`
       : props.remark || look === "fixed"
       ? `corrected ${lv?.got ?? 0} / ${l.max}`
@@ -1968,7 +2103,7 @@ function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: numbe
       <b>Level {lvLabel(l)}</b> · Q{l.from}–{l.to}
       {part ? ` · ${PART_NAME[part]}` : skill} · {state}
       {/* He left the app while doing it at home (29 Nov 2026): its icon and how many times. */}
-      {(props.remark || look === "fixed") && lv?.home && lv.aw && (
+      {(props.remark || look === "fixed") && home && lv?.aw && (
         <span class="fc-lvaway" aria-label={`left the app ${lv.aw.n} times`}>
           {" · "}
           <AwayIcon />
@@ -1976,7 +2111,7 @@ function LevelLine(props: { v: View; l: MasterLevel; look: LevelLook; now: numbe
         </span>
       )}
       {/* The exam clock on the prediction paper (29 Nov 2026): how long he took at home. */}
-      {(props.remark || look === "fixed") && lv?.home && lv.tk ? <span class="fc-lvtook">{` · ⏱ ${tookWords(lv.tk).replace("took ", "")}`}</span> : null}
+      {(props.remark || look === "fixed") && home && lv?.tk ? <span class="fc-lvtook">{` · ⏱ ${tookWords(lv.tk).replace("took ", "")}`}</span> : null}
       {/* Marks on the wrong student or level: here, out of the card's way (2 Nov 2026). */}
       {props.onClear && (
         <>
@@ -2002,6 +2137,8 @@ function MasterPaperView(props: {
   const level = mb.levels.find((l) => l.n === paper.level) ?? null;
   // The answer key comes only while a paper is open (it never travels with the board).
   const keyQ = useQuery<{ answers: KeyAnswer[] } | null>(api.catalog.key, { unitId: bookId(v) as Id<"units"> | undefined });
+  // A practice sheet's questions say their Type on his theory sheet (the tags ↻ reads already: nothing more is asked for).
+  const tags = useTags(!isHallView(v)).get(bookId(v) ?? "")?.tags;
   const [clearing, setClearing] = useState(false);
   const lock = useRef(0);
   // Marks the corrector gave (a free question's are the workbook's, not hers).
@@ -2015,9 +2152,10 @@ function MasterPaperView(props: {
   }, [props.drafts, level?.n]);
 
   if (!level) return null;
-  // Handed in, to correct later (the waiting clock starts); the page closes his paper.
+  // Handed in, to correct later (the waiting clock starts); the page closes his paper. (Not a practice sheet: he waits
+  // beside her with it, and nothing of his ever waits on the board.)
   const lvNow = v.mm.lv[String(level.n)];
-  const canLater = !lvNow?.done && !lvNow?.fixed && v.where !== "absent" && !paper.saving && !paper.remark;
+  const canLater = !isHallView(v) && !lvNow?.done && !lvNow?.fixed && v.where !== "absent" && !paper.saving && !paper.remark;
   const later = async () => {
     const n = level.n;
     const r = await act(() => mutate(api.workbook.levelDone, { studentId: v.s._id, unitId: bookId(v) as Id<"units">, level: n, by: currentRole() }));
@@ -2046,7 +2184,7 @@ function MasterPaperView(props: {
           Level {lvLabel(level)} was corrected meanwhile ({v.mm.lv[String(level.n)]?.got ?? 0} / {level.max}). Saving replaces those marks.
         </p>
       )}
-      <Marking v={v} paper={paper} level={level} keyQ={keyQ} lock={lock} onClear={() => setClearing(true)} />
+      <Marking v={v} paper={paper} level={level} keyQ={keyQ} tags={tags} lock={lock} onClear={() => setClearing(true)} />
 
       {clearing && (
         <Sheet
@@ -2081,17 +2219,20 @@ function MasterPaperView(props: {
 }
 
 /** Every level corrected (or done before the app): the unit's marks, to write on the marks sheet in his book. */
-function OverView(props: { v: View; drafts: Draft[] | undefined; head: ComponentChildren }) {
+function OverView(props: { v: View; drafts: Draft[] | undefined; head: ComponentChildren; hallUnits: string[] | undefined }) {
   const { v } = props;
   const ms = v.ms!;
   const [busy, setBusy] = useState(false);
   // The usual next step, the same as Class → Move: the next workbook of the term, else Legend (whole papers).
   const sk = isSkView(v);
-  const step = sk ? null : nextBook(allUnits(), v.unit);
+  const hall = isHallView(v);
+  const step = noRoom(v) ? null : nextBook(allUnits(), v.unit);
   // A unit of his printed Sakarath book (19 Nov 2026): the next unit of that book he hasn't finished (he is not moved).
   const home = v.home ?? v;
   const skUnits = sk && v.unit ? skUnitsIn(realGrade(v.unit.grade)) : [];
   const skTo = sk && v.unit ? unitOf(skNext(home, skUnits, v.unit._id)) : null;
+  // The class of two halls: the next unit of his grade with a question book (he is moved nowhere).
+  const hallTo = hall && v.unit ? unitOf(props.hallUnits?.[props.hallUnits.indexOf(v.unit._id) + 1]) : null;
   return (
     <div class="fc-paper">
       {props.head}
@@ -2107,13 +2248,20 @@ function OverView(props: { v: View; drafts: Draft[] | undefined; head: Component
             {ms.pre} level{ms.pre === 1 ? " was" : "s were"} done before the app: their marks are only on his paper.
           </p>
         )}
-        <p class="muted small">Write these on the marks sheet at the back of his book. Tap a level to check it.</p>
+        <p class="muted small">{hall ? "Every practice sheet of this unit is corrected." : "Write these on the marks sheet at the back of his book."} Tap a level to check it.</p>
         <MasterBook role="correction" v={v} onCorrect={(n) => openLevel(v, n)} />
       </section>
       {skTo && (
         <div class="fc-pad">
           <button type="button" class="btn big wide fc-next" onClick={() => void openSk(home, skTo._id)}>
             Next: Sakarath · {unitNo(skTo.code)} <span lang="ta">{(skTo.ta || skTo.en).replace(/ · ஸகராத்$/, "")}</span>
+          </button>
+        </div>
+      )}
+      {hallTo && (
+        <div class="fc-pad">
+          <button type="button" class="btn big wide fc-next" onClick={() => void openHall(home, hallTo._id)}>
+            Next: Unit {unitNo(hallTo.code)} <span lang="ta">{hallTo.ta || hallTo.en}</span>
           </button>
         </div>
       )}
@@ -2144,14 +2292,27 @@ function OverView(props: { v: View; drafts: Draft[] | undefined; head: Component
 }
 
 /** No book in the app for his stage and unit (or Legend, Exam Sprint): say so, and how to choose his unit. */
-function NoBookView(props: { v: View; head: ComponentChildren; onUnit: () => void }) {
+function NoBookView(props: { v: View; head: ComponentChildren; onUnit: () => void; hallUnits: string[] | undefined }) {
   const { v } = props;
-  // The class of two halls (31 Dec 2026): his sheets are corrected there; here he is only signed in and out.
+  // The class of two halls (31 Dec 2026): his practice sheets open here while he is in class. No book: he is out, or his
+  // unit has no question book yet (another unit is one tap in the row above; none opens by itself).
   if (v.s.sheet) {
+    const no = unitOf(v.hallNo);
+    const none = !v.hall.length && props.hallUnits?.length === 0;
     return (
       <div class="fc-paper">
         {props.head}
-        <Empty title={TWO_HALLS}>His sheets are corrected in Room 2: nothing to mark here.</Empty>
+        {no ? (
+          <Empty title={`Unit ${unitNo(no.code)} has no question book yet`}>
+            {none ? "The owner makes it: Settings → Books → T." : "Is his sheet from another unit? Tap its number above."}
+          </Empty>
+        ) : none ? (
+          <Empty title={`No question book for Grade ${v.s.grade ?? "?"} yet`}>His practice sheets are its levels. The owner makes it: Settings → Books → T.</Empty>
+        ) : v.where === "absent" ? (
+          <Empty title={TWO_HALLS}>To mark a sheet he left here, tap its unit above.</Empty>
+        ) : (
+          <Empty title={TWO_HALLS}>Tap the unit on his practice sheet above.</Empty>
+        )}
       </div>
     );
   }
@@ -2202,6 +2363,8 @@ function Marking(props: {
   paper: MasterPaper;
   level: MasterLevel;
   keyQ: { answers: KeyAnswer[] } | null | undefined;
+  /** The class of two halls: the unit's tags (a question's Type on his theory sheet). */
+  tags?: readonly SkillTag[];
   lock: { current: number };
   onClear: () => void;
 }) {
@@ -2209,7 +2372,8 @@ function Marking(props: {
   const each = marksOfLevel(v, level);
   const qs = questionsOf(level);
   const at = Math.min(paper.at, qs.length);
-  useCardInView(`${level.n}:${at}:${v.where === "absent"}`); // the signed-out line comes or goes: the card moves
+  // (The signed-out line comes or goes: the card moves. A practice sheet saved: what she tells him comes into view.)
+  useCardInView(`${level.n}:${at}:${v.where === "absent"}:${!!paper.said}`);
   // A corrected level shows what the teachers did with each lost question (E = Evaluation, T = Theory).
   const fixedLevel = !!v.mm.lv[String(level.n)]?.fixed;
   if (!each) {
@@ -2231,7 +2395,7 @@ function Marking(props: {
         at={at}
         onGo={go}
         free={(q) => isFreeQ(v, q)}
-        teach={fixedLevel && !isSkView(v) ? (q) => teachState(v.mm.q[String(q)]) : undefined}
+        teach={fixedLevel && !noRoom(v) ? (q) => teachState(v.mm.q[String(q)]) : undefined}
       />
       {paper.resumed && !paper.carriedFrom && !paper.remark && (
         // One short line (2 Nov 2026: notes took the answer's room): the boxes above show which.
@@ -2253,6 +2417,7 @@ function Marking(props: {
           k={answers.get(qs[at])}
           keyLoading={keyQ === undefined}
           noKey={keyQ === null}
+          types={props.tags && typeWords(v.unit?.key ?? "", props.tags, level, qs[at])}
           lock={lock}
         />
       ) : (
@@ -2346,9 +2511,11 @@ function QuestionCard(props: {
   keyLoading: boolean;
   /** The workbook has no key at all (the banner above says so). */
   noKey: boolean;
+  /** The class of two halls: its Type on his theory sheet ("Type 2"), and each part's own where they differ. */
+  types?: ReturnType<typeof typeWords>;
   lock: { current: number };
 }) {
-  const { v, paper, qs, i, max, k, lock } = props;
+  const { v, paper, qs, i, max, k, types, lock } = props;
   const q = qs[i];
   const prev = paper.given[q];
   const parts = markedParts(k, max);
@@ -2419,7 +2586,7 @@ function QuestionCard(props: {
     const isBlank = blanks.includes(p.p);
     return (
       <li key={j} class={`fc-part${isBlank ? " blank" : ""}`} slot={inline ? `p${j}` : undefined}>
-        <em class="fc-pl">{p.p}</em>
+        <PartName p={p.p} type={types?.part(p.p)} />
         <BigAnswer text={p.a} max={inline ? 30 : 44} maxH={inline ? 76 : 110} />
         <span class="fc-pm" style={{ "--n": String(p.m! + 2) }} role="group" aria-label={`Part ${p.p}, out of ${p.m}`}>
           <button
@@ -2499,6 +2666,8 @@ function QuestionCard(props: {
       </>
     );
   }
+  const marksWord = `${max} mark${max === 1 ? "" : "s"}`;
+  const partsWord = parts ? ` · ${parts.length} parts` : "";
   const blank = (
     <button
       type="button"
@@ -2517,13 +2686,26 @@ function QuestionCard(props: {
         <CardHead
           label={`Q${q}`}
           n={<><small>Q</small>{q}</>}
-          meta={`${max} mark${max === 1 ? "" : "s"}${parts ? ` · ${parts.length} parts` : ""}`}
+          meta={
+            types?.all ? (
+              <>
+                <b class="fc-ty">{types.all}</b>
+                <span class="fc-tym">
+                  <span>{marksWord}</span>
+                  <span>{partsWord}</span>
+                </span>
+              </>
+            ) : (
+              `${marksWord}${partsWord}`
+            )
+          }
+          metaCls={types?.all ? "fc-tyl" : undefined}
           back={back}
           shown={shown}
           ai={ai.button}
         />
         {ai.sheet}
-        {!isSkView(v) && <TeachLine v={v} level={paper.level} q={q} />}
+        {!noRoom(v) && <TeachLine v={v} level={paper.level} q={q} />}
         {!parts && (
           // The printed question's icon on (13 Nov 2026): the question, each part's answer under its own sub-question.
           <div class="fc-ans">
@@ -2588,6 +2770,19 @@ function QuestionCard(props: {
   );
 }
 
+/** A part's name in its chip; under it, small, its own Type on his theory sheet ("S2 · Type 4" on two lines). */
+function PartName(props: { p: string; type?: string }) {
+  if (!props.type) return <em class="fc-pl">{props.p}</em>;
+  return (
+    <span class="fc-plt">
+      <em class="fc-pl">{props.p}</em>
+      {props.type.split(" · ").map((x) => (
+        <small key={x}>{x}</small>
+      ))}
+    </span>
+  );
+}
+
 /** The big button: gives what is shown (full marks unless he changed it). */
 function GoButton(props: { q: number; max: number; offer: Given; tone: string; onGive: (g: Given) => void }) {
   const { q, max, offer } = props;
@@ -2633,10 +2828,14 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
   const remark = paper.remark;
   const changed = !remark || !sameGiven(qs, paper.given, remark);
   const back = remark ? autoLevel(v, latestDrafts) : null;
+  // The class of two halls: a practice sheet saved says what she tells him; one opened again, which questions were wrong.
+  const hall = isHallView(v);
+  const wrong = qs.filter((q, i) => marksOf(given[q]) < each[i]);
+  const said: HallSaid | null = !hall || !remark || changed || missing.length ? null : (paper.said ?? (wrong.length ? { good: false, text: `Wrong: ${wrong.map((q) => `Q${q}`).join(", ")}.`, next: null } : null));
   // Marked at home by the phone (⌂): she looks at his working; Checked when the marks stand, else change and save.
   const home = !!remark && homeToCheck(v.mm.lv[String(level.n)]);
-  const aw = remark ? v.mm.lv[String(level.n)]?.aw : undefined;
-  const tk = remark ? v.mm.lv[String(level.n)]?.tk : undefined;
+  const aw = remark && !hall ? v.mm.lv[String(level.n)]?.aw : undefined;
+  const tk = remark && !hall ? v.mm.lv[String(level.n)]?.tk : undefined;
   const checkOk = home && !changed && missing.length === 0;
   const checked = async () => {
     if (!ready || busy) return;
@@ -2664,9 +2863,16 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
       return;
     }
     if (!still) return; // another name was tapped meanwhile: that paper stays
+    if (res.said && !res.said.next) {
+      // The class of two halls: the practice sheet is corrected to its end. What she tells him stays on the screen, and no
+      // other level opens by itself: the next one is a sheet he hasn't got yet.
+      lock.current = Date.now() + TAP_GUARD_MS * 2;
+      setPaper({ ...paper, given, remark: { ...given }, said: res.said, at: qs.length, saving: false, carriedFrom: undefined, resumed: undefined });
+      return;
+    }
     // On to the next level by itself (he did two or three without correcting); after the last, the unit's marks. A
     // corrected level changed: back to the level to correct now.
-    const next = remark ? autoLevel(v, latestDrafts) : nextOpen(v, level.n, res.pre);
+    const next = res.said ? res.said.next : remark ? autoLevel(v, latestDrafts) : nextOpen(v, level.n, res.pre);
     setPaper(next && next.n !== level.n ? paperAt(v, next) : { kind: "over", studentId: v.s._id, unitId: bookId(v)! });
     window.scrollTo(0, 0);
   };
@@ -2683,7 +2889,13 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
           <b>{sum}</b> / {level.max}
           <span>{pct}%</span>
         </p>
-        {remark && (
+        {said && (
+          <p class={`fc-hall ${said.good ? "ok" : "no"}`} role="status">
+            {said.text}
+          </p>
+        )}
+        {hall && remark && !changed && <p class="muted small">{paper.said ? "Saved." : "Corrected before."} Tap a question above to change its marks.</p>}
+        {remark && (!hall || changed) && (
           <p class={`fc-remark${home ? " fc-home" : ""}`}>
             {home
               ? changed
@@ -2694,7 +2906,7 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
               : changed
                 ? "Changed: save to keep it."
                 : "Corrected before. Tap a question above to change its marks."}
-            {back && back.n !== level.n && (
+            {!hall && back && back.n !== level.n && (
               <>
                 {" "}
                 <button type="button" class="link-btn" onClick={() => openLevel(v, back.n)}>
@@ -2725,15 +2937,17 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
         )}
         {blanks && (
           <p class="ct-dk">
-            <b>?</b> {blanks}: blank, it goes with the lost marks.
+            <b>?</b> {blanks}: blank, {hall ? "it counts as wrong" : "it goes with the lost marks"}.
           </p>
         )}
         {/* A Sakarath book (19 Nov 2026) goes to no room: its lost marks stay on his book, said in one line. */}
         {isSkView(v) && (lostQs.length > 0 || !!blanks) && (
           <p class="muted small fc-skroute">Lost marks stay on his Sakarath book: the Evaluation and Theory rooms don't show Sakarath books.</p>
         )}
+        {/* The class of two halls: Hall 2's teacher explains the wrong ones on the sheet itself. */}
+        {hall && !said && (lostQs.length > 0 || !!blanks) && <p class="muted small fc-skroute">Hall 2 explains the wrong ones.</p>}
         {/* A blank is a lost mark (8 Nov 2026): it goes where the lost marks go. */}
-        {!isSkView(v) && (lostQs.length > 0 || !!blanks) && (
+        {!noRoom(v) && (lostQs.length > 0 || !!blanks) && (
           <div class="fc-route">
             <span class="ct-route-l">Lost marks go to</span>
             <span class="segc" role="group" aria-label="Lost marks go to">
@@ -2759,10 +2973,12 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
             </small>
           </div>
         )}
-        {!remark && <p class="muted small">Tap a question above to see or change its marks. Save opens his next level.</p>}
+        {!remark && <p class="muted small">Tap a question above to see or change its marks.{hall ? "" : " Save opens his next level."}</p>}
       </section>
       <div class="fc-pad">
-        {checkOk ? (
+        {hall && remark && !changed ? (
+          <HallNext v={v} level={level} lock={lock} />
+        ) : checkOk ? (
           <button type="button" class="btn big wide fc-save fc-hcheck" disabled={busy || !ready} onClick={() => void checked()}>
             Checked ✓ · {v.s.name} · {sum} / {level.max}
           </button>
@@ -2778,6 +2994,33 @@ function Summary(props: { v: View; paper: MasterPaper; level: MasterLevel; each:
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * The class of two halls: under a practice sheet that is corrected, where Save was: the first sheet of the unit still to
+ * correct (she has it too), or the unit's marks after the last. It lights up a moment later: a double tap on Save opens
+ * nothing.
+ */
+function HallNext(props: { v: View; level: MasterLevel; lock: { current: number } }) {
+  const { v, level, lock } = props;
+  const [ready, setReady] = useState(() => Date.now() >= lock.current);
+  useEffect(() => {
+    if (ready) return;
+    const id = setTimeout(() => setReady(true), Math.max(0, lock.current - Date.now()));
+    return () => clearTimeout(id);
+  }, []);
+  const next = hallNext(v, [level.n]);
+  const go = () => {
+    if (next) return openLevel(v, next.n);
+    leave();
+    setPaper({ kind: "over", studentId: v.s._id, unitId: bookId(v)! });
+    window.scrollTo(0, 0);
+  };
+  return (
+    <button type="button" class="btn big wide fc-next" disabled={!ready} onClick={go}>
+      {next ? `Next: Level ${lvLabel(next)} · ${levelSkill(v.unit?.key ?? "", next)}` : `Unit ${unitNo(v.unit?.code ?? "")} finished: its marks`}
+    </button>
   );
 }
 

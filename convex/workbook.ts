@@ -9,6 +9,8 @@
 //   To Theory  -> Correction or Evaluation sends lost questions to Theory (he keeps working; Theory calls him).
 //   Taught     -> Theory, for the questions sent to it.
 //   Re-teach   -> Correction or Evaluation asks Theory to teach the whole unit again.
+// The class of two halls (31 Dec 2026, `students.sheet`): his practice sheets are the levels of his units' question books,
+// corrected here like any level; his row in a book comes with its first mark, and no room takes his lost marks (lib/hall.ts).
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -30,6 +32,7 @@ import {
 import { levelOutOf, lvLabel, type MasterData } from "./lib/book";
 import { computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
 import { freeRow, isFree } from "./lib/free";
+import { hallBefore, hallMoved, inClass } from "./lib/hall";
 import { actor } from "./lib/auth";
 import { closeClassPhotos } from "./lib/homeWork";
 import { unitNumber } from "./lib/family";
@@ -41,8 +44,8 @@ import { masterState as masterStateShape } from "./schema";
  * A workbook of his: his book now, or another workbook he has work in (he works on several at once). Correction,
  * Evaluation and Theory all work on any of his books; correcting one never moves him (masterPlace).
  */
-async function masterWork(ctx: MutationCtx, student: Doc<"students">, unitId: Id<"units"> | undefined, now: number) {
-  const { unit, book, progress } = await masterPlace(ctx, student, unitId, now);
+async function masterWork(ctx: MutationCtx, student: Doc<"students">, unitId: Id<"units"> | undefined, now: number, first = false) {
+  const { unit, book, progress } = await masterPlace(ctx, student, unitId, now, first);
   return { unit, book: asMaster(book), progress, m: copy(masterState(progress)) };
 }
 const teachWork = masterWork;
@@ -164,7 +167,7 @@ export const correct = mutation({
     const now = Date.now();
     const by = cleanBy(args.by);
     const student = await getStudent(ctx, args.studentId);
-    const { unit, book, progress, m } = await masterWork(ctx, student, args.unitId, now);
+    const { unit, book, progress, m } = await masterWork(ctx, student, args.unitId, now, true);
     await mustHoldBook(ctx, me, student, unit, now);
     const l = levelOf(book, args.level);
     const count = l.to - l.from + 1;
@@ -233,11 +236,12 @@ export const correct = mutation({
     const key = String(l.n);
     const lv = m.lv[key] ?? {};
     const doneAt = lv.done ?? now;
-    const again = !!lv.fixed;
+    // The class of two halls: a practice sheet his phone marked at home is corrected here for the first time.
+    const again = student.sheet ? inClass(lv) : !!lv.fixed;
     // A level marked at home stays one (⌂); the corrector's marks on it are her check of his working. The times he left
     // the app while doing it (`aw`) stay with it.
     m.lv[key] = { done: doneAt, fixed: now, by, got, ...(lv.home ? { home: lv.home, hc: now, cn: me.name, ...(lv.aw ? { aw: lv.aw } : {}), ...(lv.tk ? { tk: lv.tk } : {}) } : {}) };
-    const pre = markBefore(m, book, l.n, now);
+    const pre = student.sheet ? hallBefore(m, book, l, now) : markBefore(m, book, l.n, now);
     // How long it took to correct (the Owner page's Correction minutes): from the draft's first mark to this Save.
     const draft = again
       ? null
@@ -249,7 +253,8 @@ export const correct = mutation({
     await ctx.db.patch(progress._id, { m, updatedAt: now });
     // His paper corrected in class: the photos he sent for this level have nothing left to do (6 Nov 2026).
     if (lv.home) await closeClassPhotos(ctx, student._id, unit._id, l.n, now, me.name);
-    await ctx.db.patch(student._id, { lastActivityAt: now });
+    // The class of two halls: the unit he is in, for the board (an old sheet's marks changed say nothing of where he is).
+    await ctx.db.patch(student._id, { lastActivityAt: now, ...(student.sheet && !again ? hallMoved(student, unit._id, now) : {}) });
     await log(ctx, session, now, {
       kind: again ? "level-remarks" : "level-marks",
       by,
@@ -257,7 +262,8 @@ export const correct = mutation({
       name: student.name,
       unit: unit.key,
       value: `${key} ${got}/${l.max}`,
-      ms: again ? undefined : now - doneAt,
+      // (A sheet his phone marked days ago never waited for the corrector.)
+      ms: again || (student.sheet && lv.home) ? undefined : now - doneAt,
       ...(took !== undefined && took <= TOOK_KEEP_MS ? { took } : {}),
     });
     await refresh(ctx, student._id, now, session);
@@ -348,6 +354,8 @@ export const uncorrect = mutation({
     }
     const session = await currentSession(ctx, now);
     await ctx.db.patch(progress._id, { m, updatedAt: now });
+    // The class of two halls: that save said which unit he is in; taken back, it says nothing.
+    if (student.sheet && student.hall?.u === unit._id && student.hall.at === args.fixed) await ctx.db.patch(student._id, { hall: undefined });
     await log(ctx, session, now, {
       kind: "level-unmarked",
       by: cleanBy(args.by),

@@ -8,6 +8,7 @@ export function asView(o: Record<string, unknown>): View {
   return {
     others: [],
     sk: [],
+    hall: [],
     otherWork: [],
     given: [],
     key: v.s._id,
