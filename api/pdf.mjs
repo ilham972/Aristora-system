@@ -10,6 +10,7 @@
 //
 //   POST /api/pdf  {"token","unitId","only","brand"} → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came),
 //                  + "stage": 1 | 2 | 3 (22 Dec 2026) → that teaching stage's sheets, `only` = a skill (from 0) or null
+//                  + "sheet": "theory" | "interview" (31 Dec 2026) → the unit's theory sheets, or the interview teacher's card
 //                                               X-Missing. `brand` (2 Dec 2026): another academy's key; its seal and
 //                                               words come from `brands.get` with the same sign-in (none = ARISTORA)
 //   GET  /api/pdf?health=1                    → {"ok":true,"chrome":"HeadlessChrome/…","ms":…}: Chrome starts and
@@ -72,6 +73,11 @@ export async function makeStagesPdf({ site, load, stage, only = null, year = new
   return printed({ site, launch, fn: "aristoraStages", args: { unit: { grade, code, ta }, plan: stages.plan, stage, only, css: p?.css ?? null, qs: (p?.qs ?? []).map((x) => [x.q, x.html]), answers, brand, year } });
 }
 
+/** The theory sheets or the interview card (31 Dec 2026, src/theoryPrint.ts): `data` from `theory.forPrint`; `only` = a skill (from 0) or null. */
+export async function makeSheetsPdf({ site, data, what, only = null, brand = null, year = new Date().getFullYear(), launch = launchChrome }) {
+  return printed({ site, launch, fn: "aristoraSheets", args: { what, unit: data.unit, skills: data.skills, plan: data.plan, only, brand, year } });
+}
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -131,18 +137,20 @@ export default async function handler(req, res) {
   if (only !== null && !(Number.isInteger(only) && only >= 0 && only < 100)) return json(res, 400, { error: "Bad level." });
   const stage = args?.stage ?? null;
   if (stage !== null && ![1, 2, 3].includes(stage)) return json(res, 400, { error: "Bad stage." });
+  const sheet = args?.sheet ?? null;
+  if (sheet !== null && sheet !== "theory" && sheet !== "interview") return json(res, 400, { error: "Bad sheet." });
 
   // The caller's own sign-in, checked by the queries before Chrome starts.
   const convex = new ConvexHttpClient(CONVEX_URL);
   const ask = (fn, more = {}) => convex.query(fn, { token, unitId, ...more });
-  const needsBook = stage === null || stage === 3;
-  let u; // the skill book's unit, or the unit's teaching stages
+  const needsBook = sheet === null && (stage === null || stage === 3);
+  let u; // the skill book's unit, or the unit's teaching stages, or its theory sheets
   let book;
   let key;
   let brand = null;
   try {
     [u, book, key, brand] = await Promise.all([
-      ask(stage === null ? anyApi.skillBook.unit : anyApi.teachStages.get),
+      sheet !== null ? ask(anyApi.theory.forPrint, { what: sheet, only }) : ask(stage === null ? anyApi.skillBook.unit : anyApi.teachStages.get),
       needsBook ? ask(anyApi.skillBook.questions) : null,
       stage === 3 ? ask(anyApi.catalog.key, { stage: "master" }) : null,
       brandKey === "aristora" ? null : convex.query(anyApi.brands.get, { token, key: brandKey }),
@@ -151,14 +159,15 @@ export default async function handler(req, res) {
     const msg = String(e && e.data ? e.data : (e && e.message) || e);
     return json(res, /sign|allow|permission|owner/i.test(msg) ? 403 : 502, { error: msg.slice(0, 200) });
   }
-  if (!u) return json(res, 404, { error: stage === null ? "This unit's questions have no skills yet." : "This unit has no teaching stages yet." });
-  if (stage !== null && only !== null && only >= u.plan.skills.length) return json(res, 400, { error: "Bad skill." });
+  if (!u) return json(res, 404, { error: sheet !== null ? "Not every sheet asked for is in the app yet." : stage === null ? "This unit's questions have no skills yet." : "This unit has no teaching stages yet." });
+  if ((stage !== null || sheet !== null) && only !== null && only >= u.plan.skills.length) return json(res, 400, { error: "Bad skill." });
   if (brandKey !== "aristora" && !brand) return json(res, 404, { error: "That academy isn't in the app." });
   if (needsBook && !book?.qs?.length) return json(res, 404, { error: "This unit's questions aren't in the app as printed." });
 
   try {
-    const done =
-      stage === null
+    const done = sheet !== null
+      ? await makeSheetsPdf({ site, data: u, what: sheet, only, brand })
+      : stage === null
         ? await makePdf({ site, load: async () => ({ u, printed: book, brand }), only })
         : await makeStagesPdf({ site, load: async () => ({ stages: u, printed: book, answers: key?.answers ?? null, brand }), stage, only });
     res.statusCode = 200;

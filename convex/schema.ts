@@ -669,6 +669,27 @@ export default defineSchema({
   teachPlans: defineTable({ unitId: v.id("units"), plan: v.any() }).index("by_unit", ["unitId"]),
 
   /**
+   * A unit's theory sheets and interview cards as words (31 Dec 2026, convex/lib/theory.ts): one small row a unit that has any.
+   * `list` = a line a skill: `name` = the skill's Tamil name on Teach when the sheet was made (another name there now = an old
+   * sheet), `say` = its title, `v` its version, `at` its last change, `edits` his own changes since a chat sent it, `sides` how many
+   * sides it prints on. Never the sheets themselves: those are `theorySheets`, a row a skill, read by the page that shows them.
+   */
+  theoryUnits: defineTable({
+    unitId: v.id("units"),
+    list: v.array(v.object({ s: v.number(), name: v.string(), say: v.string(), v: v.number(), at: v.number(), edits: v.number(), sides: v.optional(v.number()) })),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId"]),
+  /** One skill's sheet and card (`TheorySkill`), and his changes on the page, oldest first (a chat never writes over them unread). */
+  theorySheets: defineTable({
+    unitId: v.id("units"),
+    s: v.number(),
+    sheet: v.any(),
+    edits: v.array(v.object({ at: v.number(), by: v.string(), path: v.string(), was: v.union(v.string(), v.number(), v.boolean()), now: v.union(v.string(), v.number(), v.boolean()) })),
+    by: v.string(),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId", "s"]),
+
+  /**
    * The sheets of the class of two halls (31 Dec 2026, convex/lib/sheets.ts): one small row a unit that has any. `v` = the
    * version in use and `set` the files it came in (0 = none whole yet), its skills' Tamil names in order; `next` = a version
    * on its way in, which takes over only once its plan and every file are in. The T page and the Print page read it.

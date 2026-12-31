@@ -73,6 +73,7 @@ import { govWords, partProblem, partSlice, wholeProblem, type GovPart } from "./
 import { placesProblems, stagesProblems, typeCounts, type TeachPlan } from "./lib/teachStages";
 import { dropGov } from "./gov";
 import { putStages, stagesBook, stagesOf } from "./teachStages";
+import { askTheory, saveTheory } from "./theory";
 import { carryKeys, knownFor, sameName, skillCounts, skillHome, skillsProblem, type Skill, type SkillFile, type SkillTag } from "./lib/skills";
 import { keyMaker, videosByKey } from "./lib/skillKeys";
 import { ensureSkb, EXAM_GRADES, olSkKey, sakarathProblem, sameLevels, skGrade, skKey, skNames, SK_TITLE } from "./lib/sakarath";
@@ -466,6 +467,8 @@ export const ask = query({
         stages: r ? { skills: r.plan.skills.map((x) => ({ ta: x.ta, en: x.en, types: x.types.length })), by: r.by, updatedAt: r.updatedAt, stale: placesProblems(r.plan, m.data, key?.answers ?? null) } : null,
       });
     }
+    // A unit's theory sheets and interview cards (31 Dec 2026, convex/theory.ts): a line a skill; with `skill`, that one whole.
+    if (req.op === "theory") return sealed(o, await askTheory(ctx, req.unitId, req.skill));
     if (req.op === "fighter") {
       // A unit's Fighter book print files (2 Dec 2026): every file in (its sha, to compare with what was sent), and every
       // file on its way (being stored, or refused with the reason). Never the bytes.
@@ -1052,7 +1055,7 @@ async function saveSakarath(ctx: MutationCtx, row: Row, req: Asked, now: number)
  * Write (the chat tells): `save` = a unit's key (every question's answer and kind) and the questions whose printed HTML
  * changed, checked like an uploaded zip, all or nothing; `skills` = a unit's skills and each question's skill, whole;
  * `workbook` = a whole unit as its skill book (`saveWhole`); `cover` = a unit's cover drawing (`saveCover`); `stages` = a
- * unit's teaching stages (`saveStages`); `sheets` = a unit's sheets for the class of two halls, the plan or a part of a PDF
+ * unit's teaching stages (`saveStages`); `theory` = one skill's theory sheet and interview card (`saveTheory`); `sheets` = a unit's sheets for the class of two halls, the plan or a part of a PDF
  * (`saveSheets`).
  * The threads link's code: `reply` = a message into a thread (convex/linkThreads.ts).
  * Each request once: an older or the same one is refused.
@@ -1086,6 +1089,8 @@ export const tell = mutation({
                 ? await saveStages(ctx, row, o.req, now)
                 : o.req.op === "gov"
                 ? await saveGov(ctx, row, o.req, now)
+                : o.req.op === "theory"
+                  ? await saveTheory(ctx, row.by, o.req, now)
                 : o.req.op === "sheets"
                   ? await saveSheets(ctx, row, o.req, now)
                 : o.req.op === "fighter"

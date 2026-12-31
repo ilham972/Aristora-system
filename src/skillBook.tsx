@@ -6,8 +6,8 @@
 //   how many students got it right, its number in the PDF, and Move (to another group, or to a new group of skills);
 // - the PDF: the whole book (top right) or the open level alone (src/skillPrint.ts), numbered 1, 2, 3 … in this order.
 // The app keeps its own question numbers here (the family app and the class use them); only the PDF numbers again.
-// Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx), and **Sheets** (31 Dec
-// 2026), the papers of the class of two halls (src/unitSheets.tsx).
+// Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx); **Sheets** (31 Dec 2026), the
+// theory sheet each student learns alone from, and **Interview**, the interview teacher's card (src/theoryTab.tsx).
 // Nothing here is connected to the family app or to the workbook's levels (his words: "not synced").
 
 import { Fragment } from "preact";
@@ -38,8 +38,7 @@ import { LessonCard, type LessonList } from "./lessonCard";
 import type { KeyAnswer } from "../convex/lib/key";
 import type { StagesUnit } from "../convex/teachStages";
 import { TeachStages } from "./teachStages";
-import type { UnitSheets } from "../convex/sheets";
-import { UnitSheetsView } from "./unitSheets";
+import { TheoryTab } from "./theoryTab";
 
 type Printed = { css: string | null; qs: Map<number, string>; cover: string | null };
 
@@ -68,9 +67,8 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   // will use this page"; src/teachStages.tsx) or the question book, two buttons under the top bar. A unit with its
   // stages opens on Teach. The stages are their own list of skills: the book below keeps its levels ("not synced").
   const stages = useQuery<StagesUnit | null>(api.teachStages.get, { unitId });
-  // Sheets (31 Dec 2026): the unit's papers for the class of two halls, between the two (src/unitSheets.tsx).
-  const sheets = useQuery<UnitSheets | null>(api.sheets.list, { unitId });
-  const [side, setSide] = useState<"teach" | "sheets" | "book" | null>(null);
+  // Between the two: Sheets and Interview (31 Dec 2026, src/theoryTab.tsx), the same skills in the same order.
+  const [side, setSide] = useState<"teach" | "sheets" | "interview" | "book" | null>(null);
   const view = side ?? (stages === undefined ? null : stages ? "teach" : "book");
   const key = useQuery<{ answers: KeyAnswer[] } | null>(api.catalog.key, { unitId, stage: "master" }, view !== "teach" || !stages);
 
@@ -261,14 +259,16 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
           </svg>
         </button>
       </div>
-      <div class="sb-sides" role="tablist" aria-label="Teach, the sheets or the question book">
+      <div class="sb-sides" role="tablist" aria-label="Teach, the theory sheets, the interview card or the question book">
         <button type="button" role="tab" aria-selected={view === "teach"} class={view === "teach" ? "on" : ""} onClick={() => setSide("teach")}>
           Teach
           {stages ? <small aria-label={stages.plan.skills.length === 1 ? "1 skill" : `${stages.plan.skills.length} skills`}>{stages.plan.skills.length}</small> : null}
         </button>
         <button type="button" role="tab" aria-selected={view === "sheets"} class={view === "sheets" ? "on" : ""} onClick={() => setSide("sheets")}>
           Sheets
-          {sheets && sheets.v > 0 ? <small aria-label={`version ${sheets.v}`}>v{sheets.v}</small> : sheets?.next ? <small aria-label="coming in">…</small> : null}
+        </button>
+        <button type="button" role="tab" aria-selected={view === "interview"} class={view === "interview" ? "on" : ""} onClick={() => setSide("interview")}>
+          Interview
         </button>
         <button type="button" role="tab" aria-selected={view === "book"} class={view === "book" ? "on" : ""} onClick={() => setSide("book")}>
           Question book
@@ -282,7 +282,9 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       {view === null ? (
         <p class="muted sb-note">Loading…</p>
       ) : view === "sheets" ? (
-        <UnitSheetsView unit={props.unit} sheets={sheets} staged={!!stages} />
+        <TheoryTab key="sheets" unit={props.unit} paper="theory" />
+      ) : view === "interview" ? (
+        <TheoryTab key="interview" unit={props.unit} paper="interview" />
       ) : view === "teach" ? (
         stages === undefined ? (
           <p class="muted sb-note">Loading…</p>
