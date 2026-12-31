@@ -7,7 +7,7 @@
 // code draws it on the phone, for the PDF server and for the chat's pictures.
 
 import { textHtml } from "../convex/lib/stageText";
-import { blanks, LINE_MARK, roomOf, type SheetBlock, type SheetStop, type TheoryPlan, type TheorySkill } from "../convex/lib/theory";
+import { blanks, glued, LINE_MARK, roomOf, type SheetBlock, type SheetStop, type TheoryPlan, type TheorySkill } from "../convex/lib/theory";
 import { handInk } from "./handInk";
 import { printFontCss, printFontsReady } from "./printFonts";
 import { safeFragment } from "./questionView";
@@ -55,7 +55,7 @@ let FILLED = false;
 
 /** Words drawn: maths, emoji, his boxes (empty, as wide as their answer); `answers` in order, for the fold. */
 export function draw(text: string): { html: string; answers: string[] } {
-  const { show, answers, size } = blanks(text);
+  const { show, answers, size } = blanks(glued(text));
   if (FILLED) {
     let k = 0;
     const html = textHtml(show).replace(new RegExp(`<span class="stg-b"></span>|${LINE_MARK}`, "g"), (m) => {
@@ -225,10 +225,12 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
 function side(p: TheoryPrint, i: number, n: number, sides: number): HTMLElement {
   const unit = String(Number(p.unit.code.replace(/\D/g, "")) || p.unit.code).padStart(2, "0");
   const code = `${p.unit.grade}·${unit}·${i + 1}`;
+  // Ten skills and more: the row of numbers takes the room of the name's line.
+  const many = p.plan.skills.length > 9 ? ` style="--nm:${Math.max(16, 38 - (p.plan.skills.length - 9) * 6.2 - (i > 8 ? 3 : 0)).toFixed(1)}mm"` : "";
   const road = p.plan.skills.map((_, k) => `<span class="th-rd${k === i ? " on" : ""}"${k === i ? " data-disc" : k < i ? " data-done" : ""}>${k + 1}</span>`).join("");
   const top =
     n === 1
-      ? `<span class="th-road">${road}</span><span class="th-nm">பெயர்<i class="l1"></i>இல.<i class="l2"></i></span>`
+      ? `<span class="th-road">${road}</span><span class="th-nm"${many}>பெயர்<i class="l1"></i>இல.<i class="l2"></i></span>`
       : `<span class="th-help">விளங்கலையா? <b>1</b> திரும்ப பாருங்க ${em("👀")} <b>2</b> கை தூக்குங்க ${em("✋")}</span>`;
   return el(
     `<div class="sbx-page thp" data-skill="${i + 1}" data-side="${n}"><div class="th-top"><span class="th-code"><b>${code}</b> Theory sheet · ${n}/${sides}</span>${top}</div><div class="th-main"></div><div class="th-fold"><div class="th-fl">${em("✂")} தொடங்க முன்னாடி இந்தக் கோட்டுல பின்னுக்கு மடிங்க. விடை கீழ இருக்கு ${em("🙈")}<span>© ${p.year} ${esc(p.brand?.short ?? "ARISTORA")} · தரம் ${p.unit.grade} · ${esc(p.unit.ta)}</span></div><div class="th-key-s"></div></div></div>`,
@@ -239,7 +241,7 @@ function side(p: TheoryPrint, i: number, n: number, sides: number): HTMLElement 
 const gapOver = (b: Block, before: Block | undefined) => (!before ? 0 : before.next ? 2.6 : b.el.matches(".th-type") ? 6 : b.el.matches(".gd") ? 2.4 : b.el.matches(".th-strip") ? 2.4 : 3.6) * MM;
 
 /** The answers under a fold: how wide a row is, how high one more row makes the fold, and the space between two answers (mm). */
-const KEY_ROW = { wide: 186, high: 4.8, gap: 5 };
+const KEY_ROW = { wide: 186, high: 5.7, gap: 5 };
 /** Rows the answers of these blocks take, from their widths (mm), as the lines fill: no answer is broken over two. */
 function keyRows(widths: number[]): number {
   let rows = 1;

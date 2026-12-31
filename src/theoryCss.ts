@@ -36,7 +36,7 @@ export const THEORY_CSS = `
 .th-road { display: flex; gap: 1.2mm; align-items: center; }
 .th-rd { width: 5mm; height: 5mm; line-height: 5.4mm; text-align: center; font-size: 7.6pt; font-weight: 700; border: .7pt solid #000; border-radius: 50%; }
 .th-rd.on { color: #fff; border: 0; width: 6.6mm; height: 6.6mm; line-height: 7mm; font-size: 10pt; }
-.th-nm { display: flex; align-items: flex-end; } .th-nm i { display: inline-block; border-bottom: .9pt solid #000; height: 5mm; margin: 0 2mm 0 1mm; } .th-nm .l1 { width: 38mm; } .th-nm .l2 { width: 13mm; margin-right: 0; }
+.th-nm { display: flex; align-items: flex-end; } .th-nm i { display: inline-block; border-bottom: .9pt solid #000; height: 5mm; margin: 0 2mm 0 1mm; } .th-nm .l1 { width: var(--nm, 38mm); } .th-nm .l2 { width: 13mm; margin-right: 0; }
 .th-help b { display: inline-block; background: #000; color: #fff; width: 4.4mm; height: 4.4mm; line-height: 4.8mm; border-radius: 1mm; text-align: center; font-size: 8pt; margin: 0 1mm 0 2.4mm; }
 .th-main { flex: 1; min-height: 0; padding-top: 2.4mm; font-size: calc(var(--z, 1) * 12.6pt); }
 
@@ -77,14 +77,14 @@ export const THEORY_CSS = `
 .th-up { display: flex; align-items: center; gap: 4mm; border-top: 1.6pt solid #000; border-bottom: 1.6pt solid #000; padding: 2mm 3mm 1.4mm !important; } .th-up > .th-em { flex: none; height: 11mm; } .th-up b { display: block; font-size: 1.3em; font-weight: 800; line-height: 1.25; } .th-up span { display: block; font-size: .95em; line-height: 1.4; }
 
 .gd .th-gn { display: block; width: 7.4mm; height: 7.4mm; line-height: 8mm; margin: 0 auto !important; background: #000; color: #fff; border-radius: 1.6mm; font-size: 12pt; font-weight: 800 !important; }
-.th-gq { display: flex; align-items: flex-start; gap: 3mm; font-size: 1.08em; font-weight: 600; line-height: 1.5; } .th-gq > span:first-child { flex: 1; min-width: 0; } .th-gt { flex: none; font-size: 8.6pt; font-weight: 700; line-height: 1; margin-top: 2.2mm !important; } .th-gq .th-tick { margin: 0 0 0 1mm !important; }
+.th-gq { display: flex; align-items: flex-start; gap: 3mm; font-size: 1.08em; font-weight: 600; line-height: 1.5; } .th-gq > span:first-child { flex: 1; min-width: 0; } .th-gq > span .stg-b { margin-top: .7mm; margin-bottom: .7mm; } .th-gt { flex: none; font-size: 8.6pt; font-weight: 700; line-height: 1; margin-top: 2.2mm !important; } .th-gq .th-tick { margin: 0 0 0 1mm !important; }
 .th-ans { display: flex; align-items: flex-end; justify-content: flex-end; font-size: 10.4pt; font-weight: 600; line-height: 1; } .th-ans i { width: 62mm; border-bottom: 1.1pt solid #000; margin-left: 2mm; height: 5mm; }
 .th-b.gd { border-top: 1pt dotted #000; padding-top: 2.4mm !important; } .th-type + .gd { border-top: 0; }
 .th-work { height: 100%; } .th-work span { font-size: 11pt; font-weight: 700; }
 
 .th-fold { flex: none; height: 17.5mm; border-top: 1.4pt dashed #000; margin: 0 -11mm; padding: 1mm 11mm 0; font-size: 8.8pt; font-weight: 600; } .th-fold.bare { border-top-color: transparent; } .th-fold.bare .th-fl { visibility: hidden; }
 .th-fl { white-space: nowrap; display: flex; align-items: center; gap: 1mm; line-height: 1.3; } .th-fl span { margin-left: auto; font-weight: 500; font-size: 7.6pt; overflow: hidden; text-overflow: ellipsis; }
-.th-key-s { transform: rotate(180deg); margin-top: 1mm !important; font-size: 9.8pt; line-height: 1.32; display: flex; flex-wrap: wrap; gap: 0 5mm; align-items: baseline; } .th-key-s > span { max-width: 186mm; } .th-key-s b { font-weight: 800; } .th-key-s b:not(.g) { display: inline-block; border: .8pt solid #000; border-radius: 50%; min-width: 4.4mm; height: 4.4mm; line-height: 4.8mm; text-align: center; font-size: 8pt; } .th-key-s b.g { background: #000; color: #fff; border-radius: 1mm; padding: 0 1.2mm !important; } .th-key-s i { font-weight: 800; } .th-key-s .stg-m i.v { font-weight: 700; } .th-key-s .stg-m { font-size: 1em; }
+.th-key-s { transform: rotate(180deg); margin-top: 1mm !important; font-size: 9.8pt; line-height: 1.32; display: flex; flex-wrap: wrap; gap: 1.1mm 5mm; align-items: baseline; } .th-key-s > span { max-width: 186mm; } .th-key-s b { font-weight: 800; } .th-key-s b:not(.g) { display: inline-block; border: .8pt solid #000; border-radius: 50%; min-width: 4.4mm; height: 4.4mm; line-height: 4.8mm; text-align: center; font-size: 8pt; } .th-key-s b.g { display: inline-block; height: 4.3mm; line-height: 4.9mm; background: #000; color: #fff; border-radius: 1mm; padding: 0 1.2mm !important; } .th-key-s i { font-weight: 800; } .th-key-s .stg-m i.v { font-weight: 700; } .th-key-s .stg-m { font-size: 1em; }
 /* the interview teacher's card (src/interviewPrint.ts) */
 .ic .th-main { padding-top: 1mm; display: flex; flex-direction: column; font-size: calc(var(--z, 1) * 13pt); } .ic .th-main.two { justify-content: space-between; padding-bottom: 2.4mm; }
 .ic-t { background: #000; color: #fff; border-radius: 1.4mm; padding: .4mm 3mm 0 !important; font-weight: 700; }
