@@ -25,7 +25,7 @@ export type TheoryPrint = {
   brand: PrintBrand | null;
   year: number;
 };
-export type SheetsDone = { pages: number; fonts: boolean; /** Each skill's first page and how many sides it has. */ sheets: { skill: number; from: number; sides: number; z: number }[] };
+export type SheetsDone = { pages: number; fonts: boolean; /** Each skill's first page and how many sides it has. */ sheets: { skill: number; from: number; sides: number; z: number; /** What stays empty at each written side's foot, mm. */ left: number[] }[] };
 
 const MM = 96 / 25.4;
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -196,7 +196,7 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
     key: `<span><b>${n}</b> ${s.check.map((c, k) => `<i>${k + 1}</i> ${c.ok ? em("✔") : `${em("✖")} ${words(c.fix ?? "")}`}`).join(" &ensp;")}</span>`,
   });
   out.push({ el: el(stopHtml(++n, "why", em("🗣"), `<p class="th-p"><b>Interview-ல teacher இத கேப்பாங்க.</b> இப்பவே சத்தமா சொல்லிப் பாருங்க:</p><p class="th-ask" data-at="${at}.why">${words(s.why)}</p>`)) });
-  out.push({ el: el(`<div class="th-up">${em("✋")}<div><b>இப்ப sheet-ஐ தூக்குங்க!</b><span>Interview-க்கு கூப்பிடுவாங்க. அது வரைக்கும் சும்மா இருக்க வேணாம்: கீழ இருக்கிற கேள்விகளை தொடங்குங்க.</span></div></div>`) });
+  out.push({ el: el(`<div class="th-up">${em("✋")}<div><b>இப்ப sheet-ஐ தூக்குங்க!</b><span>Interview-க்கு கூப்பிடுவாங்க. அது வரைக்கும் சும்மா இருக்க வேணாம்: guided questions-ஐ தொடங்குங்க.</span></div></div>`) });
   out.push({
     el: el(`<header class="th-type guided"><b class="th-tn" data-disc>${em("✏")}</b><div><h2>Guided questions: இப்ப நீங்களே செய்யுங்க</h2><p>ஒவ்வொண்ணும் செஞ்சதும் கீழ மடிச்ச விடைய பாருங்க. சரின்னா ${em("✔")}, பிழைன்னா ${em("✖")} போடுங்க. பிழையா? அந்த Type-ஐ இன்னொரு தடவை பாருங்க. அப்பவும் விளங்கலைன்னா கை தூக்குங்க ${em("✋")}</p></div></header>`),
     next: true,
@@ -238,19 +238,53 @@ function side(p: TheoryPrint, i: number, n: number, sides: number): HTMLElement 
 /** The gap over a block (px): a new Type stands further from what is before it, and close to its own first stop. */
 const gapOver = (b: Block, before: Block | undefined) => (!before ? 0 : before.next ? 2.6 : b.el.matches(".th-type") ? 6 : b.el.matches(".gd") ? 2.4 : b.el.matches(".th-strip") ? 2.4 : 3.6) * MM;
 
-/** Blocks over sides, from their heights: each side's blocks, and what is left of it. */
-function overSides(blocks: Block[], h: number[], room: number): { at: number[]; left: number }[] {
-  const out: { at: number[]; left: number }[] = [];
+/** The answers under a fold: how wide a row is, how high one more row makes the fold, and the space between two answers (mm). */
+const KEY_ROW = { wide: 186, high: 4.8, gap: 5 };
+/** Rows the answers of these blocks take, from their widths (mm), as the lines fill: no answer is broken over two. */
+function keyRows(widths: number[]): number {
+  let rows = 1;
+  let x = 0;
+  for (const w of widths) {
+    if (!w) continue;
+    if (x && x + w > KEY_ROW.wide) {
+      rows++;
+      x = 0;
+    }
+    x += w + KEY_ROW.gap;
+  }
+  return rows;
+}
+
+type Side = { at: number[]; left: number; rows: number };
+/**
+ * Blocks over sides, from their heights (`kw` = the widths of their answers): each side's blocks, what is left of it, its rows of
+ * answers. Both sides of a paper fold at the same line: the fold is as high as the side with more answers needs.
+ */
+function overSides(blocks: Block[], h: number[], kw: number[], room: number): Side[] {
+  let least: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const out = once(blocks, h, kw, room, least);
+    const want = out.map((_, k) => Math.max(...[k - (k % 2), k - (k % 2) + 1].map((j) => out[j]?.rows ?? 1)));
+    if (want.every((w, k) => w === out[k].rows)) return out;
+    least = want;
+  }
+  return once(blocks, h, kw, room, least);
+}
+function once(blocks: Block[], h: number[], kw: number[], room: number, least: number[]): Side[] {
+  const out: Side[] = [];
   let cur: number[] = [];
   let y = 0;
-  const close = () => (out.push({ at: cur, left: room - y }), (cur = []), (y = 0));
+  const rowsOf = (at: number[]) => Math.max(least[out.length] ?? 1, keyRows(at.map((b) => kw[b])));
+  /** What a side holds once its answers need more than one row. */
+  const roomFor = (at: number[]) => room - (rowsOf(at) - 1) * KEY_ROW.high * MM;
+  const close = () => (out.push({ at: cur, left: roomFor(cur) - y, rows: rowsOf(cur) }), (cur = []), (y = 0));
   for (let i = 0; i < blocks.length; ) {
     // A head goes with the block after it.
     let to = i;
     while (blocks[to].next && to + 1 < blocks.length) to++;
     let need = 0;
     for (let k = i; k <= to; k++) need += h[k] + gapOver(blocks[k], cur.length === 0 && k === i ? undefined : blocks[k - 1]);
-    if (cur.length && y + need > room) {
+    if (cur.length && y + need > roomFor([...cur, ...Array.from({ length: to - i + 1 }, (_, k) => i + k)])) {
       close();
       continue;
     }
@@ -366,15 +400,23 @@ async function laySheets(p: TheoryPrint, { root, book }: SheetRoot): Promise<She
   fillFigs(flow);
   const fonts = await settle(flow);
   const room = flow.getBoundingClientRect().height - parseFloat(getComputedStyle(flow).paddingTop) - 1.5 * MM;
+  /** How wide a block's answers are, set in their place under the fold. */
+  const keyBox = probe.querySelector<HTMLElement>(".th-key-s")!;
+  const keyWidth = (b: Block) => {
+    if (!b.key) return 0;
+    keyBox.innerHTML = b.key;
+    return (keyBox.firstElementChild as HTMLElement).getBoundingClientRect().width / MM;
+  };
   const sheets: SheetsDone["sheets"] = [];
   let from = 1;
   for (const s of all) {
     flow.replaceChildren(...s.blocks.map((b) => b.el));
+    const kw = s.blocks.map(keyWidth);
     // As large as fits the fewest papers: a little smaller only when that saves a paper.
     const at = (z: number) => {
       flow.style.setProperty("--z", String(z));
       const h = s.blocks.map((b) => b.el.getBoundingClientRect().height);
-      return overSides(s.blocks, h, room);
+      return overSides(s.blocks, h, kw, room);
     };
     const zs = [1, 0.97, 0.94, 0.91];
     const least = even(at(zs[zs.length - 1]).length);
@@ -394,7 +436,8 @@ async function laySheets(p: TheoryPrint, { root, book }: SheetRoot): Promise<She
         s.blocks[b].el.style.marginTop = `${gapOver(s.blocks[b], m ? s.blocks[b - 1] : undefined) + (wide(m) ? more : 0)}px`;
         main.appendChild(s.blocks[b].el);
       });
-      box.querySelector(".th-key-s")!.innerHTML = pg.at.map((b) => s.blocks[b].key ?? "").join("") || "";
+      box.querySelector(".th-key-s")!.innerHTML = pg.at.map((b) => s.blocks[b].key ?? "").join("");
+      if (pg.rows > 1) box.querySelector<HTMLElement>(".th-fold")!.style.height = `${17.5 + (pg.rows - 1) * KEY_ROW.high}mm`;
     });
     if (laid.length < sides) {
       const box = side(p, s.i, sides, sides);
@@ -402,7 +445,7 @@ async function laySheets(p: TheoryPrint, { root, book }: SheetRoot): Promise<She
       box.querySelector(".th-fold")!.classList.add("bare");
       book.appendChild(box);
     }
-    sheets.push({ skill: s.i + 1, from, sides, z });
+    sheets.push({ skill: s.i + 1, from, sides, z, left: laid.map((x) => Math.round(x.left / MM)) });
     from += sides;
   }
   probe.remove();
