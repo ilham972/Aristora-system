@@ -3,7 +3,11 @@
 // made-up students as the plan behind them was (teach-stages lib/hall/seats.py), and its server (convex/halls.ts): the walks
 // of his SOP, two phones on one student, taps sent late or twice, Undo, going home, the racks and the print list.
 // Made-up units and names only (the repo is public).
-import { describe, expect, test } from "vitest";
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import type { MasterData } from "../convex/lib/book";
 import {
   afterSkill,
   backAgain,
@@ -31,6 +35,11 @@ import {
   type Tap,
 } from "../convex/lib/halls";
 import type { SheetUnit } from "../convex/lib/sheets";
+import type { TheorySkill } from "../convex/lib/theory";
+import schema from "../convex/schema";
+import { listOf } from "../src/printData";
+import { putHallUnit } from "./hallUnit";
+import { addPerson, asOwner, asPhone } from "./helpers";
 
 const U: SheetUnit[] = [
   { u: "u5", grade: 7, code: "U05", n: 10, mix: true, v: 1, order: 1005 },
@@ -452,5 +461,538 @@ describe("the story of a skill", () => {
       { o: "explained", p: "back", at: 5_004 * min },
     ];
     expect(timesOf(late, 5_010 * min)).toEqual({ exam: 20 * min, repair: 4 * min, back: 6 * min, work: 26 * min, dry: 4 * min });
+  });
+});
+
+// ---------------------------------------------------------------- the server
+
+const modules = import.meta.glob("../convex/**/*.ts");
+const MALA = "mala-halls-token-0123456789abcdefghijklmnopq";
+/** The test's clock now (the test server's own may be a few milliseconds further). */
+const NOW = { asymmetricMatch: (x: unknown) => typeof x === "number" && Math.abs(x - Date.now()) < 50, toString: () => "now" };
+let no = 0;
+const id = () => `tap-${String(++no).padStart(8, "0")}`;
+
+describe("the seats on the server", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-04T10:00:00Z")); // 3:30 PM at the centre
+  });
+  afterEach(() => vi.useRealTimers());
+  const min = (n: number) => vi.setSystemTime(Date.now() + n * 60_000);
+
+  async function setup(o: { names?: string[]; types?: number[] } = {}) {
+    const raw = convexTest(schema, modules);
+    const t = await asOwner(raw);
+    await t.mutation(api.setup.ensure, {});
+    // Skill n's practice sheet: five questions, 11 marks (skill 1: Q1–5, skill 2: Q6–10 …); two mixed ones at the end.
+    const u05 = await putHallUnit(raw, "G7-U05", o.types ?? [2, 2, 2]);
+    // A teacher whose app is this page alone: no job, no money.
+    await addPerson(raw, { name: "Mala", token: MALA, tabs: [], can: ["halls"], pages: ["halls", "us"] });
+    const m = asPhone(raw, MALA);
+    const kids: Record<string, Id<"students">> = {};
+    for (const name of o.names ?? ["Kumar", "Raj", "Asha"]) {
+      kids[name] = await t.mutation(api.students.add, { name, grade: 7, term: 1 });
+      await t.mutation(api.sheets.setClass, { studentIds: [kids[name]], on: true });
+    }
+    const sign = (name: string, present = true) => m.mutation(api.students.setPresent, { id: kids[name], present, by: "attendance" });
+    const seats = async () => new Map((await m.query(api.halls.board, {})).map((x) => [x.name, x]));
+    const seat = async (name: string) => (await seats()).get(name)!;
+    /** One tap, as the page sends it: with where it saw him. */
+    const tap = async (name: string, o: Tap["o"], more: Partial<Tap> & { at?: number; id?: string } = {}, phone = m) => {
+      const d = await seat(name);
+      const { put, ...rest } = more;
+      return await phone.mutation(api.halls.tap, { sid: kids[name], id: id(), o, ...(d ? { from: { p: d.p, since: d.since, k: d.k, s: d.s } } : {}), ...rest, ...(put ? { put: put as never } : {}) });
+    };
+    const taps = async (name: string, ...list: (Tap["o"] | [Tap["o"], Partial<Tap>])[]) => {
+      for (const x of list) {
+        min(1);
+        await (typeof x === "string" ? tap(name, x) : tap(name, x[0], x[1]));
+      }
+      return await seat(name);
+    };
+    /** His practice sheet of this skill corrected on the Correction page by the owner: these questions have no marks. */
+    const correct = async (name: string, s: number, wrong: number[] = []) => {
+      min(1);
+      const book = (await raw.run(async (ctx) => (await ctx.db.query("books").collect()).find((b) => b.unitId === u05 && b.stage === "master")))!.data as MasterData;
+      const l = book.levels[s - 1];
+      const items = Array.from({ length: l.to - l.from + 1 }, (_, k) => l.from + k).map((q) => ({ q, got: wrong.includes(q) ? 0 : (book.marks?.[String(q)] ?? 2) }));
+      await t.mutation(api.workbook.correct, { studentId: kids[name], unitId: u05, level: s, items, by: "correction" });
+      return await seat(name);
+    };
+    const rack = async () => raw.run(async (ctx) => Object.fromEntries((await ctx.db.query("sheetRack").collect()).map((r) => [`${r.k}${r.s || ""}`, r.have])));
+    const steps = async (name: string) => raw.run(async (ctx) => (await ctx.db.query("sheetSteps").withIndex("by_sid", (q) => q.eq("sid", kids[name])).collect()).map(({ _id, _creationTime, sid: _s, at: _a, by: _b, u: _u, had: _h, ...x }) => ({ ...x, used: x.used.map((y) => `${y.k}${y.s || ""}`) })));
+    const runs = async (name: string) => raw.run(async (ctx) => await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", kids[name])).collect());
+    const fill = async (n: number) => {
+      await t.mutation(api.sheets.count, { items: [{ k: "M", s: 0 }, ...[1, 2, 3].flatMap((s) => [{ k: "T", s }, { k: "P", s }])].map((x) => ({ u: u05, n, ...(x as { k: "T"; s: number }) })) });
+    };
+    return { raw, t, m, u05, kids, sign, seats, seat, tap, taps, correct, rack, steps, runs, fill };
+  }
+
+  test("signed in he has a seat: at the desk, for his first theory sheet; signed out it waits for him; nobody else is on the page", async () => {
+    const { t, m, raw, kids, sign, seats, seat, taps } = await setup();
+    expect([...(await seats()).keys()]).toEqual([]);
+    await sign("Kumar");
+    expect(await seat("Kumar")).toMatchObject({ here: true, p: "desk", k: "S", s: 0, to: { k: "T", s: 1 }, grade: 7, inAt: NOW, dry: NOW });
+    await taps("Kumar", "give");
+    min(10);
+    await sign("Kumar", false);
+    expect((await seats()).size).toBe(0);
+    // Two days later he goes on with that sheet, and his minutes start now.
+    vi.setSystemTime(new Date("2027-01-06T10:00:00Z"));
+    await sign("Kumar");
+    expect(await seat("Kumar")).toMatchObject({ p: "learn", s: 1, since: NOW });
+    // Who isn't ticked has no seat; unticked in the middle of a class he leaves the page, ticked again he is back at his place.
+    const other = await t.mutation(api.students.add, { name: "Other", grade: 7, term: 1 });
+    await m.mutation(api.students.setPresent, { id: other, present: true });
+    expect([...(await seats()).keys()]).toEqual(["Kumar"]);
+    await t.mutation(api.sheets.setClass, { studentIds: [kids.Kumar], on: false });
+    expect((await seats()).size).toBe(0);
+    await t.mutation(api.sheets.setClass, { studentIds: [kids.Kumar], on: true });
+    expect((await seat("Kumar")).p).toBe("learn");
+    // His name and grade follow his row; removed, he is gone.
+    await t.mutation(api.students.rename, { id: kids.Kumar, name: "Kumar R" });
+    expect([...(await seats()).keys()]).toEqual(["Kumar R"]);
+    await t.mutation(api.students.setArchived, { id: kids.Kumar, archived: true });
+    expect((await seats()).size).toBe(0);
+    expect(await raw.run(async (ctx) => (await ctx.db.query("sheetSeats").collect()).length)).toBe(1);
+  });
+
+  test("a sign-in taken back leaves no trace; a class ended signs every seat out at its own time", async () => {
+    const { t, m, kids, sign, taps, runs, seats } = await setup();
+    await sign("Kumar");
+    await taps("Kumar", "give");
+    await sign("Kumar", false);
+    min(60 * 24);
+    await sign("Kumar");
+    min(2);
+    await m.mutation(api.students.setPresent, { id: kids.Kumar, present: false, undo: true });
+    const [run] = await runs("Kumar");
+    expect(run.ev.map((e) => e.o)).toEqual(["give", "home"]);
+    // Two in class, the class ended: both gone, their stories closed, and nobody is sent to Room 1 while they leave.
+    await sign("Kumar");
+    await sign("Raj");
+    await taps("Kumar", "theory");
+    min(5);
+    await t.mutation(api.sessions.end, {});
+    expect((await seats()).size).toBe(0);
+    const after = (await runs("Kumar"))[0].ev;
+    expect(after.map((e) => e.o)).toEqual(["give", "home", "here", "theory", "send", "home"]);
+    expect(after[5].at).toEqual(NOW);
+  });
+
+  test("Room 1's two chairs fill by themselves: First before Next; a signature, a student gone home, and the next one is in", async () => {
+    const { sign, taps, seat, seats, m, kids, raw } = await setup({ names: ["Asha", "Bala", "Chitra", "Deepan"] });
+    for (const n of ["Asha", "Bala", "Chitra", "Deepan"]) {
+      await sign(n);
+      await taps(n, "give");
+    }
+    // The theory is finished, a chair is free: he goes in at once, with question A; the second one on the same skill gets B.
+    expect(await taps("Asha", "theory")).toMatchObject({ p: "room1", lane: "next", ask: 0 });
+    expect(await taps("Bala", "theory")).toMatchObject({ p: "room1", ask: 1 });
+    expect((await taps("Chitra", "theory")).p).toBe("next");
+    expect((await taps("Deepan", "guided")).p).toBe("first");
+    const inRoom = async () => [...(await seats()).values()].filter((x) => x.p === "room1").map((x) => x.name);
+    expect(await inRoom()).toEqual(["Asha", "Bala"]);
+    await taps("Asha", "sign");
+    expect(await inRoom()).toEqual(["Bala", "Deepan"]);
+    expect((await seat("Deepan")).ask).toBe(0);
+    // Not there: the next name, and he is not called again by himself.
+    await taps("Deepan", "notin");
+    expect(await seat("Deepan")).toMatchObject({ p: "first", away: true });
+    expect(await inRoom()).toEqual(["Bala", "Chitra"]);
+    // Bala goes home from Room 1: his chair is free, and only somebody who was not there waits.
+    await sign("Bala", false);
+    expect(await inRoom()).toEqual(["Chitra"]);
+    await taps("Deepan", "send");
+    expect(await inRoom()).toEqual(["Chitra", "Deepan"]);
+    await sign("Bala");
+    expect((await seat("Bala")).p).toBe("next");
+    // No name is ever in two places.
+    const rows = await raw.run(async (ctx) => await ctx.db.query("sheetSeats").collect());
+    expect(new Set(rows.map((r) => r.sid)).size).toBe(rows.length);
+    expect(await m.query(api.halls.others, {})).toEqual([]);
+    expect(kids.Bala).toBeTruthy();
+  });
+
+  test("two phones on one student: the same tap twice is one; another one is refused in words, with who moved him", async () => {
+    const { t, m, kids, sign, taps, seat } = await setup();
+    await sign("Kumar");
+    await taps("Kumar", "give");
+    const was = await seat("Kumar");
+    const from = { p: was.p, since: was.since, k: was.k, s: was.s };
+    min(1);
+    await m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "theory", from });
+    const after = await seat("Kumar");
+    // The owner's phone had not seen it yet: the same tap changes nothing and says nothing.
+    await expect(t.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "theory", from })).resolves.toEqual({ ok: true });
+    expect(await seat("Kumar")).toEqual(after);
+    // His guided questions are done: true, though the app has called him to Room 1 meanwhile.
+    await expect(t.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "guided", from })).resolves.toEqual({ ok: true });
+    expect(await seat("Kumar")).toMatchObject({ p: "room1", g: true, lane: "first" });
+    await taps("Kumar", "sign");
+    min(3);
+    // Too late: he has gone on.
+    await expect(t.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "boxes", from: { ...from, p: "room1" } })).rejects.toThrow("Kumar is at the door of Hall 2 by now (Mala, 3 min ago).");
+    await expect(t.mutation(api.halls.tap, { sid: kids.Raj, id: id(), o: "give" })).rejects.toThrow("Raj is not signed in.");
+  });
+
+  test("two phones in the same moment: a tap that is as true after the other one's counts; a minute later it is asked again", async () => {
+    const { m, kids, sign, taps, correct, seat, fill, rack } = await setup();
+    await fill(5);
+    min(1);
+    for (const n of ["Kumar", "Raj"]) {
+      await sign(n);
+      await taps(n, "give", "guided", "sign");
+    }
+    const at = (x: Awaited<ReturnType<typeof seat>>) => ({ p: x.p, since: x.since, k: x.k, s: x.s });
+    // Hall 2 gives the practice sheet; he sits down in Room 2 before her phone knows it: he came in, and one copy left the rack.
+    const door = at(await seat("Kumar"));
+    await taps("Kumar", "out");
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "in", from: door })).resolves.toEqual({ ok: true });
+    expect((await seat("Kumar")).p).toBe("hand");
+    expect((await rack()).P1).toBe(4);
+    // The other way round: her tap came first, "sheet given" has nothing left to say and is refused in words.
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "out", from: door })).rejects.toThrow("Kumar is in Room 2 with his paper by now");
+    // A phone that has shown the old place for longer asks her to look again.
+    const raj = at(await seat("Raj"));
+    await taps("Raj", "out");
+    min(2);
+    await expect(m.mutation(api.halls.tap, { sid: kids.Raj, id: id(), o: "in", from: raj })).rejects.toThrow("Raj is writing his practice sheet by now");
+    // The desk sends him while the app does: nothing to say about it.
+    await correct("Kumar", 1);
+    await taps("Kumar", "give");
+    const learn = at(await seat("Kumar"));
+    await taps("Kumar", "theory");
+    const room1 = await seat("Kumar");
+    expect(room1.p).toBe("room1");
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "send", from: { ...learn, p: "next" } })).resolves.toEqual({ ok: true });
+    expect(await seat("Kumar")).toEqual(room1);
+  });
+
+  test("two teachers at one post: a phone says whom it has; the next one on a pad never takes him from somebody, a tapped name does; any tap on him ends it", async () => {
+    const { t, m, kids, sign, taps, correct, seat } = await setup();
+    for (const n of ["Kumar", "Raj"]) {
+      await sign(n);
+      await taps(n, "give", "guided", "sign", "out", "in");
+    }
+    const since = async (n: "Kumar" | "Raj") => (await seat(n)).since;
+    const held = async (n: "Kumar" | "Raj") => (await seat(n)).held?.by ?? null;
+    const has = async (x: typeof t, n: "Kumar" | "Raj", more: { hand?: boolean; was?: "Kumar" | "Raj" } = {}) =>
+      x.mutation(api.halls.hold, { sid: kids[n], since: await since(n), ...(more.hand ? { hand: true } : {}), ...(more.was ? { was: kids[more.was] } : {}) });
+    expect(await has(m, "Kumar")).toBe(true);
+    expect(await held("Kumar")).toBe("Mala");
+    // The other phone's pad comes to him too: he stays hers. A name tapped there is another thing: the paper is in that hand.
+    expect(await has(t, "Kumar")).toBe(false);
+    expect(await held("Kumar")).toBe("Mala");
+    expect(await has(t, "Kumar", { hand: true })).toBe(true);
+    expect(await held("Kumar")).toBe("Owner");
+    // She goes on to the next one: the one before is free again, unless somebody else has him.
+    expect(await has(m, "Raj", { was: "Kumar" })).toBe(true);
+    expect([await held("Kumar"), await held("Raj")]).toEqual(["Owner", "Mala"]);
+    expect(await has(t, "Raj", { hand: true, was: "Kumar" })).toBe(true);
+    expect([await held("Kumar"), await held("Raj")]).toEqual([null, "Owner"]);
+    // Four minutes later nobody believes it any more.
+    min(5);
+    expect(await has(m, "Raj")).toBe(true);
+    expect(await held("Raj")).toBe("Mala");
+    // Saved: he has gone on, nobody has him; and a call for the place he left comes too late.
+    const old = await since("Raj");
+    min(1);
+    await correct("Raj", 1);
+    expect(await held("Raj")).toBeNull();
+    expect(await m.mutation(api.halls.hold, { sid: kids.Raj, since: old })).toBe(false);
+    // With work he waits for nobody.
+    await taps("Raj", "give");
+    expect((await seat("Raj")).p).toBe("learn");
+    expect(await has(m, "Raj", { hand: true })).toBe(false);
+  });
+
+  test("weak data: a tap sent late counts at its own minute, sent twice it counts once; one from another class is refused", async () => {
+    const { m, kids, sign, taps, seat, runs } = await setup();
+    await sign("Kumar");
+    await taps("Kumar", "give");
+    const s0 = await seat("Kumar");
+    // Two taps while the phone had no signal: theory at +10, guided questions at +14; they arrive at +20, one of them twice.
+    const t1 = s0.since + 10 * 60_000;
+    const t2 = s0.since + 14 * 60_000;
+    min(20);
+    const a = { sid: kids.Kumar, id: id(), o: "theory" as const, at: t1, from: { p: s0.p, since: s0.since, k: s0.k, s: s0.s } };
+    const b = { sid: kids.Kumar, id: id(), o: "guided" as const, at: t2, from: { p: "next" as const, since: t1, k: s0.k, s: s0.s } };
+    await m.mutation(api.halls.tap, a);
+    await m.mutation(api.halls.tap, b);
+    const now = await seat("Kumar");
+    await m.mutation(api.halls.tap, a);
+    await m.mutation(api.halls.tap, b);
+    expect(await seat("Kumar")).toEqual(now);
+    expect(now).toMatchObject({ p: "room1", g: true });
+    const ev = (await runs("Kumar")).find((r) => r.k === "S")!.ev;
+    expect(ev.map((e) => [e.o, e.at - s0.since])).toEqual([["give", 0], ["theory", 600_000], ["send", 20 * 60_000], ["guided", 14 * 60_000]].map(([o, n]) => [o, o === "guided" ? 20 * 60_000 : n]));
+    // A phone's clock may be ahead: never later than now.
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "sign", at: Date.now() + 9_000_000, from: { p: "room1", since: now.since, k: "S", s: 1 } })).resolves.toEqual({ ok: true });
+    expect((await seat("Kumar")).since).toEqual(NOW);
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "out", at: Date.now() - 13 * 3_600_000 })).rejects.toThrow("another class");
+    await expect(m.mutation(api.halls.tap, { sid: kids.Kumar, id: "x", o: "out" })).rejects.toThrow("Reload the page");
+  });
+
+  test("the copies leave the racks with the taps, and the print list knows his next sheet and his pace", async () => {
+    const { t, u05, sign, taps, correct, rack, steps, fill, seat } = await setup();
+    await t.mutation(api.money.setup, { fee: 350, paper: 7, start: "today" });
+    await fill(5);
+    min(1);
+    await sign("Kumar");
+    await taps("Kumar", "give");
+    expect(await rack()).toMatchObject({ T1: 4, P1: 5 });
+    expect(await steps("Kumar")).toEqual([{ day: "2027-01-04", k: "P", s: 1, used: ["T1"] }]);
+    await taps("Kumar", "guided", "sign", "out", "in");
+    await correct("Kumar", 1);
+    await taps("Kumar", "give", "theory");
+    expect(await rack()).toEqual({ M: 5, T1: 4, P1: 4, T2: 4, P2: 5, T3: 5, P3: 5 });
+    expect(await steps("Kumar")).toEqual([{ day: "2027-01-04", k: "P", s: 2, used: ["T1", "P1", "T2"] }]);
+    // The next list, by the shared rules: 6 when new + 2 from P2 on; there are only P2 T3 P3 and the Mixed sheet.
+    const board = await t.query(api.sheets.print, {});
+    expect(board.kids.find((k) => k.name === "Kumar")).toMatchObject({ at: { u: u05, k: "P", s: 2 }, pace: 6, done: true, day: "2027-01-04" });
+    // Next class: two sheets more: his pace from there is what he really did.
+    await sign("Kumar", false);
+    vi.setSystemTime(new Date("2027-01-07T10:00:00Z"));
+    await sign("Kumar");
+    expect((await seat("Kumar")).p).toBe("room1"); // he stopped on the list Next, and a chair is free
+    await taps("Kumar", "guided", "sign", "out", "in");
+    await correct("Kumar", 2, [9]);
+    await taps("Kumar", "sign2", "give");
+    expect((await steps("Kumar"))[1]).toEqual({ day: "2027-01-07", k: "P", s: 3, n: 2, c: 1, used: ["P2", "T3"] });
+    expect((await t.query(api.sheets.print, {})).kids.find((k) => k.name === "Kumar")!.pace).toBe(2);
+    // The others have had none: the list counts them from T1 on, Kumar only what is left of his road.
+    const lines = listOf(await t.query(api.sheets.print, {}));
+    const who = (k: string, s: number) => lines.find((l) => l.k === k && l.s === s)?.who;
+    expect([who("T", 1), who("P", 3), who("M", 0)]).toEqual([["Asha", "Raj"], ["Asha", "Kumar", "Raj"], ["Asha", "Kumar", "Raj"]]);
+    // The last skill, then the Mixed sheet out of Hall 2's rack, not counted in his pace; the unit is finished.
+    await taps("Kumar", "guided", "sign", "out");
+    await correct("Kumar", 3);
+    await taps("Kumar", "give");
+    expect(await rack()).toMatchObject({ P3: 4, M: 5 });
+    await taps("Kumar", "out");
+    expect(await rack()).toMatchObject({ M: 4 });
+    expect((await steps("Kumar"))[1]).toMatchObject({ k: "N", s: 0, n: 3, used: ["P2", "T3", "P3", "M"] });
+    await correct("Kumar", 4, [16]);
+    expect(await seat("Kumar")).toMatchObject({ k: "M", p: "repair", x: [16], pct: 50 });
+    await taps("Kumar", "explained", "sign2");
+    const end = await seat("Kumar");
+    expect([end.k, end.p, end.to]).toEqual(["M", "desk", undefined]);
+  });
+
+  test("Undo takes a tap back whole: his place and minutes, his story, the copy; for two minutes, the last tap only", async () => {
+    const { m, kids, sign, correct, seat, tap, rack, steps, runs, fill } = await setup();
+    await fill(5);
+    min(1);
+    await sign("Kumar");
+    const undo = (name: string, tapped: string) => m.mutation(api.halls.undo, { sid: kids[name], tap: tapped, id: id() });
+    /** Everything of his, without what a tap leaves behind on purpose. */
+    const all = async () => {
+      const { last: _l, ...s } = await seat("Kumar");
+      return JSON.stringify([s, await rack(), await steps("Kumar"), await runs("Kumar")]);
+    };
+    // Every tap of a whole skill, one after the other: tapped, taken back = as before; tapped again it goes on.
+    // (His first correction is the Correction page's, and taken back there: tests/hallMarks.test.ts.)
+    const road: [Tap["o"], Partial<Tap>?][] = [["give"], ["theory"], ["sign", { ask: 1 }], ["guided"], ["out"], ["in"], ["theoryback", { ty: [1] }], ["raise"], ["sign"], ["out"], ["in"], ["marks", { x: [2] }], ["explained"], ["sign2"], ["give"]];
+    for (const [o, more] of road) {
+      if (o === "theoryback") await correct("Kumar", 1, [1, 2, 3]); // 5 of 11: a red sheet
+      min(1);
+      const before = await all();
+      const tapped = id();
+      await tap("Kumar", o, { ...more, id: tapped });
+      expect(await all()).not.toBe(before);
+      min(1);
+      await undo("Kumar", tapped);
+      expect(await all()).toBe(before);
+      await tap("Kumar", o, more);
+    }
+    expect((await seat("Kumar")).s).toBe(2);
+    // Only the last tap, and only for two minutes; the words say where he is and who can help.
+    const first = id();
+    await tap("Kumar", "theory", { id: first });
+    const second = id();
+    await tap("Kumar", "sign", { id: second });
+    await expect(undo("Kumar", first)).rejects.toThrow("Kumar is signed, finishing his guided questions by now (Mala, just now). The desk can put him right.");
+    min(4);
+    await expect(undo("Kumar", second)).rejects.toThrow("Undo is for two minutes");
+  });
+
+  test("Undo after the app has sent somebody into the free chair: both stay where they are, the chairs right themselves", async () => {
+    const { m, kids, sign, taps, seats, tap } = await setup({ names: ["Asha", "Bala", "Chitra"] });
+    for (const n of ["Asha", "Bala", "Chitra"]) {
+      await sign(n);
+      await taps(n, "give", "theory");
+    }
+    const inRoom = async () => [...(await seats()).values()].filter((x) => x.p === "room1").map((x) => x.name);
+    expect(await inRoom()).toEqual(["Asha", "Bala"]);
+    const signed = id();
+    await tap("Asha", "sign", { id: signed });
+    expect(await inRoom()).toEqual(["Bala", "Chitra"]);
+    // The wrong button: Asha is still on her chair, and Chitra has been called: three for a moment, as in the room.
+    await m.mutation(api.halls.undo, { sid: kids.Asha, tap: signed, id: id() });
+    expect(await inRoom()).toEqual(["Asha", "Bala", "Chitra"]);
+    await taps("Asha", ["type", { t: 1 }]);
+    expect(await inRoom()).toEqual(["Bala", "Chitra"]);
+    // A name put on a list by mistake was called at once: taken back, the chair is free again.
+    await taps("Asha", "raise");
+    await taps("Bala", "sign");
+    expect(await inRoom()).toEqual(["Asha", "Chitra"]);
+  });
+
+  test("Put him right: also from his folder when he isn't in class; the copies between leave the racks, those after it come back", async () => {
+    const { m, u05, kids, sign, seat, tap, rack, steps, fill, taps } = await setup();
+    await fill(5);
+    min(1);
+    await sign("Kumar");
+    await taps("Kumar", "give");
+    // The class ran on paper today: he is at the door of Hall 2 with skill 2.
+    await tap("Kumar", "put", { put: { u: u05, k: "S", s: 2, p: "door" } });
+    expect(await seat("Kumar")).toMatchObject({ p: "door", s: 2, g: true });
+    expect(await rack()).toEqual({ M: 5, T1: 4, P1: 4, T2: 4, P2: 5, T3: 5, P3: 5 });
+    expect(await steps("Kumar")).toEqual([{ day: "2027-01-04", k: "P", s: 2, used: ["T1", "P1", "T2"] }]);
+    // No: skill 1 is what he holds. What lies after it goes back.
+    const wrong = id();
+    await tap("Kumar", "put", { put: { u: u05, k: "S", s: 1, p: "exam" }, id: wrong });
+    expect(await rack()).toMatchObject({ T1: 4, P1: 4, T2: 5 });
+    expect((await steps("Kumar"))[0]).toMatchObject({ k: "T", s: 2, used: ["T1", "P1"] });
+    // That was right the first time: Undo brings all of it back.
+    await m.mutation(api.halls.undo, { sid: kids.Kumar, tap: wrong, id: id() });
+    expect(await rack()).toMatchObject({ T1: 4, P1: 4, T2: 4 });
+    expect(await seat("Kumar")).toMatchObject({ p: "door", s: 2 });
+    // Raj went home hours ago (his first class ran on paper): put right from his folder, and there he starts next time.
+    await sign("Raj");
+    min(100);
+    await sign("Raj", false);
+    expect((await m.query(api.halls.others, {})).map((x) => [x.name, x.seat?.p ?? null])).toEqual([["Asha", null], ["Raj", "desk"]]);
+    await tap("Raj", "put", { put: { u: u05, k: "S", s: 1, p: "desk", to: { u: u05, k: "T", s: 2 } } });
+    await tap("Asha", "put", { put: { u: u05, k: "S", s: 1, p: "fix" } });
+    expect((await m.query(api.halls.others, {})).map((x) => [x.name, x.seat?.p, x.seat?.to?.s ?? null])).toEqual([["Asha", "fix", null], ["Raj", "desk", 2]]);
+    vi.setSystemTime(new Date("2027-01-07T10:00:00Z"));
+    await sign("Raj");
+    expect(await taps("Raj", "give")).toMatchObject({ s: 2, p: "learn" });
+  });
+
+  test("what a post reads of a sheet, from the app's own rows: the card and the guided answers, or the practice sheet's questions; one skill, never the unit", async () => {
+    const { raw, m, u05 } = await setup({ types: [2, 3, 1] });
+    const theory = (await m.query(api.halls.paper, { u: u05, side: "T", k: "S", s: 2 }))!;
+    if (theory.side !== "T") throw new Error("not the theory side");
+    expect(theory.types).toEqual(["முதல் வகை", "இரண்டாம் வகை", "மூன்றாம் வகை"]);
+    const sheet = await raw.run(async (ctx) => (await ctx.db.query("theorySheets").withIndex("by_unit", (q) => q.eq("unitId", u05).eq("s", 2)).first())!.sheet as TheorySkill);
+    expect(theory.card).toEqual({ why: sheet.why, good: sheet.card.good, wrong: sheet.card.wrong, ask: sheet.card.ask });
+    expect(theory.guided).toEqual(sheet.guided.map((g) => ({ type: g.type, a: g.a })));
+    // (A guided question taken out on the page is not on the paper.)
+    await raw.run(async (ctx) => {
+      const r = (await ctx.db.query("theorySheets").withIndex("by_unit", (q) => q.eq("unitId", u05).eq("s", 2)).first())!;
+      await ctx.db.patch(r._id, { sheet: { ...sheet, guided: sheet.guided.map((g, i) => (i === 1 ? { ...g, off: true } : g)) } });
+    });
+    const less = (await m.query(api.halls.paper, { u: u05, side: "T", k: "S", s: 2 }))!;
+    expect(less.side === "T" && less.guided).toHaveLength(sheet.guided.length - 1);
+
+    const practice = (await m.query(api.halls.paper, { u: u05, side: "P", k: "S", s: 2 }))!;
+    if (practice.side !== "P") throw new Error("not the practice side");
+    expect(practice.qs.map((q) => q.q)).toEqual([6, 7, 8, 9, 10]);
+    // Each with its Type and its answer from the key; a question in parts, part by part. No answer kinds, no other skill's.
+    expect(practice.qs.map((q) => q.ty)).toEqual(["Type 1", "Type 1", "Type 2", "Type 3", "Type 3"]);
+    const last = practice.qs[4];
+    expect([last.t, last.a, last.parts?.map((p) => p.p)]).toEqual([[3], undefined, ["i", "ii"]]);
+    expect(practice.qs[0].a).toMatch(/^\*\*\d+\*\*$/);
+    // The Mixed sheet: a Type needs its skill there, part by part; it has no theory side.
+    const mixed = (await m.query(api.halls.paper, { u: u05, side: "P", k: "M", s: 0 }))!;
+    if (mixed.side !== "P") throw new Error("not the practice side");
+    expect(mixed.qs.map((q) => [q.q, q.ty, q.parts?.map((p) => p.ty)])).toEqual([[16, "S1, S2", ["S1 · Type 1", "S2 · Type 3"]], [17, "S2, S3", ["S2 · Type 1", "S3 · Type 1"]]]);
+    expect(await m.query(api.halls.paper, { u: u05, side: "T", k: "M", s: 0 })).toBeNull();
+    expect(await m.query(api.halls.paper, { u: u05, side: "P", k: "S", s: 9 })).toBeNull();
+  });
+
+  test("seats kept from before (ticked students who signed in while the halls waited for the skill check): read, tapped and written as the road has them now", async () => {
+    const { raw, m, kids, sign, seat, taps, fill, rack } = await setup();
+    await fill(5);
+    min(1);
+    const old = { here: false, k: "C" as const, s: 0, p: "desk" as const, since: 1, dry: 1, q: 1, g: false, tries: 0, back: false, skip: [], x: [], ty: [], asked: [], tv: 1, pv: 1 };
+    await raw.run(async (ctx) => {
+      // One who signed in before any unit was ready, and one already waiting for this unit's check.
+      await ctx.db.insert("sheetSeats", { sid: kids.Kumar, name: "Kumar", grade: 7, ...old, had: [] });
+      const u = (await ctx.db.query("sheetUnits").first())!.unitId;
+      await ctx.db.insert("sheetSeats", { sid: kids.Raj, name: "Raj", grade: 7, ...old, u, to: { u, k: "C", s: 0 }, had: [u] });
+    });
+    expect((await m.query(api.halls.others, {})).map((o) => [o.name, o.seat?.k, o.seat?.s, o.seat?.to?.k ?? null])).toEqual([["Asha", undefined, undefined, null], ["Kumar", "S", 0, null], ["Raj", "S", 0, "T"]]);
+    for (const n of ["Kumar", "Raj"]) {
+      await sign(n);
+      expect((await seat(n)).k).toBe("S");
+      expect(await taps(n, "give")).toMatchObject({ k: "S", s: 1, p: "learn" });
+    }
+    expect((await rack()).T1).toBe(3);
+    const rows = await raw.run(async (ctx) => await ctx.db.query("sheetSeats").collect());
+    expect(rows.map((r) => [r.k, r.tv, r.skip])).toEqual([["S", undefined, undefined], ["S", undefined, undefined]]);
+  });
+
+  test("the story of a skill: who tapped, how often Room 1 sent him back, the first marks and the second, the three signatures", async () => {
+    const { sign, taps, correct, runs, seat } = await setup();
+    await sign("Kumar");
+    await taps("Kumar", "give", "theory", ["type", { t: 2, ask: 1 }], "raise", "sign", "guided", "out", "in");
+    await correct("Kumar", 1, [1, 2, 5]); // 4 of 11
+    await taps("Kumar", ["theoryback", { ty: [2] }], "raise", "sign", "out", "in", ["marks", { x: [5] }], "explained", "sign2");
+    const [s] = await runs("Kumar");
+    expect(s).toMatchObject({ k: "S", s: 1, v: 1, tries: 1, reds: 1, x: [1, 2, 5], pct: 36, again: [5] });
+    expect(s.sig1! > s.sig2! && s.sig3 === s.done).toBe(true); // (signature 1 is the one after the red sheet)
+    expect(new Set(s.ev.map((e) => e.by ?? "the app"))).toEqual(new Set(["Mala", "Owner", "the app"]));
+    expect(s.ev.filter((e) => e.o === "send")).toHaveLength(3);
+    const t = timesOf(s.ev);
+    expect(t.work + t.dry).toBe(s.done! - s.at);
+    expect((await seat("Kumar")).to?.s).toBe(2);
+  });
+
+  test("who may: the page's own permission, no job and no money; a teacher without it sees nothing and taps nothing", async () => {
+    const { raw, m, kids, sign, u05 } = await setup();
+    await sign("Kumar");
+    const token = "kavi-halls-token-0123456789abcdefghijklmnopq";
+    await addPerson(raw, { name: "Kavi", token, tabs: ["correction", "theory", "evaluation", "manager"], can: ["money", "books"] });
+    const k = asPhone(raw, token);
+    await expect(k.query(api.halls.board, {})).rejects.toThrow("the Halls page");
+    await expect(k.query(api.halls.units, {})).rejects.toThrow();
+    await expect(k.query(api.halls.others, {})).rejects.toThrow();
+    await expect(k.query(api.halls.paper, { u: u05, side: "T", k: "S", s: 1 })).rejects.toThrow();
+    await expect(k.query(api.halls.correctors, {})).rejects.toThrow();
+    // Who can correct, said on a phone that may not.
+    expect(await m.query(api.halls.correctors, {})).toEqual(["Kavi", "Owner"]);
+    await expect(k.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "give" })).rejects.toThrow();
+    await expect(k.mutation(api.halls.undo, { sid: kids.Kumar, tap: "x", id: id() })).rejects.toThrow();
+    await expect(k.mutation(api.halls.hold, { sid: kids.Kumar, since: Date.now() })).rejects.toThrow();
+    await expect(raw.query(api.halls.board, {})).rejects.toThrow("signed out");
+    // A post needs no money, and a rehearsal is the owner's.
+    await expect(m.query(api.sheets.print, {})).rejects.toThrow("Money");
+    await expect(m.mutation(api.halls.rehearse, { n: 8 })).rejects.toThrow("the owner");
+    await expect(m.mutation(api.halls.endRehearsal, {})).rejects.toThrow("the owner");
+  });
+
+  test("a rehearsal: made-up students on the same page, in no rack and on no print list; ended, nothing of them stays", async () => {
+    const { t, m, raw, sign, seats, fill, rack } = await setup();
+    await fill(5);
+    min(1);
+    await sign("Kumar");
+    await expect(t.mutation(api.halls.rehearse, { n: 8 })).rejects.toThrow("Students are in class");
+    await sign("Kumar", false);
+    expect(await t.mutation(api.halls.rehearse, { n: 8 })).toBe(8);
+    await expect(t.mutation(api.halls.rehearse, { n: 8 })).rejects.toThrow("running already");
+    const list = [...(await seats()).values()];
+    expect(list.map((x) => [x.demo, x.p])).toEqual(Array.from({ length: 8 }, () => [true, "desk"]));
+    for (const [i, x] of list.entries()) {
+      min(1);
+      await m.mutation(api.halls.tap, { sid: x.sid, id: id(), o: "give", from: { p: x.p, since: x.since, k: x.k, s: x.s } });
+      expect(i).toBeLessThan(8);
+    }
+    expect(await rack()).toMatchObject({ T1: 5 });
+    const board = await t.query(api.sheets.print, {});
+    expect(board.kids.map((k) => k.name)).toEqual(["Asha", "Kumar", "Raj"]);
+    expect(await m.query(api.halls.others, {})).toHaveLength(3);
+    // A real student who comes in the middle of it is simply there too; the class ended leaves the rehearsal running.
+    await sign("Raj");
+    expect((await seats()).size).toBe(9);
+    await t.mutation(api.sessions.end, {});
+    expect((await seats()).size).toBe(8);
+    expect(await t.mutation(api.halls.endRehearsal, {})).toBe(8);
+    const left = await raw.run(async (ctx) => [(await ctx.db.query("sheetSeats").collect()).filter((x) => x.demo).length, (await ctx.db.query("sheetRuns").collect()).length, (await ctx.db.query("students").collect()).filter((x) => x.demo).length, (await ctx.db.query("fees").collect()).length]);
+    expect(left).toEqual([0, 0, 0, 0]);
   });
 });
