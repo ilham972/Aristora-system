@@ -164,7 +164,7 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
   });
   out.push({
     el: el(
-      `<div class="th-strip" data-box="thin"><div><b>${em("⏱")} நேரம்</b><span>தொடங்கினது<i></i></span><span>theory முடிச்சது<i></i></span></div><div class="sg"><b>1 · Interview teacher</b><span class="ty">திரும்ப பாருங்க: Type ${circle}</span><span>Teacher கையொப்பம்<i></i></span></div><div class="sg"><b>2 · Guided questions</b><span class="ty">எல்லாம் சரியா? பிழை திருத்தியாச்சா?</span><span>Teacher கையொப்பம்<i></i></span></div></div>`,
+      `<div class="th-strip" data-box="thin"><div><b>${em("⏱")} நேரம்</b><span>தொடங்கினது<i></i></span><span>theory முடிச்சது<i></i></span></div><div class="sg"><b>1 · Interview teacher</b><span class="ty">திரும்ப பாருங்க: Type ${circle}</span><span>Teacher கையொப்பம்<i></i></span></div><div class="sg"><b>2 · Hall 1 teacher</b><span class="ty">Guided questions எல்லாம் சரியா? திருத்தியாச்சா?</span><span>Teacher கையொப்பம்<i></i></span></div></div>`,
     ),
     head: true,
   });
@@ -222,7 +222,7 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
     };
     out.push(x.off ? outOf(ask) : ask);
   });
-  out.push({ el: el(`<div class="th-up">${em("✔")}<div><b>எல்லாம் முடிச்சு, சரியும் பாத்தாச்சா? Teacher-ட்ட காட்டுங்க.</b><span>முதல் பக்கத்துல ரெண்டு கையொப்பமும் இருந்தா, practice sheet கிடைக்கும் ${em("🎉")}</span></div></div>`) });
+  out.push({ el: el(`<div class="th-up">${em("✋")}<div><b>எல்லாம் சரி பாத்தாச்சா? Sheet-ஐ திரும்ப தூக்குங்க!</b><span>Hall 1 teacher கையொப்பம் போடுவாங்க. ரெண்டும் இருந்தா, practice sheet ${em("🎉")}</span></div></div>`) });
   return out;
 }
 

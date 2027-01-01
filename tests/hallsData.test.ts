@@ -43,10 +43,14 @@ const U = [unit("U05"), unit("U06", { n: 2, mix: false, v: 2 })];
 /** Somebody of Grade 7 on U05's skill 1, in this place for so many minutes. */
 function him(name: string, p: Place, min = 0, over: Partial<Seat> = {}): Row {
   const at = NOW - min * MIN;
-  const on: Partial<Seat> = p === "desk" ? { u: "U05", k: "S", s: 1, to: { u: "U05", k: "T", s: 2 }, had: ["U05"] } : { u: "U05", k: "S", s: 1, had: ["U05"], g: !["learn", "next", "guided", "fix"].includes(p) };
+  // (Past his guided questions: signature 2 is there, unless `over` says no.)
+  const g = !["learn", "next", "guided", "fix"].includes(p);
+  const on: Partial<Seat> = p === "desk" ? { u: "U05", k: "S", s: 1, to: { u: "U05", k: "T", s: 2 }, had: ["U05"] } : { u: "U05", k: "S", s: 1, had: ["U05"], g, ...(g ? { g2: true } : {}) };
   const seat = moveTo({ ...newSeat(at), ...on, dry: undefined }, p, at, over);
   return { sid: `s-${name}`, name, grade: 7, here: true, ...seat, ...over } as unknown as Row;
 }
+/** He has finished his guided questions, and nobody has signed them. */
+const unsigned: Partial<Seat> = { g: true, g2: undefined };
 const names = (xs: readonly { name: string }[]) => xs.map((x) => x.name).join(" ");
 
 describe("the lists", () => {
@@ -61,6 +65,11 @@ describe("the lists", () => {
     expect(groupsOf("room2", []).map((g) => g.short)).toEqual(["Here", "Writing"]);
     // Room 2 sees who stands at Hall 2's door too: a practice sheet given and not tapped.
     expect(names(groupsOf("room2", [him("X", "door", 9), him("Y", "exam", 1)])[1].rows)).toBe("Y X");
+    // Hall 1: who waits for signature 2 stands on top, and in no other list of hers; on First for Room 1 he stays.
+    const hall = [him("A", "first", 2), him("B", "first", 5, unsigned), him("C", "guided", 9), him("D", "guided", 7, unsigned), him("E", "next", 8), him("F", "learn", 1)];
+    expect(groupsOf("hall1", hall).filter((g) => g.rows.length).map((g) => `${g.key}: ${names(g.rows)}`)).toEqual(["sign: D B", "learn: F", "guided: C E", "first: A"]);
+    expect(names(firstList(hall))).toBe("B A");
+    expect(names(groupsOf("hall2", hall).find((g) => g.key === "coming")!.rows)).toBe("C D");
   });
 
   test("the red numbers of the five posts are together everybody without work", () => {
@@ -70,6 +79,8 @@ describe("the lists", () => {
     expect(red).toEqual({ desk: 1, hall1: 1, room1: 1, hall2: 3, room2: 1 });
     // Guided questions still open: he has work while he waits for Room 1.
     expect(redByPost([him("K", "first", 2, { g: false, dry: undefined })]).room1).toBe(0);
+    // Signed by Room 1, finished with them: he waits for the Hall 1 teacher.
+    expect(redByPost([him("K", "guided", 2, unsigned)])).toEqual({ desk: 0, hall1: 1, room1: 0, hall2: 0, room2: 0 });
     for (const r of rows) expect(!hasWork(r)).toBe(waitsAt(r) !== null);
   });
 
@@ -82,6 +93,8 @@ describe("the lists", () => {
     expect(next("desk", done)).toBe("A");
     expect(next("desk", [done[1]])).toBe("B");
     expect(next("room1", [him("A", "room1", 1), him("B", "room1", 3)])).toBe("B");
+    // Hall 1: signature 2 and the rescue table, the longest first; on First with it he is Room 1's alone.
+    expect([next("hall1", [him("A", "first", 3, unsigned), him("B", "rescue", 2), him("C", "first", 9), him("D", "next", 30)]), next("hall1", [him("A", "guided", 3, unsigned), him("B", "rescue", 5)]), next("hall1", [him("C", "first", 9)])]).toEqual(["A", "B", null]);
     // Two teachers correct in Room 2: whom Cora has in front of her is not Hari's next one, for four minutes at most.
     const with_ = (r: Row, by: string, min: number): Row => ({ ...r, held: { by, at: NOW - min * MIN } }) as Row;
     const three = [with_(him("A", "hand", 5), "Cora", 1), him("B", "hand", 4), with_(him("C", "hand", 3), "Hari", 1)];
@@ -107,7 +120,8 @@ describe("the pad's two buttons", () => {
             if (!a) continue;
             expect(a.label.length, `${post} ${p}`).toBeGreaterThan(0);
             if (a.o) expect(mayTap(seatOfRow(r), a.o), `${post}: ${a.o} while ${p}`).toBe(true);
-            if (a.go) expect([a.go, a.go !== post]).toEqual([postOf(p), true]);
+            // (At the desk, who is at his practice sheet goes on writing in Hall 2: his next tap is in Room 2.)
+            if (a.go) expect([a.go, a.go !== post]).toEqual([post === "desk" && p === "exam" ? "hall2" : postOf(p), true]);
           }
           if (post === postOf(p) && (main?.o || main?.say || main?.correct)) on = true;
         }
@@ -136,22 +150,51 @@ describe("the pad's two buttons", () => {
     // One of them has nothing left: he is not counted.
     expect(at(three[0], [three[0], three[1], him("C", "desk", 0, done)])[2]).toBe("Other work");
     expect(giveName({ u: "U06", k: "T", s: 1 }, U)).toBe("7·06·1 T");
+    // He stopped in the middle of his practice sheet last time: she sends him where he writes.
+    expect([at(him("K", "exam")), at(him("K", "hand"))]).toEqual([["Hall 2 ›", "he goes on writing there", null], ["Room 2 ›", "his next tap is there", null]]);
   });
 
-  test("Hall 2: signature 2 with the practice sheet, then the wrong ones explained, done again, signed", () => {
+  test("Hall 1 signs the guided questions; the desk only says that he has finished them", () => {
+    const at = (post: "desk" | "hall1" | "room1", p: Place, over: Partial<Seat> = {}) => {
+      const { main, alt } = actsOf(post, him("K", p, 1, over), [], U);
+      return [main && `${main.label} · ${main.sub}`, alt?.label ?? null];
+    };
+    expect(at("hall1", "learn")).toEqual(["Theory is done · he raised his sheet", "Signature 2"]);
+    expect(at("hall1", "next")).toEqual(["Signature 2 · his guided questions are right", "Into Room 1"]);
+    expect(at("hall1", "guided")).toEqual(["Signature 2 · to Hall 2", null]);
+    expect(at("hall1", "guided", unsigned)).toEqual(["Signature 2 · to Hall 2", "Still mistakes"]);
+    expect(at("hall1", "first", unsigned)).toEqual(["Signature 2 · his guided questions are right", "Still mistakes"]);
+    expect(at("hall1", "first", { g: false, g2: undefined })).toEqual(["Signature 2 · his guided questions are right", "Into Room 1"]);
+    expect(at("hall1", "first")).toEqual(["Into Room 1 now · before the others", null]);
+    expect(at("hall1", "fix")).toEqual(["Raised again · he is First for Room 1", "Signature 2"]);
+    expect(at("hall1", "fix", { g: true, g2: true })).toEqual(["Raised again · he is First for Room 1", null]);
+    expect(at("hall1", "rescue")).toEqual(["Sat with him · he does one alone now", "Raised again"]);
+    // The manager signs nothing.
+    expect(at("desk", "learn")).toEqual(["Theory is done · he raised his sheet", "Guided too"]);
+    expect(at("desk", "next")).toEqual(["Guided questions done · Hall 1 signs them", "Into Room 1"]);
+    expect(at("desk", "guided")).toEqual(["Guided questions done · Hall 1 signs them", null]);
+    expect(at("desk", "guided", unsigned)).toEqual(["Hall 1 › · his next tap is there", null]);
+    expect(at("desk", "first", { g: false, g2: undefined })).toEqual(["Into Room 1 now · before the others", "Guided done"]);
+    expect(at("desk", "first", unsigned)).toEqual(["Into Room 1 now · before the others", null]);
+    // Room 1 says where he goes from there.
+    expect([at("room1", "room1")[0], at("room1", "room1", unsigned)[0], at("room1", "room1", { g: false, g2: undefined })[0]]).toEqual(["Signature 1 · to Hall 2", "Signature 1 · then signature 2 in Hall 1", "Signature 1 · first his guided questions"]);
+    for (const p of PLACES) expect([actsOf("desk", him("K", p, 1, unsigned), [], U), actsOf("room2", him("K", p, 1, unsigned), [], U)].flatMap((x) => [x.main?.o, x.alt?.o])).not.toContain("checked");
+  });
+
+  test("Hall 2: one sheet for the other, then the wrong ones explained, done again, signed", () => {
     const at = (p: Place, over: Partial<Seat> = {}) => {
       const { main, alt } = actsOf("hall2", him("K", p, 1, over), [], U);
       return [main && `${main.label} · ${main.sub}`, alt?.label ?? null];
     };
-    expect(at("door")).toEqual(["Signature 2 · practice sheet given", "More mistakes"]);
-    expect(at("guided")).toEqual(["Signature 2 · practice sheet given", null]);
+    expect(at("door")).toEqual(["Give 7·05·1 P · both signatures are there", "No signature 2"]);
+    expect(at("guided")).toEqual(["Give 7·05·1 P · both signatures are there", null]); // (nobody tapped signature 2, and she sees it)
     expect(at("door", { back: true })).toEqual(["His sheet given back · his wrong ones again, alone", null]);
     expect(at("repair")).toEqual(["Explained · he does them again", "Signed"]);
     expect(at("back")).toEqual(["Practice sheet signed · to the desk", null]);
     expect(at("red")).toEqual(["Theory sheet back · Hall 1 and Room 1 again", null]);
     expect(at("exam")).toEqual(["Room 2 › · his next tap is there", null]);
     // The Mixed sheet: no guided questions, no signature 2, and it ends the unit.
-    expect(at("door", { k: "M", s: 0 })).toEqual(["Mixed sheet given · alone, like an exam", null]);
+    expect(at("door", { k: "M", s: 0 })).toEqual(["Give 7·05 Mixed · alone, like an exam", null]);
     expect(at("back", { k: "M", s: 0 })).toEqual(["Mixed sheet signed · the unit is finished", null]);
   });
 
@@ -181,6 +224,8 @@ describe("in words", () => {
     expect(stateWords(him("K", "door", 4), NOW)).toBe("at the door of Hall 2 · 4 min without work");
     expect(stateWords(him("K", "fix", 2, { ty: [2, 3] }), NOW)).toBe("repairing Type 2 and 3 · 2 min");
     expect(stateWords(him("K", "first", 2, { away: true }), NOW)).toBe("called to Room 1, and he was not there · 2 min without work");
+    expect(stateWords(him("K", "first", 2, unsigned), NOW)).toBe("waiting for signature 2 and Room 1 · 2 min without work");
+    expect([stateWords(him("K", "guided", 2), NOW), stateWords(him("K", "guided", 2, unsigned), NOW)]).toEqual(["signed by Room 1, at his guided questions · 2 min", "waiting for signature 2 in Hall 1 · 2 min without work"]);
     expect([dryMin(k, NOW), dryMin(him("K", "red", 3), NOW), minShort(0), minShort(12)]).toEqual([null, 3, "now", "12m"]);
     expect([0, 1, 2, 3].map(tryWords)).toEqual(["first try", "2nd try", "3rd try", "4th try"]);
     // What he brings to the desk.
@@ -203,6 +248,15 @@ describe("in words", () => {
     expect(say("desk", him("A", "learn", 3))).toBe("All 1 have work");
     expect(say("desk", him("A", "learn", 3), him("B", "repair", 4), him("C", "desk", 1))).toBe("2 without work · B 4 min, Hall 2 (red)");
     expect(say("hall1", him("A", "learn", 21), him("B", "learn", 3))).toBe("A has learned for 21 min: go and look");
+    // Signature 2: her own line first; whoever has nobody in front of her helps there.
+    const raised = him("C", "guided", 2, unsigned);
+    expect(say("desk", raised)).toBe("1 without work · C 2 min, Hall 1 (red)");
+    expect([say("hall1", him("A", "learn", 21), raised), say("hall1", raised, him("B", "first", 1, unsigned))]).toEqual(["C waits for signature 2", "C and 1 more wait for signature 2"]);
+    expect([say("room1", raised), say("hall2", raised), say("room2", raised, him("D", "exam", 1))]).toEqual(Array(3).fill("1 waits for signature 2: help there → hall1"));
+    // (Not for one who has raised his sheet this moment; not from a room with somebody in it, nor out of an exam.)
+    expect(say("room2", him("C", "guided", 0, unsigned), him("D", "exam", 1))).toBe("1 still writing: tap his name when he comes in");
+    expect([say("room2", raised, him("D", "hand", 1)), say("hall2", raised, him("D", "exam", 1))]).toEqual(["1 paper waits", "1 in the exam: quiet"]);
+    expect(say("hall2", him("C", "guided", 2))).toBe("They come in a minute");
     expect(say("room1")).toBe("Nobody waits: walk in Hall 1 → hall1");
     expect(say("room1", him("A", "room1", 1), him("B", "next", 1))).toBe("1 more waits");
     // Two papers in Room 2 and nobody at her door: she corrects too. And the other way round.
@@ -236,6 +290,13 @@ describe("Put him right", () => {
     expect([last(U[0], 3).label, last(U[1], 2).label]).toEqual(["All right, or signed: his next sheet", "All right, or signed: the unit is finished"]);
     const end = step(seat, { o: "put", put: last(U[1], 2).put }, U, 7, NOW);
     expect("no" in end ? end.no : [end.seat.p, end.seat.to]).toEqual(["desk", undefined]);
+    // The theory sheet's two signatures, each as it stands there; after a red sheet signature 2 is no question.
+    const on = (back: boolean) => putChoices(U[0], { k: "T", s: 1 }, back).map((c) => {
+      const out = step(seat, { o: "put", put: c.put }, U, 7, NOW);
+      return "no" in out ? out.no : `${c.label}: ${out.seat.p}${out.seat.g2 ? " 2" : ""}`;
+    });
+    expect(on(false)).toEqual(["He has not got it yet: desk", "Learning it: learn", "At the guided questions (Next): next", "Guided questions done, no signature (First): first", "Signature 2: waits for Room 1 (First): first 2", "Repairs a circled Type: fix", "At the rescue table: rescue", "Signature 1, no signature 2 yet: guided", "Both signatures: to Hall 2: door 2"]);
+    expect(on(true)).toEqual(["He has not got it yet: desk", "Learning it: learn 2", "Waits for Room 1 (First): first 2", "Repairs a circled Type: fix 2", "At the rescue table: rescue 2", "Both signatures: to Hall 2: door 2"]);
   });
 
   test("his page opens on the sheet he holds, else on the one he gets next; his grade's units, and the one he is in", () => {

@@ -136,7 +136,7 @@ export const tap = mutation({
     ty: v.optional(v.array(v.number())),
     x: v.optional(v.array(v.number())),
     ask: v.optional(v.number()),
-    put: v.optional(v.object({ u: v.id("units"), k: seatOn, s: v.number(), p: seatPlace, to: v.optional(seatGive), back: v.optional(v.boolean()) })),
+    put: v.optional(v.object({ u: v.id("units"), k: seatOn, s: v.number(), p: seatPlace, to: v.optional(seatGive), back: v.optional(v.boolean()), g2: v.optional(v.boolean()) })),
   },
   handler: async (ctx, a) => {
     const me = await actor(ctx, a.token, ["halls"]);
@@ -152,15 +152,18 @@ export const tap = mutation({
       const stay = !!f && f.k === d.k && f.s === d.s && f.p === d.p && Math.abs(f.since - d.since) < SAME_STAY_MS;
       if (!stay) {
         // Two phones, the same tap: the second one changes nothing, and nobody has to read about it. Nor about a "came in" that
-        // waited for a signal while Save on the Correction page went before it (that Save brought him in).
+        // waited for a signal while Save on the Correction page went before it (that Save brought him in), nor about guided
+        // questions "done" that the Hall 1 teacher has signed meanwhile.
         const was = undone?.tap?.seat as Seat | undefined;
-        const done = d.last?.o === a.o || (a.o === "in" && d.last?.o === "marks");
+        const done = d.last?.o === a.o || (a.o === "in" && d.last?.o === "marks") || (a.o === "guided" && d.last?.o === "checked");
         if (f && was && done && was.p === f.p && was.k === f.k && was.s === f.s && now - d.last!.at < UNDO_MS) return { ok: true };
-        const on = !!f && f.k === d.k && f.s === d.s && f.p !== d.p;
+        const sheet = !!f && f.k === d.k && f.s === d.s;
+        const on = sheet && f.p !== d.p;
         // The app called him in a moment before the desk did.
         if (a.o === "send" && on && d.p === "room1") return { ok: true };
-        // The app itself moves him between a look and a tap: into Room 1. His guided questions are done all the same.
-        const called = a.o === "guided" && on && d.p === "room1";
+        // The app itself moves him between a look and a tap: into Room 1. His guided questions are done all the same; and
+        // signature 2 is on his sheet, wherever that sheet has gone meanwhile.
+        const called = (a.o === "guided" && on && d.p === "room1") || (a.o === "checked" && sheet && mayTap(stateOf(d), "checked"));
         // Another phone moved him a moment ago, and this tap is as true where he is now: his practice sheet was tapped out while
         // he sat down in Room 2.
         const onHisWay = on && now - d.since < ON_HIS_WAY_MS && mayTap(stateOf(d), a.o);

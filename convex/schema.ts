@@ -765,6 +765,7 @@ export default defineSchema({
     dry: v.optional(v.number()),
     q: v.number(),
     g: v.boolean(),
+    g2: v.optional(v.boolean()),
     tries: v.number(),
     back: v.boolean(),
     x: v.array(v.number()),
@@ -788,9 +789,9 @@ export default defineSchema({
    * The story of one skill of a student (k S), or of his unit's Mixed sheet (k M): every tap with its time, who tapped, the
    * place it led to (`ev`; "home" and "here" = he left and came again in the middle of it), and what came of it: how often
    * Room 1 sent him back (`tries`), red sheets (`reds`), his wrong questions and percent the first time (`x`, `pct`), what was
-   * still wrong after a red sheet (`again`), the three signatures (`sig1` Room 1's, `sig2` the guided questions', `sig3` the
-   * practice sheet's), when it was done. `v` = the unit's version then. No page reads these live: his numbers are worked out
-   * of them after class.
+   * still wrong after a red sheet (`again`), the three signatures (`sig1` the theory's, Room 1; `sig2` the guided questions',
+   * the Hall 1 teacher; `sig3` the practice sheet's, the Hall 2 teacher), when it was done. `v` = the unit's version then. No
+   * page reads these live: his numbers are worked out of them after class.
    */
   sheetRuns: defineTable({
     sid: v.id("students"),

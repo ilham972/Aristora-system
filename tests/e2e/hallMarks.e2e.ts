@@ -202,7 +202,7 @@ test("An afternoon of a ticked student: his seat opens his sheet; after Save, Ha
   await count(room2, 0); // nobody of the halls is on a sheet
   // He gets Unit 5's first theory sheet and comes to Room 2 with the practice sheet: the old unit's paper, only looked at, is
   // put away, nothing opens by itself, and his name opens his sheet.
-  await halls(kumar, "give", "theory", "guided", "sign", "out", "in");
+  await halls(kumar, "give", "theory", "checked", "sign", "out", "in");
   await contains(room2, "Kumar");
   await contains(F.locator(".page"), "Tap the name on the paper.");
   await tap(pill("Kumar"));
@@ -251,7 +251,7 @@ test("An afternoon of a ticked student: his seat opens his sheet; after Save, Ha
   await contains(F.locator(".fc-hall.no"), "Wrong: Q3, Q4.");
   // Signed; then Room 2 with skill 2's sheet, a big one in two strips: the second opens after the first, the words and his
   // seat wait for the last.
-  await halls(kumar, "explained", "sign2", "give", "theory", "guided", "sign", "out", "in");
+  await halls(kumar, "explained", "sign2", "give", "theory", "checked", "sign", "out", "in");
   await tap(pill("Mala"));
   await contains(room2, "Kumar");
   await tap(room2);
@@ -373,7 +373,7 @@ test("An afternoon of a ticked student: his seat opens his sheet; after Save, Ha
 
   // Saved on the wrong student: Mala is still writing. Taken back within 30 minutes, though she went home and her book left the
   // board with her: her marks are as they were. Her seat could follow only while she was here: the page says where it stands.
-  await halls(mala, "give", "theory", "guided", "sign", "out");
+  await halls(mala, "give", "theory", "checked", "sign", "out");
   await tap(pill("Mala"));
   await all(4);
   await contains(F.locator(".fc-hall.ok"), "100%: the next theory sheet.");

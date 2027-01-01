@@ -10,8 +10,8 @@
 //   pencil fills.
 // - A stop is something to look at (`see`), something to do (`do`: every box is written with its answer in it, "$[7]$"; the paper prints
 //   it empty and the answer goes into the strip he folds back), or the mistake everybody makes (`no`).
-// - Then the guided questions (he checks them himself in the fold; a teacher looks only at the wrong ones), and two signs: the
-//   interview teacher's, and the one for the guided questions.
+// - Then the guided questions (he checks them himself in the fold), and two signs: 1 the interview teacher's for the theory, 2 the
+//   Hall 1 teacher's for the guided questions (his answer of 1 Jan 2027: who signs stands beside each number).
 // - The interview card of the skill: the "why" the sheet has told him to practise, a good answer, a wrong one, three new questions.
 // - `off: true` = he took that piece out on the page: it stays here, no paper prints it.
 // The words are lib/stageText.ts's signs, and beside them: a box may hold its answer, also one for words ("[பத்தின்] வலு").

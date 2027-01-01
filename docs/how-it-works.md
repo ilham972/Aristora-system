@@ -4553,7 +4553,8 @@ skill, and every PDF is drawn from them at that moment: nothing is uploaded, not
   want to read first"): stops numbered 1, 2, 3 … one under the other, full width, each one small thing: look (`see`: words, one big line, worked steps with the why
   beside each, a chain, columns with arrows, a drawing, the rule), do (`do`: his pencil fills boxes) or the owl's mistake (`no`). **A box means "write here"; nothing else on
   the sheet has one.** Then the owl's homework (he is the teacher), "say it aloud: why?" (what the interview asks), the guided questions, and two signs.
-  Its head: the skills of the unit crossed off as far as he is, name, number, times, the signs **1 · Interview teacher** (with the Types to look at again) and **2 · Guided questions**.
+  Its head: the skills of the unit crossed off as far as he is, name, number, times, and who signs what: **1 · Interview teacher** (with the Types to look at again) and **2 · Hall 1 teacher**
+  (the guided questions). Its last line: raise the sheet again, the Hall 1 teacher signs; with both signatures he gets the practice sheet.
   - Answers stand upside down under a **fold** at each side's foot; its height is what the answers need, the same on both sides of a paper. A box in a text is
     written with its answer in it (`$[7]$`, `[பத்தின்]`): the paper prints it empty as wide as the answer, `blanks` tells the fold.
   - Whole papers (2, 4, 6 sides), letters drawn smaller only as a last step to save a paper (`z`, never below what a 12-year-old reads).
@@ -4601,16 +4602,19 @@ his usual next tap, the small one beside it. ⋯ = his own page: Put him right, 
 |---|---|---|---|
 | **Desk** | at the desk | **Give 7·05·4 T** → Hall 1, learning. After the last skill **To Hall 2: 7·05 Mixed** → Hall 2's door. Nothing left in the app: **Other work** | **Other work**; three or more at the desk: **All 15 given** |
 | | in Room 1 | **Say his name again** | **Not there** → on the list again, last |
-| | in Hall 1 | Hall 1's buttons, as below | |
-| **Hall 1** | learning | **Theory is done** → his guided questions, and Next for Room 1 | **Guided too** → First for Room 1 |
-| | at his guided questions | **Guided questions done** → First; signed already: Hall 2's door | **Into Room 1** |
+| | learning | **Theory is done** → his guided questions, and Next for Room 1 | **Guided too** → First for Room 1, and waits for signature 2 |
+| | at his guided questions | **Guided questions done** (he raised his sheet again) → First, and waits for signature 2; signed by Room 1 already: for signature 2 alone | **Into Room 1** |
 | | waits for Room 1 (First) | **Into Room 1 now** | **Guided done**, while they are open |
-| | repairs a Type (the card names it) | **Raised again** → First | |
+| | repairs a Type, or at the rescue table | **Raised again** → First | |
+| **Hall 1** | learning | **Theory is done** | **Signature 2** → First (both done at once) |
+| | at his guided questions, or waiting for signature 2 | **Signature 2** → First for Room 1; signed there already: Hall 2's door. Every answer stands on the page | **Into Room 1**; he raised his sheet and they are not right yet: **Still mistakes** → he goes on with them |
+| | waits for Room 1 alone | **Into Room 1 now** | |
+| | repairs a Type (the card names it) | **Raised again** → First | **Signature 2**, while it is not there |
 | | at the rescue table | **Sat with him** → repairs the Type alone | **Raised again** → First |
 | **Room 1** | on First or Next | **He is here** → on a free chair, out of turn | |
-| | on a chair | **Signature 1** → Hall 2's door, or first his guided questions | **Not there** |
+| | on a chair | **Signature 1** → Hall 2's door; without signature 2: Hall 1, for it or first for his guided questions | **Not there** |
 | | the "why" is not right yet | above the buttons: **✗ Type 1 … ✗ Type 4** = circle it → he repairs it; the 2nd time the rescue table. **Boxes empty** → he learns on | |
-| **Hall 2** | at the door | **Signature 2 · practice sheet given** → he writes, alone. **Mixed sheet given**. After a red sheet: **His sheet given back** | **More mistakes** → his guided questions again |
+| **Hall 2** | at the door | **Give 7·05·3 P** (both signatures are there) → he writes, alone. **Give 7·05 Mixed**. After a red sheet: **His sheet given back** | **No signature 2** → back to the Hall 1 teacher |
 | | with his wrong questions | **Explained** → he does them again | **Signed** = explained and signed in one → desk |
 | | did them again | **Practice sheet signed** → desk. **Mixed sheet signed** → the unit is finished | |
 | | with a red sheet | **Theory sheet back** → repairs those Types, then Room 1 and the door again | |
@@ -4618,19 +4622,24 @@ his usual next tap, the small one beside it. ⋯ = his own page: Put him right, 
 | | here with his paper | **Correct ›** → his sheet on the Correction page | **Not here yet** |
 | | here again after a red sheet | tap what is still wrong, then **All right now** → desk, or **1 still wrong** → Hall 2 explains | **Not here yet** |
 
-A student whose next tap is elsewhere: the big button is dark and opens that post ("Hall 2 ›").
+A student whose next tap is elsewhere: the big button is dark and opens that post ("Room 2 ›"); at the desk who is at his practice sheet: "Hall 2 ›", there he goes on writing.
 
-- **Three signatures**: 1 = Room 1, he can say why (theory sheet); 2 = Hall 2's door, his guided questions are right (theory sheet, which stays
-  there); then his practice sheet once it was explained and done again. 100% needs no third one.
+- **Three signatures, each by the one who saw the work** (his answer of 1 Jan 2027: "Hall 1 teacher sign - guided question, theory sign by interview
+  teacher in room 1, practice sheet signed by hall 2 floor teacher after correction"): 1 = Room 1, he can say why; 2 = the Hall 1 teacher at his table, his guided
+  questions are right (before the interview or after it); both on the theory sheet, which he changes for the practice sheet at Hall 2's door, where nobody
+  looks at anything but the two signatures. Then the Hall 2 teacher on his practice sheet, once it was explained and done again. 100% needs no third one.
+- **Waiting for signature 2 is waiting** (`toSign`): he raised his sheet again, the manager tapped it (or nobody did: **Signature 2** counts all the same), he has no work.
+  Hall 1's page has him first, with the longest on the pad; the posts with nobody in front of them are sent there ("1 waits for signature 2: help there →
+  Hall 1 ›"; Room 2 after a minute). Without that help Hall 1 is the slowest post: teach-stages `lib/hall/class.cpp`.
 - **What stands between the names and the buttons.** Desk: everybody A–Z as tiles that never move (red = minutes without work, violet = in
-  Room 1), Room 1's two chairs with First and Next, + Sign in, and who is signed in but was never ticked. Hall 1: the longest learning first, 20
-  minutes = amber. Room 1: a card a chair: who came last **writes** (his question), who came first **talks** (question, answer, the why, a good
-  answer and a wrong one); A · B · C, never the same for both, a new one first, after a circled Type that Type (`pickAsk`). Hall 2: at the door every
-  guided answer with its Type; then his wrong questions with their answers and Types, a question in parts line by line; of a red sheet what to
+  Room 1), Room 1's two chairs with First and Next, + Sign in, and who is signed in but was never ticked. Hall 1: who waits for signature 2, then the
+  longest learning first, 20 minutes = amber; of the one at his guided questions every answer with its Type. Room 1: a card a chair: who came last **writes** (his question), who came first **talks** (question, answer, the why, a good
+  answer and a wrong one); A · B · C, never the same for both, a new one first, after a circled Type that Type (`pickAsk`). Hall 2: one
+  sheet for the other at the door; then his wrong questions with their answers and Types, a question in parts line by line; of a red sheet what to
   cross out and circle, and "don't explain". Room 2, after a red sheet: his wrong questions, big answers.
 - **Nobody picked: the pad shows the one who has waited longest for this post**, so most taps are one. When the pad goes over to another student, or
   another phone moves this one, the buttons rest for 350 ms (`TAP_GUARD_MS`): a finger on its way hits nothing new.
-- **Without work** (`hasWork`, `waitsAt`) = at the desk, First with his guided questions done, the rescue table, Hall 2's door, Room 2, his wrong
+- **Without work** (`hasWork`, `waitsAt`) = at the desk, First with his guided questions done, waiting for signature 2, the rescue table, Hall 2's door, Room 2, his wrong
   questions, a red sheet. The red number on a post = who waits for it. The line under the posts: the number that matters there, or the SOP's
   next move with its button ("3 papers wait in Room 2: correct too → Room 2 ›").
 - **Room 1's chairs fill by themselves** (`fillChairs`, after every tap, sign-in and sign-out): First before Next, the oldest first, never one who was

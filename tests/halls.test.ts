@@ -28,6 +28,7 @@ import {
   step,
   TAPS,
   timesOf,
+  toSign,
   waitsAt,
   type Place,
   type RunEv,
@@ -61,12 +62,11 @@ const at = (s: number, more: Partial<Seat> = {}): Seat => ({ ...fresh(), s, p: "
 const marks = (x: number[] = [], pct = x.length ? 80 : 100): Tap => T("marks", { x, pct });
 
 describe("the seats: who has work, who waits for whom", () => {
-  test("every place without work is somebody's post; First has work while his guided questions are open", () => {
+  test("every place without work is somebody's post; on First and after Room 1 he has work while his guided questions are open", () => {
     const dry = PLACES.filter((p) => !hasWork({ p, g: true }));
-    expect(dry).toEqual(["desk", "first", "rescue", "door", "hand", "repair", "red"]);
-    expect(dry.map((p) => waitsAt({ p, g: true }))).toEqual(["desk", "room1", "hall1", "hall2", "room2", "hall2", "hall2"]);
-    expect(hasWork({ p: "first", g: false })).toBe(true);
-    expect(waitsAt({ p: "first", g: false })).toBeNull();
+    expect(dry).toEqual(["desk", "first", "guided", "rescue", "door", "hand", "repair", "red"]);
+    expect(dry.map((p) => waitsAt({ p, g: true }))).toEqual(["desk", "room1", "hall1", "hall1", "hall2", "room2", "hall2", "hall2"]);
+    for (const p of ["first", "guided"] as const) expect([hasWork({ p, g: false }), waitsAt({ p, g: false })]).toEqual([true, null]);
     for (const p of PLACES) expect(placeWords({ p, k: "S", back: false })).not.toBe("");
   });
 
@@ -87,16 +87,73 @@ describe("the walks of his SOP", () => {
     expect([fresh().s, fresh().p, fresh().to]).toEqual([0, "desk", { u: "u5", k: "T", s: 1 }]);
     let s = go(fresh(), T("give"));
     expect([s.k, s.s, s.p, placeWords(s)]).toEqual(["S", 1, "learn", "learning his theory sheet"]);
-    s = walk(s, T("theory"), T("guided"), T("send"), T("sign"));
-    expect([s.p, s.g]).toEqual(["door", true]);
+    s = walk(s, T("theory"), T("checked"), T("send"), T("sign"));
+    expect([s.p, s.g, s.g2]).toEqual(["door", true, true]);
     s = go(s, T("out"));
     expect([s.p, placeWords(s)]).toEqual(["exam", "writing his practice sheet"]);
     s = walk(s, T("in"), marks());
-    expect([s.p, s.to, s.tries, s.asked, s.g, s.x, s.pct]).toEqual(["desk", { u: "u5", k: "T", s: 2 }, 0, [], false, [], undefined]);
+    expect([s.p, s.to, s.tries, s.asked, s.g, s.g2, s.x, s.pct]).toEqual(["desk", { u: "u5", k: "T", s: 2 }, 0, [], false, undefined, [], undefined]);
+  });
+
+  test("signature 2 is the Hall 1 teacher's: before the interview or after it, and nobody stands at Hall 2's door without both", () => {
+    const next = walk(at(4), T("theory"));
+    // He raised his sheet again: finished, without work, and she has to come to him. He is on First for Room 1 too.
+    const raised = go(next, T("guided"));
+    expect([raised.p, raised.g, raised.g2, toSign(raised), raised.dry, placeWords(raised)]).toEqual(["first", true, undefined, true, raised.since, "waiting for signature 2 and Room 1"]);
+    const signed = go(raised, T("checked"), raised.since + 120_000);
+    expect([signed.p, signed.g2, toSign(signed), signed.since, signed.dry, signed.q, placeWords(signed)]).toEqual(["first", true, false, raised.since, raised.since, raised.q, "waiting for Room 1"]);
+    expect(walk(signed, T("send"), T("sign")).p).toBe("door");
+    // Room 1 was quicker: signed there, he waits for her, without work, and goes to Hall 2 from her.
+    const after = walk(raised, T("send"), T("sign"));
+    expect([after.p, toSign(after), after.dry, waitsAt(after), placeWords(after)]).toEqual(["guided", true, after.since, "hall1", "waiting for signature 2 in Hall 1"]);
+    const door = go(after, T("checked"));
+    expect([door.p, door.g2, door.dry]).toEqual(["door", true, after.since]);
+    // Interviewed with open guided questions: he has work, until he raises his sheet; then it is hers.
+    const open = walk(next, T("send"), T("sign"));
+    expect([open.p, open.g, toSign(open), hasWork(open)]).toEqual(["guided", false, false, true]);
+    const done = go(open, T("guided"));
+    expect([done.p, toSign(done), done.dry, mayTap(done, "guided")]).toEqual(["guided", true, done.since, false]);
+    // She signs though nobody had tapped that he was finished, or even that he knew the theory.
+    expect([go(open, T("checked")).p, go(next, T("checked")).p, go(at(4), T("checked")).p]).toEqual(["door", "first", "first"]);
+    // Nobody twice, never the Mixed sheet, and after a red sheet it stands there already.
+    expect([mayTap(signed, "checked"), mayTap({ ...signed, g2: undefined, k: "M" }, "checked"), mayTap({ ...signed, g2: undefined, back: true }, "checked")]).toEqual([false, false, false]);
+  });
+
+  test("still mistakes: he goes on where he is, with work; at Hall 2's door without signature 2: back to her", () => {
+    const raised = walk(at(4), T("theory"), T("guided"));
+    const not = go(raised, T("more"));
+    expect([not.p, not.g, not.dry, hasWork(not), not.q]).toEqual(["first", false, undefined, true, raised.q]);
+    expect(go(not, T("guided")).dry).toBe(not.since + 60_000);
+    const after = walk(raised, T("send"), T("sign"), T("more"));
+    expect([after.p, after.g, after.dry]).toEqual(["guided", false, undefined]);
+    // Nothing to send back while he is at them, or when she has signed.
+    expect([mayTap(not, "more"), mayTap(go(raised, T("checked")), "more")]).toEqual([false, false]);
+    const door = walk(raised, T("checked"), T("send"), T("sign"));
+    const back = go(door, T("more"));
+    expect([back.p, back.g, back.g2, toSign(back), placeWords(back)]).toEqual(["guided", true, undefined, true, "waiting for signature 2 in Hall 1"]);
+    expect(go(back, T("checked")).p).toBe("door");
+  });
+
+  test("a Type circled, or a box left empty, after signature 2: it stays on his sheet; finished with the theory he is First at once", () => {
+    const room = walk(at(4), T("theory"), T("checked"), T("send"));
+    const fix = go(room, T("type", { t: 2 }));
+    expect([fix.p, fix.g2, mayTap(fix, "checked")]).toEqual(["fix", true, false]);
+    expect(walk(fix, T("raise"), T("send"), T("sign")).p).toBe("door");
+    // He repairs a Type and his guided questions are finished too: she signs while she stands there.
+    const open = walk(at(4), T("theory"), T("send"), T("type", { t: 2 }));
+    const both = go(open, T("checked"));
+    expect([both.p, both.ty, both.g, both.g2, hasWork(both)]).toEqual(["fix", [2], true, true, true]);
+    const first = go(both, T("raise"));
+    expect([first.p, toSign(first), first.dry]).toEqual(["first", false, first.since]);
+    const boxes = walk(room, T("boxes"), T("theory"));
+    expect([boxes.p, boxes.g2, boxes.dry]).toEqual(["first", true, boxes.since]);
+    // The app calls him into Room 1 while she signs: he stays there, and goes to Hall 2 straight from it.
+    const called = go(walk(at(4), T("theory"), T("send")), T("checked"));
+    expect([called.p, called.lane, go(called, T("sign")).p, go(called, T("notin")).p]).toEqual(["room1", "first", "door", "first"]);
   });
 
   test("some wrong: explained, done again on the same paper, the practice sheet signed", () => {
-    const s = walk(at(4), T("theory"), T("send"), T("sign"), T("guided"), T("out"), T("in"), marks([23, 27], 78));
+    const s = walk(at(4), T("theory"), T("send"), T("sign"), T("checked"), T("out"), T("in"), marks([23, 27], 78));
     expect([s.p, s.x, s.pct]).toEqual(["repair", [23, 27], 78]);
     const b = go(s, T("explained"));
     expect([b.p, b.x, placeWords(b), hasWork(b)]).toEqual(["back", [23, 27], "doing his wrong questions again", true]);
@@ -107,7 +164,7 @@ describe("the walks of his SOP", () => {
   });
 
   test(`${RED_PCT}% or less is a red sheet: signature 1 gone, Hall 1 and Room 1 again, then his wrong questions alone are his exam`, () => {
-    const hand = walk(at(4), T("theory"), T("guided"), T("send"), T("sign", { ask: 0 }), T("out"), T("in"));
+    const hand = walk(at(4), T("theory"), T("checked"), T("send"), T("sign", { ask: 0 }), T("out"), T("in"));
     const r = step(hand, marks([21, 24, 26], 60), U, 7, hand.since + 1);
     expect("no" in r ? r.no : r.red).toBe(true);
     // One percent more is a repair.
@@ -117,7 +174,7 @@ describe("the walks of his SOP", () => {
     s = go(s, T("theoryback", { ty: [2, 3] }));
     expect([s.p, s.back, s.tries, s.ty, s.asked, s.x]).toEqual(["fix", true, 0, [2, 3], [0], [21, 24, 26]]);
     s = walk(s, T("raise"), T("send"), T("sign"));
-    expect([s.p, mayTap(s, "more")]).toEqual(["door", false]);
+    expect([s.p, s.g2, mayTap(s, "more")]).toEqual(["door", true, false]);
     // His own practice sheet comes back to him: no new copy leaves the rack.
     const out = step(s, T("out"), U, 7, s.since + 1);
     expect("no" in out ? out.no : out.got).toBeUndefined();
@@ -218,8 +275,8 @@ describe("Room 1", () => {
     const s = walk(at(1), T("theory"), T("send"));
     expect(go(s, T("sign")).p).toBe("guided");
     const g = go(s, T("guided"));
-    expect([g.p, g.g, g.since]).toEqual(["room1", true, s.since]);
-    expect(go(g, T("sign")).p).toBe("door");
+    expect([g.p, g.g, g.since, toSign(g)]).toEqual(["room1", true, s.since, false]); // (in Room 1 nobody signs them)
+    expect(toSign(go(g, T("sign")))).toBe(true);
     expect(mayTap(g, "guided")).toBe(false);
     // The theory sheet is not finished: back to it, and it is no failure.
     const b = go(s, T("boxes"));
@@ -354,6 +411,13 @@ describe("Put him right: the paper is always right", () => {
       }
     const red = put(at(1), { u: "u5", k: "S", s: 6, p: "door", back: true });
     expect("no" in red ? red.no : [red.seat.back, nextSheet(red.seat, U, 7)]).toEqual([true, { u: "u5", k: "T", s: 7 }]);
+    // Signature 2, as his sheet has it: on First with it or without; past the door always; while he repairs, as it was.
+    const g2 = (s: Seat, p: Place, more: object = {}) => {
+      const r = put(s, { u: "u5", k: "S", s: 6, p, ...more });
+      return "no" in r ? r.no : [r.seat.g, !!r.seat.g2, toSign(r.seat)];
+    };
+    expect([g2(at(1), "first"), g2(at(1), "first", { g2: true }), g2(at(1), "door"), g2(at(1), "guided"), g2(at(1), "next")]).toEqual([[true, false, true], [true, true, false], [true, true, false], [false, false, false], [false, false, false]]);
+    expect([g2(at(6, { g: true, g2: true }), "fix"), g2(at(6, { g: true }), "fix"), g2(at(6, { g: true, g2: true }), "learn")]).toEqual([[true, true, false], [true, false, false], [false, false, false]]);
     // Another unit of his, and he keeps what he had.
     const u6 = put(at(1), { u: "u6", k: "S", s: 2, p: "learn" });
     expect("no" in u6 ? u6.no : [u6.seat.u, u6.seat.had]).toEqual(["u6", ["u5", "u6"]]);
@@ -372,11 +436,12 @@ describe("Put him right: the paper is always right", () => {
     expect(put(at(1), { u: "u6", k: "M", s: 0, p: "exam" })).toEqual({ no: "that unit has no Mixed sheet" });
     expect(put(at(1), { u: "u5", k: "S", s: 1, p: "desk" })).toEqual({ no: "which sheet does he get next?" });
     expect(put(at(1), { u: "u5", k: "S", s: 1, p: "desk", to: { u: "u5", k: "P", s: 2 } })).toEqual({ no: "which sheet does he get next?" });
+    for (const p of ["next", "guided"] as const) expect(put(at(1), { u: "u5", k: "S", s: 1, p, back: true })).toEqual({ no: "after a red sheet his guided questions are signed already" });
   });
 });
 
 describe("the plan's own walk, on the real rules (teach-stages lib/hall/seats.py)", () => {
-  test("4,000 made-up students: everybody finishes, no place without a next tap, about nine taps a skill", () => {
+  test("4,000 made-up students: everybody finishes, no place without a next tap, about eleven taps a skill", () => {
     // Small and even random numbers, the same in every run.
     let seed = 20270101;
     const R = () => {
@@ -402,12 +467,12 @@ describe("the plan's own walk, on the real rules (teach-stages lib/hall/seats.py
       while (!(s.p === "desk" && !giveOf(s, units, 7))) {
         const o: Tap =
           s.p === "desk" ? T("give")
-          : s.p === "learn" ? T(R() < 0.1 ? "guided" : "theory")
-          : s.p === "next" ? T(R() < 0.5 ? "guided" : "send")
-          : s.p === "first" ? T("send")
+          : s.p === "learn" ? T(s.g || R() > 0.1 ? "theory" : R() < 0.5 ? "guided" : "checked")
+          : s.p === "next" ? T(R() < 0.3 ? "guided" : R() < 0.3 ? "checked" : "send")
+          : s.p === "first" ? T(toSign(s) && R() < 0.5 ? (R() < 0.1 ? "more" : "checked") : "send")
           : s.p === "room1" ? (R() < (s.tries ? 0.1 : 0.2) ? T("type", { t: 1 }) : T("sign"))
-          : s.p === "guided" ? T("guided")
-          : s.p === "fix" ? T("raise")
+          : s.p === "guided" ? T(!s.g ? (R() < 0.7 ? "guided" : "checked") : R() < 0.1 ? "more" : "checked")
+          : s.p === "fix" ? T(mayTap(s, "checked") && R() < 0.1 ? "checked" : "raise")
           : s.p === "rescue" ? T("sat")
           : s.p === "door" ? T(mayTap(s, "more") && R() < 0.05 ? "more" : "out")
           : s.p === "exam" ? T("in")
@@ -418,8 +483,9 @@ describe("the plan's own walk, on the real rules (teach-stages lib/hall/seats.py
         const r = step(s, o, units, 7, s.since + 1);
         if ("no" in r) throw new Error(`stuck at ${s.p} with ${o.o}: ${r.no}`);
         seen.add(`${s.k}:${s.p}>${r.seat.p}`);
-        // Never both: work and minutes without it.
+        // Never both: work and minutes without it. At Hall 2's door, and past it, both signatures are there.
         expect(r.seat.dry === undefined).toBe(hasWork(r.seat));
+        if (r.seat.k === "S" && ["door", "exam", "hand", "repair", "back", "red"].includes(r.seat.p)) expect([r.seat.g, r.seat.g2]).toEqual([true, true]);
         s = r.seat;
         if (++n > 900) throw new Error(`no end at ${s.p}`);
       }
@@ -431,8 +497,8 @@ describe("the plan's own walk, on the real rules (teach-stages lib/hall/seats.py
     expect(PLACES.filter((p) => ![...seen].some((x) => x.split(":")[1].startsWith(`${p}>`)))).toEqual(["other"]);
     for (const x of ["S:room1>rescue", "S:room1>guided", "S:door>guided", "S:hand>red", "S:red>fix", "S:hand>repair", "S:hand>desk", "S:desk>door", "M:hand>repair", "M:hand>desk"]) expect(seen.has(x), x).toBe(true);
     expect([...seen].filter((x) => /^M:.*>(red|guided|fix|learn)$/.test(x) && x !== "M:desk>learn")).toEqual([]);
-    expect(taps / skills).toBeGreaterThan(7.5);
-    expect(taps / skills).toBeLessThan(10.5);
+    expect(taps / skills).toBeGreaterThan(8);
+    expect(taps / skills).toBeLessThan(12);
     expect(most).toBeLessThan(300);
   });
 });
@@ -633,8 +699,35 @@ describe("the seats on the server", () => {
     await taps("Kumar", "sign");
     min(3);
     // Too late: he has gone on.
-    await expect(t.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "boxes", from: { ...from, p: "room1" } })).rejects.toThrow("Kumar is at the door of Hall 2 by now (Mala, 3 min ago).");
+    await expect(t.mutation(api.halls.tap, { sid: kids.Kumar, id: id(), o: "boxes", from: { ...from, p: "room1" } })).rejects.toThrow("Kumar is waiting for signature 2 in Hall 1 by now (Mala, 3 min ago).");
     await expect(t.mutation(api.halls.tap, { sid: kids.Raj, id: id(), o: "give" })).rejects.toThrow("Raj is not signed in.");
+  });
+
+  test("signature 2 is on his sheet, wherever the sheet has gone meanwhile: her tap counts, and the desk's \"done\" after it says nothing", async () => {
+    const { m, kids, sign, taps, seat, runs } = await setup();
+    const at = (x: Awaited<ReturnType<typeof seat>>) => ({ p: x.p, since: x.since, k: x.k, s: x.s });
+    const send = (name: "Kumar" | "Raj" | "Asha", o: Tap["o"], from: ReturnType<typeof at>) => m.mutation(api.halls.tap, { sid: kids[name], id: id(), o, from });
+    for (const n of ["Kumar", "Raj", "Asha"]) {
+      await sign(n);
+      await taps(n, "give", "theory"); // (the first two are called into Room 1)
+    }
+    // Her phone had no signal: she saw Kumar at his guided questions, and Room 1 has sent him to repair a Type since.
+    const seen = { ...at(await seat("Kumar")), p: "next" as const };
+    await taps("Kumar", ["type", { t: 1 }]);
+    min(9);
+    await expect(send("Kumar", "checked", seen)).resolves.toEqual({ ok: true });
+    expect(await seat("Kumar")).toMatchObject({ p: "fix", ty: [1], g: true, g2: true });
+    expect((await runs("Kumar"))[0].sig2).toEqual(NOW);
+    // The manager taps what she saw a moment ago, the Hall 1 teacher has signed it: nobody has to read about it.
+    await taps("Raj", "notin");
+    const raj = at(await seat("Raj"));
+    await taps("Raj", "checked");
+    await expect(send("Raj", "guided", raj)).resolves.toEqual({ ok: true });
+    expect(await seat("Raj")).toMatchObject({ g: true, g2: true, last: { o: "checked" } });
+    // Signed twice: in words.
+    await expect(send("Raj", "checked", raj)).resolves.toEqual({ ok: true }); // (the same tap from two phones)
+    min(3);
+    await expect(send("Raj", "checked", raj)).rejects.toThrow("Raj is waiting for Room 1 by now");
   });
 
   test("two phones in the same moment: a tap that is as true after the other one's counts; a minute later it is asked again", async () => {
@@ -643,7 +736,7 @@ describe("the seats on the server", () => {
     min(1);
     for (const n of ["Kumar", "Raj"]) {
       await sign(n);
-      await taps(n, "give", "guided", "sign");
+      await taps(n, "give", "checked", "sign");
     }
     const at = (x: Awaited<ReturnType<typeof seat>>) => ({ p: x.p, since: x.since, k: x.k, s: x.s });
     // Hall 2 gives the practice sheet; he sits down in Room 2 before her phone knows it: he came in, and one copy left the rack.
@@ -674,7 +767,7 @@ describe("the seats on the server", () => {
     const { t, m, kids, sign, taps, correct, seat } = await setup();
     for (const n of ["Kumar", "Raj"]) {
       await sign(n);
-      await taps(n, "give", "guided", "sign", "out", "in");
+      await taps(n, "give", "checked", "sign", "out", "in");
     }
     const since = async (n: "Kumar" | "Raj") => (await seat(n)).since;
     const held = async (n: "Kumar" | "Raj") => (await seat(n)).held?.by ?? null;
@@ -744,7 +837,7 @@ describe("the seats on the server", () => {
     await taps("Kumar", "give");
     expect(await rack()).toMatchObject({ T1: 4, P1: 5 });
     expect(await steps("Kumar")).toEqual([{ day: "2027-01-04", k: "P", s: 1, used: ["T1"] }]);
-    await taps("Kumar", "guided", "sign", "out", "in");
+    await taps("Kumar", "checked", "sign", "out", "in");
     await correct("Kumar", 1);
     await taps("Kumar", "give", "theory");
     expect(await rack()).toEqual({ M: 5, T1: 4, P1: 4, T2: 4, P2: 5, T3: 5, P3: 5 });
@@ -757,7 +850,7 @@ describe("the seats on the server", () => {
     vi.setSystemTime(new Date("2027-01-07T10:00:00Z"));
     await sign("Kumar");
     expect((await seat("Kumar")).p).toBe("room1"); // he stopped on the list Next, and a chair is free
-    await taps("Kumar", "guided", "sign", "out", "in");
+    await taps("Kumar", "checked", "sign", "out", "in");
     await correct("Kumar", 2, [9]);
     await taps("Kumar", "sign2", "give");
     expect((await steps("Kumar"))[1]).toEqual({ day: "2027-01-07", k: "P", s: 3, n: 2, c: 1, used: ["P2", "T3"] });
@@ -767,7 +860,7 @@ describe("the seats on the server", () => {
     const who = (k: string, s: number) => lines.find((l) => l.k === k && l.s === s)?.who;
     expect([who("T", 1), who("P", 3), who("M", 0)]).toEqual([["Asha", "Raj"], ["Asha", "Kumar", "Raj"], ["Asha", "Kumar", "Raj"]]);
     // The last skill, then the Mixed sheet out of Hall 2's rack, not counted in his pace; the unit is finished.
-    await taps("Kumar", "guided", "sign", "out");
+    await taps("Kumar", "checked", "sign", "out");
     await correct("Kumar", 3);
     await taps("Kumar", "give");
     expect(await rack()).toMatchObject({ P3: 4, M: 5 });
@@ -794,7 +887,7 @@ describe("the seats on the server", () => {
     };
     // Every tap of a whole skill, one after the other: tapped, taken back = as before; tapped again it goes on.
     // (His first correction is the Correction page's, and taken back there: tests/hallMarks.test.ts.)
-    const road: [Tap["o"], Partial<Tap>?][] = [["give"], ["theory"], ["sign", { ask: 1 }], ["guided"], ["out"], ["in"], ["theoryback", { ty: [1] }], ["raise"], ["sign"], ["out"], ["in"], ["marks", { x: [2] }], ["explained"], ["sign2"], ["give"]];
+    const road: [Tap["o"], Partial<Tap>?][] = [["give"], ["theory"], ["sign", { ask: 1 }], ["guided"], ["more"], ["checked"], ["out"], ["in"], ["theoryback", { ty: [1] }], ["raise"], ["sign"], ["out"], ["in"], ["marks", { x: [2] }], ["explained"], ["sign2"], ["give"]];
     for (const [o, more] of road) {
       if (o === "theoryback") await correct("Kumar", 1, [1, 2, 3]); // 5 of 11: a red sheet
       min(1);
@@ -813,7 +906,7 @@ describe("the seats on the server", () => {
     await tap("Kumar", "theory", { id: first });
     const second = id();
     await tap("Kumar", "sign", { id: second });
-    await expect(undo("Kumar", first)).rejects.toThrow("Kumar is signed, finishing his guided questions by now (Mala, just now). The desk can put him right.");
+    await expect(undo("Kumar", first)).rejects.toThrow("Kumar is signed by Room 1, at his guided questions by now (Mala, just now). The desk can put him right.");
     min(4);
     await expect(undo("Kumar", second)).rejects.toThrow("Undo is for two minutes");
   });
@@ -930,12 +1023,13 @@ describe("the seats on the server", () => {
   test("the story of a skill: who tapped, how often Room 1 sent him back, the first marks and the second, the three signatures", async () => {
     const { sign, taps, correct, runs, seat } = await setup();
     await sign("Kumar");
-    await taps("Kumar", "give", "theory", ["type", { t: 2, ask: 1 }], "raise", "sign", "guided", "out", "in");
+    await taps("Kumar", "give", "theory", ["type", { t: 2, ask: 1 }], "raise", "sign", "guided", "checked", "out", "in");
     await correct("Kumar", 1, [1, 2, 5]); // 4 of 11
     await taps("Kumar", ["theoryback", { ty: [2] }], "raise", "sign", "out", "in", ["marks", { x: [5] }], "explained", "sign2");
     const [s] = await runs("Kumar");
     expect(s).toMatchObject({ k: "S", s: 1, v: 1, tries: 1, reds: 1, x: [1, 2, 5], pct: 36, again: [5] });
     expect(s.sig1! > s.sig2! && s.sig3 === s.done).toBe(true); // (signature 1 is the one after the red sheet)
+    expect(s.sig2).toBe(s.ev.find((e) => e.o === "checked")!.at);
     expect(new Set(s.ev.map((e) => e.by ?? "the app"))).toEqual(new Set(["Mala", "Owner", "the app"]));
     expect(s.ev.filter((e) => e.o === "send")).toHaveLength(3);
     const t = timesOf(s.ev);

@@ -6,10 +6,13 @@
 // One seat a student: what he is on (a skill's sheets, or the unit's Mixed sheet), his place, since when. A tap at a post moves
 // him to the next place; so does Save on the Correction page (his whole sheet corrected); nothing else does. One skill:
 //   desk → learn → next → first → room1 → door → exam → hand → desk (100%), with these ways round:
-//   room1 → fix → first (a Type circled; the 2nd time by the rescue table), room1 → guided → door (guided questions still open),
-//   door → guided (more mistakes in them), hand → repair → back → desk (the wrong ones explained, done again on the same paper,
+//   room1 → fix → first (a Type circled; the 2nd time by the rescue table), room1 → guided → door (signature 2 still to come),
+//   door → guided (signature 2 is missing), hand → repair → back → desk (the wrong ones explained, done again on the same paper,
 //   signed), hand → red → fix (60% or less: Hall 1 and Room 1 again; then his wrong questions, alone, are his exam).
 // The Mixed sheet has no theory: desk → door → exam → hand → desk, or → repair → back → desk. It is never red.
+// - **Who signs what** (his answer of 1 Jan 2027): the theory = signature 1, the interview teacher in Room 1 (`sign`); the guided
+//   questions = signature 2, the Hall 1 teacher in Hall 1 (`checked`), before the interview or after it, whichever comes first;
+//   the practice sheet = the Hall 2 teacher, after its correction (`sign2`). Hall 2's door only changes one sheet for the other.
 // - **Work or no work** (`hasWork`): the class's headline number. `dry` = since when he sits without any, over several places.
 // - **Room 1's chairs fill by themselves** (`nextForRoom1`): a chair is free = the next name goes in, First before Next, the
 //   oldest first; the Desk's phone says it. It is the rule his 25 minutes for 20 students were counted with.
@@ -33,7 +36,7 @@ const WORK: Record<Place, boolean> = {
   next: true, // guided questions, on the list Next
   first: false, // everything done, on the list First (work while his guided questions are open)
   room1: true,
-  guided: true, // signed; finishes his guided questions
+  guided: true, // signed by Room 1; finishes his guided questions (finished: he waits for signature 2)
   fix: true, // repairs a circled Type
   rescue: false,
   door: false,
@@ -43,8 +46,8 @@ const WORK: Record<Place, boolean> = {
   back: true, // does the wrong ones again, on the same paper (his SOP's "back side" gave it its name: there is none any more)
   red: false,
 };
-/** Has he something to do in this place? */
-export const hasWork = (x: { p: Place; g: boolean }): boolean => (x.p === "first" ? !x.g : WORK[x.p]);
+/** Has he something to do in this place? (On First and after Room 1: while his guided questions are open.) */
+export const hasWork = (x: { p: Place; g: boolean }): boolean => (x.p === "first" || x.p === "guided" ? !x.g : WORK[x.p]);
 
 export const POSTS = ["desk", "hall1", "room1", "hall2", "room2"] as const;
 export type Post = (typeof POSTS)[number];
@@ -101,6 +104,8 @@ export type Seat = {
   q: number;
   /** His guided questions are finished. */
   g: boolean;
+  /** Signature 2: the Hall 1 teacher has looked at them and signed (a skill's sheet only). */
+  g2?: boolean;
   /** Times Room 1 sent him back on this skill (since its last red sheet). */
   tries: number;
   /**
@@ -186,6 +191,8 @@ export function giveOf(seat: Pick<Seat, "to" | "had">, units: readonly SheetUnit
 const THEORY: readonly Place[] = ["learn", "next", "first", "room1", "guided", "fix", "rescue", "door"];
 /** Is it his theory sheet he holds (else his practice sheet or the Mixed one, or none)? */
 export const onTheory = (seat: Pick<Seat, "k" | "p">): boolean => seat.k === "S" && THEORY.includes(seat.p);
+/** His guided questions are finished and nobody has signed them: the Hall 1 teacher goes to him (he may be on First for Room 1 too). */
+export const toSign = (seat: Pick<Seat, "k" | "p" | "g" | "g2">): boolean => seat.k === "S" && (seat.p === "first" || seat.p === "guided") && seat.g && !seat.g2;
 
 /** The next sheet he takes out of a rack, for the print list (null: he has none and gets none). */
 export function nextSheet(seat: Seat, units: readonly SheetUnit[], grade: number): Step | null {
@@ -220,13 +227,13 @@ export function pickAsk(types: readonly number[], him: Pick<Seat, "asked" | "ty"
 // ---------------------------------------------------------------- the taps
 
 export const TAPS = [
-  "give", "other", "theory", "guided", "raise", "sat", "send", "notin", "sign", "type", "boxes",
+  "give", "other", "theory", "guided", "checked", "raise", "sat", "send", "notin", "sign", "type", "boxes",
   "out", "more", "in", "notyet", "marks", "explained", "sign2", "theoryback", "put",
 ] as const;
 export type TapKind = (typeof TAPS)[number];
 
-/** Put him right: what the paper says. `to` = the sheet he gets next, when he stands at the desk. */
-export type Put = { u: string; k: On; s: number; p: Place; to?: Give; back?: boolean };
+/** Put him right: what the paper says. `to` = the sheet he gets next, when he stands at the desk; `g2` = on First, with signature 2. */
+export type Put = { u: string; k: On; s: number; p: Place; to?: Give; back?: boolean; g2?: boolean };
 export type Tap = {
   o: TapKind;
   /** type: the circled Type. theoryback: the Types of his wrong questions. */
@@ -248,6 +255,8 @@ const FROM: Record<Exclude<TapKind, "put">, readonly Place[]> = {
   other: ["desk"],
   theory: ["learn"],
   guided: ["learn", "next", "first", "room1", "guided"],
+  // She signs on his paper, wherever the app has him in Hall 1; the app may have called him into Room 1 that moment.
+  checked: ["learn", "next", "first", "room1", "guided", "fix", "rescue"],
   raise: ["fix", "rescue"],
   sat: ["rescue"],
   send: ["next", "first"],
@@ -256,7 +265,7 @@ const FROM: Record<Exclude<TapKind, "put">, readonly Place[]> = {
   type: ["room1"],
   boxes: ["room1"],
   out: ["door", "guided"],
-  more: ["door"],
+  more: ["door", "first", "guided"],
   in: ["exam", "door", "guided"],
   notyet: ["hand"],
   marks: ["hand", "exam"],
@@ -267,9 +276,10 @@ const FROM: Record<Exclude<TapKind, "put">, readonly Place[]> = {
 export function mayTap(seat: Seat, o: TapKind): boolean {
   if (o === "put") return true;
   if (!FROM[o].includes(seat.p)) return false;
-  if (o === "guided") return !((seat.p === "first" || seat.p === "room1") && seat.g);
-  // The Mixed sheet has no guided questions; after a red sheet they were done long ago.
-  if (o === "more") return seat.k === "S" && !seat.back;
+  if (o === "guided") return !((seat.p === "first" || seat.p === "room1" || seat.p === "guided") && seat.g);
+  // The Mixed sheet has no guided questions; after a red sheet they were signed long ago.
+  if (o === "checked") return seat.k === "S" && !seat.back && !seat.g2;
+  if (o === "more") return seat.p === "door" ? seat.k === "S" && !seat.back : toSign(seat);
   return true;
 }
 
@@ -288,7 +298,7 @@ export type Stepped = {
 };
 
 /** A new sheet: nothing of the one before it stays. */
-const EMPTY: Pick<Seat, "g" | "tries" | "back" | "x" | "ty" | "asked"> & Partial<Seat> = { g: false, tries: 0, back: false, x: [], pct: undefined, ty: [], asked: [], ask: undefined, lane: undefined, away: undefined };
+const EMPTY: Pick<Seat, "g" | "tries" | "back" | "x" | "ty" | "asked"> & Partial<Seat> = { g: false, g2: undefined, tries: 0, back: false, x: [], pct: undefined, ty: [], asked: [], ask: undefined, lane: undefined, away: undefined };
 const whole = (n: unknown, lo: number, hi: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= lo && n <= hi;
 /** No book has a question past this number. */
 const Q_MOST = 999;
@@ -320,10 +330,10 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
     if (seat.p === "exam") return { seat: go("hand") };
     // Nobody tapped him since the desk, and his paper is corrected: he got both sheets (or the Mixed one).
     const to = seat.p === "desk" || seat.p === "other" ? giveOf(seat, units, grade) : undefined;
-    if (to) return { seat: go("hand", { ...EMPTY, u: to.u, k: to.k === "M" ? "M" : "S", s: to.s, to: undefined, g: true, had: seat.had.includes(to.u) ? seat.had : [...seat.had, to.u] }), jump: true };
+    if (to) return { seat: go("hand", { ...EMPTY, u: to.u, k: to.k === "M" ? "M" : "S", s: to.s, to: undefined, g: true, g2: to.k === "M" ? undefined : true, had: seat.had.includes(to.u) ? seat.had : [...seat.had, to.u] }), jump: true };
     if (!(onTheory(seat) || seat.p === "door")) return { no: `he is ${placeWords(seat)} by now` };
     // Nobody tapped his practice sheet out: it is in the corrector's hand, so it was.
-    return { seat: go("hand", { g: true, ty: [], ask: undefined, lane: undefined, away: undefined }), got: paper() };
+    return { seat: go("hand", { g: true, g2: seat.k === "S" ? true : undefined, ty: [], ask: undefined, lane: undefined, away: undefined }), got: paper() };
   };
   const asked = whole(tap.ask, 0, 2) ? { asked: [...new Set([...seat.asked, tap.ask])] } : seat.ask !== undefined ? { asked: [...new Set([...seat.asked, seat.ask])] } : {};
 
@@ -338,14 +348,22 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
     case "other":
       return { seat: go("other") };
     case "theory":
-      return { seat: go("next", { q: at }) };
+      // (Room 1 had sent him back for empty boxes, and his guided questions are finished already: First.)
+      return { seat: go(seat.g ? "first" : "next", { q: at }) };
     case "guided":
-      if (seat.p === "guided") return { seat: go("door", { g: true }) };
-      // Called to Room 1 while he finished them: he stays there, and goes to Hall 2 straight from it.
+      // He raised his sheet again: finished, signed by nobody yet. After Room 1 he now waits for the Hall 1 teacher alone.
+      if (seat.p === "guided") return { seat: go("guided", { g: true }) };
+      // Called to Room 1 while he finished them: he stays there.
       if (seat.p === "room1") return { seat: { ...seat, g: true, lane: "first" } };
       // On First already (he came back from a repair with them open): only now he has no work.
       if (seat.p === "first") return { seat: { ...seat, g: true, dry: seat.dry ?? at } };
       return { seat: go("first", { g: true, q: at }) };
+    case "checked":
+      // Signature 2, by the Hall 1 teacher, whoever forgot to say that he had finished. Room 1 has signed: to the door of Hall 2.
+      if (seat.p === "guided") return { seat: go("door", { g: true, g2: true }) };
+      if (seat.p === "learn" || seat.p === "next") return { seat: go("first", { g: true, g2: true, q: at }) };
+      // On First, in Room 1, or repairing a Type meanwhile: he stays there, and has nothing else to do on First.
+      return { seat: { ...seat, g: true, g2: true, ...(seat.p === "room1" ? { lane: "first" as const } : seat.p === "first" ? { dry: seat.dry ?? at } : {}) } };
     case "raise":
       // Whoever comes back from a repair is on First at once.
       return { seat: go("first", { q: at, away: undefined }) };
@@ -356,7 +374,8 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
     case "notin":
       return { seat: go(seat.lane ?? (seat.g ? "first" : "next"), { away: true, lane: undefined, ask: undefined }) };
     case "sign":
-      return { seat: go(seat.g ? "door" : "guided", { ...asked, ty: [], ask: undefined, lane: undefined }) };
+      // Both signatures: Hall 2's door. Else first his guided questions, or signature 2 on them.
+      return { seat: go(seat.g2 ? "door" : "guided", { ...asked, ty: [], ask: undefined, lane: undefined }) };
     case "type": {
       if (!whole(tap.t, 1, 9)) return { no: "which Type?" };
       const tries = seat.tries + 1;
@@ -365,10 +384,11 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
     case "boxes":
       return { seat: go("learn", { ask: undefined, lane: undefined }) };
     case "out":
-      // Hall 2's door: the guided questions are right, signature 2, the theory sheet stays there and the practice sheet is his.
-      return { seat: go("exam", { g: true }), got: paper() };
+      // Hall 2's door: both signatures are on his theory sheet, which stays there; the practice sheet is his.
+      return { seat: go("exam", { g: true, g2: seat.k === "S" ? true : undefined }), got: paper() };
     case "more":
-      return { seat: go("guided", { g: false }) };
+      // At the door without signature 2: back to the Hall 1 teacher. She looked, and there are mistakes: he goes on with them where he is.
+      return { seat: seat.p === "door" ? go("guided", { g: true, g2: undefined }) : go(seat.p, { g: false }) };
     case "in":
       return comesIn();
     case "notyet":
@@ -392,7 +412,7 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
     case "sign2":
       return finished();
     case "theoryback":
-      return { seat: go("fix", { back: true, tries: 0, ty: [...new Set(tap.ty ?? [])].filter((t) => whole(t, 1, 9)), g: true }) };
+      return { seat: go("fix", { back: true, tries: 0, ty: [...new Set(tap.ty ?? [])].filter((t) => whole(t, 1, 9)), g: true, g2: true }) };
     case "put":
       return putRight(seat, tap.put, units, at);
   }
@@ -411,7 +431,11 @@ function putRight(seat: Seat, put: Put | undefined, units: readonly SheetUnit[],
   if (desk && !ends && !(put.to && put.to.u === unit.u && put.to.k !== "P" && refOk(put.to, unit))) return { no: "which sheet does he get next?" };
   const same = seat.u === put.u && seat.k === put.k && seat.s === put.s;
   const back = put.k === "S" && !!put.back;
-  const late: readonly Place[] = ["first", "door", "exam", "hand", "repair", "back", "red"];
+  if (back && (put.p === "next" || put.p === "guided")) return { no: "after a red sheet his guided questions are signed already" };
+  /** Past signature 2, by where he is. */
+  const late: readonly Place[] = ["door", "exam", "hand", "repair", "back", "red"];
+  /** What was on his theory sheet when he went to repair a Type is on it still. */
+  const kept = same && (put.p === "fix" || put.p === "rescue");
   const more: Partial<Seat> = {
     ...EMPTY,
     u: put.u,
@@ -419,7 +443,8 @@ function putRight(seat: Seat, put: Put | undefined, units: readonly SheetUnit[],
     s: put.s,
     q: at,
     back,
-    g: put.k !== "S" || back || late.includes(put.p) || (same && seat.g && (put.p === "fix" || put.p === "rescue")),
+    g: put.k !== "S" || back || put.p === "first" || late.includes(put.p) || (kept && seat.g),
+    g2: put.k === "S" && (back || late.includes(put.p) || (put.p === "first" && !!put.g2) || (kept && !!seat.g2)) ? true : undefined,
     tries: put.p === "rescue" ? 2 : put.p === "fix" ? Math.max(1, same ? seat.tries : 0) : same ? seat.tries : 0,
     ty: same ? seat.ty : [],
     x: same ? seat.x : [],
@@ -455,7 +480,7 @@ const PLACE_WORDS: Record<Place, string> = {
   next: "doing his guided questions",
   first: "waiting for Room 1",
   room1: "in Room 1",
-  guided: "signed, finishing his guided questions",
+  guided: "signed by Room 1, at his guided questions",
   fix: "repairing a Type",
   rescue: "at the rescue table",
   door: "at the door of Hall 2",
@@ -466,9 +491,10 @@ const PLACE_WORDS: Record<Place, string> = {
   red: "in Hall 2 with a red sheet",
 };
 /** "learning his theory sheet": after "he is". */
-export function placeWords(x: Pick<Seat, "p" | "k" | "back">): string {
+export function placeWords(x: Pick<Seat, "p" | "k" | "back"> & Partial<Pick<Seat, "g" | "g2">>): string {
   if (x.p === "exam" && (x.back || x.k === "M")) return x.back ? "writing his wrong questions again, alone" : "writing the Mixed sheet";
   if (x.p === "hand" && x.back) return "in Room 2 with his wrong questions again";
+  if (toSign({ p: x.p, k: x.k, g: !!x.g, g2: x.g2 })) return x.p === "first" ? "waiting for signature 2 and Room 1" : "waiting for signature 2 in Hall 1";
   return PLACE_WORDS[x.p];
 }
 
@@ -477,6 +503,7 @@ const TAP_WORDS: Record<TapKind, string> = {
   other: "other work",
   theory: "theory done",
   guided: "guided questions done",
+  checked: "signature 2",
   raise: "raised again",
   sat: "sat with him",
   send: "sent to Room 1",
@@ -484,8 +511,8 @@ const TAP_WORDS: Record<TapKind, string> = {
   sign: "signature 1",
   type: "Type circled",
   boxes: "theory not finished",
-  out: "signature 2, practice sheet given",
-  more: "guided questions again",
+  out: "practice sheet given",
+  more: "no signature 2 yet",
   in: "came to Room 2",
   notyet: "not in Room 2 yet",
   marks: "corrected",

@@ -7,7 +7,7 @@
 // - Taps not sent yet are played over the server's seats by the same rules, so a tap shows at once and stays on weak data.
 
 import type { HallOther, HallSeat, HallUnit } from "../convex/halls";
-import { afterSkill, giveOf, mayTap, onTheory, placeWords, POST_NAMES, postOf, step, tapWords, UNDO_MS, waitsAt, withOther, type Give, type On, type Place, type Post, type Put, type Seat, type Tap, type TapKind } from "../convex/lib/halls";
+import { afterSkill, giveOf, mayTap, onTheory, placeWords, POST_NAMES, postOf, step, tapWords, toSign, UNDO_MS, waitsAt, withOther, type Give, type On, type Place, type Post, type Put, type Seat, type Tap, type TapKind } from "../convex/lib/halls";
 import type { PaperQ } from "../convex/lib/hallSeats";
 import { KIND_NAMES, sheetName, sheetPill, unitName, type ClassKind } from "../convex/lib/sheets";
 
@@ -49,6 +49,8 @@ export const inRoom1 = (rows: readonly Row[]): Row[] => at(rows, "room1").sort(b
 const lane = (rows: readonly Row[], p: "first" | "next") => at(rows, p).sort((a, b) => Number(!!a.away) - Number(!!b.away) || byQueue(a, b));
 export const firstList = (rows: readonly Row[]): Row[] => lane(rows, "first");
 export const nextList = (rows: readonly Row[]): Row[] => lane(rows, "next");
+/** They have finished their guided questions: the Hall 1 teacher looks at them and signs, who raised his sheet first goes first. */
+export const signList = (rows: readonly Row[]): Row[] => rows.filter(toSign).sort(bySince);
 
 /** `short`: its name beside a list that stands on one line. `extra`: only there when somebody is on it. */
 export type Group = { key: string; title: string; short?: string; extra?: true; rows: Row[] };
@@ -58,11 +60,12 @@ export function groupsOf(post: Post, rows: readonly Row[]): Group[] {
   if (post === "desk") return [g("all", "In class", [...rows].sort(byName))];
   if (post === "hall1")
     return [
+      g("sign", "Guided questions done: signature 2", signList(rows)),
       g("rescue", "Rescue table", at(rows, "rescue").sort(bySince)),
       g("learn", "Learning, the longest first", at(rows, "learn").sort(bySince)),
       g("fix", "Repairing a Type", at(rows, "fix").sort(bySince)),
-      g("guided", "Guided questions", at(rows, "next", "guided").sort(bySince)),
-      g("first", "Done: waiting for Room 1", firstList(rows)),
+      g("guided", "Guided questions", [...at(rows, "next"), ...at(rows, "guided").filter((r) => !r.g)].sort(bySince)),
+      g("first", "Waiting for Room 1", firstList(rows).filter((r) => !toSign(r))),
     ];
   if (post === "room1") return [g("first", "First: they wait for Room 1", firstList(rows), { short: "First" }), g("next", "Next: at their guided questions", nextList(rows), { short: "Next" })];
   if (post === "hall2")
@@ -70,7 +73,7 @@ export function groupsOf(post: Post, rows: readonly Row[]): Group[] {
       g("wait", "At your table, first come first", at(rows, "door", "repair", "red").sort(bySince), { short: "Table" }),
       g("back", "Doing their wrong ones again", at(rows, "back").sort(bySince), { short: "Again" }),
       g("exam", "In the exam: nobody helps", at(rows, "exam").sort(bySince), { short: "Exam" }),
-      g("coming", "Signed, still at their guided questions", at(rows, "guided").sort(bySince), { short: "Coming", extra: true }),
+      g("coming", "Signed by Room 1, signature 2 to come", at(rows, "guided").sort(bySince), { short: "Coming", extra: true }),
     ];
   return [
     g("hand", "Here with their papers, first come first", at(rows, "hand").sort(bySince), { short: "Here" }),
@@ -88,7 +91,7 @@ export function autoPick(post: Post, all: readonly Row[], units: readonly HallUn
     const list = at(rows, "desk").sort(bySince);
     return list.find((r) => giveOf(seatOfRow(r), units, r.grade)) ?? list[0] ?? null;
   }
-  if (post === "hall1") return at(rows, "rescue").sort(bySince)[0] ?? null;
+  if (post === "hall1") return [...signList(rows), ...at(rows, "rescue")].sort(bySince)[0] ?? null;
   if (post === "room1") return inRoom1(rows)[0] ?? null;
   if (post === "hall2") return at(rows, "door", "repair", "red").sort(bySince)[0] ?? null;
   return at(rows, "hand").sort(bySince)[0] ?? null;
@@ -151,14 +154,9 @@ export type Act = { o?: TapKind; go?: Post; say?: boolean; all?: boolean; correc
 export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly HallUnit[]): { main: Act | null; alt: Act | null } {
   const s = seatOfRow(r);
   const other: Act = { go: postOf(r.p), label: `${POST_NAMES[postOf(r.p)]} ›`, sub: "his next tap is there" };
-  const inHall1 = (): { main: Act | null; alt: Act | null } | null => {
-    if (r.p === "learn") return { main: { o: "theory", label: "Theory is done", sub: "he raised his sheet" }, alt: { o: "guided", label: "Guided too" } };
-    if (r.p === "next") return { main: { o: "guided", label: "Guided questions done", sub: "he raised it again" }, alt: { o: "send", label: "Into Room 1" } };
-    if (r.p === "guided") return { main: { o: "guided", label: "Guided questions done", sub: "he goes to Hall 2" }, alt: null };
-    if (r.p === "fix") return { main: { o: "raise", label: "Raised again", sub: "he is First for Room 1" }, alt: null };
-    if (r.p === "first") return { main: { o: "send", label: "Into Room 1 now", sub: r.away ? "he is back" : "before the others" }, alt: r.g ? null : { o: "guided", label: "Guided done" } };
-    return null;
-  };
+  const theory: Act = { o: "theory", label: "Theory is done", sub: "he raised his sheet" };
+  const raised: Act = { o: "raise", label: "Raised again", sub: "he is First for Room 1" };
+  const into: Act = { o: "send", label: "Into Room 1 now", sub: r.away ? "he is back" : "before the others" };
   if (post === "desk") {
     if (r.p === "desk" || r.p === "other") {
       const to = giveOf(s, units, r.grade);
@@ -171,21 +169,39 @@ export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly
       return { main: to.k === "M" ? { o: "give", label: `To Hall 2: ${giveName(to, units)}`, sub: "the unit's last sheet" } : { o: "give", label: `Give ${giveName(to, units)}`, sub: skillAt(to, units) }, alt };
     }
     if (r.p === "room1") return { main: { say: true, label: "Say his name again" }, alt: { o: "notin", label: "Not there" } };
-    if (r.p === "rescue") return { main: { o: "raise", label: "Raised again", sub: "somebody sat with him" }, alt: null };
-    return inHall1() ?? { main: other, alt: null };
+    if (r.p === "rescue") return { main: { ...raised, sub: "somebody sat with him" }, alt: null };
+    // The manager sees a raised sheet: what he has finished. Signature 2 is the Hall 1 teacher's, at his table.
+    const guided: Act = { o: "guided", label: "Guided questions done", sub: "Hall 1 signs them" };
+    if (r.p === "learn") return { main: theory, alt: { ...guided, label: "Guided too" } };
+    if (r.p === "next") return { main: guided, alt: { ...into, label: "Into Room 1" } };
+    if (r.p === "guided" && !r.g) return { main: guided, alt: null };
+    if (r.p === "fix") return { main: raised, alt: null };
+    if (r.p === "first") return { main: into, alt: r.g ? null : { ...guided, label: "Guided done" } };
+    // He stopped in the middle of it last time, and comes to her first: he goes on where he writes, not in Room 2.
+    if (r.p === "exam") return { main: { ...other, go: "hall2", label: `${POST_NAMES.hall2} ›`, sub: "he goes on writing there" }, alt: null };
+    return { main: other, alt: null };
   }
   if (post === "hall1") {
-    if (r.p === "rescue") return { main: { o: "sat", label: "Sat with him", sub: "he does one alone now" }, alt: { o: "raise", label: "Raised again" } };
-    return inHall1() ?? { main: other, alt: null };
+    // His guided questions are right: signed on his sheet, whether or not anybody tapped that he had finished them.
+    const sign: Act | null = mayTap(s, "checked") ? { o: "checked", label: "Signature 2", sub: r.p === "guided" ? "to Hall 2" : "his guided questions are right" } : null;
+    const not: Act | null = mayTap(s, "more") ? { o: "more", label: "Still mistakes" } : null;
+    if (r.p === "rescue") return { main: { o: "sat", label: "Sat with him", sub: "he does one alone now" }, alt: { ...raised } };
+    if (r.p === "learn") return { main: theory, alt: sign };
+    if (r.p === "next") return sign ? { main: sign, alt: { ...into, label: "Into Room 1" } } : { main: into, alt: null };
+    if (r.p === "guided") return { main: sign, alt: not };
+    if (r.p === "fix") return { main: raised, alt: sign };
+    if (r.p === "first") return sign ? { main: sign, alt: not ?? { ...into, label: "Into Room 1" } } : { main: into, alt: null };
+    return { main: other, alt: null };
   }
   if (post === "room1") {
-    if (r.p === "room1") return { main: { o: "sign", label: "Signature 1", sub: r.g ? "to Hall 2" : "first his guided questions" }, alt: { o: "notin", label: "Not there" } };
+    if (r.p === "room1") return { main: { o: "sign", label: "Signature 1", sub: r.g2 ? "to Hall 2" : r.g ? "then signature 2 in Hall 1" : "first his guided questions" }, alt: { o: "notin", label: "Not there" } };
     if (r.p === "first" || r.p === "next") return { main: { o: "send", label: "He is here", sub: "on the free chair" }, alt: null };
     return { main: other, alt: null };
   }
   if (post === "hall2") {
-    const out: Act = r.k === "M" ? { o: "out", label: "Mixed sheet given", sub: "alone, like an exam" } : { o: "out", label: "Signature 2", sub: "practice sheet given" };
-    if (r.p === "door") return { main: r.back ? { o: "out", label: "His sheet given back", sub: "his wrong ones again, alone" } : out, alt: mayTap(s, "more") ? { o: "more", label: "More mistakes" } : null };
+    // The sheet by its name, as at the desk: she takes it out of her rack.
+    const out: Act = { o: "out", label: `Give ${giveName({ u: r.u ?? "", k: r.k === "M" ? "M" : "P", s: r.s }, units)}`, sub: r.k === "M" ? "alone, like an exam" : "both signatures are there" };
+    if (r.p === "door") return { main: r.back ? { o: "out", label: "His sheet given back", sub: "his wrong ones again, alone" } : out, alt: mayTap(s, "more") ? { o: "more", label: "No signature 2" } : null };
     if (r.p === "guided") return { main: out, alt: null };
     const signed: Act = { o: "sign2", label: r.k === "M" ? "Mixed sheet signed" : "Practice sheet signed", sub: r.k === "M" ? "the unit is finished" : "to the desk" };
     if (r.p === "repair") return { main: { o: "explained", label: "Explained", sub: "he does them again" }, alt: { ...signed, label: "Signed" } };
@@ -222,24 +238,30 @@ export function headline(post: Post, rows: readonly Row[], now: number): { text:
   // The papers come together when nobody needs help: whoever has nobody in front of her corrects too.
   const correct = { text: `${n("hand")} papers wait in Room 2: correct too`, go: "room2" as const };
   const learning = n("learn", "next", "guided", "fix", "rescue", "first");
+  // Signature 2 is most of Hall 1's work: whoever has nobody in front of her signs there too.
+  const sign = signList(rows);
+  const signs = { text: `${sign.length} ${sign.length === 1 ? "waits" : "wait"} for signature 2: help there`, go: "hall1" as const };
   if (post === "hall1") {
     const here = learning;
     const slow = at(rows, "learn").sort(bySince)[0];
     if (!here) return n("hand") >= 2 ? correct : { text: "Nobody in Hall 1" };
+    if (sign.length) return { text: `${sign[0].name}${sign.length > 1 ? ` and ${sign.length - 1} more wait` : " waits"} for signature 2` };
     return slow && minutesOf(slow.since, now) >= SLOW_MIN ? { text: `${slow.name} has learned for ${minutesOf(slow.since, now)} min: go and look` } : { text: `${here} in Hall 1` };
   }
   if (post === "room1") {
     const wait = firstList(rows).length + nextList(rows).length;
-    if (!n("room1") && !wait) return !learning && n("hand") >= 2 ? correct : { text: "Nobody waits: walk in Hall 1", go: "hall1" };
+    if (!n("room1") && !wait) return sign.length ? signs : !learning && n("hand") >= 2 ? correct : { text: "Nobody waits: walk in Hall 1", go: "hall1" };
     return { text: n("room1") ? (wait ? `${wait} more ${wait === 1 ? "waits" : "wait"}` : "Nobody else waits") : "They were called and not there" };
   }
   if (post === "hall2") {
     const table = n("door", "repair", "red");
     if (!table && n("hand") >= 2) return correct;
-    if (!table && !n("back", "exam")) return { text: n("guided") ? "They come in a minute" : "Nobody here yet: help in Hall 1", ...(n("guided") ? {} : { go: "hall1" as const }) };
+    if (!table && !n("back", "exam")) return sign.length ? signs : n("guided") ? { text: "They come in a minute" } : { text: "Nobody here yet: help in Hall 1", go: "hall1" };
     return { text: table ? `${table} at your table` : `${n("exam")} in the exam: quiet` };
   }
   if (!n("hand") && n("door", "repair", "red") >= 2) return { text: `${n("door", "repair", "red")} wait at the door of Hall 2: help there`, go: "hall2" };
+  // (A minute: the Hall 1 teacher is on her way to one who has just raised his sheet.)
+  if (!n("hand") && sign.length && minutesOf(sign[0].since, now) >= 1) return signs;
   if (!n("hand") && !n("exam")) return { text: "No paper yet: help in Hall 1", go: "hall1" };
   if (!n("hand")) return { text: `${n("exam")} still writing: tap his name when he comes in` };
   return { text: `${n("hand")} ${n("hand") === 1 ? "paper waits" : "papers wait"}${n("exam") ? ` · ${n("exam")} still writing` : ""}` };
@@ -250,18 +272,20 @@ export function headline(post: Post, rows: readonly Row[], now: number): { text:
 export type PutChoice = { label: string; put: Put };
 /** What the paper can say about a sheet, in words: each one tap. `x` = the sheet in his folder. */
 export function putChoices(u: HallUnit, x: { k: ClassKind; s: number }, back: boolean): PutChoice[] {
-  const S = (label: string, p: Place): PutChoice => ({ label, put: { u: u.u, k: "S", s: x.s, p, ...(back ? { back: true } : {}) } });
+  const S = (label: string, p: Place, more: Partial<Put> = {}): PutChoice => ({ label, put: { u: u.u, k: "S", s: x.s, p, ...(back ? { back: true } : {}), ...more } });
   const M = (label: string, p: Place): PutChoice => ({ label, put: { u: u.u, k: "M", s: 0, p } });
   if (x.k === "T")
     return [
       { label: "He has not got it yet", put: { u: u.u, k: "S", s: x.s - 1, p: "desk", to: { u: u.u, k: "T", s: x.s } } },
       S("Learning it", "learn"),
-      S("At the guided questions (Next)", "next"),
-      S("Both done, not signed (First)", "first"),
+      // After a red sheet his guided questions are signed already: only the interview is new.
+      ...(back
+        ? [S("Waits for Room 1 (First)", "first")]
+        : [S("At the guided questions (Next)", "next"), S("Guided questions done, no signature (First)", "first"), S("Signature 2: waits for Room 1 (First)", "first", { g2: true })]),
       S("Repairs a circled Type", "fix"),
       S("At the rescue table", "rescue"),
-      S("Signed, guided questions still open", "guided"),
-      S("Signed and done: to Hall 2", "door"),
+      ...(back ? [] : [S("Signature 1, no signature 2 yet", "guided")]),
+      S("Both signatures: to Hall 2", "door"),
     ];
   const later = (to: (label: string, p: Place) => PutChoice) => [to("Written, not corrected", "hand"), to("Wrong questions to explain", "repair"), to("Explained, doing them again", "back")];
   if (x.k === "M") return [M("Not given yet: at Hall 2's door", "door"), M("Writing it", "exam"), ...later(M), M("All right, or signed: the unit is finished", "desk")];

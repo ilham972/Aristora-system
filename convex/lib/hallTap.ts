@@ -40,8 +40,8 @@ export async function doTap(ctx: MutationCtx, s: Doc<"students">, d: SeatDoc, un
     const ev: RunEv = { o: t.o, p: after.p, at, by, g: after.g, ...(t.t !== undefined ? { t: t.t } : {}), ...(t.ask !== undefined ? { ask: t.ask } : {}), ...(t.x ? { x: t.x } : {}), ...(t.pct !== undefined ? { pct: t.pct } : {}) };
     const more: RunPatch = {
       ...(t.o === "sign" ? { sig1: at } : {}),
-      // The door of Hall 2 signs the guided questions as it gives the practice sheet (after a red sheet they are signed long ago).
-      ...(t.o === "out" && before.k === "S" && !before.back ? { sig2: at } : {}),
+      // The Hall 1 teacher's. Nobody tapped it, and Hall 2's door gave the practice sheet for it: it is on his paper.
+      ...(t.o === "checked" || (t.o === "out" && before.k === "S" && !before.back && !before.g2) ? { sig2: at } : {}),
       ...(t.o === "sign2" ? { sig3: at } : {}),
       ...(t.o === "type" ? { tries: true as const } : {}),
       ...(out.red ? { red: true as const } : {}),

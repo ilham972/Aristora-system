@@ -4,9 +4,9 @@
 // places, the small button and the big one: the usual next tap for this student at this post. Red = no work, with his
 // minutes. When she has picked nobody the pad shows the one who has waited longest, so most taps are one.
 // - Desk: everybody A–Z (names never move), Room 1's chairs and its two lists; the next sheet by its name; + = Attendance.
-// - Hall 1: who learns, the longest first; the rescue table.
+// - Hall 1: who waits for signature 2, with every guided answer; who learns, the longest first; the rescue table.
 // - Room 1: the two students, each with his own question, its answer, the "why", a good answer and a wrong one.
-// - Hall 2: who came first goes first: the guided answers at the door; his wrong questions with their Types and answers.
+// - Hall 2: who came first goes first: both signatures there, his practice sheet; his wrong questions with their Types and answers.
 // - Room 2: who is here with his paper; "Correct ›" opens his sheet on the Correction page, whose Save moves him on. After a
 //   red sheet his wrong questions stand here, big answers: what is still wrong is tapped.
 // Its lists, words and buttons: src/hallsData.ts; the taps on their way: src/hallTaps.ts; the desk's voice: src/hallDesk.ts.
@@ -17,7 +17,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { HallPaper } from "../convex/hallMarks";
 import type { HallOther, HallSeat, HallUnit } from "../convex/halls";
-import { giveOf, POST_NAMES, POSTS, waitsAt, withOther, type Post, type Tap, type TapKind } from "../convex/lib/halls";
+import { giveOf, mayTap, POST_NAMES, POSTS, waitsAt, withOther, type Post, type Tap, type TapKind } from "../convex/lib/halls";
 import type { Paper, PaperQ } from "../convex/lib/hallSeats";
 import { KIND_NAMES, type ClassKind } from "../convex/lib/sheets";
 import { fetchOnce, mutate } from "./backend";
@@ -47,6 +47,7 @@ import {
   sheetLong,
   sheetNow,
   sheetShort,
+  signList,
   SLOW_MIN,
   stateWords,
   tryWords,
@@ -143,7 +144,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
     choose(null);
   };
   const tap = (row: Row, t: Tap) => {
-    tone(["give", "sign", "sign2", "marks", "out"].includes(t.o) ? "done" : "tick");
+    tone(["give", "checked", "sign", "sign2", "marks", "out"].includes(t.o) ? "done" : "tick");
     send([{ row, tap: t }]);
   };
   const doAct = (a: Act, t: Partial<Tap> = {}) => {
@@ -254,7 +255,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
         ) : post === "hall1" ? (
           <>
             <Lists lists={lists} pill={pill} none="Nobody is in Hall 1." />
-            {shown && shown.ty.length > 0 && (shown.p === "fix" || shown.p === "rescue") && <TypeCard r={shown} units={units} paper={paper(shown)} />}
+            {shown && (shown.p === "fix" || shown.p === "rescue") ? shown.ty.length > 0 && <TypeCard r={shown} units={units} paper={paper(shown)} /> : shown && signsNow(shown) && <GuidedCard r={shown} units={units} paper={paper(shown)} />}
           </>
         ) : (
           <>
@@ -315,12 +316,14 @@ const flip = (list: readonly number[], q: number): number[] => (list.includes(q)
 
 const papers = new Map<string, Paper | null>();
 const asked = new Set<string>();
+/** At his guided questions, or finished with them, and signature 2 is not there: Hall 1 needs their answers. */
+const signsNow = (r: Row): boolean => (r.p === "next" || r.p === "guided" || r.p === "first") && mayTap(seatOfRow(r), "checked");
 /** Which side of his sheet this post needs now: his theory sheet's (the card, the guided answers) or his practice sheet's. */
 function sideFor(post: Post, r: Row): "T" | "P" | null {
   if (!r.u) return null;
-  if (post === "hall1") return r.p === "fix" || r.p === "rescue" ? "T" : null;
+  if (post === "hall1") return r.p === "fix" || r.p === "rescue" || signsNow(r) ? "T" : null;
   if (post === "room1") return r.p === "room1" || r.p === "first" || r.p === "next" ? "T" : null;
-  if (post === "hall2") return r.p === "door" || r.p === "guided" ? (r.back || r.k === "M" ? null : "T") : ["exam", "repair", "back", "red"].includes(r.p) ? "P" : null;
+  if (post === "hall2") return ["exam", "repair", "back", "red"].includes(r.p) ? "P" : null;
   return post === "room2" && r.back && ["door", "exam", "hand"].includes(r.p) ? "P" : null;
 }
 const paperKey = (r: Pick<Row, "u" | "k" | "s">, side: "T" | "P") => `${r.u}:${side}:${r.k}:${r.s}`;
@@ -383,12 +386,12 @@ function useHold(post: Post, shown: Row | null, byHand: boolean, me: string) {
   }, [wants, shown?.sid, shown?.since, byHand]);
 }
 
-/** Somebody new at a post where nobody was: Room 1 hears it, Hall 2 only feels it (an exam is on). */
+/** Somebody new at a post where nobody was: Room 1 hears it, the halls only feel it (they learn there, or write). */
 function useArrivals(post: Post, rows: readonly Row[] | null) {
   const was = useRef<{ post: Post; n: number } | null>(null);
   useEffect(() => {
     if (!rows) return;
-    const here = post === "room1" ? inRoom1(rows) : post === "hall2" ? rows.filter((r) => waitsAt(r) === "hall2") : [];
+    const here = post === "room1" ? inRoom1(rows) : post === "hall2" ? rows.filter((r) => waitsAt(r) === "hall2") : post === "hall1" ? signList(rows) : [];
     const before = was.current;
     was.current = { post, n: here.length };
     if (!before || before.post !== post || before.n > 0 || here.length === 0) return;
@@ -637,21 +640,11 @@ function Hall2Card(props: { r: Row; units: readonly HallUnit[]; paper: Paper | n
   if (r.p === "door" || r.p === "guided") {
     if (r.back) return box("Signature 1 is new", <p class="hls-say">Give him his own practice sheet back. {nos ? `${nos} again` : "His wrong questions again"}, alone: that is his exam now.</p>);
     if (r.k === "M") return box("The unit's last sheet", <p class="hls-say">Give him the Mixed sheet. He writes it alone, like an exam. It has no theory sheet and no guided questions.</p>);
-    if (paper?.side !== "T") return box("Guided questions", <Missing paper={paper} />);
     return box(
-      "Guided questions: every answer",
-      <>
-        <ol class="hls-keys">
-          {paper.guided.map((g, i) => (
-            <li key={i}>
-              <b>{i + 1}</b>
-              <Ans t={g.a} />
-              <TypeTag n={g.type} />
-            </li>
-          ))}
-        </ol>
-        <p class="hls-say">All right: sign 2 on his theory sheet, keep it, give him the practice sheet.</p>
-      </>,
+      "One sheet for the other",
+      <p class="hls-say">
+        Are both signatures on his theory sheet, 1 and 2? Keep it, and give him the practice sheet. {r.p === "guided" ? "Signature 2 is not in the app yet: look at his sheet." : "One is missing: back to Hall 1."}
+      </p>,
     );
   }
   if (r.p === "exam") return box(r.back ? "His wrong questions again" : r.k === "M" ? "The Mixed sheet" : "His practice sheet", <p class="hls-say">Alone. He asks something: “Leave it empty and do the next one. We look at it after the correction.”</p>);
@@ -697,6 +690,32 @@ const KeyAns = (props: { q: PaperQ }) =>
   ) : (
     <BigAnswer text={props.q.a || "—"} max={32} maxH={90} />
   );
+
+/** Hall 1: his guided questions, every answer with its Type: what signature 2 says is right. */
+function GuidedCard(props: { r: Row; units: readonly HallUnit[]; paper: Paper | null | undefined }) {
+  const { paper } = props;
+  return (
+    <section class="hls-card" aria-label="Guided questions: every answer">
+      <h3>
+        Guided questions: every answer <small>{sheetLong(props.r, props.units)}</small>
+      </h3>
+      {paper?.side !== "T" ? (
+        <Missing paper={paper} />
+      ) : (
+        <ol class="hls-keys">
+          {paper.guided.map((g, i) => (
+            <li key={i}>
+              <b>{i + 1}</b>
+              <Ans t={g.a} />
+              <TypeTag n={g.type} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <p class="hls-say">All done, and every wrong one put right? Sign at 2 on his theory sheet. One small mistake: he puts it right at once. More: he reads that Type again.</p>
+    </section>
+  );
+}
 
 /** Hall 1: the Type he repairs, by its name. */
 function TypeCard(props: { r: Row; units: readonly HallUnit[]; paper: Paper | null | undefined }) {

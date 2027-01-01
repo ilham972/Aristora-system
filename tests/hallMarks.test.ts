@@ -536,7 +536,7 @@ describe("Save on the Correction page moves his seat in the halls, in the same s
 
   /** He learns skill 1, signs, writes, and sits in Room 2 with his practice sheet. */
   const toRoom2 = async () => {
-    for (const o of ["give", "theory", "guided", "sign", "out", "in"] as const) {
+    for (const o of ["give", "theory", "checked", "sign", "out", "in"] as const) {
       min(2);
       await tap(o);
     }
@@ -549,7 +549,7 @@ describe("Save on the Correction page moves his seat in the halls, in the same s
     expect(await seat()).toMatchObject({ s: 1, p: "repair", x: [3], pct: 78, last: { o: "marks", by: "Mala", at: NOW } });
     const r = (await run("S", 1))!;
     expect([r.x, r.pct, r.sig1 !== undefined, r.sig2 !== undefined, r.sig3, r.reds]).toEqual([[3], 78, true, true, undefined, 0]);
-    expect(r.ev.map((e) => e.o)).toEqual(["give", "theory", "send", "guided", "sign", "out", "in", "marks"]); // (Room 1 was free: he was called at once)
+    expect(r.ev.map((e) => e.o)).toEqual(["give", "theory", "send", "checked", "sign", "out", "in", "marks"]); // (Room 1 was free: he was called at once)
     min(1);
     await tap("explained");
     await tap("sign2");
@@ -575,7 +575,7 @@ describe("Save on the Correction page moves his seat in the halls, in the same s
   });
 
   test("no signal in Room 2: her \"came in\" gets there after the Save that brought him in, and nobody has to read about it", async () => {
-    for (const o of ["give", "theory", "guided", "sign", "out"] as const) {
+    for (const o of ["give", "theory", "checked", "sign", "out"] as const) {
       min(2);
       await tap(o);
     }
