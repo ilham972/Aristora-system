@@ -6,7 +6,8 @@
 // - Nothing is uploaded: the theory sheet is the app's own (convex/lib/theory.ts), the practice sheet **is** that skill's level
 //   of the unit's question book, the Mixed sheet its last level (convex/lib/planBook.ts cuts the book from Teach's list).
 // - A unit is in the halls and on the print list once its three are one list (convex/lib/sheetUnits.ts keeps that by itself,
-//   one small row a unit). Its version `v` is the cut's own stamp: the book cut again = the copies in the racks are old ones.
+//   one small row a unit). Its version `v` is the cut's own stamp: the book cut again = the practice copies in the racks are old
+//   ones; the theory copies stay good as long as their skill is the same one (`versionOf`).
 // - A sheet's name is printed on it: "7·05·3 T" = Grade 7, Unit 5, skill 3, theory sheet; "7·05 Mixed".
 // - What to print (`printList`, his SOP; run on 15 students for 24 classes in the computer first): for every student who
 //   may come, his usual number of sheets in a class + 2, counted from the next sheet he gets, less what the racks hold.
@@ -21,7 +22,7 @@ export type ClassKind = (typeof SHEET_KINDS)[number];
 export type StepKind = ClassKind | "N";
 
 export const KIND_NAMES: Record<ClassKind, string> = { T: "Theory sheet", P: "Practice sheet", M: "Mixed sheet" };
-/** Pages a sheet usually has (both sides of its papers). */
+/** Pages a sheet usually has: what the Print page says ("about") until its file was made once (convex/lib/sheetMade.ts). */
 export const KIND_PAGES: Record<ClassKind, number> = { T: 4, P: 2, M: 2 };
 
 export const isClassKind = (k: unknown): k is ClassKind => k === "T" || k === "P" || k === "M";
@@ -29,8 +30,6 @@ export const isClassKind = (k: unknown): k is ClassKind => k === "T" || k === "P
 export const bySkill = (k: string) => k === "T" || k === "P";
 /** Papers (both sides) of so many pages. */
 export const papersIn = (pages: number) => Math.ceil(Math.max(0, pages) / 2);
-/** Papers of one copy of a sheet. */
-export const papersOf = (k: ClassKind) => papersIn(KIND_PAGES[k]);
 
 /** How long a unit's road is: its skills, and whether its question book has a Mixed level. */
 export type Road = { n: number; mix: boolean };
@@ -52,6 +51,21 @@ export const sheetName = (unit: { grade: number; code: string }, r: { k: string;
 /** "T3", "P3", "Mixed": on a pill. */
 export const sheetPill = (r: { k: string; s: number }): string => (r.k === "M" ? "Mixed" : `${r.k}${r.s}`);
 export const sheetKey = (u: string, r: { k: string; s: number }) => `${u}:${r.k}:${r.s}`;
+
+/** A word as a number (FNV-1a): the same words give the same number. */
+export function markOf(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+}
+
+/**
+ * Which copies on paper are this sheet still: a rack's row and a print's line keep this number, another number = old copies.
+ * - A practice sheet, the Mixed sheet: the question book's own stamp. Cut again = other questions, or other numbers on them.
+ * - A theory sheet: its skill (the name on Teach, how many Types). A word he mended on the sheet, or the book cut again, leaves
+ *   the copies in the rack good; another skill in its place does not.
+ */
+export const versionOf = (u: { v: number; skills: readonly string[]; types: readonly number[] }, r: { k: string; s: number }): number => (r.k === "T" ? markOf(`${u.skills[r.s - 1]}|${u.types[r.s - 1]}`) : u.v);
 
 // ---------------------------------------------------------------- where a student stands, and what to print
 
@@ -226,12 +240,25 @@ export function roadEnds(kids: readonly SheetKid[], units: readonly SheetUnit[])
   return [...by.values()].sort((a, b) => a.kids[0].classes - b.kids[0].classes || a.grade - b.grade);
 }
 
-/** Papers and rupees of a list. */
-export function costOfList(items: readonly { k: ClassKind; n: number }[], paperRs: number): { copies: number; papers: number; pages: number; rs: number } {
+/**
+ * Papers and rupees of a list; `pages` = one copy's. Every copy begins on a paper of its own, so three pages are two papers, and
+ * the file has a side for every side of them (lib/printFile.ts).
+ */
+export function costOfList(items: readonly { n: number; pages: number }[], paperRs: number): { copies: number; papers: number; pages: number; rs: number } {
   const copies = items.reduce((a, x) => a + x.n, 0);
-  const papers = items.reduce((a, x) => a + x.n * papersOf(x.k), 0);
-  const pages = items.reduce((a, x) => a + x.n * KIND_PAGES[x.k], 0);
-  return { copies, papers, pages, rs: papers * paperRs };
+  const papers = items.reduce((a, x) => a + x.n * papersIn(x.pages), 0);
+  return { copies, papers, pages: 2 * papers, rs: papers * paperRs };
+}
+
+/** "Asha, Bala, Deepa and 12 more": a list of names that stays short. */
+export function fewNames(names: readonly string[], most = 3): string {
+  return names.length <= most + 1 ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`;
+}
+/** Sheets that couldn't be made, those with the same reason together: "7·05·3 P, 7·05·4 P: the PDF server took too long." */
+export function failedWords(failed: readonly { name: string; err: string }[]): string {
+  const by = new Map<string, string[]>();
+  for (const x of failed) by.set(x.err, [...(by.get(x.err) ?? []), x.name]);
+  return [...by].map(([err, names]) => `${fewNames(names)}: ${err}.`).join(" ");
 }
 
 /** The most copies of one sheet, lines and pages of one print file. */

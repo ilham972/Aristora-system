@@ -17510,109 +17510,16 @@ span.vs-play {
   gap: 8px;
 }
 
-/* ---- The class of two halls (31 Dec 2026): the T page's Sheets (src/unitSheets.tsx, `.ush-*`) and the Print page
-   (src/printPage.tsx, `.prt-*`; its frame, names and pad are the desk's, `.mnx-*`). T = theory, blue; P = practice, the
-   rooms' violet: the two colours are the two racks'. ---- */
-.ush {
-  padding: 0 12px calc(24px + env(safe-area-inset-bottom));
-}
-.ush-v {
-  margin: 6px 0 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.ush-v b {
-  flex: none;
-  font-size: 15.5px;
-  color: var(--ink);
-}
-.ush-next {
-  margin: 6px 0;
-}
-.ush-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.ush-sk {
-  padding: 9px 10px 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-}
-.ush-sk > p {
-  display: flex;
-  gap: 8px;
-  font: 700 14.5px/1.35 var(--font);
-}
-.ush-sk > p > b {
-  flex: none;
-  min-width: 20px;
-  font: 700 18px/1.1 var(--cond);
-}
-.ush-sk > p > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ush-two {
-  margin-top: 7px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.ush-cell {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 4px 4px 9px;
-  border-radius: 14px;
-  background: var(--theory-soft);
-}
-.ush-cell.k-P {
-  background: var(--evaluation-soft);
-}
-.ush-cell > b {
-  font: 700 18px/1 var(--cond);
-}
-.ush-cell > small {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: 11.5px;
-  color: var(--ink-2);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ush-cell.k-T > b,
+/* ---- The class of two halls (31 Dec 2026): the Print page (src/printPage.tsx, `.prt-*`; its frame, names and pad are the
+   desk's, `.mnx-*`; the road's squares also stand on the Halls page). T = theory, blue; P = practice, the rooms' violet: the
+   two colours are the two racks'. ---- */
 .prt-l.k-T {
   color: var(--theory-ink);
 }
-.ush-cell.k-P > b,
 .prt-l.k-P {
   color: var(--evaluation-ink);
 }
-.ush-off {
-  margin: 18px 0 0;
-}
 
-.prt-day {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  font: 600 13px/1.25 var(--font);
-  color: var(--ink-2);
-}
-.prt-day b {
-  font: 700 15.5px/1.2 var(--font);
-  color: var(--ink);
-}
 .prt-h {
   margin: 6px 2px 0;
 }
@@ -17656,13 +17563,6 @@ span.vs-play {
   border-color: var(--ink);
   background: var(--ink);
   color: #fff;
-}
-.prt-nounit {
-  height: 38px;
-  display: flex;
-  align-items: center;
-  font: 600 13px/1.25 var(--font);
-  color: var(--ink-2);
 }
 .prt-road {
   display: grid;
@@ -17720,16 +17620,6 @@ span.vs-play {
 .prt-ends .prt-c {
   height: 42px;
   font: 700 13.5px/1.1 var(--font);
-}
-.prt-go {
-  flex: none;
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--ink);
-  color: #fff;
-  font: 700 14px/1 var(--font);
 }
 /* To print */
 .prt-say {
@@ -17846,6 +17736,10 @@ span.vs-play {
 }
 .prt-n small {
   grid-column: 1 / -1;
+  /* in the middle under − and +; a longer one grows to the left, never over the card's edge */
+  justify-self: end;
+  min-width: 100%;
+  text-align: center;
   font: 600 11.5px/1.1 var(--font);
   color: var(--ink-3);
   white-space: nowrap;
@@ -17982,12 +17876,6 @@ span.vs-play {
   }
   .prt-ends .prt-c {
     font-size: 12.5px;
-  }
-  .ush-cell > small {
-    display: none;
-  }
-  .ush-cell > b {
-    flex: 1;
   }
 }
 

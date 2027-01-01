@@ -4,8 +4,8 @@
 //   next, how fast he is and what left the racks is known from the Halls page's taps (convex/lib/hallTap.ts → `nextStep` in
 //   convex/lib/sheetRows.ts), which units there are from their rows (`unitsIn`: a unit is there by itself once its three are one
 //   list, convex/lib/sheetUnits.ts). The list itself is worked out on the phone by the same rules (`printList`).
-//   `makePrint` → one file for the shop, `sent`, `printed` (racks + cost), `unprint`, `count` (Monday), `throwAway` (copies of
-//   a book cut before).
+//   `makePrint` → one file for the shop, from the sheets' own files (convex/sheetMade.ts makes those that are missing or old),
+//   `sent`, `printed` (racks + cost), `unprint`, `count` (Monday), `throwAway` (copies that are another sheet now).
 // Nothing of the class's board reads any of this.
 
 import { v } from "convex/values";
@@ -19,6 +19,7 @@ import { feeCfg } from "./lib/feeRows";
 import { internalMutation, mutation } from "./lib/fn";
 import { hallExplained, isQuestionBook } from "./lib/hallMarks";
 import { PAPER_DEFAULT, rupees } from "./lib/money";
+import { filesOf, sweepMade, type SheetFile } from "./lib/sheetMade";
 import { rackRow, stepsOf, unitsIn, type UnitIn } from "./lib/sheetRows";
 import {
   byRack,
@@ -27,12 +28,14 @@ import {
   isClassKind,
   LINES_MOST,
   MAY_COME_DAYS,
+  needsOf,
   NEW_COME_DAYS,
   paceOf,
   PRINT_PAGES_MOST,
   refOk,
   sheetKey,
   unitName,
+  versionOf,
   type ClassKind,
   type Step,
 } from "./lib/sheets";
@@ -138,8 +141,12 @@ export type PrintBoard = {
   paper: number;
   /** One with `miss` is not one list just now: its students are on the list, nothing of it can be printed (why = the words). */
   units: UnitIn[];
+  /** Units on Teach that were never ready yet: what is missing, in words, by unit. */
+  soon: Record<string, string>;
+  /** The sheets' own files, by `sheetKey`: of every unit the students' list needs. */
+  files: Record<string, SheetFile>;
   kids: PrintKid[];
-  /** Copies in the racks, old versions too (those are to be thrown away). */
+  /** Copies in the racks, old ones too (those are to be thrown away: lib/sheets.ts `versionOf`). */
   rack: { u: string; k: ClassKind; s: number; v: number; have: number; cAt: number | null; cBy: string | null }[];
   /** At the shop now, and what was printed last. */
   shop: PrintJob[];
@@ -211,12 +218,16 @@ export const print = query({
       };
     });
     const day = kids.reduce<string | null>((a, k) => (k.day && (!a || k.day > a) ? k.day : a), null);
+    const files: PrintBoard["files"] = {};
+    for (const u of new Set(kids.filter((k) => k.counted).flatMap((k) => needsOf(k, units).map((r) => r.u)))) if (!u.miss) Object.assign(files, await filesOf(ctx, u as UnitIn, now));
     return {
       now,
       today: slDay(now),
       day,
       paper: cfg?.paper ?? PAPER_DEFAULT,
       units,
+      soon: Object.fromEntries((await ctx.db.query("sheetUnits").collect()).flatMap((r) => (r.v === 0 && r.miss ? [[r.unitId, r.miss]] : []))),
+      files,
       kids,
       rack: rack.map((r) => ({ u: r.u, k: r.k, s: r.s, v: r.v, have: r.have, cAt: r.cAt ?? null, cBy: r.cBy ?? null })),
       shop,
@@ -228,11 +239,13 @@ export const print = query({
 const item = v.object({ u: v.id("units"), k: classKind, s: v.number(), n: v.number() });
 type Item = { u: UnitId; k: ClassKind; s: number; n: number };
 
-/** The list as it goes to the shop: every sheet in the app now, in its version, sensible numbers. */
+/** The list as it goes to the shop: every sheet in the app now, in its version, sensible numbers; its papers as far as they are known. */
 async function checkList(ctx: QueryCtx, items: readonly Item[]) {
   if (!items.length) fail("Nothing to print.");
   if (items.length > LINES_MOST) fail(`At most ${LINES_MOST} sheets in one file.`);
   const units = await unitsIn(ctx);
+  const files: PrintBoard["files"] = {};
+  for (const u of units) if (items.some((x) => x.u === u.u)) Object.assign(files, await filesOf(ctx, u, Date.now()));
   const seen = new Set<string>();
   const out = items.map((x) => {
     const at = units.find((y) => y.u === x.u);
@@ -242,17 +255,20 @@ async function checkList(ctx: QueryCtx, items: readonly Item[]) {
     const key = sheetKey(x.u, x);
     if (seen.has(key)) fail("One sheet is in the list twice.");
     seen.add(key);
-    return { u: x.u, k: x.k, s: x.s, v: at.v, n: x.n };
+    return { u: x.u, k: x.k, s: x.s, v: versionOf(at, x), n: x.n };
   });
   // In the racks' order, whatever order the phone sent them in: the pile is put away as it comes out.
   out.sort(byRack((x) => units.findIndex((y) => y.u === x.u)));
   const cfg = await feeCfg(ctx);
-  const sum = costOfList(out, cfg?.paper ?? PAPER_DEFAULT);
+  const sum = costOfList(out.map((x) => ({ n: x.n, pages: files[sheetKey(x.u, x)].pages })), cfg?.paper ?? PAPER_DEFAULT);
   if (sum.pages > PRINT_PAGES_MOST) fail(`${sum.pages} pages are too many for one file (${PRINT_PAGES_MOST} at most): send it in two.`);
   return { items: out, ...sum };
 }
 
-/** One file for the shop from this list, made on the server (convex/sheetPdf.ts); the phone waits for it (`printFile`). */
+/**
+ * One file for the shop from this list, made on the server (convex/sheetPdf.ts); the phone waits for it (`printFile`). Its papers
+ * and rupees are the real ones once it is there (convex/sheetMade.ts `gather`).
+ */
 export const makePrint = mutation({
   args: { token, items: v.array(item) },
   handler: async (ctx, args) => {
@@ -373,7 +389,7 @@ export const count = mutation({
       if (!Number.isInteger(a.n) || a.n < 0 || a.n > 999) fail("Copies: a whole number, 0 to 999.");
       const at = units.find((x) => x.u === a.u);
       if (!at || !refOk(a, at)) fail("That sheet is not in the app any more.");
-      const x = { u: a.u, k: a.k, s: a.s, v: at.v };
+      const x = { u: a.u, k: a.k, s: a.s, v: versionOf(at, a) };
       const row = await rackRow(ctx, x);
       const said = { have: a.n, at: now, cAt: now, cBy: me.name };
       if (row) await ctx.db.patch(row._id, said);
@@ -383,12 +399,12 @@ export const count = mutation({
   },
 });
 
-/** The copies of an old version of a unit (or of a unit with no sheets now) are thrown away. */
+/** The copies that are another sheet now (or of a unit with no sheets any more) are thrown away. */
 export const throwAway = mutation({
   args: { token, u: v.id("units") },
   handler: async (ctx, args) => {
     await actor(ctx, args.token, ["money"]);
-    const live = (await unitsIn(ctx)).find((x) => x.u === args.u)?.v ?? -1;
+    const unit = (await unitsIn(ctx)).find((x) => x.u === args.u);
     const rows = await ctx.db
       .query("sheetRack")
       .withIndex("by_sheet", (q) => q.eq("u", args.u))
@@ -396,7 +412,7 @@ export const throwAway = mutation({
     const now = Date.now();
     let n = 0;
     for (const r of rows) {
-      if (r.v === live || r.have === 0) continue;
+      if ((unit && versionOf(unit, r) === r.v) || r.have === 0) continue;
       n += r.have;
       await ctx.db.patch(r._id, { have: 0, at: now });
     }
@@ -420,12 +436,12 @@ export const printMade = internalMutation({
   },
 });
 
-/** Every night: print files older than a day go (a list never sent goes with its file). */
+/** Every night: print files older than a day go (a list never sent goes with its file), and the files of sheets no unit has now. */
 export const sweep = internalMutation({
   args: {},
   handler: async (ctx) => {
     const old = Date.now() - DAY_MS;
-    let n = 0;
+    let n = await sweepMade(ctx);
     for (const state of ["making", "ready", "failed", "sent", "printed"] as const) {
       // Those kept for good (at the shop, printed) lose only their file: the newest are enough to look at.
       const rows = await ctx.db

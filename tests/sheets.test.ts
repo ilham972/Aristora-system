@@ -1,19 +1,21 @@
 // The sheets of the class of two halls (31 Dec 2026, the founder: "SOP is right, but now we have to build a system in the
 // app"; 1 Jan 2027: no skill check, no unit test, a last sheet Mixed): their rules (convex/lib/sheets.ts), the Print page's
 // server (convex/sheets.ts) and what a ticked student is on the old pages. Which unit is ready for the halls:
-// tests/sheetUnits.test.ts. Made-up units only (the repo is public).
-import { convexTest } from "convex-test";
+// tests/sheetUnits.test.ts; the sheets' own files and the ticket: tests/sheetMade.test.ts. Made-up units only (the repo is public).
+import { convexTest, type TestConvex } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { KNOWN_WORKBOOKS } from "../convex/lib/book";
 import { slDay } from "../convex/lib/day";
-import { costOfList, needsOf, paceOf, placeOn, printList, rackOf, refOk, roadEnds, roadOf, sheetKey, sheetName, sheetPill, sheetsBetween, stepNow, unitName, type SheetKid, type SheetUnit } from "../convex/lib/sheets";
+import { costOfList, KIND_PAGES, needsOf, paceOf, placeOn, printList, rackOf, refOk, roadEnds, roadOf, sheetKey, sheetName, sheetPill, sheetsBetween, stepNow, unitName, versionOf, type SheetKid, type SheetUnit } from "../convex/lib/sheets";
 import schema from "../convex/schema";
 import { listOf } from "../src/printData";
+import { inTurnStores } from "./actionStore";
 import { HALL_DATA, HALL_SKILLS, HALL_TAGS } from "./hallBook";
 import { putHallUnit } from "./hallUnit";
 import { addPerson, asOwner, asPhone } from "./helpers";
+import { pdfServer } from "./pdfServer";
 
 const U5 = { grade: 7, code: "U05" };
 
@@ -38,6 +40,18 @@ describe("a unit's sheets: their names, their order", () => {
     expect([at(2, true, "T", 1), at(2, true, "P", 2), at(2, true, "M"), at(2, true, "N")]).toEqual([0, 3, 4, 5]);
     expect([at(2, true, "T", 3), at(2, false, "T", 3), at(2, false, "M"), at(2, false, "N")]).toEqual([4, 4, 4, 4]);
     expect(at(2, true, "T", 0)).toBe(-1);
+  });
+
+  test("which copies on paper are a sheet still: the book cut again = other practice sheets; a theory sheet goes with its skill", () => {
+    const u = { v: 1, skills: ["கூட்டல்", "கழித்தல்"], types: [2, 3] };
+    const v = (over: Partial<typeof u> = {}) => [versionOf({ ...u, ...over }, { k: "T", s: 1 }), versionOf({ ...u, ...over }, { k: "P", s: 1 }), versionOf({ ...u, ...over }, { k: "M", s: 0 })];
+    const [t1, p1, m] = v();
+    expect([p1, m]).toEqual([1, 1]);
+    expect(v({ v: 2 })).toEqual([t1, 2, 2]); // cut again: the theory sheets in the rack stay good
+    expect(v({ skills: ["கூட்டல் (புதிது)", "கழித்தல்"] })[0]).not.toBe(t1);
+    expect(v({ types: [3, 3] })[0]).not.toBe(t1);
+    expect(v({ skills: ["கழித்தல்", "கூட்டல்"], types: [3, 2] })[0]).not.toBe(t1); // the skills changed places
+    expect(versionOf(u, { k: "T", s: 2 })).not.toBe(t1);
   });
 
   test("a step kept before: the skill check reads as the first theory sheet, the unit test as Mixed", () => {
@@ -81,7 +95,9 @@ describe("what to print", () => {
     const kids = Array.from({ length: 15 }, (_, i) => kid({ id: `k${i}`, name: `Student ${i}` }));
     const list = printList(kids, [unit(4)], none, none);
     expect(list.map((l) => `${sheetPill(l)}×${l.n}`)).toEqual(["T1×15", "T2×15", "T3×15", "T4×15", "P1×15", "P2×15", "P3×15", "P4×15"]);
-    expect(costOfList(list, 7)).toEqual({ copies: 120, papers: 180, pages: 360, rs: 1260 });
+    expect(costOfList(list.map((l) => ({ n: l.n, pages: KIND_PAGES[l.k] })), 7)).toEqual({ copies: 120, papers: 180, pages: 360, rs: 1260 });
+    // Every copy begins on a paper of its own: three pages are two papers, four sides of the file.
+    expect(costOfList([{ n: 10, pages: 3 }, { n: 2, pages: 6 }], 7)).toEqual({ copies: 12, papers: 26, pages: 52, rs: 182 });
   });
 
   test("the racks' order: the desk's theory sheets, then Hall 2's practice sheets with Mixed last", () => {
@@ -220,7 +236,10 @@ describe("what to print", () => {
 
 // ---------------------------------------------------------------- the server
 
-const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
+const fresh = () => {
+  const t: TestConvex<typeof schema> = convexTest(schema, inTurnStores(import.meta.glob("../convex/**/*.ts"), () => t));
+  return t;
+};
 const DAY = 86_400_000;
 
 describe("the Print page on the server", () => {
@@ -231,11 +250,16 @@ describe("the Print page on the server", () => {
 
   /** A made-up unit, ready for the halls, with a Mixed sheet. */
   const ready = (key: string, types: number[]) => putHallUnit(raw, key, types);
-  /** The list made into a file (its PDF is tests of its own: here it is there at once). */
+  /** The list made into the shop's file, as the phone waits for it. */
   const made = async (items: { u: Id<"units">; k: "T" | "P" | "M"; s: number; n: number }[]) => {
     const id = await t.mutation(api.sheets.makePrint, { items });
-    await raw.run((ctx) => ctx.db.patch(id, { state: "ready" }));
-    return id;
+    for (let i = 0; i < 2000; i++) {
+      const f = await t.query(api.sheets.printFile, { id });
+      if (f?.state === "ready") return id;
+      if (f?.state !== "making") throw new Error(`no file: ${f?.err}`);
+      await new Promise((ok) => setTimeout(ok, 5));
+    }
+    throw new Error("no file");
   };
   const kid = (name: string, over: Partial<Doc<"students">> = {}) =>
     raw.run((ctx) => ctx.db.insert("students", { name, archived: false, present: false, grade: 7, term: 1, stage: "master", idleMs: 0, sheet: true, ...over }));
@@ -268,6 +292,7 @@ describe("the Print page on the server", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.parse("2027-01-15T12:30:00Z")); // 6 pm in Sri Lanka, after class
     raw = fresh();
+    pdfServer(raw);
     t = await asOwner(raw);
     await t.mutation(api.setup.ensure, {});
     const unit = (key: string) => raw.run(async (ctx) => (await ctx.db.query("units").withIndex("by_key", (q) => q.eq("key", key)).first())!._id);
@@ -276,6 +301,7 @@ describe("the Print page on the server", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   test("the sheet he gets next: how fast he is, what left the racks; a wrong place put right", async () => {
@@ -363,15 +389,19 @@ describe("the Print page on the server", () => {
     expect((await page()).shop).toHaveLength(1);
   }, 90_000);
 
-  test("another cut of the question book: its copies in the racks are old ones, the list asks anew, and they can be thrown away", async () => {
+  test("the question book cut again: its practice copies in the racks are old ones, asked for anew and thrown away; the theory copies stay good, but for a skill that is another one now", async () => {
     await ready("G7-U05", [1, 1]);
     await kid("Kumar");
-    await t.mutation(api.sheets.printed, { items: [{ u: u05, k: "T", s: 1, n: 3 }, { u: u05, k: "P", s: 1, n: 3 }] });
-    expect(short(await list())).toBe("T2×1 P2×1 Mixed×1");
-    await putHallUnit(raw, "G7-U05", [1, 1, 1], { v: 2 });
-    expect(short(await list())).toBe("T1×1 T2×1 T3×1 P1×1 P2×1 P3×1 Mixed×1");
-    expect(await t.mutation(api.sheets.throwAway, { u: u05 })).toBe(6);
-    expect((await page()).rack.every((r) => r.have === 0)).toBe(true);
+    await t.mutation(api.sheets.printed, { items: [{ u: u05, k: "T", s: 1, n: 3 }, { u: u05, k: "T", s: 2, n: 2 }, { u: u05, k: "P", s: 1, n: 3 }] });
+    expect(short(await list())).toBe("P2×1 Mixed×1");
+    // Cut again, skill 2 with another Type: T1 is the same sheet still; T2, P1 are not.
+    await putHallUnit(raw, "G7-U05", [1, 2, 1], { v: 2 });
+    expect(short(await list())).toBe("T2×1 T3×1 P1×1 P2×1 P3×1 Mixed×1");
+    // Monday's count writes into the sheet as it is now, not into the old copies' row.
+    await t.mutation(api.sheets.count, { items: [{ u: u05, k: "T", s: 1, n: 4 }, { u: u05, k: "P", s: 1, n: 1 }] });
+    expect(short(await list())).toBe("T2×1 T3×1 P2×1 P3×1 Mixed×1");
+    expect(await t.mutation(api.sheets.throwAway, { u: u05 })).toBe(5);
+    expect((await page()).rack.filter((r) => r.have > 0).map((r) => [sheetPill(r), r.have])).toEqual([["T1", 4], ["P1", 1]]);
   }, 60_000);
 
   test("a unit that is not one list just now can't be printed, and says why", async () => {
@@ -548,13 +578,8 @@ describe("the Print page on the server", () => {
 
   test("every night the print files older than a day go, never a print's record", async () => {
     await ready("G7-U05", [1]);
-    const items = [{ u: u05, k: "T" as const, s: 1, n: 2 }];
     const ids: Id<"sheetPrints">[] = [];
-    for (let i = 0; i < 3; i++) {
-      const id = await made(items);
-      await raw.run(async (ctx) => ctx.db.patch(id, { file: await ctx.storage.store(new Blob([`file ${i}`])) }));
-      ids.push(id);
-    }
+    for (let i = 0; i < 3; i++) ids.push(await made([{ u: u05, k: "T", s: 1, n: 2 }]));
     await t.mutation(api.sheets.sent, { id: ids[1] });
     await t.mutation(api.sheets.sent, { id: ids[2] });
     await t.mutation(api.sheets.printed, { id: ids[2] });

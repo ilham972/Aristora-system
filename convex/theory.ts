@@ -188,25 +188,30 @@ export const sides = mutation({
 /** What the PDF server prints (api/pdf.mjs): the unit, Teach's names and Types, the sheets (or the cards) asked for. */
 export type TheoryPrintData = { unit: TheoryUnit["unit"]; skills: { ta: string }[]; plan: { v: 2; unit: string; version: number; skills: TheorySkill[] }; at: number };
 
+/** `only` = one skill (from 0): the others come as their titles alone. Whoever calls this has checked who asks (also convex/sheetMade.ts). */
+export async function printData(ctx: QueryCtx, unitId: Id<"units">, what: "theory" | "interview", only: number | null): Promise<TheoryPrintData | null> {
+  const u = await unitOf(ctx, unitId);
+  if (!u) return null;
+  const blank = (say: string): TheorySkill => ({ say, min: 10, hook: [], types: [], check: [], why: "", guided: [], card: { good: "", wrong: "", ask: [] } });
+  const skills: TheorySkill[] = [];
+  for (const l of u.list) {
+    if (only !== null && only !== l.s - 1) {
+      skills.push(blank(l.sheet?.say ?? textWords(l.ta)));
+      continue;
+    }
+    const r = await rowAt(ctx, unitId, l.s);
+    if (!r) return null;
+    const x = r.sheet as TheorySkill;
+    skills.push(what === "interview" ? { ...blank(x.say), why: x.why, card: x.card } : x);
+  }
+  return { unit: u.unit, skills: u.list.map((l) => ({ ta: l.ta })), plan: { v: 2, unit: u.unit.key, version: 1, skills }, at: u.updatedAt };
+}
+
 export const forPrint = query({
   args: { token, unitId: v.id("units"), what: v.union(v.literal("theory"), v.literal("interview")), only: v.union(v.number(), v.null()) },
   handler: async (ctx, args): Promise<TheoryPrintData | null> => {
     await viewer(ctx, args.token, "books");
-    const u = await unitOf(ctx, args.unitId);
-    if (!u) return null;
-    const blank = (say: string): TheorySkill => ({ say, min: 10, hook: [], types: [], check: [], why: "", guided: [], card: { good: "", wrong: "", ask: [] } });
-    const skills: TheorySkill[] = [];
-    for (const l of u.list) {
-      if (args.only !== null && args.only !== l.s - 1) {
-        skills.push(blank(l.sheet?.say ?? textWords(l.ta)));
-        continue;
-      }
-      const r = await rowAt(ctx, args.unitId, l.s);
-      if (!r) return null;
-      const x = r.sheet as TheorySkill;
-      skills.push(args.what === "interview" ? { ...blank(x.say), why: x.why, card: x.card } : x);
-    }
-    return { unit: u.unit, skills: u.list.map((l) => ({ ta: l.ta })), plan: { v: 2, unit: u.unit.key, version: 1, skills }, at: u.updatedAt };
+    return await printData(ctx, args.unitId, args.what, args.only);
   },
 });
 

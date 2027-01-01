@@ -28,7 +28,10 @@ declare global {
 window.aristoraBook = async ({ u, css, qs, only, year, cover, brand }) => {
   const stats = new Map<number, QStat>(u.stats.map(([q, n, right]) => [q, { n, right }]));
   const { levels, number } = bookLevels(u.key, u.data, u.tags, u.skills, stats);
-  const { plan, missing } = skillBookPlan(u, levels, number, new Map(qs), year, cover ?? null, brand ?? null);
+  // One level alone: its own questions are all it needs (and all that can be missing).
+  const mine = only === null ? null : new Set(levels.find((l) => l.n === only)?.qs);
+  const shown = mine ? new Map([...number].filter(([q]) => mine.has(q))) : number;
+  const { plan, missing } = skillBookPlan(u, levels, shown, new Map(qs), year, cover ?? null, brand ?? null);
   const r = await layoutSkillBook(plan, css, only);
   document.body.classList.add("sb-printing");
   const file = bookFileName(u.grade, u.code, only, levels);
