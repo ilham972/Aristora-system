@@ -7,11 +7,16 @@
 // The data comes from Convex with the caller's own sign-in (`skillBook.unit` and `skillBook.questions` check it: the
 // owner or Books), so it can print nothing the caller couldn't read; nothing is kept. The page may load nothing but
 // this site's print page, its script and its fonts.
+// Or with a **ticket** (1 Jan 2027): the app's own server asks for one sheet of the class of two halls, for the shop's file
+// (convex/sheetPdf.ts). Nobody is signed in there: the ticket opens that one sheet for some minutes (convex/sheetMade.ts
+// `paper`), whatever else the request says.
 //
 //   POST /api/pdf  {"token","unitId","only","brand"} → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came),
 //                  + "stage": 1 | 2 | 3 (22 Dec 2026) → that teaching stage's sheets, `only` = a skill (from 0) or null
+//                  + "sheet": "theory" | "interview" (31 Dec 2026) → the unit's theory sheets, or the interview teacher's card
 //                                               X-Missing. `brand` (2 Dec 2026): another academy's key; its seal and
 //                                               words come from `brands.get` with the same sign-in (none = ARISTORA)
+//   POST /api/pdf  {"ticket"}                 → that one sheet's PDF, the same headers; 403 = no such ticket, or it is over
 //   GET  /api/pdf?health=1                    → {"ok":true,"chrome":"HeadlessChrome/…","ms":…}: Chrome starts and
 //                                               prints a test page (no data); kept 10 minutes per warm server.
 
@@ -72,6 +77,11 @@ export async function makeStagesPdf({ site, load, stage, only = null, year = new
   return printed({ site, launch, fn: "aristoraStages", args: { unit: { grade, code, ta }, plan: stages.plan, stage, only, css: p?.css ?? null, qs: (p?.qs ?? []).map((x) => [x.q, x.html]), answers, brand, year } });
 }
 
+/** The theory sheets or the interview card (31 Dec 2026, src/theoryPrint.ts): `data` from `theory.forPrint`; `only` = a skill (from 0) or null. */
+export async function makeSheetsPdf({ site, data, what, only = null, brand = null, year = new Date().getFullYear(), launch = launchChrome }) {
+  return printed({ site, launch, fn: "aristoraSheets", args: { what, unit: data.unit, skills: data.skills, plan: data.plan, only, brand, year } });
+}
+
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -87,6 +97,37 @@ async function bodyOf(req) {
     if (raw.length > 4096) throw new Error("too big");
   }
   return JSON.parse(raw || "{}");
+}
+
+function sendPdf(res, done) {
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Pages", String(done.pages));
+  res.setHeader("X-Fonts", done.fonts ? "1" : "0");
+  res.setHeader("X-Missing", String(done.missing));
+  res.end(done.pdf);
+}
+const notMade = (res, e) => json(res, 500, { error: `The PDF couldn't be made: ${String(e && e.message ? e.message : e).slice(0, 200)}` });
+
+/** The one sheet a ticket was made for (`sheetMade.paper`): a theory sheet, or a level of the question book. */
+async function ticketed(res, site, ticket) {
+  if (typeof ticket !== "string" || !/^[0-9a-f]{64}$/.test(ticket)) return json(res, 400, { error: "Bad ticket." });
+  let x;
+  try {
+    x = await new ConvexHttpClient(CONVEX_URL).query(anyApi.sheetMade.paper, { ticket });
+  } catch (e) {
+    return json(res, 502, { error: String((e && e.message) || e).slice(0, 200) });
+  }
+  if (!x) return json(res, 403, { error: "This ticket is over." });
+  if (x.none) return json(res, 404, { error: x.none });
+  try {
+    const { theory, level } = x;
+    return sendPdf(res, theory ? await makeSheetsPdf({ site, data: theory, what: "theory", only: x.only }) : await makePdf({ site, load: async () => ({ u: level.u, printed: level }), only: level.only }));
+  } catch (e) {
+    return notMade(res, e);
+  }
 }
 
 let health = null;
@@ -121,6 +162,7 @@ export default async function handler(req, res) {
   } catch {
     return json(res, 400, { error: "Bad request." });
   }
+  if (args?.ticket !== undefined) return ticketed(res, site, args.ticket);
   const { token, unitId } = args ?? {};
   const only = args?.only ?? null;
   const brandKey = args?.brand ?? "aristora";
@@ -131,18 +173,20 @@ export default async function handler(req, res) {
   if (only !== null && !(Number.isInteger(only) && only >= 0 && only < 100)) return json(res, 400, { error: "Bad level." });
   const stage = args?.stage ?? null;
   if (stage !== null && ![1, 2, 3].includes(stage)) return json(res, 400, { error: "Bad stage." });
+  const sheet = args?.sheet ?? null;
+  if (sheet !== null && sheet !== "theory" && sheet !== "interview") return json(res, 400, { error: "Bad sheet." });
 
   // The caller's own sign-in, checked by the queries before Chrome starts.
   const convex = new ConvexHttpClient(CONVEX_URL);
   const ask = (fn, more = {}) => convex.query(fn, { token, unitId, ...more });
-  const needsBook = stage === null || stage === 3;
-  let u; // the skill book's unit, or the unit's teaching stages
+  const needsBook = sheet === null && (stage === null || stage === 3);
+  let u; // the skill book's unit, or the unit's teaching stages, or its theory sheets
   let book;
   let key;
   let brand = null;
   try {
     [u, book, key, brand] = await Promise.all([
-      ask(stage === null ? anyApi.skillBook.unit : anyApi.teachStages.get),
+      sheet !== null ? ask(anyApi.theory.forPrint, { what: sheet, only }) : ask(stage === null ? anyApi.skillBook.unit : anyApi.teachStages.get),
       needsBook ? ask(anyApi.skillBook.questions) : null,
       stage === 3 ? ask(anyApi.catalog.key, { stage: "master" }) : null,
       brandKey === "aristora" ? null : convex.query(anyApi.brands.get, { token, key: brandKey }),
@@ -151,25 +195,19 @@ export default async function handler(req, res) {
     const msg = String(e && e.data ? e.data : (e && e.message) || e);
     return json(res, /sign|allow|permission|owner/i.test(msg) ? 403 : 502, { error: msg.slice(0, 200) });
   }
-  if (!u) return json(res, 404, { error: stage === null ? "This unit's questions have no skills yet." : "This unit has no teaching stages yet." });
-  if (stage !== null && only !== null && only >= u.plan.skills.length) return json(res, 400, { error: "Bad skill." });
+  if (!u) return json(res, 404, { error: sheet !== null ? "Not every sheet asked for is in the app yet." : stage === null ? "This unit's questions have no skills yet." : "This unit has no teaching stages yet." });
+  if ((stage !== null || sheet !== null) && only !== null && only >= u.plan.skills.length) return json(res, 400, { error: "Bad skill." });
   if (brandKey !== "aristora" && !brand) return json(res, 404, { error: "That academy isn't in the app." });
   if (needsBook && !book?.qs?.length) return json(res, 404, { error: "This unit's questions aren't in the app as printed." });
 
   try {
-    const done =
-      stage === null
+    const done = sheet !== null
+      ? await makeSheetsPdf({ site, data: u, what: sheet, only, brand })
+      : stage === null
         ? await makePdf({ site, load: async () => ({ u, printed: book, brand }), only })
         : await makeStagesPdf({ site, load: async () => ({ stages: u, printed: book, answers: key?.answers ?? null, brand }), stage, only });
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Pages", String(done.pages));
-    res.setHeader("X-Fonts", done.fonts ? "1" : "0");
-    res.setHeader("X-Missing", String(done.missing));
-    res.end(done.pdf);
+    sendPdf(res, done);
   } catch (e) {
-    return json(res, 500, { error: `The PDF couldn't be made: ${String(e && e.message ? e.message : e).slice(0, 200)}` });
+    return notMade(res, e);
   }
 }

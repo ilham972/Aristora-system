@@ -1,19 +1,21 @@
 /// <reference types="vite/client" />
 // The Halls page (1 Jan 2027, part 2 of the class of two halls), acted out on five simulated phones at once: Desk, Hall 1,
-// Room 1, Hall 2, Room 2, each a teacher of her own. The four walks of his SOPs (a new student, one mistake, a red sheet, one
-// who stopped in the middle last time), a whole class tapped by all five at the same moment, weak data, two phones on one
-// student, Undo, Put him right, the rehearsal, and every post on four sizes of phone. Made-up sheets only (the repo is public).
+// Room 1, Hall 2, Room 2, each a teacher of her own; the corrector of Room 2 marks on the Correction page, and Save there
+// moves the student on. The walks of his SOPs (a new student through a whole unit with its Mixed sheet, wrong questions explained
+// and signed, a red sheet, one who stopped in the middle last time), a whole class tapped by all five at the same moment, weak
+// data, two phones on one student, two correctors, Undo, Put him right, the rehearsal, and every post on four sizes of phone.
+// Made-up sheets only (the repo is public).
 
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import type { MasterData } from "../../convex/lib/book";
 import type { Place, Post, Put } from "../../convex/lib/halls";
-import { savePapers } from "../../convex/lib/hallSeats";
-import type { SheetsPlan } from "../../convex/lib/sheets";
+import type { TheorySkill } from "../../convex/lib/theory";
 import { addPerson, OWNER_TOKEN } from "../helpers";
-import { putSheets } from "../sheetsPlan";
+import { putHallUnit } from "../hallUnit";
 import { makeBackend, playwright, serveDist } from "./harness";
 
 type Page = import("playwright").Page;
@@ -58,7 +60,7 @@ afterAll(async () => {
   await site?.close();
 });
 
-/** The five who work in the class, each with her own sign-in and the Halls page; the manager also has Fees and Print. */
+/** The five who work in the class, each with her own sign-in and the Halls page; the manager also has Fees and Print, whoever corrects the Correction page. */
 const TEAM: Record<Post, { name: string; token: string }> = {
   desk: { name: "Dina", token: "dina-halls-token-0123456789abcdefghijklmnop" },
   hall1: { name: "Hema", token: "hema-halls-token-0123456789abcdefghijklmnop" },
@@ -81,37 +83,32 @@ const CARD = {
   good: "முப்பது ஐம்பதை விடக் குறைவு. அதனால் நூறு அப்படியே இருக்கும்.",
   wrong: "“எப்பவும் ஒரு நூறு கூட்டணும்” என்று சொன்னால்",
 };
-/** The made-up plan with those words in it: still five and five, still each question's Type. */
-function longWords(plan: SheetsPlan): SheetsPlan {
-  return {
-    ...plan,
-    skills: plan.skills.map((s) => ({
-      ...s,
-      types: s.types.map((_, i) => ["add first, then multiply", "round to the hundred", "fill the box", "words into numbers"][i % 4]),
-      guided: s.types.flatMap((_, i) => [{ type: i + 1, a: LONG[(i * 2) % 5].a }, { type: i + 1, a: LONG[(i * 2 + 1) % 5].a }]),
-      front: s.front.map((x, i) => ({ ...x, ...LONG[i] })),
-      back: s.back.map((x, i) => ({ ...x, ...LONG[(i + 2) % 5] })),
-      card: { ...s.card, ...CARD, ask: s.card.ask.map((x, i) => ({ ...x, ...LONG[[0, 3, 4][i]] })) as typeof s.card.ask },
-    })),
-    test: plan.test.map((x, i) => ({ ...x, ...LONG[i % 5] })),
-    check: plan.check.map((x, i) => ({ ...x, ...LONG[(i + 1) % 5] })),
-  };
-}
+/** The book's answers as its key writes them: one number, a working before it, a fraction, words, two lines. */
+const ANSWERS = ["**4700**", "4 × 3 + 2 = 12 + 2 = **14**", "**3/8**", "ஏழாயிரத்து முப்பத்து நான்கு: **7034**"];
+const TYPE_NAMES = ["முதலில் பெருக்கல், பின்பு கூட்டல்", "நூறுக்கு மட்டந்தட்டல்", "இடைவெளியை நிரப்புதல்", "சொல்லிலிருந்து எண்"];
 
 type B = ReturnType<typeof makeBackend>;
-/** The class: the owner, the five, one made-up unit in the app the way the Claude link leaves it. */
+/** The class: the owner, the five, one made-up unit that is ready for the halls, with words as long as real ones. */
 async function newClass(types: number[] = TYPES): Promise<B & { unit: Id<"units"> }> {
   const backend = makeBackend(modules);
   await addPerson(backend.t, { name: "Owner", token: OWNER_TOKEN, role: "owner", pages: ["dash", "halls", "correction", "fees", "print", "us"] });
   await backend.t.mutation(api.setup.ensure, { token: OWNER_TOKEN });
   await backend.t.mutation(api.money.setup, { token: OWNER_TOKEN, fee: 350, paper: 7, start: "today" });
-  for (const [post, p] of Object.entries(TEAM)) await addPerson(backend.t, { ...p, tabs: [], can: post === "desk" ? ["halls", "money"] : ["halls"], pages: post === "desk" ? ["halls", "fees", "print"] : ["halls"] });
-  const unit = await putSheets(backend.t, "G7-U05", types, 1, SKILLS.slice(0, types.length));
+  for (const [post, p] of Object.entries(TEAM)) {
+    const corrects = post === "room2" || post === "hall2";
+    await addPerson(backend.t, { ...p, tabs: corrects ? ["correction"] : [], can: post === "desk" ? ["halls", "money"] : ["halls"], pages: post === "desk" ? ["halls", "fees", "print"] : corrects ? ["halls", "correction"] : ["halls"] });
+  }
+  const unit = await putHallUnit(backend.t, "G7-U05", types, { names: SKILLS.slice(0, types.length) });
   await backend.t.run(async (ctx) => {
-    const row = (await ctx.db.query("sheetPlans").withIndex("by_unit", (q) => q.eq("unitId", unit)).first())!;
-    const plan = longWords(row.plan as SheetsPlan);
-    await ctx.db.patch(row._id, { plan });
-    await savePapers(ctx, unit, 1, plan);
+    for (const r of await ctx.db.query("theorySheets").collect()) {
+      const x = r.sheet as TheorySkill;
+      const guided = Array.from({ length: types[r.s - 1] * 2 }, (_, i) => ({ type: Math.floor(i / 2) + 1, ...LONG[i % 5] }));
+      await ctx.db.patch(r._id, { sheet: { ...x, why: CARD.why, guided, card: { ...x.card, good: CARD.good, wrong: CARD.wrong, ask: x.card.ask.map((a, i) => ({ ...a, ...LONG[[0, 3, 4][i]] })) } } });
+    }
+    const key = (await ctx.db.query("keys").collect()).find((k) => k.unitId === unit)!;
+    await ctx.db.patch(key._id, { answers: key.answers.map((k: { q: number; a?: string }) => (k.a ? { ...k, a: ANSWERS[k.q % 4] } : k)) });
+    const tags = (await ctx.db.query("skillTags").collect()).find((k) => k.unitId === unit)!;
+    await ctx.db.patch(tags._id, { skills: tags.skills.map((x) => (x.types ? { ...x, types: x.types.map((t, i) => ({ ...t, ta: TYPE_NAMES[i % 4] })) } : x)) });
   });
   return { ...backend, unit };
 }
@@ -193,7 +190,7 @@ async function kids(backend: B, names: string[], o: { grade?: number; here?: boo
 }
 let tapNo = 0;
 /** He is where the paper says, since so many minutes; `x` = his wrong questions, `ty` = the circled Types. */
-async function place(backend: B, sid: Id<"students">, put: Omit<Put, "u"> & { u: string }, minutes: number, more: { x?: number[]; ty?: number[]; away?: true; tries?: number; g?: boolean; skip?: number[] } = {}) {
+async function place(backend: B, sid: Id<"students">, put: Omit<Put, "u"> & { u: string }, minutes: number, more: { x?: number[]; pct?: number; ty?: number[]; away?: true; tries?: number; g?: boolean } = {}) {
   await backend.t.mutation(api.halls.tap, { token: OWNER_TOKEN, sid, id: `place-${String(++tapNo).padStart(8, "0")}`, o: "put", put: put as never });
   await backend.t.run(async (ctx) => {
     const d = (await ctx.db.query("sheetSeats").withIndex("by_sid", (q) => q.eq("sid", sid)).first())!;
@@ -273,29 +270,70 @@ async function fullClass(backend: B & { unit: Id<"units"> }) {
   await place(backend, id["Priya"], S(3, "door"), 2);
   await place(backend, id["Raj"], S(3, "exam"), 7);
   await place(backend, id["Sana"], S(2, "hand"), 1);
-  await place(backend, id["Tharun"], S(4, "repair"), 3, { x: [3] });
-  await place(backend, id["Vimal"], S(4, "back"), 2, { x: [1] });
-  await place(backend, id["Zara"], S(4, "red"), 0, { x: [1, 3, 5] });
+  // (Skill 4's sheet is Q16–20; Q20 is in two parts.)
+  await place(backend, id["Tharun"], S(4, "repair"), 3, { x: [17, 20], pct: 64 });
+  await place(backend, id["Vimal"], S(4, "back"), 2, { x: [18], pct: 82 });
+  await place(backend, id["Zara"], S(4, "red"), 0, { x: [16, 17, 19], pct: 45 });
   return id;
 }
 
 test("every post with fifteen students in class, on four sizes of phone", async () => {
   problems.length = 0;
   const backend = await newClass();
-  await fullClass(backend);
+  const id = await fullClass(backend);
+  const looks = async (p: Page, name: string) => {
+    for (const [w, h] of SIZES) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await shot(p, `${name}-${w}`);
+      if (w === 390 || w === 320) await shot(p, `${name}-${w}-full`, true);
+      expect.soft(await fits(p), `${name} at ${w}`).toBe("");
+    }
+    await p.setViewportSize(PHONE.viewport);
+  };
   for (const post of ["desk", "hall1", "room1", "hall2", "room2"] as const) {
     const p = await at(backend, post);
     await visible(who(p));
     await p.waitForTimeout(300);
-    for (const [w, h] of SIZES) {
-      await p.setViewportSize({ width: w, height: h });
-      await p.evaluate(() => window.scrollTo(0, 0));
-      await shot(p, `h1-${post}-${w}`);
-      if (w === 390 || w === 320) await shot(p, `h1-${post}-${w}-full`, true);
-      expect.soft(await fits(p), `${post} at ${w}`).toBe("");
+    await looks(p, `h1-${post}`);
+    if (post === "hall1") {
+      // Hana has waited longest for signature 2: every answer of her guided questions.
+      await contains(who(p), "Hana");
+      await contains(p.locator(".hls-head"), "Hana waits for signature 2");
+      await contains(p.locator(".hls-card"), "Guided questions: every answer");
+      await p.locator(".hls-card").scrollIntoViewIfNeeded();
+      await shot(p, "h1-hall1-answers");
+    }
+    if (post === "hall2") {
+      // His wrong questions with their Types and big answers; a red sheet.
+      await pick(p, "Tharun");
+      await contains(p.locator(".hls-card"), "Q17");
+      await looks(p, "h1-hall2-wrong");
+      await pick(p, "Zara");
+      await contains(p.locator(".hls-card"), "A red sheet, 45%: don't explain");
+      await looks(p, "h1-hall2-red");
+    }
+    if (post === "room2") {
+      // After a red sheet: his wrong questions again, right there, big answers; one is still wrong.
+      await place(backend, id.Sana, { u: backend.unit, k: "S", s: 4, p: "hand", back: true }, 1, { x: [16, 18, 20], pct: 36 });
+      await backend.push();
+      await pick(p, "Sana");
+      await visible(p.getByRole("list", { name: "Sana's wrong questions again" }));
+      await p.getByRole("button", { name: "Question 18: right now" }).click();
+      await contains(main(p), "1 still wrong");
+      await looks(p, "h1-room2-again");
     }
     await p.context().close();
   }
+  // A phone at Room 2 that may not correct says who can.
+  const h = await at(backend, "room2").then(async (p) => (await p.context().close(), phone(backend, "halls", TEAM.hall1.token)));
+  await place(backend, id.Raj, { u: backend.unit, k: "S", s: 3, p: "hand" }, 2);
+  await backend.push();
+  await posts(h).getByRole("button", { name: /^Room 2/ }).click();
+  await pick(h, "Raj");
+  await contains(h.locator(".hls-none"), "A practice sheet is marked on the Correction page, not on this phone. Who can: Cora, Hari, Owner.");
+  expect(await main(h).isDisabled()).toBe(true);
+  await looks(h, "h1-room2-cannot");
   expect(problems).toEqual([]);
 });
 
@@ -334,19 +372,53 @@ const namesIn = async (l: L, list: string[]) => {
     throw new Error(`${e.message}; on screen: ${seen.join(", ")}`);
   });
 };
-/** Room 2: he comes in, these answers are wrong, saved. */
-const corrects = async (p: Page, name: string, wrong: number[], label: string) => {
+/** The Correction page with his sheet open: every question has its full marks but these (nothing right), saved; what she reads then. */
+const marksSheet = async (p: Page, wrong: (from: number, to: number) => number[], words: string | ((x: number[], mixed: boolean) => string)) => {
+  const line = await until1(p.locator(".fc-lvline"), /Q\d+/);
+  const [from, to] = /Q(\d+)[–-](\d+)/.exec(line)!.slice(1).map(Number);
+  const x = wrong(from, to);
+  for (let q = from; q <= to; q++) {
+    await until(async () => (await p.locator(".fc-qn").innerText()).replace(/\D/g, "") === String(q), `Q${q} on the card`).catch(async (e) => {
+      await shot(p, "h-stuck");
+      throw e;
+    });
+    await count(p.getByText("Loading the answer…"), 0);
+    await p.waitForTimeout(390);
+    const parts = x.includes(q) ? await p.getByRole("button", { name: /^Part \w+: 0 of/ }).all() : [];
+    for (const one of parts) await one.click();
+    if (parts.length) await p.waitForTimeout(390);
+    await (x.includes(q) && !parts.length ? p.getByRole("button", { name: `Q${q}: 0 of 2` }) : p.locator(".fc-go")).click();
+  }
+  await p.waitForTimeout(390);
+  await p.locator(".fc-save").click();
+  await contains(p.locator(".fc-hall"), typeof words === "string" ? words : words(x, / Mixed/.test(line)));
+};
+/** The text of a line once it says this. */
+const until1 = async (l: L, what: RegExp): Promise<string> => {
+  let seen = "";
+  await until(async () => what.test((seen = (await l.first().innerText()).replace(/\s+/g, " "))), `${what} in ${l}`);
+  return seen;
+};
+const toHalls = async (p: Page) => {
+  await p.locator(".tabs .tab.halls").click();
+  await visible(p.locator(".hls-page"));
+};
+/** Room 2: he comes in, "Correct ›", his sheet on the Correction page, saved, and back to the post. */
+const corrects = async (p: Page, name: string, wrong: number[], words: string, sheet: string) => {
   await nameOf(p, name).click();
   await visible(row(p, "Here with their papers").locator(`.mnx-p[data-name="${name}"]`));
-  await contains(who(p), name);
-  for (const q of wrong) await padOf(p).getByRole("button", { name: `Question ${q} is wrong` }).click();
-  await does(p, name, label);
+  await contains(main(p), sheet);
+  await does(p, name, "Correct ›");
+  await contains(p.locator(".fc-names .fc-nm.on"), name);
+  await marksSheet(p, () => wrong, words);
+  await toHalls(p);
 };
 
-test("the four walks of the SOPs on five phones at once: a new student through a whole unit, one mistake, a red sheet, one who stopped in the middle last time", async () => {
+test("the walks of the SOPs on five phones at once: a new student through a whole unit with its Mixed sheet, wrong ones explained and signed, a red sheet, one who stopped in the middle last time", async () => {
   problems.length = 0;
+  // Skill 1: Q1–5, skill 2: Q6–10, skill 3: Q11–15, Mixed: Q16–17.
   const backend = await newClass([2, 1, 3]);
-  // Deepa was here before: signed, her guided questions still open, when the class ended.
+  // Deepa was here before: signed by Room 1, her guided questions still open, when the class ended.
   const last = await kids(backend, ["Deepa"]);
   await place(backend, last.Deepa, { u: backend.unit, k: "S", s: 2, p: "guided" }, 30);
   await backend.t.mutation(api.students.setPresent, { token: OWNER_TOKEN, id: last.Deepa, present: false });
@@ -360,17 +432,16 @@ test("the four walks of the SOPs on five phones at once: a new student through a
   await D.locator(".att-sheet, .sheet").getByRole("button", { name: /Deepa/ }).first().click();
   await D.locator(".sheet").getByRole("button", { name: "Close" }).first().click();
   await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
-  expect(await nameOf(D, "Deepa").getAttribute("aria-label")).toBe("Deepa: signed, finishing his guided questions · just now");
-  await shot(D, "h2-01-desk-start");
+  expect(await nameOf(D, "Deepa").getAttribute("aria-label")).toBe("Deepa: signed by Room 1, at his guided questions · just now");
 
-  // Walk 1: Asha is new. First the skill check, in Hall 2.
+  // Walk 1: Asha is new: her first theory sheet.
   await contains(D.locator(".hls-head"), "3 without work");
   await contains(alt(D), "All 3 given");
   await contains(padOf(D), "new");
-  await does(D, "Asha", "To Hall 2: 7·05 C1");
-  await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · writing the skill check");
-  await namesIn(row(H2, "In the exam"), ["Asha"]);
-  await contains(R2.locator(".hls-head"), "1 still writing: tap his name when he comes in");
+  await shot(D, "h2-01-desk-start");
+  await does(D, "Asha", "Give 7·05·1 T");
+  await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · learning his theory sheet");
+  await namesIn(row(H1, "Learning"), ["Asha"]);
 
   // Bala and Chitra came with a sheet from the paper days: put right, once each.
   for (const n of ["Bala", "Chitra"]) {
@@ -383,28 +454,13 @@ test("the four walks of the SOPs on five phones at once: a new student through a
     await count(S, 0);
     await contains(padOf(D).locator(".hls-last"), `${n}: put right · learning his theory sheet`);
   }
-  await namesIn(row(H1, "Learning"), ["Bala", "Chitra"]);
   await contains(D.locator(".hls-head"), "All 4 have work");
 
-  // Room 2 corrects the check: skill 2 signed, 1 and 3 not.
-  await nameOf(R2, "Asha").click();
-  await count(R2.locator(".hls-answers li"), 3);
-  await contains(R2.locator(".hls-answers li").nth(1), "Skill 2");
-  await contains(main(R2), "3 of 3 signed");
-  await R2.getByRole("button", { name: "Answer 1: right" }).click(); // on the answer itself …
-  await padOf(R2).getByRole("button", { name: "Question 3 is wrong" }).click(); // … or on its square
-  await R2.getByRole("button", { name: "Answer 3: wrong" }).waitFor();
-  await shot(R2, "h2-03-skill-check");
-  await does(R2, "Asha", "1 of 3 signed");
-  await contains(D.locator(".hls-head"), "1 without work · Asha just now, Desk");
-  await contains(padOf(D), "7·05 skill check ✓");
-  await does(D, "Asha", "Give 7·05·1 T1");
-  await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · learning his theory sheet");
-
-  // Hall 1: Bala has both done at once; the chairs are free, so he is called before anybody sends him.
+  // Hall 1: Bala has both done at once, and she signs his guided questions; the chairs are free, so he is called before anybody sends him.
   await pick(H1, "Bala");
   await contains(main(H1), "Theory is done");
-  await alt(H1).click(); // Guided too
+  await contains(alt(H1), "Signature 2");
+  await alt(H1).click();
   await hears(D, "Bala, Room 1.");
   await hears(R1, "Bala is coming to you.");
   await contains(R1.locator(".hls-seat"), "talks Bala");
@@ -420,6 +476,8 @@ test("the four walks of the SOPs on five phones at once: a new student through a
   // His answer and the why are open; of her only the question, until he leaves.
   await count(R1.locator('.hls-seat[aria-label="Bala in Room 1"] .hls-why > p'), 3);
   await count(R1.locator('.hls-seat[aria-label="Chitra in Room 1"] .hls-why'), 0);
+  // As many Types to circle as the skill has.
+  await count(R1.locator(".hls-types button"), 3);
   await shot(R1, "h2-04-room1");
   await pick(H1, "Asha");
   await does(H1, "Asha", "Theory is done");
@@ -440,128 +498,178 @@ test("the four walks of the SOPs on five phones at once: a new student through a
   await contains(R1.locator(".hls-none"), "Both chairs are free.");
   await contains(R1.locator(".hls-head"), "Nobody waits: walk in Hall 1");
 
-  // Hall 2's door: Bala's guided questions, every answer with its Type.
+  // Hall 2's door: both signatures are on Bala's theory sheet, one sheet for the other.
   await contains(H2.locator(".hls-head"), "1 at your table");
-  await contains(H2.locator(".hls-card"), "Guided questions: every answer");
-  await count(H2.locator(".hls-keys li"), 4);
-  await namesIn(row(H2, "Signed, still"), ["Deepa", "Asha"]);
+  await contains(H2.locator(".hls-card"), "Are both signatures on his theory sheet, 1 and 2?");
+  await namesIn(row(H2, "Signed by Room 1"), ["Deepa", "Asha"]);
   await shot(H2, "h2-05-door");
-  await does(H2, "Bala", "Practice sheet given");
-  // Walk 4: Deepa has finished hers.
+  await contains(main(H2), "both signatures are there");
+  await does(H2, "Bala", "Give 7·05·1 P");
+  // Walk 4: Deepa has finished hers. She stands beside her with the answers, and signs.
   await pick(H1, "Deepa");
-  await does(H1, "Deepa", "Guided questions done");
-  await does(H2, "Deepa", "Practice sheet given");
+  await contains(H1.locator(".hls-card"), "Guided questions: every answer");
+  await count(H1.locator(".hls-keys li"), 2);
+  await shot(H1, "h2-05-signature-2");
+  await does(H1, "Deepa", "Signature 2");
+  await does(H2, "Deepa", "Give 7·05·2 P");
   await namesIn(row(H2, "In the exam"), ["Bala", "Deepa"]);
-  await pick(H1, "Asha");
-  await does(H1, "Asha", "Guided questions done");
-  await does(H2, "Asha", "Practice sheet given");
+  // Asha raises her sheet again: the manager taps it, she waits without work, and Hall 1 has her at once. A mistake is left:
+  // she goes on with it, raises it once more, and it is signed.
+  await pick(D, "Asha");
+  await does(D, "Asha", "Guided questions done");
+  await contains(D.locator(".hls-head"), "1 without work · Asha just now, Hall 1");
+  await contains(H1.locator(".hls-head"), "Asha waits for signature 2");
+  await contains(R1.locator(".hls-head"), "1 waits for signature 2: help there");
+  await contains(who(H1), "Asha");
+  await namesIn(row(H1, "Guided questions done"), ["Asha"]);
+  await contains(alt(H1), "Still mistakes");
+  await H1.waitForTimeout(400);
+  await alt(H1).click();
+  await contains(D.locator(".hls-head"), "All 4 have work");
+  await pick(D, "Asha");
+  await does(D, "Asha", "Guided questions done");
+  await does(H1, "Asha", "Signature 2");
+  await does(H2, "Asha", "Give 7·05·1 P");
   await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
+  await contains(R2.locator(".hls-head"), "3 still writing: tap his name when he comes in");
 
-  // Walk 2: one mistake. Front 3, explained; Back 3 is the same Type; signature 2; the next theory sheet.
-  await corrects(R2, "Bala", [3], "80%");
-  await contains(H2.locator(".hls-card"), "Front 3");
-  await contains(H2.locator(".hls-twin"), "Back 3: the same Type");
-  await shot(H2, "h2-06-mistake");
+  // Walk 2: one wrong. He comes in, his sheet opens on the Correction page, its save sends him to Hall 2.
+  await nameOf(R2, "Bala").click();
+  await contains(main(R2), "7·05·1 P");
+  await shot(R2, "h2-06-room2-correct");
+  await does(R2, "Bala", "Correct ›");
+  await contains(R2.locator(".fc-names .fc-nm.on"), "Bala");
+  await contains(R2.locator(".fc-lvline"), "Level 1 · Q1–5 · S1");
+  await shot(R2, "h2-07-correction");
+  await marksSheet(R2, () => [3], "82%: Hall 2 explains. Wrong: Q3.");
+  await contains(R2.locator(".fc-next"), "Nobody else waits in Room 2");
+  await contains(H2.locator(".hls-card"), "His wrong questions");
+  await contains(H2.locator(".hls-card"), "Q3");
+  await shot(H2, "h2-08-wrong");
+  // Deepa comes to Room 2 meanwhile, tapped in at the other phone: the corrector stays on her page, the next one a tap away.
+  await posts(H2).getByRole("button", { name: /^Room 2/ }).click();
+  await nameOf(H2, "Deepa").click();
+  await contains(R2.locator(".fc-r2"), "Deepa");
+  await contains(R2.locator(".fc-next"), "Next: Deepa");
+  await shot(R2, "h2-09-next-in-room2");
+  await posts(H2).getByRole("button", { name: /^Hall 2/ }).click();
+  await R2.waitForTimeout(800);
+  await R2.locator(".fc-next").click();
+  await contains(R2.locator(".fc-names .fc-nm.on"), "Deepa");
+  await contains(R2.locator(".fc-lvline"), "Level 2 · Q6–10 · S2"); // her seat's sheet, though level 1 was never corrected here
+  await marksSheet(R2, () => [], "100%: the next theory sheet.");
+  await toHalls(R2);
+
+  await pick(H2, "Bala");
   await does(H2, "Bala", "Explained");
   await pick(H2, "Bala");
-  await contains(H2.locator(".hls-card"), "He does the back side alone");
-  await does(H2, "Bala", "Signature 2");
+  await contains(H2.locator(".hls-card"), "He does them again, alone");
+  await does(H2, "Bala", "Practice sheet signed");
+  await pick(D, "Bala");
   await contains(padOf(D), "7·05·1 ✓");
-  await does(D, "Bala", "Give 7·05·2 T1");
-
+  await does(D, "Bala", "Give 7·05·2 T");
   // Walk 4 ends: 100%, straight to the desk.
-  await corrects(R2, "Deepa", [], "100%");
-  await does(D, "Deepa", "Give 7·05·3 T1");
+  await does(D, "Deepa", "Give 7·05·3 T");
 
   // Walk 3: Chitra comes back from her repair: First at once, a question of the circled Type, her second try.
   await pick(H1, "Chitra");
   await contains(H1.locator(".hls-card"), "The circled Type");
-  await contains(H1.locator(".hls-card"), "Type 2 round to the hundred");
+  await contains(H1.locator(".hls-card"), "Type 2 நூறுக்கு மட்டந்தட்டல்");
   await does(H1, "Chitra", "Raised again");
   await contains(R1.locator(".hls-seat"), "2nd try · Type 2");
   await contains(main(R1), "first his guided questions"); // she had not finished them
-  await pick(H1, "Chitra").catch(() => undefined); // in Room 1 now: not in Hall 1's lists
   await does(R1, "Chitra", "Signature 1");
   await pick(H1, "Chitra");
-  await does(H1, "Chitra", "Guided questions done");
-  await does(H2, "Chitra", "Practice sheet given");
-  // Three wrong: the button is red and says what to write.
-  await nameOf(R2, "Chitra").click();
-  await contains(who(R2), "Chitra");
-  for (const q of [1, 2, 5]) await padOf(R2).getByRole("button", { name: `Question ${q} is wrong` }).click();
-  await contains(main(R2), "RED: 2 of 5");
-  await shot(R2, "h2-07-red");
-  await does(R2, "Chitra", "RED: 2 of 5");
-  await contains(H2.locator(".hls-card"), "A red sheet: don't explain");
-  await contains(H2.locator(".hls-card"), "circle Type 1 and 2 on his theory sheet");
-  await shot(H2, "h2-08-red");
+  await does(H1, "Chitra", "Signature 2");
+  // The app says signature 2, his sheet doesn't: back to Hall 1, where she waits for it, and signs.
+  await contains(who(H2), "Chitra");
+  await contains(alt(H2), "No signature 2");
+  await H2.waitForTimeout(400);
+  await alt(H2).click();
+  await contains(padOf(H1).locator(".hls-state"), "waiting for signature 2 in Hall 1");
+  await does(H1, "Chitra", "Signature 2");
+  await does(H2, "Chitra", "Give 7·05·1 P");
+  // Three wrong, 45%: the words are red and say what to write.
+  await corrects(R2, "Chitra", [1, 2, 4], "RED, 45%: write RED on his sheet. Wrong: Q1, Q2, Q4. To Hall 2.", "7·05·1 P");
+  await contains(H2.locator(".hls-card"), "A red sheet, 45%: don't explain");
+  await contains(H2.locator(".hls-card"), "circle Type 1 and 2 on his theory sheet and give it back");
+  await shot(H2, "h2-10-red");
   await does(H2, "Chitra", "Theory sheet back");
   await pick(H1, "Chitra");
   await contains(padOf(H1).locator(".hls-state"), "repairing Type 1 and 2");
   await does(H1, "Chitra", "Raised again");
   await contains(R1.locator(".hls-seat"), "after a red sheet · Type 1, 2");
   await does(R1, "Chitra", "Signature 1");
-  // The back of her own practice sheet is her exam now.
+  // Her own practice sheet again: the wrong questions, alone, are her exam now. Room 2 taps what is still wrong, right there.
   await contains(H2.locator(".hls-card"), "Signature 1 is new");
+  await contains(H2.locator(".hls-card"), "Q1, Q2, Q4 again, alone");
   await does(H2, "Chitra", "His sheet given back");
-  await contains(H2.locator(".hls-card, .hls-row").first(), "Table");
   await nameOf(R2, "Chitra").click();
-  await visible(R2.getByRole("list", { name: "Chitra's answers, back side" }));
-  await padOf(R2).getByRole("button", { name: "Question 4 is wrong" }).click();
-  await does(R2, "Chitra", "4 of 5");
-  await contains(H2.locator(".hls-card"), "Back 4");
-  await contains(H2.locator(".hls-card"), "Then one with new numbers on the small board.");
+  await visible(R2.getByRole("list", { name: "Chitra's wrong questions again" }));
+  await count(padOf(R2).locator(".hls-squares button"), 3);
+  await contains(main(R2), "All right now");
+  await R2.getByRole("button", { name: "Question 4: right now" }).click(); // on the answer itself …
+  await padOf(R2).getByRole("button", { name: "Question 1 is still wrong" }).click(); // … or on its square
+  await padOf(R2).getByRole("button", { name: "Question 1 is still wrong" }).click(); // (right after all)
+  await shot(R2, "h2-11-again");
+  await does(R2, "Chitra", "1 still wrong");
+  await contains(H2.locator(".hls-card"), "Q4");
   await H2.waitForTimeout(400);
-  await alt(H2).click(); // Signature 2 at once
-  await does(D, "Chitra", "Give 7·05·2 T1");
+  await contains(alt(H2), "Signed");
+  await alt(H2).click(); // explained and signed in one
+  await does(D, "Chitra", "Give 7·05·2 T");
 
-  // Walk 1 goes on: 100%; skill 2 was signed on the check: straight to Hall 2 for its practice sheet.
-  await corrects(R2, "Asha", [], "100%");
-  await contains(main(D), "signed on the skill check: no theory sheet");
-  await does(D, "Asha", "To Hall 2: 7·05·2 P1");
-  await contains(H2.locator(".hls-card"), "Signed on the skill check");
-  await does(H2, "Asha", "Practice sheet given");
-  await corrects(R2, "Asha", [], "100%");
-  await does(D, "Asha", "Give 7·05·3 T1");
-  await pick(H1, "Asha");
-  await H1.waitForTimeout(400);
-  await alt(H1).click(); // Guided too
-  await does(R1, "Asha", "Signature 1");
-  await does(H2, "Asha", "Practice sheet given");
-  await corrects(R2, "Asha", [], "100%");
-  // After the last skill the unit test: seven of ten, her Types one by one, and the unit is finished.
-  await contains(main(D), "the unit test");
-  await does(D, "Asha", "To Hall 2: 7·05 U1");
+  // Walk 1 goes on through the unit: 100% three times, then the Mixed sheet from Hall 2's own rack, and the unit is finished.
+  await corrects(R2, "Asha", [], "100%: the next theory sheet.", "7·05·1 P");
+  for (const s of [2, 3]) {
+    await does(D, "Asha", `Give 7·05·${s} T`);
+    await pick(H1, "Asha");
+    await H1.waitForTimeout(400);
+    await alt(H1).click(); // Signature 2
+    await contains(main(R1), "to Hall 2");
+    await does(R1, "Asha", "Signature 1");
+    await pick(H2, "Asha");
+    await does(H2, "Asha", `Give 7·05·${s} P`);
+    await corrects(R2, "Asha", [], s === 3 ? "100%: now the Mixed sheet." : "100%: the next theory sheet.", `7·05·${s} P`);
+  }
+  await pick(D, "Asha");
+  await contains(main(D), "the unit's last sheet");
+  await does(D, "Asha", "To Hall 2: 7·05 Mixed");
+  await pick(H2, "Asha");
+  await contains(H2.locator(".hls-card"), "He writes it alone, like an exam.");
+  await shot(H2, "h2-12-mixed-door");
+  await does(H2, "Asha", "Give 7·05 Mixed");
+  await contains(nameOf(H2, "Asha"), "Mix");
   await nameOf(R2, "Asha").click();
-  await count(R2.locator(".hls-answers li"), 10);
-  await count(padOf(R2).locator(".hls-squares button"), 10);
-  await contains(main(R2), "10 of 10");
-  for (const q of [2, 6, 9]) await padOf(R2).getByRole("button", { name: `Question ${q} is wrong` }).click();
-  await shot(R2, "h2-09-unit-test");
-  await does(R2, "Asha", "7 of 10");
-  await contains(H2.locator(".hls-card"), "The wrong Types, one by one");
-  await count(H2.locator(".hls-pairs > li"), 3);
-  await shot(H2, "h2-10-unit-test-types");
+  await does(R2, "Asha", "Correct ›");
+  await contains(R2.locator(".fc-lvline"), "Level 4 · Q16–17 · Mixed");
+  // Both of its questions have nothing right: explained one by one, never red.
+  await marksSheet(R2, () => [16, 17], "0%: Hall 2 explains. Wrong: Q16, Q17.");
+  await pick(H2, "Asha");
+  await contains(H2.locator(".hls-card"), "S1 · Type 1");
+  await shot(H2, "h2-13-mixed-wrong");
   await does(H2, "Asha", "Explained");
   await pick(H2, "Asha");
-  await does(H2, "Asha", "Signature 2");
+  await does(H2, "Asha", "Mixed sheet signed");
+  await pick(D, "Asha");
   await contains(padOf(D), "7·05 finished");
   await contains(main(D), "Other work");
   await contains(main(D), "no sheet left for him in the app");
-  await shot(D, "h2-11-unit-finished");
+  await shot(D, "h2-14-unit-finished");
   await does(D, "Asha", "Other work");
   await contains(D.locator(".hls-head"), "All 4 have work");
+  await toHalls(R2);
   await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
 
   // What the walks left behind: every skill's story, true to what was tapped.
   const runs = await backend.t.run(async (ctx) => await ctx.db.query("sheetRuns").collect());
-  const of = (n: string, k: "S" | "C" | "U", s: number) => runs.find((r) => r.sid === ({ ...id, ...last } as Record<string, string>)[n] && r.k === k && r.s === s)!;
-  expect(of("Bala", "S", 1)).toMatchObject({ front: [3], tries: 0, reds: 0, sig1: expect.any(Number), sig2: expect.any(Number), done: expect.any(Number) });
-  expect(of("Chitra", "S", 1)).toMatchObject({ front: [1, 2, 5], back: [4], tries: 1, reds: 1, done: expect.any(Number) });
-  expect(of("Asha", "C", 0)).toMatchObject({ x: [1, 3], done: expect.any(Number) });
-  expect(of("Asha", "S", 2)).toMatchObject({ skip: true, front: [], done: expect.any(Number) });
-  expect(of("Asha", "U", 0)).toMatchObject({ x: [2, 6, 9], done: expect.any(Number) });
-  expect(of("Deepa", "S", 2).ev.map((e) => e.o)).toEqual(["put", "home", "here", "guided", "out", "in", "marks"]);
+  const of = (n: string, k: "S" | "M", s: number) => runs.find((r) => r.sid === ({ ...id, ...last } as Record<string, string>)[n] && r.k === k && r.s === s)!;
+  const any = expect.any(Number);
+  expect(of("Bala", "S", 1)).toMatchObject({ x: [3], pct: 82, tries: 0, reds: 0, sig1: any, sig2: any, sig3: any, done: any });
+  expect(of("Chitra", "S", 1)).toMatchObject({ x: [1, 2, 4], pct: 45, again: [4], tries: 1, reds: 1, done: any });
+  expect(of("Asha", "S", 2)).toMatchObject({ x: [], pct: 100, done: any });
+  expect(of("Asha", "M", 0)).toMatchObject({ x: [16, 17], pct: 0, reds: 0, done: any });
+  expect(of("Deepa", "S", 2).ev.map((e) => e.o)).toEqual(["put", "home", "here", "checked", "out", "in", "marks"]);
   for (const p of Object.values(P)) expect(await p.locator(".toast.error").count()).toBe(0);
   expect(problems).toEqual([]);
 });
@@ -570,24 +678,28 @@ test("the four walks of the SOPs on five phones at once: a new student through a
 
 /** Always the same number for the same words, 0 to 99: how a student does on a paper. */
 const luck = (words: string) => [...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 100;
-/** His wrong answers on a side of a practice sheet: mostly none, now and then one, now and then a red sheet. */
-const wrongs = (name: string, sheet: string, side: string): number[] => {
-  const n = luck(`${name} ${sheet} ${side}`);
-  return n < 60 ? [] : n < 85 ? [(n % 5) + 1] : [1, 2 + (n % 4)];
+/** His wrong questions on the sheet that runs from … to …: mostly none, now and then one, now and then three (a red sheet; of the Mixed sheet both). */
+const wrongs = (name: string, from: number, to: number): number[] => {
+  const n = luck(`${name} sheet ${from}`);
+  return (n < 50 ? [] : n < 75 ? [from + (n % Math.min(4, to - from + 1))] : [from, from + 1, from + 2]).filter((q) => q <= to);
 };
+/** After a red sheet, his own sheet a second time: what is still wrong. */
+const still = (name: string, from: number): number[] => (luck(`${name} sheet ${from} again`) < 50 ? [] : [from + 1]);
 
 test("a class of eight through a whole unit, all five phones tapped by their own teachers at the same moment: everybody finishes, no tap is lost, the racks are right", async () => {
   problems.length = 0;
+  // Skill 1: Q1–5, skill 2: Q6–10, Mixed: Q11–12.
   const backend = await newClass([2, 3]);
   const names = ["Asha", "Bala", "Chitra", "Deepa", "Hana", "Kumar", "Raj", "Zara"];
   const id = await kids(backend, names);
   const u = backend.unit;
-  await backend.t.mutation(api.sheets.count, { token: OWNER_TOKEN, items: [["C", 0], ["T", 1], ["T", 2], ["P", 1], ["P", 2], ["U", 0]].map(([k, s]) => ({ u, k: k as "T", s: s as number, n: 20 })) });
+  await backend.t.mutation(api.sheets.count, { token: OWNER_TOKEN, items: ([["T", 1], ["T", 2], ["P", 1], ["P", 2], ["M", 0]] as const).map(([k, s]) => ({ u, k, s, n: 20 })) });
   const P = await five(backend);
   let taps = 0;
   const refused: string[] = [];
   let over = false;
   const word = async (l: L) => ((await l.textContent({ timeout: 400 }).catch(() => "")) ?? "").trim();
+  const placeNow = async (p: Page, name: string) => (await nameOf(p, name).getAttribute("data-place", { timeout: 300 }).catch(() => null)) as Place | null;
   /** One teacher: looks, thinks a moment, taps; what the app refuses is written down. */
   const works = async (post: Post, turn: (p: Page, name: string, label: string) => Promise<boolean>) => {
     const p = P[post];
@@ -610,7 +722,7 @@ test("a class of eight through a whole unit, all five phones tapped by their own
     await main(p).click({ timeout: 500 });
     return true;
   };
-  /** Somebody in her lists, picked by hand. */
+  /** Somebody in her lists, picked by hand (moved by another phone meanwhile: the button leads to that post, and she stays at hers). */
   const take = async (p: Page, places: Place[]): Promise<boolean> => {
     const all = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => ({ n: (x as HTMLElement).dataset.name!, p: (x as HTMLElement).dataset.place! })));
     const one = all.find((x) => places.includes(x.p as Place));
@@ -618,12 +730,27 @@ test("a class of eight through a whole unit, all five phones tapped by their own
     await nameOf(p, one.n).click({ timeout: 500 });
     await p.waitForTimeout(60);
     const [name, label] = [await word(who(p)), await word(main(p))];
-    return name === one.n && !(await main(p).isDisabled()) && (await main(p).click({ timeout: 500 }).then(() => !!label));
+    return name === one.n && !/›/.test(label) && !(await main(p).isDisabled()) && (await main(p).click({ timeout: 500 }).then(() => true));
+  };
+  const openName = async (p: Page) => ((await p.locator(".fc-names .fc-nm.on").getAttribute("aria-label", { timeout: 8000 })) ?? "").split(":")[0];
+  /** Cora on the Correction page: the sheet that is open, then whoever waits in Room 2 by then, one after the other; then back to her post. */
+  const sheets = async (p: Page) => {
+    for (let name = await openName(p); ; ) {
+      await marksSheet(p, (from, to) => wrongs(name, from, to), (x, mixed) => (!x.length ? "100%: " : x.length > 2 && !mixed ? "RED, 45%: " : `%: Hall 2 explains. Wrong: ${x.map((q) => `Q${q}`).join(", ")}.`));
+      taps++;
+      if (!/^Next: /.test(await word(p.locator(".fc-next")))) return await toHalls(p);
+      await p.waitForTimeout(700);
+      await p.locator(".fc-next").click();
+      const before = name;
+      await until(async () => (name = await openName(p)) !== before, `the next sheet after ${before}'s is open`);
+    }
   };
   const began = Date.now();
+  let broken = "";
   const teachers = Promise.all([
-    works("desk", async (p, name, label) => (/^(Give|To Hall 2|Other work)/.test(label) ? await press(p, name, label) : false)),
-    works("hall1", async (p, name, label) => (label.startsWith("Sat with him") ? await press(p, name, label) : await take(p, ["learn", "next", "guided", "fix"]))),
+    // The manager also taps a sheet raised again; now and then the Hall 1 teacher is there before her.
+    works("desk", async (p, name, label) => (/^(Give|To Hall 2|Other work)/.test(label) ? await press(p, name, label) : await take(p, ["next"]))),
+    works("hall1", async (p, name, label) => (/^(Sat with him|Signature 2)/.test(label) ? await press(p, name, label) : await take(p, ["learn", "guided", "fix", "next"]))),
     works("room1", async (p, name, label) => {
       if (!label.startsWith("Signature 1")) return false;
       const card = await word(p.locator(`.hls-seat[aria-label="${name} in Room 1"] .hls-who`));
@@ -635,60 +762,65 @@ test("a class of eight through a whole unit, all five phones tapped by their own
       await padOf(p).getByRole("button", { name: /^Not yet: circle Type 1/ }).click({ timeout: 500 });
       return true;
     }),
-    works("hall2", async (p, name, label) => (label && label !== "–" && !label.startsWith("Room 2") && !label.startsWith("Signature 2") ? await press(p, name, label) : await take(p, ["back"]))),
-    works("room2", async (p, name) => {
-      const at = await p.locator(`.hls-page .mnx-p[data-name="${name}"]`).getAttribute("data-place", { timeout: 300 }).catch(() => null);
-      if (at !== "hand") {
-        const writing = await p.locator('.hls-page .mnx-p[data-place="exam"]').evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!));
-        if (!writing.length) return false;
-        await nameOf(p, writing[0]).click({ timeout: 500 });
+    works("hall2", async (p, name, label) => (["door", "repair", "red"].includes((await placeNow(p, name)) ?? "") ? await press(p, name, label) : await take(p, ["back"]))),
+    works("room2", async (p, name, label) => {
+      if ((await placeNow(p, name)) !== "hand") return await take(p, ["exam"]).then(() => false);
+      if (label.startsWith("Correct ›")) {
+        if (!(await press(p, name, label))) return false;
+        await sheets(p).catch((e: Error) => {
+          broken ||= e.message;
+          over = true;
+        });
         return true;
       }
-      const sheet = await word(padOf(p).locator(".mnx-who > span"));
-      const side = (await word(p.locator(".hls-answers"))) && (await p.locator(".hls-answers").getAttribute("aria-label"))!.includes("back") ? "back" : "front";
-      const wrong = / C1$/.test(sheet) ? (luck(name) % 2 ? [1, 2] : [2]) : / U1$/.test(sheet) ? (luck(name) % 3 ? [4] : [2, 5, 7]) : wrongs(name, sheet, side);
-      for (const q of wrong) await padOf(p).getByRole("button", { name: `Question ${q} is wrong` }).click({ timeout: 500 });
+      // After a red sheet: his own sheet, what is still wrong, right here.
+      const mine = names.includes(name) ? (await padOf(p).locator(".hls-squares button").allInnerTexts()).map(Number) : [];
+      for (const q of still(name, mine[0])) await padOf(p).getByRole("button", { name: `Question ${q} is still wrong` }).click({ timeout: 500 });
       return await press(p, name, await word(main(p)));
     }),
   ]);
   const seats = () => backend.t.run(async (ctx) => await ctx.db.query("sheetSeats").collect());
-  const finished = async () => (await seats()).every((x) => x.p === "other" && x.k === "U");
-  await until(finished, "everybody finished the unit and does other work", 240_000).catch(async (e: Error) => {
-    over = true;
-    await teachers;
-    for (const [post, p] of Object.entries(P)) await shot(p, `h3-stuck-${post}`);
-    throw new Error(`${e.message}: ${(await seats()).map((x) => `${x.name} ${x.k}${x.s} ${x.p}`).join(", ")}; refused: ${refused.join(" | ")}`);
-  });
+  const finished = async () => (await seats()).every((x) => x.p === "other" && x.k === "M");
+  await until(async () => over || (await finished()), "everybody finished the unit and does other work", 400_000).catch((e: Error) => void (broken ||= e.message));
   over = true;
   await teachers;
+  if (broken) {
+    for (const [post, p] of Object.entries(P)) await shot(p, `h3-stuck-${post}`);
+    throw new Error(`${broken}: ${(await seats()).map((x) => `${x.name} ${x.k}${x.s} ${x.p}`).join(", ")}; refused: ${refused.join(" | ")}`);
+  }
   console.log(`${taps} taps in ${Math.round((Date.now() - began) / 1000)} s; refused: ${refused.join(" | ") || "none"}`);
 
   // Nobody was refused for nothing: only a tap whose student another phone had just moved.
   for (const x of refused) expect(x).toMatch(/ by now /);
   await oneplace(P, names);
-  await contains(P.desk.locator(".hls-head"), "All 8 have work"); // (the next unit has no sheets yet: past papers)
+  await contains(P.desk.locator(".hls-head"), "All 8 have work"); // (the next unit is not ready for the halls: past papers)
   const runs = await backend.t.run(async (ctx) => await ctx.db.query("sheetRuns").collect());
-  const left = Object.fromEntries((await backend.t.run(async (ctx) => await ctx.db.query("sheetRack").collect())).map((r) => [`${r.k}${r.s || ""}`, r.have]));
   let reds = 0;
-  const used: Record<string, number> = { C: 8, U: 8, T1: 0, T2: 0, P1: 8, P2: 8 };
   for (const n of names) {
-    for (const s of [1, 2]) {
-      const r = runs.find((x) => x.sid === id[n] && x.k === "S" && x.s === s)!;
-      const front = wrongs(n, `7·05·${s} P1`, "front");
-      expect([n, s, r.front]).toEqual([n, s, front]);
-      expect([n, s, r.reds, !!r.sig1 || !!r.skip, !!r.done]).toEqual([n, s, r.reds, true, true]);
-      expect(!!r.sig2).toBe(front.length === 1 || (front.length > 1 && wrongs(n, `7·05·${s} P1`, "back").length > 0));
-      if (front.length > 1) reds++;
-      // His theory sheet left the desk's rack, unless the check signed the skill and no red sheet asked for it.
-      if (!r.skip || front.length > 1) used[`T${s}`]++;
+    for (const [s, from, to] of [[1, 1, 5], [2, 6, 10], [0, 11, 12]] as const) {
+      const r = runs.find((x) => x.sid === id[n] && x.k === (s ? "S" : "M") && x.s === s)!;
+      const x = wrongs(n, from, to);
+      const red = s > 0 && x.length > 2;
+      if (red) reds++;
+      const again = red ? still(n, from) : undefined;
+      // What Cora marked on his sheet is his, and no one else's; each signature is there when it was due.
+      expect([n, s, r.x, r.pct, r.reds, r.again]).toEqual([n, s, x, s ? [100, 82, 0, 45][x.length] : [100, 50, 0][x.length], red ? 1 : 0, again]);
+      expect([n, s, !!r.sig1, !!r.sig2, !!r.sig3, !!r.done]).toEqual([n, s, s > 0, s > 0, red ? again!.length > 0 : x.length > 0, true]);
     }
-    expect(runs.filter((x) => x.sid === id[n]).every((x) => x.done !== undefined)).toBe(true);
   }
   expect(reds).toBeGreaterThan(0); // the walk had red sheets in it
-  expect(Object.fromEntries(Object.entries(left).map(([k, have]) => [k, 20 - have]))).toEqual(used);
+  // Every sheet left its rack once: a red one's theory sheet and practice sheet are his own.
+  const left = await backend.t.run(async (ctx) => await ctx.db.query("sheetRack").collect());
+  expect(Object.fromEntries(left.map((r) => [`${r.k}${r.s || ""}`, 20 - r.have]))).toEqual({ T1: 8, T2: 8, P1: 8, P2: 8, M: 8 });
+  // The same saves are his workbook's marks: every level of the unit, with the marks that sent him on.
+  const books = await backend.t.run(async (ctx) => (await ctx.db.query("progress").collect()).filter((w) => w.unitId === u && w.stage === "master"));
+  for (const n of names) {
+    const lv = books.find((w) => w.studentId === id[n])!.m!.lv;
+    expect([n, ...["1", "2", "3"].map((k) => lv[k]?.got)]).toEqual([n, 11 - 2 * wrongs(n, 1, 5).length, 11 - 2 * wrongs(n, 6, 10).length, 6 - 3 * wrongs(n, 11, 12).length]);
+  }
   await shot(P.desk, "h3-everybody-finished");
   expect(problems).toEqual([]);
-});
+}, 480_000);
 
 // ---------------------------------------------------------------- weak data, two phones, Undo
 
@@ -719,7 +851,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   await does(H1, "Asha", "Theory is done");
   await placeOf(H1, "Asha", "next");
   await pick(H1, "Asha");
-  await does(H1, "Asha", "Guided questions done");
+  await does(H1, "Asha", "Signature 2");
   await placeOf(H1, "Asha", "first");
   await contains(padOf(H1).locator(".hls-wait"), "2 to send");
   await shot(H1, "h4-01-no-signal");
@@ -731,7 +863,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   await count(H1.locator(".hls-wait"), 0);
   await until(async () => (await H1.evaluate(() => localStorage.getItem("aristora.hallTaps"))) === null, "nothing waits on the phone any more");
   const run = await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id.Asha)).collect()).find((r) => r.k === "S")!);
-  expect(run.ev.map((e) => e.o)).toEqual(["put", "theory", "send", "guided"]);
+  expect(run.ev.map((e) => e.o)).toEqual(["put", "theory", "send", "checked"]);
   expect(run.ev[1].at).toBeLessThan(kept);
   expect(await H1.locator(".hls-page").getAttribute("data-mode")).toBe("hall1"); // the phone keeps its post
 
@@ -779,14 +911,14 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   await D.locator(".hls-undo").getByRole("button", { name: "Undo" }).click();
   await placeOf(H1, "Chitra", "learn");
 
-  // The class begins: everybody new gets the check with one tap, and one Undo takes it back from all of them.
+  // The class begins: everybody new gets his first theory sheet with one tap, and one Undo takes it back from all of them.
   const more = await kids(backend, ["Deepa", "Hana", "Raj"]);
   await backend.push();
   await contains(who(D), "Deepa");
   await contains(alt(D), "All 3 given");
   await D.waitForTimeout(400);
   await alt(D).click();
-  for (const n of Object.keys(more)) await placeOf(D, n, "exam");
+  for (const n of Object.keys(more)) await placeOf(D, n, "learn");
   await contains(padOf(D).locator(".hls-last"), "3 students have their sheet");
   await padOf(D).getByRole("button", { name: "Undo" }).click();
   for (const n of Object.keys(more)) await placeOf(D, n, "desk");
@@ -797,7 +929,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
 
 // ---------------------------------------------------------------- two teachers at one post
 
-test("three papers wait: Hall 2's teacher comes to correct too; each phone has its own paper and shows whom the other one has; nobody's marks land on somebody else", async () => {
+test("four papers wait: Hall 2's teacher comes to correct too; each has her own paper on the Correction page and sees whom the other one has; one is asked for and given; nobody's marks land on somebody else", async () => {
   problems.length = 0;
   const backend = await newClass();
   const names = ["Asha", "Bala", "Chitra", "Deepa"];
@@ -806,38 +938,65 @@ test("three papers wait: Hall 2's teacher comes to correct too; each phone has i
   for (const [i, n] of names.entries()) await place(backend, id[n], { u: backend.unit, k: "S", s: 1, p: "exam" }, 9 - i);
   const R2 = await at(backend, "room2");
   const H2 = await at(backend, "hall2");
+  const heldBy = (n: string, who: string | undefined) => until(async () => (await seatOf(backend, id[n])).held?.by === who, `${n} is ${who ?? "nobody"}'s`);
+  const open = (p: Page) => p.locator(".fc-names .fc-nm.on");
+  const next = async (p: Page, name: string) => {
+    await contains(p.locator(".fc-next"), `Next: ${name}`);
+    await p.waitForTimeout(800);
+    await p.locator(".fc-next").click();
+    await contains(open(p), name);
+  };
   // The four come in one after the other; Cora begins with the first, and her phone says so.
   for (const n of names) {
     await nameOf(R2, n).click();
     await placeOf(R2, n, "hand");
   }
   await contains(who(R2), "Asha");
-  await until(async () => (await seatOf(backend, id.Asha)).held?.by === "Cora", "Asha is Cora's");
+  await heldBy("Asha", "Cora");
   // Hari has nobody at his table: his line sends him over, and his pad has the next paper, not hers.
   await contains(H2.locator(".hls-head"), "4 papers wait in Room 2: correct too");
   await H2.locator(".hls-head").getByRole("button", { name: "Room 2 ›" }).click();
   await contains(who(H2), "Bala");
   await contains(nameOf(H2, "Asha"), "Cora");
-  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Hari", "Bala is Hari's");
+  await heldBy("Bala", "Hari");
   await contains(nameOf(R2, "Bala"), "Hari");
   await shot(R2, "h7-01-cora");
   await shot(H2, "h7-02-hari");
-  // Cora is done: her next one is Chitra, Bala is with Hari.
-  await does(R2, "Asha", "100%");
-  await contains(who(R2), "Chitra");
-  // Chitra went to Hari's chair all the same: he taps her name, she is his, and Bala whom he left goes on Cora's pad.
-  await until(async () => (await seatOf(backend, id.Chitra)).held?.by === "Cora", "Chitra is Cora's next");
-  await nameOf(H2, "Chitra").click();
-  await contains(who(R2), "Bala");
-  await contains(nameOf(R2, "Chitra"), "Hari");
-  await padOf(H2).getByRole("button", { name: "Question 2 is wrong" }).click();
-  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Cora", "Bala is Cora's now");
-  await does(H2, "Chitra", "80%");
-  await contains(who(H2), "Deepa");
-  await does(R2, "Bala", "100%");
-  await does(H2, "Deepa", "100%");
+  // Both open their papers; each page knows whom the other one has, and that Chitra is the next one free.
+  await does(R2, "Asha", "Correct ›");
+  await does(H2, "Bala", "Correct ›");
+  await contains(open(R2), "Asha");
+  await contains(open(H2), "Bala");
+  await until(async () => /Hari is correcting/.test((await R2.locator(".fc-names .fc-nm", { hasText: "Bala" }).getAttribute("aria-label")) ?? ""), "Cora sees that Hari has Bala");
+  for (const p of [R2, H2]) await contains(p.locator(".fc-r2"), "+1 Chitra"); // (and Deepa after her)
+  await shot(R2, "h7-03-cora-corrects");
+  // Cora is done first: Chitra is hers, so Hari's next one is Deepa.
+  await marksSheet(R2, () => [], "100%: the next theory sheet.");
+  await next(R2, "Chitra");
+  await heldBy("Chitra", "Cora");
+  await marksSheet(H2, () => [2], "82%: Hall 2 explains. Wrong: Q2.");
+  await contains(H2.locator(".fc-next"), "Next: Deepa");
+  // Chitra went to Hari's table all the same: he taps her name, asks Cora for her, and Cora gives her.
+  await H2.waitForTimeout(800);
+  await H2.locator(".fc-names .fc-nm", { hasText: "Chitra" }).click();
+  await contains(H2.locator(".sheet"), "Cora is correcting it now.");
+  await H2.locator(".sheet").getByRole("button", { name: "Ask Cora" }).click();
+  await contains(R2.locator(".sheet"), "Hari asks for Chitra's");
+  await shot(R2, "h7-04-asked");
+  await R2.locator(".sheet").getByRole("button", { name: /^Give/ }).click();
+  await contains(open(H2), "Chitra");
+  await heldBy("Chitra", "Hari");
+  // Cora's own next one stands in the same place as ever.
+  await contains(R2.locator(".fc-r2"), "Deepa");
+  await R2.locator(".fc-r2").click();
+  await contains(open(R2), "Deepa");
+  await heldBy("Deepa", "Cora");
+  await marksSheet(H2, () => [1, 3, 4], "RED, 45%: write RED on his sheet. Wrong: Q1, Q3, Q4. To Hall 2.");
+  await contains(H2.locator(".fc-next"), "Nobody else waits in Room 2");
+  await marksSheet(R2, () => [4], "82%: Hall 2 explains. Wrong: Q4.");
+  await contains(R2.locator(".fc-next"), "Nobody else waits in Room 2");
   const seen = async (n: string) => (await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id[n])).collect())[0].ev.filter((e) => e.o === "marks").map((e) => [e.by, (e.x ?? []).join()])));
-  expect(await Promise.all(names.map(seen))).toEqual([[["Cora", ""]], [["Cora", ""]], [["Hari", "2"]], [["Hari", ""]]]);
+  expect(await Promise.all(names.map(seen))).toEqual([[["Cora", ""]], [["Hari", "2"]], [["Hari", "1,3,4"]], [["Cora", "4"]]]);
   for (const p of [R2, H2]) await count(p.locator(".toast.error"), 0);
   expect(problems).toEqual([]);
 });
@@ -857,7 +1016,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   const others = D.locator(".hls-others");
   await contains(others, "Vimal new");
   await others.locator('.mnx-p[data-name="Vimal"]').click();
-  await contains(padOf(D), "new: he starts with the skill check");
+  await contains(padOf(D), "new: he starts with his first theory sheet");
   await padOf(D).getByRole("button", { name: "Put him right", exact: true }).click();
   const S = D.locator(".hls-him");
   await contains(S, "not in class");
@@ -868,7 +1027,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
     await shot(D, `h5-01-put-right-${w}`);
   }
   await D.setViewportSize(PHONE.viewport);
-  await S.getByRole("button", { name: "A mistake to explain" }).click();
+  await S.getByRole("button", { name: "Wrong questions to explain" }).click();
   await contains(others, "Vimal P4");
   // He comes after all: signed in from here, and he stands where his paper says.
   await others.locator('.mnx-p[data-name="Vimal"]').click();
@@ -878,7 +1037,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await contains(D.locator(".hls-head"), "4 without work");
 
   // No sheet for him in the rack: other work, and he is nobody's red number until the shop has been.
-  await does(D, "Asha", "To Hall 2: 7·05 C1");
+  await does(D, "Asha", "Give 7·05·1 T");
   await pick(D, "Bala");
   await contains(alt(D), "Other work");
   await D.waitForTimeout(400);
@@ -886,13 +1045,13 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await placeOf(D, "Bala", "other");
   await contains(D.locator(".hls-head"), "2 without work");
   await pick(D, "Bala");
-  await contains(main(D), "To Hall 2: 7·05 C1"); // the sheet came
+  await contains(main(D), "Give 7·05·1 T"); // the sheet came
 
   // Went home, by mistake: Undo, and he is where he was.
   await padOf(D).getByRole("button", { name: /^More about Bala/ }).click();
   await S.getByRole("button", { name: "Went home" }).click();
   await count(D.locator('.hls-grid .mnx-p[data-name="Bala"]'), 0);
-  await contains(others, "Bala C"); // his folder is with the others now
+  await contains(others, "Bala T1"); // his folder is with the others now
   await toast(D, "Bala went home. He starts here next time.").getByRole("button", { name: "Undo" }).click();
   await count(others.locator('.mnx-p[data-name="Bala"]'), 0);
   await placeOf(D, "Bala", "desk"); // other work was for then: a sheet comes first
@@ -975,8 +1134,30 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   const R2 = await at(backend, "room2");
   await contains(R2.locator(".hls-reh.on"), "Rehearsal.");
   expect(await R2.getByRole("button", { name: "End it" }).count()).toBe(0);
-  await corrects(R2, "Asha demo", [1, 3], "1 of 3 signed");
-  await does(O, "Asha demo", "Give 7·05·1 T1");
+  // One of them has written his practice sheet already: corrected on the Correction page like anybody's.
+  await pick(O, "Asha demo");
+  await padOf(O).getByRole("button", { name: /^More about Asha demo/ }).click();
+  await O.locator(".hls-him").getByRole("button", { name: "Practice sheet, skill 1" }).click();
+  await O.locator(".hls-him").getByRole("button", { name: "Writing it" }).click();
+  await nameOf(R2, "Asha demo").click();
+  await does(R2, "Asha demo", "Correct ›");
+  // Her name is in the row, as in a real class; nobody can sign her in from here, and Grade 7 counts only the real ones.
+  await contains(R2.locator(".fc-names .fc-nm.on"), "Asha demo");
+  await count(R2.locator(".fc-names .fc-nm"), 5);
+  await contains(R2.locator(".fc-out"), "Rehearsal. His marks count nowhere.");
+  await count(R2.getByRole("button", { name: "Sign him in" }), 0);
+  await contains(R2.locator(".fc-grades .gp.on"), "0/1");
+  await shot(R2, "h6-02-rehearsal-correction");
+  await marksSheet(R2, () => [2], "82%: Hall 2 explains. Wrong: Q2.");
+  await toHalls(R2);
+  await posts(O).getByRole("button", { name: /^Hall 2/ }).click();
+  await pick(O, "Asha demo");
+  await contains(O.locator(".hls-card"), "Q2");
+  await does(O, "Asha demo", "Explained");
+  await pick(O, "Asha demo");
+  await does(O, "Asha demo", "Practice sheet signed");
+  await posts(O).getByRole("button", { name: /^Desk/ }).click();
+  await does(O, "Asha demo", "Give 7·05·2 T");
   await shot(O, "h6-02-rehearsal");
   await O.setViewportSize({ width: 320, height: 568 });
   expect.soft(await fits(O), "the rehearsal at 320").toBe("");
@@ -989,7 +1170,13 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   await O.getByRole("button", { name: "Sure? Tap again" }).click();
   await contains(O.locator(".mnx-empty"), "Nobody is in class.");
   await count(R2.locator(".mnx-p"), 0);
-  expect(await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").collect()).length)).toBe(0);
+  // Nothing of the made-up students stays: no seat, no story, no marks, no line of history (Kumar's own are still there).
+  const stays = await backend.t.run(async (ctx) => {
+    const of = async (x: { studentId?: Id<"students"> }) => (x.studentId ? ((await ctx.db.get(x.studentId))?.name ?? "somebody who is gone") : "nobody");
+    const rows = [...(await ctx.db.query("progress").collect()), ...(await ctx.db.query("events").collect())];
+    return { seats: (await ctx.db.query("sheetSeats").collect()).length, runs: (await ctx.db.query("sheetRuns").collect()).length, whose: [...new Set(await Promise.all(rows.map(of)))].sort(), told: (await ctx.db.query("events").collect()).filter((e) => /demo/.test(e.name ?? "")).length };
+  });
+  expect(stays).toEqual({ seats: 0, runs: 0, whose: ["Kumar", "nobody"], told: 0 });
 
   // Nila has no Halls page; the owner gives it to her, and her phone has it at once.
   const N = await phone(backend, "class", "nila-halls-token-0123456789abcdefghijklmnop");

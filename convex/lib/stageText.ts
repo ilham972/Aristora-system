@@ -15,6 +15,53 @@
 //     "@table எண்|அடி // $49$|$7$"     a table: its head, then a row after each //
 //     "@c $2 × 2 = 2^2$"               a line of its own, in the middle
 // Pure: the server checks the same words the phone draws (`textProblem`), and `textHtml` escapes every letter.
+// One parser, more than one look (31 Dec 2026): what each sign is drawn with is a `Skin`. The T page and the stages' sheets
+// have their own classes (`.stg-…`: APP); a question of ours that stands in the question book is drawn with the book's
+// (lib/ownQuestion.ts), because the book's style is all that the printed book and the students' app bring with it.
+
+/** How each sign is drawn. What it is given is safe HTML already (escaped), its pieces drawn by the same skin. */
+export type Skin = {
+  /** What stands between two dollars; `long` = it may go on to the next line. */
+  math(html: string, long: boolean): string;
+  /** A run of letters: algebra's (slanted), or what stands upright (a unit, points); `ta` = Tamil words. */
+  letters(w: string, upright: boolean, ta: boolean): string;
+  /** Raised (^) or lowered (_); `box` = nothing but one box. */
+  raised(html: string, up: boolean, box: boolean): string;
+  /** An answer box: empty (""), or with its answer in it; `at` = where it stands ("" = on the line). */
+  box(inner: string, at: "" | "up" | "down"): string;
+  fraction(top: string, bottom: string): string;
+  root(html: string, cube: boolean): string;
+  matrix(rows: string[][]): string;
+  centre(html: string): string;
+  /** The rows of a division ladder: divisor, number (each "" or drawn). */
+  ladder(rows: [string, string][]): string;
+  /** One of two numbers side by side in a ladder. */
+  pair(html: string): string;
+  /** A column sum: each row its sign and its cells ("" = none there); head = words, eq = the line over it. */
+  sum(rows: { sign: string; cells: string[]; kind: "" | "hd" | "eq" }[]): string;
+  table(head: string[], body: string[][]): string;
+};
+
+const APP: Skin = {
+  math: (h, long) => `<span class="stg-m${long ? " w" : ""}">${h}</span>`,
+  letters: (w, upright, ta) => (upright ? `<span class="stg-u${ta ? " ta" : ""}">${w}</span>` : `<i class="v">${w}</i>`),
+  raised: (h, up) => (up ? `<sup>${h}</sup>` : `<sub>${h}</sub>`),
+  box: (inner) => (inner ? `<span class="stg-b f">${inner}</span>` : `<span class="stg-b"></span>`),
+  fraction: (a, b) => `<span class="stg-f"><i>${a}</i><i>${b}</i></span>`,
+  root: (h, cube) => `<span class="stg-r">${cube ? "<small>3</small>" : ""}${ROOT_SVG()}<i>${h}</i></span>`,
+  matrix: (rows) => `<span class="stg-mx">${rows.map((r) => `<span>${r.map((x) => `<span>${x}</span>`).join("")}</span>`).join("")}</span>`,
+  centre: (h) => `<div class="stg-c">${h}</div>`,
+  ladder: (rows) => `<div class="stg-lad">${rows.map(([d, n]) => `<div><span>${d}</span><span>${n}</span></div>`).join("")}</div>`,
+  pair: (h) => `<span class="stg-m nx">${h}</span>`,
+  sum: (rows) => `<div class="stg-sum">${rows.map(({ sign, cells, kind }) => `<div${kind ? ` class="${kind}"` : ""}><span>${sign}</span>${cells.map((x) => `<span>${x}</span>`).join("")}</div>`).join("")}</div>`,
+  table: (head, body) => `<table class="stg-tb"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
+};
+/** A root's hook, as tall as what stands under it (`style`: where no class gives it its size). */
+export const ROOT_SVG = (style = "") =>
+  `<svg viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"${style ? ` style="${style}"` : ""}><path d="M.5 12.5L2.8 11.2L5.8 19L9.7 .8" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg>`;
+
+/** The skin the words are being drawn with now (set by `html`, one text at a time). */
+let K: Skin = APP;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -55,17 +102,17 @@ const POINTS = /^[A-Z][\u0300-\u036f]*(?:[A-Z][\u0300-\u036f]*)+$/;
 /** A run of letters: Latin and small Greek, with the marks typed over them (a hat over an angle's letter). */
 const LETTERS = /^[A-Za-zα-ορ-ω][A-Za-zα-ορ-ω\u0300-\u036f]*/;
 
-const box = (inner: string) => (inner.trim() ? `<span class="stg-b f">${maths(inner.trim())}</span>` : `<span class="stg-b"></span>`);
+const box = (inner: string, at: "" | "up" | "down" = "") => K.box(inner.trim() ? maths(inner.trim()) : "", at);
 
 /** The one thing after a ^, a _ or a root: a box, a group, or one letter or whole number. */
-function atom(s: string, i: number, after = "to raise after ^"): { html: string; next: number } {
+function atom(s: string, i: number, at: "" | "up" | "down" = "", after = "to raise after ^"): { html: string; next: number } {
   if (s[i] === "{") {
     const j = closing(s, i, "{", "}");
     return { html: maths(s.slice(i + 1, j)), next: j + 1 };
   }
   if (s[i] === "[") {
     const j = closing(s, i, "[", "]");
-    return { html: box(s.slice(i + 1, j)), next: j + 1 };
+    return { html: box(s.slice(i + 1, j), at), next: j + 1 };
   }
   const n = /^(\d+(?:\.\d+)?|[A-Za-zα-ω])/.exec(s.slice(i));
   if (!n) throw new Bad(`"${s.slice(Math.max(0, i - 6), i + 2)}": nothing ${after}`);
@@ -76,7 +123,7 @@ function atom(s: string, i: number, after = "to raise after ^"): { html: string;
 function matrix(s: string): string {
   const rows = s.split(";").map((r) => r.split(",").map((x) => x.trim()));
   if (rows.some((r) => r.length !== rows[0].length)) throw new Bad(`[[${s}]]: every row of a matrix needs as many numbers`);
-  return `<span class="stg-mx">${rows.map((r) => `<span>${r.map((x) => `<span>${maths(x)}</span>`).join("")}</span>`).join("")}</span>`;
+  return K.matrix(rows.map((r) => r.map(maths)));
 }
 
 /** What stands between two dollars. */
@@ -85,17 +132,17 @@ function maths(s: string): string {
   for (let i = 0; i < s.length; ) {
     const c = s[i];
     if (c === "^" || c === "_") {
-      const a = atom(s, i + 1);
+      const a = atom(s, i + 1, c === "^" ? "up" : "down");
       // "k^32^4" would draw k with 32 and 4 on top of each other: which number is raised must be said.
       if (s[a.next] === "^") throw new Bad(`"${s.slice(Math.max(0, i - 1), a.next + 2)}": two powers run together; put the first in { }, as k^{3}2^4`);
-      out += c === "^" ? `<sup>${a.html}</sup>` : `<sub>${a.html}</sub>`;
+      out += K.raised(a.html, c === "^", s[i + 1] === "[");
       i = a.next;
     } else if (c === "{") {
       const j = closing(s, i, "{", "}");
       const inner = s.slice(i + 1, j);
       const at = slashAt(inner);
       // No slash = a set: its braces are part of what is written.
-      out += at < 0 ? `{${maths(inner)}}` : `<span class="stg-f"><i>${maths(inner.slice(0, at))}</i><i>${maths(inner.slice(at + 1))}</i></span>`;
+      out += at < 0 ? `{${maths(inner)}}` : K.fraction(maths(inner.slice(0, at)), maths(inner.slice(at + 1)));
       i = j + 1;
     } else if (c === "[" && s[i + 1] === "[") {
       const j = s.indexOf("]]", i);
@@ -107,21 +154,21 @@ function maths(s: string): string {
       out += box(s.slice(i + 1, j));
       i = j + 1;
     } else if (c === "√" || c === "∛") {
-      const a = atom(s, i + 1, `under ${c}`);
-      out += `<span class="stg-r">${c === "∛" ? "<small>3</small>" : ""}<svg viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"><path d="M.5 12.5L2.8 11.2L5.8 19L9.7 .8" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg><i>${a.html}</i></span>`;
+      const a = atom(s, i + 1, "", `under ${c}`);
+      out += K.root(a.html, c === "∛");
       i = a.next;
     } else if (c === '"') {
       const j = s.indexOf('"', i + 1);
       if (j < 0) throw new Bad('a " with no second "');
       const w = s.slice(i + 1, j);
-      out += `<span class="stg-u${/[\u0B80-\u0BFF]/.test(w) ? " ta" : ""}">${esc(w)}</span>`;
+      out += K.letters(esc(w), true, /[\u0B80-\u0BFF]/.test(w));
       i = j + 1;
     } else if (c === "}" || c === "]") {
       throw new Bad(`a ${c} that nothing opened`);
     } else if (LETTERS.test(c)) {
       const w = LETTERS.exec(s.slice(i))![0];
       const up = UPRIGHT.has(w) || POINTS.test(w) || (UNIT.test(w) && /[\d}\]] +$/.test(s.slice(0, i)));
-      out += up ? `<span class="stg-u">${w}</span>` : `<i class="v">${w}</i>`;
+      out += K.letters(w, up, false);
       i += w.length;
     } else {
       out += c === "-" ? "−" : c === "*" ? "×" : esc(c);
@@ -143,7 +190,7 @@ function inline(s: string): string {
       if (i === all.length - 1) throw new Bad("a $ with no second $");
       if (!piece.trim()) throw new Bad("two dollars with nothing between them");
       // A short expression stays on one line; a long working may go on to the next.
-      out += `<span class="stg-m${piece.trim().length > LONG ? " w" : ""}">${maths(piece.trim())}</span>`;
+      out += K.math(maths(piece.trim()), piece.trim().length > LONG);
       return;
     }
     piece.split("**").forEach((t, k) => {
@@ -164,7 +211,7 @@ function cell(s: string): string {
   if (!s) return "";
   const all = s.split(",");
   for (const x of all) if (!/^(\d+|\[\d*\])$/.test(x)) throw new Bad(`@ladder: "${x}" is not a number or a box []`);
-  return all.length === 1 ? `<span class="stg-m">${maths(s)}</span>` : all.map((x) => `<span class="stg-m nx">${maths(x)}</span>`).join("");
+  return all.length === 1 ? K.math(maths(s), false) : all.map((x) => K.pair(maths(x))).join("");
 }
 
 /** A column sum: rows of a sign and its columns, a line over each "=" row; words in the first row are the columns' heads. */
@@ -179,34 +226,38 @@ function sum(rest: string): string {
     return { sign, at: sign ? r.slice(1) : r };
   });
   const n = Math.max(...cells.map((c) => c.at.length));
-  return `<div class="stg-sum">${cells
-    .map(({ sign, at }, i) => {
+  return K.sum(
+    cells.map(({ sign, at }, i) => {
       const head = i === 0 && !at.some((x) => /[\d[]/.test(x));
-      const pad = Array.from({ length: n - at.length }, () => "<span></span>").join("");
-      return `<div${head ? ' class="hd"' : sign === "=" ? ' class="eq"' : ""}><span>${sign && sign !== "=" ? maths(sign) : ""}</span>${pad}${at.map((x) => `<span>${head ? esc(x) : maths(x)}</span>`).join("")}</div>`;
-    })
-    .join("")}</div>`;
+      return {
+        sign: sign && sign !== "=" ? maths(sign) : "",
+        cells: [...Array.from({ length: n - at.length }, () => ""), ...at.map((x) => (head ? esc(x) : maths(x)))],
+        kind: head ? "hd" : sign === "=" ? "eq" : "",
+      };
+    }),
+  );
 }
 
 function block(line: string): string {
   const [, name, rest] = /^@([a-z]+)\s*(.*)$/s.exec(line) ?? [];
-  if (name === "c") return `<div class="stg-c">${inline(rest)}</div>`;
+  if (name === "c") return K.centre(inline(rest));
   if (name === "ladder") {
     const rows = rest.replace(/\[ +\]/g, "[]").split(/\s+/).filter(Boolean).map((r) => r.split(":"));
     if (rows.length < 2 || rows.some((r) => r.length !== 2)) throw new Bad('@ladder: "2:12 2:6 3:3 :1"');
-    return `<div class="stg-lad">${rows.map(([d, n]) => `<div><span>${cell(d)}</span><span>${cell(n)}</span></div>`).join("")}</div>`;
+    return K.ladder(rows.map(([d, n]): [string, string] => [cell(d), cell(n)]));
   }
   if (name === "sum") return sum(rest);
   if (name === "table") {
     const rows = rest.split("//").map((r) => r.split("|").map((x) => x.trim()));
     if (rows.length < 2 || rows.some((r) => r.length !== rows[0].length)) throw new Bad("@table: every row needs as many cells as the head");
     const [head, ...body] = rows;
-    return `<table class="stg-tb"><thead><tr>${head.map((h) => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((x) => `<td>${inline(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    return K.table(head.map(inline), body.map((r) => r.map(inline)));
   }
   throw new Bad(`"@${name ?? line.slice(1, 10)}" is not a drawing the app knows (ladder, sum, table, c)`);
 }
 
-function html(text: string): string {
+function html(text: string, skin: Skin): string {
+  K = skin;
   let out = "";
   let words = false; // the line before was words: a break between two lines of words, none beside a drawing
   for (const line of text.split("\n")) {
@@ -221,10 +272,10 @@ function html(text: string): string {
   return out;
 }
 
-/** The text drawn: safe HTML (every letter escaped; only this file's own tags). A text it can't read shows as it is. */
-export function textHtml(text: string): string {
+/** The text drawn: safe HTML (every letter escaped; only this file's own tags, or the `skin`'s). A text it can't read shows as it is. */
+export function textHtml(text: string, skin: Skin = APP): string {
   try {
-    return html(text);
+    return html(text, skin);
   } catch {
     return esc(text);
   }
@@ -236,7 +287,7 @@ export function textProblem(text: unknown, max = TEXT_MAX): string {
   if (text.length > max) return `${text.length} letters; ${max} at most`;
   if (/<\s*\/?[a-z]/i.test(text)) return "HTML in it: write plain words, with the maths between dollars";
   try {
-    html(text);
+    html(text, APP);
     return "";
   } catch (e) {
     return e instanceof Bad ? e.message : "words the app can't read";
@@ -245,26 +296,43 @@ export function textProblem(text: unknown, max = TEXT_MAX): string {
 
 const UP: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", n: "ⁿ", x: "ˣ", y: "ʸ", m: "ᵐ", a: "ᵃ", b: "ᵇ", p: "ᵖ" };
 
-/** The text as plain letters (for a message, a label, or to compare two questions): "3m²n⁴", boxes as □. */
+/** A finished fraction's slash while `textWords` still works on what stands round it (never a letter of a text). */
+const DONE = "\u0001";
+/** A fraction's side in one line: "x + 1" over 2 is "(x + 1)/2", as the workbook engine's keys write it. */
+const side = (s: string) => (/[\s+\-−×÷*\u0001]/.test(s.trim()) ? `(${s.trim()})` : s.trim());
+
+/** Roots and fractions in one line, the inner ones first: "√{{9/16}}" → "√(9/16)"; a set of fractions keeps its braces. */
+function oneLine(text: string): string {
+  let s = text;
+  for (let was = ""; was !== s; ) {
+    was = s;
+    s = s
+      .replace(/([√∛])\{([^{}]*)\}/g, "$1($2)")
+      .replace(/(\d)(?=\{[^{}]*\/[^{}]*\})/g, "$1 ") // a mixed number: "7 1/2", never "71/2"
+      .replace(/\{([^{}/]*)\/([^{}]*)\}/g, (_, a: string, b: string) => `${side(a)}${DONE}${side(b)}`);
+  }
+  return s.replaceAll(DONE, "/");
+}
+
+/** The text as plain letters (for a message, a label, a key's answer, or to compare two questions): "3m²n⁴", boxes as □. */
 export function textWords(text: string): string {
-  return text
-    .replace(/^@(ladder|sum|table|c)\s*/gm, "")
-    .replace(/\s*\/\/\s*/g, " · ")
-    .replace(/\*\*/g, "")
-    .replace(/\$[^$]*\$/g, (m) => m.replace(/"/g, ""))
-    .replace(/\[\[([^\]]*)\]\]/g, "($1)")
-    .replace(/\[\s*\]/g, "□")
-    .replace(/\[([^\]]*)\]/g, "$1")
-    .replace(/\^\{([^}]*)\}|\^(\d+|[A-Za-z]|□)/g, (_, g: string | undefined, one: string | undefined) => {
-      const s = g ?? one ?? "";
-      return [...s].every((c) => UP[c]) ? [...s].map((c) => UP[c]).join("") : `^${s.length > 1 ? `(${s})` : s}`;
-    })
-    .replace(/_\{?([A-Za-z0-9]+)\}?/g, "$1")
-    .replace(/([√∛])\{([^{}]*)\}/g, "$1($2)")
-    .replace(/(\d)(?=\{[^{}]*\/[^{}]*\})/g, "$1 ") // a mixed number: "7 1/2", never "71/2"
-    .replace(/\{([^{}]*)\/([^{}]*)\}/g, "$1/$2")
+  return oneLine(
+    text
+      .replace(/^@(ladder|sum|table|c)\s*/gm, "")
+      .replace(/\s*\/\/\s*/g, " · ")
+      .replace(/\*\*/g, "")
+      .replace(/\$[^$]*\$/g, (m) => m.replace(/"/g, "").replace(/-/g, "−"))
+      .replace(/\[\[([^\]]*)\]\]/g, "($1)")
+      .replace(/\[\s*\]/g, "□")
+      .replace(/\[([^\]]*)\]/g, "$1")
+      .replace(/\^\{([^}]*)\}|\^(\d+|[A-Za-z]|□)/g, (_, g: string | undefined, one: string | undefined) => {
+        const s = g ?? one ?? "";
+        return [...s].every((c) => UP[c]) ? [...s].map((c) => UP[c]).join("") : `^${s.length > 1 ? `(${s})` : s}`;
+      })
+      .replace(/_\{?([A-Za-z0-9]+)\}?/g, "$1"),
+  )
     .replace(/\$/g, "")
-    .replace(/-/g, "−")
+    .replace(/(?<![A-Za-z\u0B80-\u0BFF])-|-(?![A-Za-z\u0B80-\u0BFF])/g, "−") // "x-axis" is a word, not a sum
     .replace(/[ \t]+/g, " ")
     .trim();
 }

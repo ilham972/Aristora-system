@@ -3,8 +3,10 @@
 // example ... stage two the guided questions, they have to do by themselves ... stage three they never need to call me,
 // because I covered everything"). Settings → Books → T → Teach (src/teachStages.tsx); written by a chat, saved through
 // the Claude link, printed as sheets.
-// - A unit's plan = its skills in teaching order, separated for teaching: its own list, NOT the skill tags the printed
-//   book, Correction and the students' app use (his words: "not need to sync ... just build here").
+// - A unit's plan = its skills in teaching order, separated for teaching. Since 31 Dec 2026 it is **the one list**: the unit's
+//   question book is cut from it (lib/planBook.ts: Level n = skill n, inside it the Types in order), after his "question book
+//   ... only 4 skill ... in the teach tab you can see 10 skills. That's big problem. Why that's not sync" (until then: its own
+//   list, "not need to sync").
 // - A skill = its notes and its **types**: every different kind of question the skill is asked in. The test of a type: a
 //   student who knows the types before it would still stop at this one and call the teacher.
 // - Each type is taught in Stage 1 (worked examples, and the mistake to warn about), tried in Stage 2 (they do it alone,
@@ -20,9 +22,10 @@
 //   workbook in the app yet is made from the government book alone (its questions with other numbers).
 // Pure rules, shared by the server, the page, the print and the chat's tools (the private repo teach-stages: docs/making-changes.md).
 
-import { firstQuestion, type MasterData } from "./book";
-import type { KeyAnswer } from "./key";
+import { firstQuestion, isOurs, type MasterData } from "./book";
+import { kindProblem, type Ans, type KeyAnswer } from "./key";
 import { unsafeHtml } from "./questions";
+import { TEACH_NAME_MAX, TYPES_A_SKILL } from "./skills";
 import { textProblem, textWords } from "./stageText";
 
 // Drawings are SVG, safe to show (`unsafeHtml`): `fig` with a question or a step, `afig` when the answer is a drawing.
@@ -39,7 +42,20 @@ export type StageTry = { q: string; fig?: string; a: string; afig?: string; s?: 
  */
 export type BookItem = { q: number; p?: string[]; lead?: true };
 /** Stage 3: a question of our own; `g` = the government book's exercise it follows, with other numbers. */
-export type OwnItem = { ask: string; fig?: string; a: string; afig?: string; s?: StageStep[]; g?: string };
+export type OwnItem = {
+  ask: string;
+  fig?: string;
+  a: string;
+  afig?: string;
+  s?: StageStep[];
+  g?: string;
+  /** In the question book (31 Dec 2026, lib/planBook.ts): its marks (else a short question's), the room to write (mm; else
+   *  worked out), how the phone takes its answer, and its number there (`n` is written by the cut, never by a chat). */
+  m?: number;
+  mm?: number;
+  k?: Ans;
+  n?: number;
+};
 export type StageItem = BookItem | OwnItem;
 
 export type StageType = {
@@ -63,19 +79,27 @@ export type StageSkill = { ta: string; en: string; n: StageNote[]; types: StageT
 export type TeachPlan = { v: 1; skills: StageSkill[] };
 
 export const SKILLS_MOST = 20;
-export const TYPES_MOST = 8;
+export const TYPES_MOST = TYPES_A_SKILL;
 /** The fewest questions of a type in class: one can be luck. */
 export const DO_LEAST = 2;
 /** The most of one type in class (his "minimal time"): more = extra. */
 export const DO_MOST = 5;
-const NAME_MAX = 90;
+const NAME_MAX = TEACH_NAME_MAX;
 const SVG_MAX = 12_000;
+/** One of ours in the question book: the most marks it may carry, and the most room to write (mm). */
+export const OWN_MARKS_MAX = 10;
+export const OWN_ROOM_MAX = 120;
 /** The most bytes a plan may take (a Tamil letter is three; a row of the database holds a million). */
 export const PLAN_MAX = 400_000;
 /** The most bytes of one skill: the Claude link reads a plan back a skill at a time, and an answer has a second to seal itself. */
 export const SKILL_MAX = 110_000;
 
 export const isBook = (x: StageItem): x is BookItem => (x as BookItem).q !== undefined;
+
+/** A division ladder needs this much room (mm). */
+export const LADDER_MM = 28;
+/** A type worked with a division ladder: its questions need the room, a past paper's too (the book leaves them 8 mm). */
+export const divides = (t: StageType) => t.ex.some((x) => x.s.some((s) => s.m.startsWith("@ladder")));
 
 /** How a type is spread over the stages; `papers` = how many past-paper questions ask it. */
 export function typeCounts(t: StageType): { ex: number; tries: number; todo: number; extra: number; papers: number } {
@@ -100,7 +124,8 @@ const partsOf = (key: readonly KeyAnswer[] | null, q: number) => key?.find((k) =
 /**
  * Every question of the workbook has exactly one place in the plan (a long one, each of its parts): what is missing,
  * twice or not in the book. Asked again whenever the plan is shown: a book saved anew may number its questions otherwise.
- * `data` null = the unit has no workbook: then no question of one may be named.
+ * `data` null = the unit has no workbook: then no question of one may be named. Our own questions in the book need no place:
+ * the plan holds their words, and the next cut writes them again from there (lib/planBook.ts).
  */
 export function placesProblems(plan: TeachPlan, data: MasterData | null, key: readonly KeyAnswer[] | null): string[] {
   const out: string[] = [];
@@ -117,6 +142,10 @@ export function placesProblems(plan: TeachPlan, data: MasterData | null, key: re
       for (const b of [...t.d.filter(isBook), ...(t.e ?? [])]) {
         if (!Number.isInteger(b.q) || b.q < first || b.q > last) {
           out.push(`${here}: the workbook has no question ${b.q}.`);
+          continue;
+        }
+        if (isOurs(data, b.q)) {
+          out.push(`${here}: Q${b.q} is one of our own questions, not a past paper's (its words stand in the plan itself).`);
           continue;
         }
         const all = partsOf(key, b.q);
@@ -137,6 +166,7 @@ export function placesProblems(plan: TeachPlan, data: MasterData | null, key: re
     }),
   );
   for (let q = first; q <= last; q++) {
+    if (isOurs(data, q)) continue;
     const all = partsOf(key, q);
     const left = (all.length ? all : [""]).filter((p) => !at.has(`${q}|${p}`));
     if (left.length === (all.length || 1)) out.push(`Q${q} is in no type.`);
@@ -238,6 +268,10 @@ export function stagesProblems(plan: TeachPlan, data: MasterData | null, key: re
           words(`${where}'s answer`, x?.a);
           if (x?.s !== undefined) steps(where, x.s);
           if (x?.g !== undefined && (typeof x.g !== "string" || !x.g.trim() || x.g.length > 40)) out.push(`${where}: the government book's exercise in a few letters.`);
+          // In the question book (31 Dec 2026): its marks, its room to write, how the phone takes its answer.
+          if (x?.m !== undefined && (!Number.isInteger(x.m) || x.m < 1 || x.m > OWN_MARKS_MAX)) out.push(`${where}: its marks are 1 to ${OWN_MARKS_MAX}.`);
+          if (x?.mm !== undefined && (typeof x.mm !== "number" || !(x.mm >= 0 && x.mm <= OWN_ROOM_MAX))) out.push(`${where}: its room to write is 0 to ${OWN_ROOM_MAX} mm.`);
+          if (x?.k !== undefined && kindProblem(x.k)) out.push(`${where}: ${kindProblem(x.k)}.`);
         });
       if (t?.e !== undefined && (!Array.isArray(t.e) || t.e.some((x) => !isBook(x)))) out.push(`${here}: its extra ones are the workbook's questions.`);
     });

@@ -20,8 +20,8 @@ import { Sheet } from "./ui";
 import { lvText } from "./levelNames";
 
 /** Every tagged workbook's skills and tags, once on this phone (they change only when a unit is tagged again). */
-export function useTags(): TagMap {
-  const rows = useQuery<TagBook[]>(api.tries.tags, {});
+export function useTags(skip = false): TagMap {
+  const rows = useQuery<TagBook[]>(api.tries.tags, {}, skip);
   return useMemo(() => tagMap(rows), [rows]);
 }
 

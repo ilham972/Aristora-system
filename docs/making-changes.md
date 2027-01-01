@@ -311,7 +311,8 @@ of his books in the scratchpad, the link's code in a file outside the repo:
 TSX=/opt/npm-tools/node_modules/tsx/dist/cli.mjs; export ARISTORA_LINK_FILE=$SCR/link-code; B=$SCR/units
 node $TSX scripts/workbook.ts known $B G9-U05            # books.json, known.json, known.txt; does G9-U05 have a book already?
 node $TSX scripts/workbook.ts lay $B G9-U05 ~/work/U     # the engine's book.html + answer-key.json → $B/G9-U05 (unit.json, q/, sheet.txt)
-#   write $B/G9-U05/skills.json (the skill-tags file, in the engine's question numbers)
+#   write $B/G9-U05/skills.json (the skill-tags file, in the engine's question numbers), or Teach's stages as
+#   $B/G9-U05/plan.json (31 Dec 2026; the engine's numbers too): then the unit is saved as the cut of them, and they with it
 node $TSX scripts/workbook.ts check $B G9-U05            # skills (everything at once) + the app's whole-unit check + the skill book, a line a level
 node $TSX scripts/workbook.ts ship $B G9-U05             # saved whole + read back, one trip; "IN THE APP, read back the same"
 ```
@@ -417,30 +418,22 @@ runs. Its commands import this repo's rules, page and print as they are (its `.a
 - **The words** (`convex/lib/stageText.ts`, its head lists every sign): plain signs, never HTML.
 - **A question's place follows the workbook's numbers.** A unit made the skill book, or uploaded again, is numbered anew:
   the T page says what no longer fits; `./st start`, fix the numbers, `./st ship`.
+- **The question book is cut from the stages** (31 Dec 2026, docs/how-it-works.md "One list with Teach"; `convex/lib/planBook.ts`).
+  `tell` "stages" with `"cut": true` saves the plan and the book in one request, all or nothing (never over a book students
+  used: then the founder's button); its answer brings `levels` (a line a level) and `cut` (the counts). Without `cut` only the
+  stages are saved, and `apart` says where the book differs now.
+- **Every cut gives the questions new numbers**, so a plan on a chat's disk is old after it. `ask` "stages" and every save answer
+  `since`: send it back with the next save; an old one is refused ("read the stages again"). Without it a stale file could
+  place questions wrong and pass every check (the same numbers, other questions).
+- **A question of ours in the book**: `"m"` its marks (none = the short part's 2), `"mm"` the room to write, `"k"` how the phone takes
+  the answer (a `fill` has one box for each empty `[ ]` of the question, in order); `"n"` is the app's own number: never write it.
+  It is changed here and cut again; a `save` of the book's own copy is gone at the next cut. Kinds that need printed options or
+  marks (`choose`, `tf`, `mark`) can't be used: the signs have none.
 - **An answer of the link carries at most `LINK_CHUNK` = 120,000 bytes** (it was 700,000 letters: G8-U03, 131 questions
   with their figures, answered "Server Error" every time: the seal is plain TypeScript and a query may run a second).
   Whatever reads more asks on from `next`.
 - **Paper is checked by measuring it**: the sheets stand in a shadow root, so a check that asks `document` finds nothing
   and passes. The first one did; `./st test` fails when it finds no sheet.
-
-## A unit's sheets into the app (through the Claude link)
-
-31 Dec 2026 (docs/how-it-works.md "The class of two halls"). The sheets themselves are made in the private repository
-`teach-stages` (`./st sheets <KEY>`: 25 PDFs and `sheets.json`; its `reference/sheets.md`), which sends them with `./st send <KEY>`;
-that calls this repo's tool. Their folder holds his past papers' questions: outside every repository.
-
-```bash
-cd /home/claude/aristora-system && export ARISTORA_LINK_FILE=~/stages-work/link-code   # his code, in a file outside the repo
-T="node node_modules/tsx/dist/cli.mjs scripts/sheets.ts"   # (or /opt/npm-tools/node_modules/tsx/dist/cli.mjs)
-$T what  G7-U05                              # the version in use, one on its way, what was refused
-$T check G7-U05 ../stages-work/G7-U05/sheets # everything the app will check, all at once; nothing is sent
-$T ship  G7-U05 ../stages-work/G7-U05/sheets # sheets.json, then every PDF; ends with "IN THE APP, read back the same"
-```
-
-- Stopped half way (a carrier run failed, "still storing"): run `ship` again; what is stored with the same sha is not sent twice.
-- A changed sheet after copies were printed = the next version, on the paper too (the app refuses the old number).
-- Changing `convex/lib/sheets.ts`'s checker or `convex/lib/stageText.ts`: run `./st test` in teach-stages too (its generator's
-  `sheets.json` must still pass).
 
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 
@@ -674,6 +667,12 @@ threads link (20 Nov 2026) is inside them (`scope`), never a function of its own
 And `familyLessons.look` (4 Dec 2026, the owner's Preview of a lesson in the Android app): OPEN on purpose, its key is
 the sign-in (made on his phone by `lessons.look`, kept only as sha256, an hour; a wrong or old key answers null; tested
 in `tests/lessons.test.ts`). `familyLessons.stage`, `lesson`, `seen` call `familyViewer` / `familyActor`.
+And `sheetMade.paper` (1 Jan 2027, the Print page's files: an action has no sign-in, and nobody's token is ever kept or handed to
+a scheduled function): OPEN on purpose, its key is a **ticket**: 32 random bytes the action makes for one sheet (`sheetPdf.ts`, in Node:
+a mutation's random numbers are seeded), kept only as its hash (`lib/sheetTicket.ts`), handed to the PDF server alone. It answers
+that one sheet's print, never another's, for ten minutes at most, and nothing once the file is made or has failed: a practice sheet's own
+questions without their key, a theory sheet without the interview's answers, no student. Unknown, over, used up, malformed = null
+(`tests/sheetMade.test.ts` tries them all signed out, and looks that no ticket stands in the database or in a scheduled function).
 And `coins.shop`, `coins.buy`, `coins.cancel` (10 Nov 2026, the Shop: `familyViewer` / `familyActor`, which the
 script's lower-case match misses); `coins.payday` is internal. And `familyVideos.stage`, `links`, `seen` (23 Nov 2026,
 the videos: `familyViewer` / `familyActor`, tested signed out in `tests/videos.test.ts`); `videoHost.*` and the `host*`,
@@ -795,23 +794,62 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
 
 ## Gotchas learned the hard way
 
+- **A sheet of paper drawn on the phone (31 Dec 2026, the theory sheets).**
+  - **The page and its measurements live in a shadow root**: `* { box-sizing }` of the app does not reach it; without its own `border-box` the page came out
+    10% too wide on the phone and right on paper. Give the root its own reset.
+  - **Draw the hand's lines last**: `handInk` measures the words, so fonts must be in (`printFontsReady`) and every size settled first. Something that changes its
+    height after (a font size, a fold) leaves boxes standing beside their words.
+  - **Both sides of a paper fold at one line**: the fold's height is worked out for a pair of sides, never for one.
+  - **A caret set in `requestAnimationFrame` after a sign's key closes the phone's keyboard** in some browsers: put it back inside the tap.
+  - Changing `convex/lib/theory.ts`, `src/theoryPrint.ts` or `src/interviewPrint.ts`: run `./st test` in teach-stages too (its writer and its checks use them as they are).
 - **The class of two halls (31 Dec 2026).**
   - **A ticked student (`s.sheet`) has no unit, stage or book in his View**, but his row still holds the old ones: a page that reads
     `v.s.unitId` or `v.s.stage` straight (Whole class, the owner's counts) must skip him by `v.s.sheet`. A new old-way page: ask
     `v.unit` / `v.stage` and he is left alone by itself.
+  - **His question books are `v.hall`, for Correction alone.** Never put them in `more` / `v.others` / `v.sk`: every page that loops over a
+    student's books (`withBooks`, `waitingAll`) would find him waiting. On such a view (`isHallView`) `mm` leaves out what only his
+    phone marked at home and `raw` is his row as the server has it: what a save is compared with, or undone to, is `raw`. A new
+    thing on Correction's paper that belongs to a room (a badge, a switch, a lane) asks `noRoom(v)`, not `isSkView(v)`.
   - **pdf-lib pauses** every 100 objects with a timer: under a test's fake clock `PDFDocument.load` never ends. The server's code
     opens with `ParseSpeeds.Fastest` and saves with `objectsPerTick: Infinity`; do the same in a test. A cut PDF loads fine and
     throws only when its pages are asked for: check pages inside the same try.
-  - **convex-test can't store two files at the same instant** ("Write outside of transaction"): in a test, run the scheduled
-    functions after each upload. The real server can.
+  - **convex-test can't store a file while another function runs** ("Write outside of transaction", or the file is lost with a
+    phone's query): an action that stores goes through `inTurnStores` (`tests/actionStore.ts`; the run-throughs' harness has it). The real
+    server can.
   - **`HRow`'s `data-u` is a colour** (red, amber or ""), not an id.
+  - **The sheets' files are kept (1 Jan 2027, `convex/lib/sheetMade.ts`): whatever changes what a sheet prints must change what `nowOf`
+    reads**, or the shop gets yesterday's file. Today: a theory sheet's line in `theoryUnits` (`at`), the question book's `updatedAt`
+    (whatever writes a printed question, the style or the shape of a book by skill sets it: a new writer must too), the unit's name,
+    and the print page's script (named by its content: a change of how sheets are drawn needs nothing).
+  - **A test never asks the live PDF server**: both vitest configs set `ARISTORA_SITE` to an address where nobody answers; a unit test
+    puts `pdfServer(t)` in its place, a run-through its own site.
   - **The Halls page (1 Jan 2027).** `hl-` is the home lane's class prefix, the halls' is `hls-`. **A rule of a seat lives in
     `convex/lib/halls.ts` once**: the server, the phone's own drawing of a tap (`played`) and the tests replay it; a tap added there
     needs its place in `FROM`, its words in `TAP_WORDS` and a button in `actsOf` (`tests/hallsData.test.ts` fails when a place has
-    none). A mutation that writes `students` needs nothing for the seats: `fn.ts` notes the write and `syncSeats` follows (a raw
-    `ctx.db` outside `lib/fn.ts`'s `mutation` would be missed). A run-through that acts out **real teachers in parallel** found
-    what the tidy ones never do (a finished student who hid the others at the desk; "came in" refused in the second the sheet was
-    given): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad.
+    none). A mutation that writes `students` needs nothing for the seats, one that writes a question book, its key, its tags, Teach's
+    plan or a theory sheet nothing for the units: `fn.ts` notes the write, `syncUnits` and `syncSeats` follow (a raw `ctx.db` outside
+    `lib/fn.ts`'s `mutation` would be missed; a test's own writes too: `internal.halls.fillUnits` makes the row).
+  - **A seat is moved by `doTap` alone** (`convex/lib/hallTap.ts`), also by Save on Correction: a second way to move him would forget the
+    rack, his story or Undo. Save passes `paper: true`: then he may come from any place before the correction.
+  - **Never read the seats in the class's board** (`state.his` runs on every phone for every student): a seat changes with every tap.
+    Correction has `hallMarks.seats`, live only while somebody of that class is here; `students.hall` is written when he enters another
+    unit, not at every tap.
+  - **A tap needs `from`** (where the phone saw him), in a test too; and a count of a rack at the same moment as a tap hides that copy:
+    let a minute pass between them.
+  - A run-through that acts out **real teachers in parallel** found what the tidy ones never do (a finished student who hid the others at
+    the desk; "came in" refused in the second the sheet was given; a big button that changed under the finger when another phone moved
+    him): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad. In it a teacher reads her button
+    before she taps, and waits for "Loading the answer…" to go: until then a question in parts stands there as one.
+- **A question book cut from Teach's list (31 Dec 2026; `convex/planCut.ts`, `convex/bookWork.ts`).**
+  - **A question's number changes at every cut.** Anything new that is kept by a workbook's question number goes into `moveNumbers`
+    (it stays with its question) or `clearWork` (it goes with the students' work), or it hangs on another question afterwards. A
+    thread's key is `h:<unit>:<question>` **and its end** (`helpKey`: a student's own thread, the demo ones): keep the end.
+  - **So does what "S3" means.** What is kept by a skill's permanent key (`k`) follows by itself; anything kept by its id (another
+    unit's tag, the lessons a student got) goes into `writeCut`.
+  - **A page that read something by question number once** (`fetchOnce`) reads it again when the book's `since` changes: the T page
+    had shown each question under another one's words.
+  - **A new field of a skill or a tag goes into `skillKept` / `tagKept`** (`convex/lib/skills.ts`): every save copies through them, so
+    a field that is not there is gone at the next save.
 - **A new permission must be reachable on Settings → Roles, or it is worse than missing** (30 Nov 2026, Bookings): the
   extra existed in `convex/lib/auth.ts` and in Settings → People's old tick list, but the Roles page (the one he uses)
   never offered it — so he could not give it, and worse, `RoleSheet` rebuilds `can` from the ticks it shows, so saving

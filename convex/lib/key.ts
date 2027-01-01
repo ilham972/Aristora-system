@@ -134,6 +134,11 @@ export function ansProblem(t: unknown): string {
   }
 }
 
+/** What is wrong with an answer kind, its boxes read by the phone's rules too ("" = fine). */
+export function kindProblem(t: Ans): string {
+  return ansProblem(t) || ((t.k === "box" || t.k === "fill") && t.b.map(boxProblem).find(Boolean)) || "";
+}
+
 /** The last question number of a workbook. */
 export function lastQuestion(book: MasterData): number {
   return book.parts.length ? book.parts[book.parts.length - 1].to : 0;
@@ -174,7 +179,7 @@ function answerProblem(k: KeyAnswer, seen: Set<number>): string {
   if (parts.length && k.t !== undefined) return `Question ${k.q} has parts: its answer kinds go on its parts.`;
   for (const t of [k.t, ...parts.map((p) => p.t)]) {
     if (t === undefined) continue;
-    const bad = ansProblem(t) || ((t.k === "box" || t.k === "fill") && t.b.map(boxProblem).find(Boolean)) || "";
+    const bad = kindProblem(t);
     if (bad) return `Question ${k.q}: ${bad}.`;
   }
   return "";

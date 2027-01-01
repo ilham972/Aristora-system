@@ -12,11 +12,14 @@
 // - Inside a group, easy → hard: Part I questions first, then the structured ones; inside each, the book's own order
 //   (the workbook is built easy → hard) pulled by how many students got it right, once STAT_MIN students did it.
 // - The app keeps its question numbers; only the downloaded book numbers its questions 1, 2, 3 … in this order.
+// - **Types and Mixed** (31 Dec 2026: a book cut from Teach's list, lib/planBook.ts). A group is then the same skills AND the
+//   same Type (its heading "Type 2"); a question that needs two of the unit's own skills goes to the last level, Mixed (his
+//   answer: "a last sheet, Mixed"), which is one group with no heading. A book without Types is as it always was.
 
 import { firstQuestion, outOf, partOf, type MasterData, type MasterLevel, type MasterPart } from "./book";
 import type { MState } from "./master";
 import { bySkill, paperNo } from "./path";
-import { SKILLS_A_TAG, skillHome, type Skill, type SkillTag } from "./skills";
+import { byTag, SKILLS_A_TAG, skillHome, type Skill, type SkillTag } from "./skills";
 
 /** How students did on a question: n = students whose level of it was corrected, right = their marks summed (0 to 1 each). */
 export type QStat = { n: number; right: number };
@@ -43,6 +46,21 @@ export function skillLabel(unitKey: string, id: string): string {
   if (!home || home === unitKey) return `S${paperNo(unitKey, id)}`;
   return `${home.replace("-", " ")}·S${id.slice(home.length + 2)}`;
 }
+
+/** A level's skill as people read it: "S3", or "Mixed" for the last level of a book cut from Teach's list (never "S11"). */
+export function levelLabel(unitKey: string, level: { skill?: string; mix?: true }): string {
+  return level.mix ? "Mixed" : level.skill ? skillLabel(unitKey, level.skill) : "";
+}
+
+/** A question's Type in its skill (its parts may ask several of one skill: it stands with the last); undefined = the book has no Types. */
+export function typeOf(tags: readonly SkillTag[], q: number): number | undefined {
+  let out: number | undefined;
+  for (const t of tags) if (t.q === q && t.t !== undefined && t.t > (out ?? 0)) out = t.t;
+  return out;
+}
+
+/** Is this a book cut from Teach's list (31 Dec 2026): its questions by Type, its long ones in Mixed? Then each level alone is a student's practice sheet. */
+export const byType = (levels: readonly SkillLevel[]) => levels.some((l) => l.mix || l.groups.some((g) => g.t !== undefined));
 
 /** A group's pill: "S3", "S2 + S3", "G7 U10·S1 + S2". */
 export function groupLabel(unitKey: string, skills: readonly string[]): string {
@@ -91,12 +109,15 @@ export function hardness(data: MasterData, qs: readonly number[], stats: Readonl
 }
 
 export type SkillGroup = {
-  /** "G8-U05-S2+G8-U05-S3" */
+  /** "G8-U05-S2+G8-U05-S3" (its Type at the end, when it has one: "G8-U05-S2·t3") */
   key: string;
   skills: string[];
+  /** Its Type in the skill (31 Dec 2026): every question of the group asks this one. */
+  t?: number;
   /** Its questions (the app's numbers), easy → hard. */
   qs: number[];
 };
+const typedKey = (skills: readonly string[], t: number | undefined) => `${groupKey(skills)}${t === undefined ? "" : `·t${t}`}`;
 
 /** A unit's groups in teaching order, each group's questions easy → hard. Questions with no skill are left out. */
 export function skillGroups(data: MasterData, tags: readonly SkillTag[], stats: ReadonlyMap<number, QStat> = new Map()): SkillGroup[] {
@@ -106,12 +127,13 @@ export function skillGroups(data: MasterData, tags: readonly SkillTag[], stats: 
   for (const q of all) {
     const skills = needs(tags, q);
     if (!skills.length) continue;
-    const key = groupKey(skills);
-    const g = groups.get(key) ?? { key, skills, qs: [] };
+    const t = typeOf(tags, q);
+    const key = typedKey(skills, t);
+    const g = groups.get(key) ?? { key, skills, ...(t === undefined ? {} : { t }), qs: [] };
     g.qs.push(q);
     groups.set(key, g);
   }
-  const out = [...groups.values()].sort((a, b) => byGroup(a.skills, b.skills));
+  const out = [...groups.values()].sort((a, b) => byGroup(a.skills, b.skills) || (a.t ?? 0) - (b.t ?? 0));
   for (const g of out) g.qs.sort((a, b) => kindOf(data, a) - kindOf(data, b) || (hard.get(a) ?? 0) - (hard.get(b) ?? 0) || a - b);
   return out;
 }
@@ -132,6 +154,8 @@ export type SkillLevel = {
   n: number;
   /** "G8-U05-S3" */
   skill: string;
+  /** The Mixed level: said as "Mixed" (`levelLabel`). */
+  mix?: true;
   /** Its groups in order: the skill alone first, then the combined ones, then (Level 1 only) other units' skills. */
   groups: SkillGroup[];
   /** Every question of the level in the book's order (the app's numbers). */
@@ -212,28 +236,45 @@ function inLevel(skill: string, g: SkillGroup): number {
 }
 
 function byInLevel(skill: string) {
-  return (a: SkillGroup, b: SkillGroup) => inLevel(skill, a) - inLevel(skill, b) || a.skills.length - b.skills.length || byGroup(a.skills, b.skills);
+  return (a: SkillGroup, b: SkillGroup) => inLevel(skill, a) - inLevel(skill, b) || a.skills.length - b.skills.length || byGroup(a.skills, b.skills) || (a.t ?? 0) - (b.t ?? 0);
 }
+
+/** The Mixed level's order: the questions that need fewer skills first, then those of fewer marks, then the book's own order. */
+export function mixedOrder(unitKey: string, data: MasterData, tags: readonly SkillTag[], qs: Iterable<number>): number[] {
+  const rows = [...qs].map((q) => ({ q, n: ownSkills(unitKey, needs(tags, q)).length, m: outOf(data, q) ?? 0 }));
+  return rows.sort((a, b) => a.n - b.n || a.m - b.m || a.q - b.q).map((r) => r.q);
+}
+
+/** The Mixed level's one group: every skill its questions need, no Type, no heading. */
+const mixedGroup = (tags: readonly SkillTag[], qs: number[]): SkillGroup => ({ key: "mix", skills: [...new Set(qs.flatMap((q) => needs(tags, q)))].sort(bySkill), qs });
+
+/** The unit's own skills as a caller holds them: their ids, or its skills row (then the Mixed entry and the Types are known too). */
+export type OwnSkills = readonly (string | Pick<Skill, "id" | "mix" | "types">)[];
 
 /**
  * The downloaded book's levels, one a skill of this unit (Level n = Sn, his rule of 22 Nov 2026), and each question's
  * new number (the app's number → the book's), 1, 2, 3 … through the book. `own` = the unit's skills (its skills row);
  * a skill that only other questions' tags name counts too. Empty levels stay in the list (the page shows them pale).
+ * With a Mixed entry in the row, a question that needs two of the unit's skills or more goes to that last level.
  */
 export function skillLevels(
   unitKey: string,
   data: MasterData,
   tags: readonly SkillTag[],
-  own: readonly string[] = [],
+  own: OwnSkills = [],
   stats?: ReadonlyMap<number, QStat>,
 ): { levels: SkillLevel[]; number: Map<number, number> } {
+  const mix = own.flatMap((s) => (typeof s !== "string" && s.mix ? [s.id] : []))[0];
   const groups = skillGroups(data, tags, stats);
-  const skills = ownSkills(unitKey, [...own, ...groups.flatMap((g) => g.skills)]);
+  const mixed = mix === undefined ? [] : groups.filter((g) => ownSkills(unitKey, g.skills).length > 1);
+  const skills = ownSkills(unitKey, [...own.map((s) => (typeof s === "string" ? s : s.id)), ...groups.flatMap((g) => g.skills)]);
   const byLevel = new Map<string, SkillGroup[]>(skills.map((s) => [s, []]));
   for (const g of groups) {
+    if (mixed.includes(g)) continue;
     const s = levelSkillOf(unitKey, g.skills) ?? skills[0];
     if (s !== undefined) byLevel.get(s)?.push(g);
   }
+  if (mix !== undefined && mixed.length) byLevel.set(mix, [mixedGroup(tags, mixedOrder(unitKey, data, tags, mixed.flatMap((g) => g.qs)))]);
   const number = new Map<number, number>();
   let next = 1;
   const levels = skills.map((skill): SkillLevel => {
@@ -247,7 +288,7 @@ export function skillLevels(
       max = m === null || max === null ? null : max + m;
     }
     const parts = levelParts(data, qs).map((p, i) => ({ i: i + 1, qs: p.qs, from: number.get(p.qs[0]) ?? 0, to: number.get(p.qs[p.qs.length - 1]) ?? -1, max: p.max }));
-    return { n: Number(paperNo(unitKey, skill)) || 0, skill, groups: mine, qs, from, to: qs.length ? next - 1 : -1, max, parts: qs.length ? parts : [] };
+    return { n: Number(paperNo(unitKey, skill)) || 0, skill, ...(skill === mix ? { mix: true as const } : {}), groups: mine, qs, from, to: qs.length ? next - 1 : -1, max, parts: qs.length ? parts : [] };
   });
   return { levels, number };
 }
@@ -267,7 +308,7 @@ export function moveTo(tags: readonly SkillTag[], q: number, skills: readonly st
   const s = want.includes(before) ? before : want[want.length - 1];
   const x = want.filter((id) => id !== s);
   const tag: SkillTag = { q, s, ...(x.length ? { x } : {}) };
-  return [...tags.filter((t) => t.q !== q), tag].sort((a, b) => a.q - b.q || (a.p ?? "").localeCompare(b.p ?? ""));
+  return [...tags.filter((t) => t.q !== q), tag].sort(byTag);
 }
 
 /** The question a skill's lesson shows must carry the skill first: kept when it still does, else the plainest that does. */
@@ -306,8 +347,8 @@ export function statsOf(data: MasterData, states: readonly MState[]): Map<number
 
 /**
  * The levels of a skill workbook as stored (23 Nov 2026): a level a skill, its parts the stored levels, the groups the
- * runs of questions that need the same skills. The T page and the PDF read these once the skill book is the workbook,
- * so a later tag or new marks never move a printed question.
+ * runs of questions that need the same skills (and ask the same Type: 31 Dec 2026), the Mixed level one group. The T page
+ * and the PDF read these once the skill book is the workbook, so a later tag or new marks never move a printed question.
  */
 export function storedLevels(unitKey: string, data: MasterData, tags: readonly SkillTag[]): { levels: SkillLevel[]; number: Map<number, number> } {
   const number = new Map<number, number>();
@@ -316,7 +357,7 @@ export function storedLevels(unitKey: string, data: MasterData, tags: readonly S
     const skill = lv.skill ?? "";
     let l = levels[levels.length - 1];
     if (!l || l.skill !== skill) {
-      l = { n: Number(paperNo(unitKey, skill)) || lv.n, skill, groups: [], qs: [], from: lv.from, to: lv.to, max: 0, parts: [] };
+      l = { n: Number(paperNo(unitKey, skill)) || lv.n, skill, ...(lv.mix ? { mix: true as const } : {}), groups: [], qs: [], from: lv.from, to: lv.to, max: 0, parts: [] };
       levels.push(l);
     }
     const qs: number[] = [];
@@ -324,29 +365,54 @@ export function storedLevels(unitKey: string, data: MasterData, tags: readonly S
       qs.push(q);
       number.set(q, q);
       const want = needs(tags, q);
-      const key = groupKey(want);
+      const t = typeOf(tags, q);
+      const key = typedKey(want, t);
       const g = l.groups[l.groups.length - 1];
       if (g && g.key === key) g.qs.push(q);
-      else l.groups.push({ key, skills: want, qs: [q] });
+      else l.groups.push({ key, skills: want, ...(t === undefined ? {} : { t }), qs: [q] });
     }
     l.parts.push({ i: l.parts.length + 1, qs, from: lv.from, to: lv.to, max: lv.max });
     l.qs.push(...qs);
     l.to = lv.to;
     l.max = l.max === null ? null : l.max + lv.max;
+    if (l.mix) l.groups = [mixedGroup(tags, l.qs)]; // no headings: the questions one after the other
   }
   return { levels, number };
 }
 
-/** The book by skill: as stored once it is the workbook, else made from the tags (the order they give). */
+/**
+ * The book by skill: as stored once it is the workbook, else made from the tags (the order they give). A skill of Teach's list
+ * whose questions all need another skill too (they are in Mixed) has no level stored: its place stays, empty.
+ */
 export function bookLevels(
   unitKey: string,
   data: MasterData,
   tags: readonly SkillTag[],
-  own: readonly string[] = [],
+  own: OwnSkills = [],
   stats?: ReadonlyMap<number, QStat>,
 ): { levels: SkillLevel[]; number: Map<number, number> } {
-  return data.skills ? storedLevels(unitKey, data, tags) : skillLevels(unitKey, data, tags, own, stats);
+  if (!data.skills) return skillLevels(unitKey, data, tags, own, stats);
+  const { levels, number } = storedLevels(unitKey, data, tags);
+  const idle = own.flatMap((s) => (typeof s !== "string" && s.types && !levels.some((l) => l.skill === s.id) ? [s.id] : []));
+  const empty = idle.map((skill): SkillLevel => ({ n: Number(paperNo(unitKey, skill)), skill, groups: [], qs: [], from: 0, to: -1, max: 0, parts: [] }));
+  return { levels: empty.length ? [...levels, ...empty].sort((a, b) => a.n - b.n) : levels, number };
 }
+
+/** A book's questions one after the other, each with its part, as the runs a skill workbook stores (Part I, Part II, Part I …). */
+export function partRuns(list: readonly Omit<MasterPart, "from" | "to">[]): MasterPart[] {
+  const out: MasterPart[] = [];
+  list.forEach((p, i) => {
+    const n = i + 1;
+    const run = out[out.length - 1];
+    if (run && run.id === p.id) run.to = n;
+    else out.push(p.kind === "short" ? { id: p.id, from: n, to: n, kind: p.kind, each: p.each ?? 2 } : { id: p.id, from: n, to: n, kind: p.kind });
+  });
+  return out;
+}
+
+/** A topic tute's past papers go on from its ladder's numbers (Sets: 56–66): they keep the book's own levels. */
+export const TUTE_LEVELS = "A topic tute's past papers go on from its ladder: they keep their own levels.";
+export const noMarks = (q: number) => `Q${q}'s marks aren't in the app: upload the workbook with its marks first.`;
 
 /**
  * The skill book as the unit's workbook (23 Nov 2026, the founder: "For the new year our work book is turning into
@@ -362,8 +428,7 @@ export function skillWorkbook(
 ): { data: MasterData; map: Map<number, number> } | string {
   if (data.skills) return "This unit's workbook is the skill book already.";
   const first = firstQuestion(data);
-  // A topic tute's past papers go on from its ladder's numbers (Sets: 56–66): they keep the book's own levels.
-  if (first !== 1) return "A topic tute's past papers go on from its ladder: they keep their own levels.";
+  if (first !== 1) return TUTE_LEVELS;
   const last = data.parts.length ? data.parts[data.parts.length - 1].to : first - 1;
   const untagged: number[] = [];
   for (let q = first; q <= last; q++) if (!number.has(q)) untagged.push(q);
@@ -371,24 +436,17 @@ export function skillWorkbook(
     const some = untagged.slice(0, 6).map((q) => `Q${q}`).join(", ");
     return `${untagged.length === 1 ? `${some} has` : `${some}${untagged.length > 6 ? " …" : ""} have`} no skill yet: tag ${untagged.length === 1 ? "it" : "them"} first (every question must be in the skill book).`;
   }
-  for (let q = first; q <= last; q++) if (outOf(data, q) === null) return `Q${q}'s marks aren't in the app: upload the workbook with its marks first.`;
+  for (let q = first; q <= last; q++) if (outOf(data, q) === null) return noMarks(q);
   const map = new Map<number, number>(number);
   const was: number[] = [];
   for (const [q, n] of map) was[n - 1] = q;
   if (was.length !== last - first + 1 || was.some((q) => q === undefined)) return "The skill book's numbers don't cover the workbook: open the T page again.";
-  const parts: MasterPart[] = [];
-  was.forEach((q, i) => {
-    const p = partOf(data, q)!;
-    const n = i + 1;
-    const run = parts[parts.length - 1];
-    if (run && run.id === p.id) run.to = n;
-    else parts.push(p.kind === "short" ? { id: p.id, from: n, to: n, kind: p.kind, each: p.each ?? 2 } : { id: p.id, from: n, to: n, kind: p.kind });
-  });
+  const parts = partRuns(was.map((q) => partOf(data, q)!));
   const out: MasterLevel[] = [];
   for (const l of levels) {
     for (const p of l.parts) {
       if (p.max === null) return `Level ${l.n}: a question's marks aren't in the app.`;
-      out.push({ n: out.length + 1, from: p.from, to: p.to, max: p.max, name: partName(l.n, p.i, l.parts.length), skill: l.skill });
+      out.push({ n: out.length + 1, from: p.from, to: p.to, max: p.max, name: partName(l.n, p.i, l.parts.length), skill: l.skill, ...(l.mix ? { mix: true as const } : {}) });
     }
   }
   const marks: Record<string, number> = {};

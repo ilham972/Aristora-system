@@ -5,23 +5,28 @@
 // - the open level's questions as printed (drawn from the app's copy, not a photo), easy → hard, each with its skills,
 //   how many students got it right, its number in the PDF, and Move (to another group, or to a new group of skills);
 // - the PDF: the whole book (top right) or the open level alone (src/skillPrint.ts), numbered 1, 2, 3 … in this order.
-// The app keeps its own question numbers here (the family app and the class use them); only the PDF numbers again.
-// Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx), and **Sheets** (31 Dec
-// 2026), the papers of the class of two halls (src/unitSheets.tsx).
-// Nothing here is connected to the family app or to the workbook's levels (his words: "not synced").
+// **One list with Teach** (31 Dec 2026, his "why that's not sync"): a book cut from Teach's list (convex/lib/planBook.ts) has its
+// skills, inside a level the questions by Type, our own new ones among them, and a last level Mixed; where it isn't the cut of
+// that list, a line says so and the owner's button makes it (src/cutSheet.tsx). Each level is a student's practice sheet by
+// itself: Look, PDF and Share beside its name. Such a book is the unit's workbook: one numbering, in the app and on paper.
+// A book that is still not the cut (made before the list): the app keeps its own question numbers, only the PDF numbers again.
+// Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx); **Sheets** (31 Dec 2026), the
+// theory sheet each student learns alone from, and **Interview**, the interview teacher's card (src/theoryTab.tsx).
 
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { partOf } from "../convex/lib/book";
+import { isOurs, partOf } from "../convex/lib/book";
 import { bySkill, paperNo } from "../convex/lib/path";
-import { bookLevels, groupKey, groupLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
+import { bookLevels, byType, groupKey, groupLabel, levelLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
 import { SKILLS_A_TAG } from "../convex/lib/skills";
+import { textHtml } from "../convex/lib/stageText";
 import type { SkillBookUnit } from "../convex/skillBook";
 import { fetchOnce, mutate, phoneToken } from "./backend";
 import { useBackClose } from "./backClose";
 import { BookPreview } from "./bookPreview";
+import { ApartLine } from "./cutSheet";
 import { GovBook, type GovRow } from "./govBook";
 import { HRow } from "./hrow";
 import { useQuery } from "./live";
@@ -38,8 +43,7 @@ import { LessonCard, type LessonList } from "./lessonCard";
 import type { KeyAnswer } from "../convex/lib/key";
 import type { StagesUnit } from "../convex/teachStages";
 import { TeachStages } from "./teachStages";
-import type { UnitSheets } from "../convex/sheets";
-import { UnitSheetsView } from "./unitSheets";
+import { TheoryTab } from "./theoryTab";
 
 type Printed = { css: string | null; qs: Map<number, string>; cover: string | null };
 
@@ -66,11 +70,10 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const lessons = useQuery<LessonList>(api.lessons.list, { unitId });
   // Teach (22 Dec 2026, the founder: "stage one, stage two, stage three like that for each skill ... when I teach this, I
   // will use this page"; src/teachStages.tsx) or the question book, two buttons under the top bar. A unit with its
-  // stages opens on Teach. The stages are their own list of skills: the book below keeps its levels ("not synced").
+  // stages opens on Teach. Since 31 Dec 2026 its skills are the unit's one list: the question book is cut from it.
   const stages = useQuery<StagesUnit | null>(api.teachStages.get, { unitId });
-  // Sheets (31 Dec 2026): the unit's papers for the class of two halls, between the two (src/unitSheets.tsx).
-  const sheets = useQuery<UnitSheets | null>(api.sheets.list, { unitId });
-  const [side, setSide] = useState<"teach" | "sheets" | "book" | null>(null);
+  // Between the two: Sheets and Interview (31 Dec 2026, src/theoryTab.tsx), the same skills in the same order.
+  const [side, setSide] = useState<"teach" | "sheets" | "interview" | "book" | null>(null);
   const view = side ?? (stages === undefined ? null : stages ? "teach" : "book");
   const key = useQuery<{ answers: KeyAnswer[] } | null>(api.catalog.key, { unitId, stage: "master" }, view !== "teach" || !stages);
 
@@ -84,7 +87,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   /** The whole book on the screen (24 Nov 2026), laid out as the PDF will be. */
   // 2 Dec 2026 (his reminder: "I want preview for both master book and fighter book"): the Preview is for an academy
   // too, asked like a download, so he sees the other academy's book before it goes to the shop.
-  const [previewing, setPreviewing] = useState<{ academy: string; brand: PrintBrand | null } | null>(null);
+  const [previewing, setPreviewing] = useState<{ academy: string; brand: PrintBrand | null; only: number | null } | null>(null);
   // Which academy a download is for (2 Dec 2026, src/academy.tsx): asked first when there are two (the owner only).
   const academies = useAcademies();
   const [asking, setAsking] = useState<{ only: number | null; preview?: boolean } | null>(null);
@@ -96,6 +99,19 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   /** The PDFs the server made for this page, kept while the unit's tags stay the same (Download then Share: one PDF). */
   const pdfs = useRef<{ u: SkillBookUnit | null | undefined; made: Map<string, Promise<MadePdf>> }>({ u: undefined, made: new Map() });
 
+  // The printed questions are read once, by number: read again when the book gets new numbers while the page is open (a cut,
+  // 31 Dec 2026: every question would stand under another's words).
+  const since = u === undefined ? null : (u?.data.since ?? 0);
+  const readOf = useRef(since);
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (since === null || since === readOf.current) return;
+    if (readOf.current !== null) {
+      setPrinted(null);
+      setAgain(since);
+    }
+    readOf.current = since;
+  }, [since]);
   useEffect(() => {
     let live = true;
     fetchOnce(api.skillBook.questions, { unitId })
@@ -105,12 +121,12 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       live = false;
       clearPrint();
     };
-  }, [unitId]);
+  }, [unitId, again]);
 
   const stats = useMemo(() => new Map<number, QStat>((u?.stats ?? []).map(([q, n, right]) => [q, { n, right }])), [u]);
   const groups = useMemo(() => (u ? skillGroups(u.data, u.tags, stats) : []), [u, stats]);
   // Once the skill book is the workbook (23 Nov 2026) its levels are the stored ones: nothing moves a printed question.
-  const book = useMemo(() => (u ? bookLevels(u.key, u.data, u.tags, u.skills.map((s) => s.id), stats) : null), [u, stats]);
+  const book = useMemo(() => (u ? bookLevels(u.key, u.data, u.tags, u.skills, stats) : null), [u, stats]);
   const asWorkbook = !!u?.data.skills;
   const [switching, setSwitching] = useState(false);
   const levels = book?.levels ?? [];
@@ -121,6 +137,9 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
 
   const name = (id: string) => u?.names[id] ?? { ta: id, en: "" };
   const label = (id: string) => (u ? skillLabel(u.key, id) : id);
+  /** A level as a student's own sheet; an old skill book (no Types) calls it a level, as it always did. */
+  const typed = byType(levels);
+  const sheetOf = (n: number) => (!typed ? `Level ${n}` : levels.find((l) => l.n === n)?.mix ? "Mixed sheet" : `Practice sheet ${n}`);
   /** The level a group sits in: its last skill of this unit (another unit's skills only: the first level). */
   const levelOf = (g: SkillGroup) => {
     const s = u ? levelSkillOf(u.key, g.skills) : null;
@@ -158,7 +177,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
         pages: Number(res.headers.get("X-Pages")) || 0,
         fonts: res.headers.get("X-Fonts") !== "0",
         missing: Number(res.headers.get("X-Missing")) || 0,
-        file: bookFileName(u.grade, u.code, only),
+        file: bookFileName(u.grade, u.code, only, levels),
       };
     })();
     pdfs.current.made.set(key, made);
@@ -175,18 +194,19 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       `The server couldn't make the PDF (${why}): printing on this phone instead. In the print window: Save as PDF, paper A4.${missing ? ` ${missing} questions aren't in the app as printed (a dash in their place).` : ""}`,
       "error",
     );
-    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only), only);
+    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only, levels), only);
     if (!r.fonts) toast("The book's fonts didn't all come (weak signal?): the PDF may use this phone's fonts. Try again on a better signal.", "error");
   };
 
   /** The Preview for an academy: its seal and words fetched first (ARISTORA's are the print code's). */
-  const previewFor = async (academy: string) => {
+  const previewFor = async (academy: string, only: number | null = null) => {
     try {
-      setPreviewing({ academy, brand: await brandOf(academy) });
+      setPreviewing({ academy, brand: await brandOf(academy), only });
     } catch (e) {
       toast(`Couldn't open the preview: ${e instanceof Error ? e.message : String(e)}`, "error");
     }
   };
+  const look = (only: number | null) => (academies.length > 1 ? setAsking({ only, preview: true }) : void previewFor("aristora", only));
   /** A download: the owner with two academies is asked which first (`asking`); anyone else gets ARISTORA's. */
   const download = (only: number | null) => {
     if (academies.length > 1) setAsking({ only });
@@ -215,7 +235,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const ready = !!u && !!printed && printed !== "failed" && printed.qs.size > 0;
   // The Preview's book: planned once as it opens (a snapshot: a question tagged meanwhile shows on the next open).
   const previewPlan = useMemo(
-    () => (previewing && u && book && printed && printed !== "failed" ? skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover, previewing.brand).plan : null),
+    () => (previewing && u && book && printed && printed !== "failed" ? { ...skillBookPlan(u, book.levels, book.number, printed.qs, new Date().getFullYear(), printed.cover, previewing.brand).plan, only: previewing.only } : null),
     [previewing],
   );
   const marks = open?.max;
@@ -234,7 +254,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
           <span>{props.unit.ta}</span>
         </div>
         {/* Preview (24 Nov 2026, the founder: "put preview button near download button"): the book on this screen. */}
-        <button type="button" class="sb-pv" disabled={!ready || busy !== null} onClick={() => (academies.length > 1 ? setAsking({ only: null, preview: true }) : void previewFor("aristora"))} aria-label="Preview the whole book">
+        <button type="button" class="sb-pv" disabled={!ready || busy !== null} onClick={() => look(null)} aria-label="Preview the whole book">
           <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
             <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.1" />
@@ -261,14 +281,16 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
           </svg>
         </button>
       </div>
-      <div class="sb-sides" role="tablist" aria-label="Teach, the sheets or the question book">
+      <div class="sb-sides" role="tablist" aria-label="Teach, the theory sheets, the interview card or the question book">
         <button type="button" role="tab" aria-selected={view === "teach"} class={view === "teach" ? "on" : ""} onClick={() => setSide("teach")}>
           Teach
           {stages ? <small aria-label={stages.plan.skills.length === 1 ? "1 skill" : `${stages.plan.skills.length} skills`}>{stages.plan.skills.length}</small> : null}
         </button>
         <button type="button" role="tab" aria-selected={view === "sheets"} class={view === "sheets" ? "on" : ""} onClick={() => setSide("sheets")}>
           Sheets
-          {sheets && sheets.v > 0 ? <small aria-label={`version ${sheets.v}`}>v{sheets.v}</small> : sheets?.next ? <small aria-label="coming in">…</small> : null}
+        </button>
+        <button type="button" role="tab" aria-selected={view === "interview"} class={view === "interview" ? "on" : ""} onClick={() => setSide("interview")}>
+          Interview
         </button>
         <button type="button" role="tab" aria-selected={view === "book"} class={view === "book" ? "on" : ""} onClick={() => setSide("book")}>
           Question book
@@ -282,7 +304,9 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       {view === null ? (
         <p class="muted sb-note">Loading…</p>
       ) : view === "sheets" ? (
-        <UnitSheetsView unit={props.unit} sheets={sheets} staged={!!stages} />
+        <TheoryTab key="sheets" unit={props.unit} paper="theory" />
+      ) : view === "interview" ? (
+        <TheoryTab key="interview" unit={props.unit} paper="interview" />
       ) : view === "teach" ? (
         stages === undefined ? (
           <p class="muted sb-note">Loading…</p>
@@ -297,6 +321,9 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
         )
       ) : u === undefined ? (
         <p class="muted sb-note">Loading…</p>
+      ) : u === null && stages && printed && printed !== "failed" && printed.qs.size > 0 ? (
+        // Never tagged, and Teach has its skills: the cut makes it a book by skill.
+        <ApartLine unit={props.unit} words={`Teach has ${stages.plan.skills.length} ${stages.plan.skills.length === 1 ? "skill" : "skills"}, this book has none.`} />
       ) : u === null ? (
         <p class="muted sb-note">
           This unit's questions have no skills yet. Tag it with Claude first (the skill-tags skill: "tag unit {props.unit.key}").
@@ -305,8 +332,10 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
         <>
           {/* The skill book as the workbook (23 Nov 2026, the founder: "skill book is the workbook"): the owner's switch;
               once done, a line says so and Move is gone (the printed books' numbers are fixed). */}
-          {asWorkbook ? (
-            <p class="sb-wb on">✓ This skill book is the unit's workbook: Correction, Evaluation and the family app use its levels and numbers.</p>
+          {u.apart ? (
+            <ApartLine unit={props.unit} words={u.apart} />
+          ) : asWorkbook ? (
+            <p class="sb-wb on">✓ {u.teach ? "One list with Teach" : "This skill book is the unit's workbook"}: Correction, Evaluation and the family app use its levels and numbers.</p>
           ) : (
             may("owner") && (
               <p class="sb-wb">
@@ -324,10 +353,10 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                 type="button"
                 class={`sb-pill${l.n === open?.n ? " on" : ""}${l.qs.length ? "" : " empty"}`}
                 data-u=""
-                aria-label={`Level ${l.n}: ${label(l.skill)}, ${l.qs.length} ${l.qs.length === 1 ? "question" : "questions"}`}
+                aria-label={`${l.mix ? "" : `Level ${l.n}: `}${levelLabel(u.key, l)}, ${l.qs.length} ${l.qs.length === 1 ? "question" : "questions"}`}
                 onClick={() => setPick(l.n)}
               >
-                {label(l.skill)}
+                {levelLabel(u.key, l)}
                 <small>{l.qs.length}</small>
                 {vids?.videos.some((x) => x.state === "ready" && x.kind === "skill" && x.sk === u.skills.find((sk) => sk.id === l.skill)?.k) && <i class="vs-dot" aria-label="has a video" />}
                 {lessons?.lessons.some((x) => x.sk === u.skills.find((sk) => sk.id === l.skill)?.k) && <i class="vs-dot ls-dot" aria-label="has a lesson" />}
@@ -338,20 +367,37 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             {open && (
               <div class="sb-head">
                 <p>
-                  <span class="sb-sk">{label(open.skill)}</span>
+                  <span class="sb-sk">{levelLabel(u.key, open)}</span>
                   <span>
                     {name(open.skill).ta}
                     <small>{name(open.skill).en}</small>
                   </span>
                 </p>
-                <div class="sb-sumrow">
-                  <p class="sb-sum">
-                    Level {open.n} · {open.qs.length} {open.qs.length === 1 ? "question" : "questions"}
-                    {marks !== null && open.qs.length ? ` · ${marks} marks` : ""}
-                    {open.qs.length ? ` · PDF ${open.from === open.to ? `Q${open.from}` : `Q${open.from}–${open.to}`}` : ""}
-                  </p>
-                  <button type="button" class="sb-lvdl" disabled={!ready || busy !== null || !open.qs.length} onClick={() => download(open.n)} aria-label={`Download Level ${open.n} alone as a PDF`}>
-                    {busy === open.n ? "Making…" : `Level ${open.n} PDF`}
+                <p class="sb-sum">
+                  {sheetOf(open.n)} · {open.qs.length} {open.qs.length === 1 ? "question" : "questions"}
+                  {marks !== null && open.qs.length ? ` · ${marks} marks` : ""}
+                  {open.qs.length ? ` · ${asWorkbook ? "" : "PDF "}${open.from === open.to ? `Q${open.from}` : `Q${open.from}–${open.to}`}` : ""}
+                </p>
+                {/* This level alone, the sheet a student gets (31 Dec 2026): on the screen, as a file, to the shop. */}
+                <div class="sb-tools" role="toolbar" aria-label={sheetOf(open.n)}>
+                  <button type="button" disabled={!ready || busy !== null || !open.qs.length} onClick={() => look(open.n)} aria-label={`Look at ${sheetOf(open.n)} as it prints`}>
+                    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                      <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+                      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.2" />
+                    </svg>
+                    Look
+                  </button>
+                  <button type="button" disabled={!ready || busy !== null || !open.qs.length} onClick={() => download(open.n)} aria-label={`Download ${sheetOf(open.n)} alone as a PDF`}>
+                    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {busy === open.n ? "…" : "PDF"}
+                  </button>
+                  <button type="button" disabled={!ready || !open.qs.length} onClick={() => setSharing(open.n)} aria-label={`Send ${sheetOf(open.n)} to the printing shop`}>
+                    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                      <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    Share
                   </button>
                 </div>
                 {/* A big skill's strips (23 Nov 2026): each part is corrected on its own, about 20 marks. */}
@@ -368,12 +414,13 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
               </div>
             )}
             {/* A skill's lesson (4 Dec 2026) above its videos: in the Android app it takes the video's place. */}
-            {open && u.skills.some((x) => x.id === open.skill && x.k) && <LessonCard skill={u.skills.find((x) => x.id === open.skill)!} list={lessons} />}
-            {open && u.skills.some((x) => x.id === open.skill) && (
+            {open && !open.mix && u.skills.some((x) => x.id === open.skill && x.k) && <LessonCard skill={u.skills.find((x) => x.id === open.skill)!} list={lessons} />}
+            {open && !open.mix && u.skills.some((x) => x.id === open.skill) && (
               <VideoShelf unitId={unitId} skill={u.skills.find((x) => x.id === open.skill)!} skills={u.skills} label={label} list={vids} />
             )}
             {printed === "failed" && <p class="muted sb-note">The questions didn't load. Close this page and open it again.</p>}
-            {open && !open.qs.length && (
+            {open && !open.qs.length && typed && <p class="muted sb-note">Every question of {label(open.skill)} needs another skill too: they are in Mixed. A new question in Teach gives this skill one of its own.</p>}
+            {open && !open.qs.length && !typed && (
               <p class="muted sb-note">
                 No question ends on {label(open.skill)}: every question that uses it needs a later skill too, so it sits in that later level. Move a question here (Move → tick {label(open.skill)}
                 alone) if Level {open.n} should have its own.
@@ -381,9 +428,20 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             )}
             {open?.groups.map((g, gi) => {
               const pure = g.skills.length === 1 && g.skills[0] === open.skill;
+              const type = g.t === undefined ? undefined : u.skills.find((x) => x.id === open.skill)?.types?.[g.t - 1];
               return (
                 <Fragment key={g.key}>
-                  {(!pure || gi > 0) && (
+                  {type && (
+                    <p class="sb-grp ty">
+                      <b>Type {g.t}</b>
+                      <span>
+                        <span lang="ta" dangerouslySetInnerHTML={{ __html: textHtml(type.ta) }} />
+                        <small dangerouslySetInnerHTML={{ __html: textHtml(type.en) }} />
+                      </span>
+                      <small>{g.qs.length}</small>
+                    </p>
+                  )}
+                  {!type && !open.mix && (!pure || gi > 0) && (
                     <p class="sb-grp">
                       <b>{groupLabel(u.key, g.skills)}</b>
                       <span>{g.skills.map((id) => name(id).ta).join(" + ")}</span>
@@ -400,14 +458,15 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                         <div class="sb-qh">
                           <b class="sb-qn">Q{q}</b>
                           <span class="sb-qk">
-                            {partOf(u.data, q)?.kind === "short" ? "Part I" : "Part II"} · PDF {book?.number.get(q)}
+                            {isOurs(u.data, q) ? "New question" : partOf(u.data, q)?.kind === "short" ? "Part I" : "Part II"}
+                            {asWorkbook ? "" : ` · PDF ${book?.number.get(q)}`}
                           </span>
                           {s && s.n > 0 && p !== null && (
                             <span class={`sb-rate${s.n < STAT_MIN ? " few" : p < 50 ? " low" : ""}`} title={`${s.n} students did it`}>
                               {p}% right · {s.n}
                             </span>
                           )}
-                          {!asWorkbook && (
+                          {!asWorkbook && !u.teach && (
                             <button type="button" class="sb-move" onClick={() => setMoving(q)}>
                               Move
                             </button>
@@ -418,6 +477,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
                             {parts.map((t) => (
                               <span key={t.p}>
                                 ({t.p}) {[t.s, ...(t.x ?? [])].map(label).join(" + ")}
+                                {t.t !== undefined ? ` · Type ${t.t}` : ""}
                               </span>
                             ))}
                           </p>
@@ -438,17 +498,18 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
             />
           )}
           {sharing !== null && (
-            <ShareSheet grade={u.grade} code={u.code} level={sharing === 0 ? null : sharing} academies={academies} make={(a) => serverPdf(sharing === 0 ? null : sharing, a)} onClose={() => setSharing(null)} />
+            <ShareSheet grade={u.grade} code={u.code} level={sharing === 0 ? null : sharing} what={sharing === 0 ? undefined : sheetOf(sharing)} academies={academies} make={(a) => serverPdf(sharing === 0 ? null : sharing, a)} onClose={() => setSharing(null)} />
           )}
           {previewPlan && printed && printed !== "failed" && (
             <BookPreview
               plan={previewPlan}
               css={printed.css}
-              title={`${u.grade} ${u.code} · ${u.ta}${previewing && previewing.academy !== "aristora" ? ` · ${academies.find((a) => a.key === previewing.academy)?.short ?? ""}` : ""}`}
+              title={`${u.grade} ${u.code} · ${previewPlan.only === null ? u.ta : sheetOf(previewPlan.only)}${previewing && previewing.academy !== "aristora" ? ` · ${academies.find((a) => a.key === previewing.academy)?.short ?? ""}` : ""}`}
               onPdf={() => {
                 const a = previewing?.academy ?? "aristora";
+                const only = previewing?.only ?? null;
                 setPreviewing(null);
-                void downloadFor(null, a);
+                void downloadFor(only, a);
               }}
               onClose={() => setPreviewing(null)}
             />
@@ -472,8 +533,8 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       {asking && (
         <AcademySheet
           list={academies}
-          what={`G${props.unit.grade} ${props.unit.code} · ${asking.preview ? "Preview of the Master book" : asking.only === null ? "the Master book" : `Level ${asking.only}`}`}
-          onPick={(a) => void (asking.preview ? previewFor(a) : downloadFor(asking.only, a))}
+          what={`G${props.unit.grade} ${props.unit.code} · ${asking.preview ? `Preview of ${asking.only === null ? "the Master book" : sheetOf(asking.only)}` : asking.only === null ? "the Master book" : sheetOf(asking.only)}`}
+          onPick={(a) => void (asking.preview ? previewFor(a, asking.only) : downloadFor(asking.only, a))}
           onClose={() => setAsking(null)}
         />
       )}
@@ -515,7 +576,7 @@ function MoveQSheet(props: {
       <h3 class="block-title">To a group (it goes into the level of its last skill)</h3>
       <div class="sb-mv">
         {props.groups
-          .filter((g) => g.key !== here)
+          .filter((g) => groupKey(g.skills) !== here)
           .map((g) => (
             <button key={g.key} type="button" disabled={busy} onClick={() => void go(g.skills)}>
               <b>{words(g.skills)}</b>

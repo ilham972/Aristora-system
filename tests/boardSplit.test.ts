@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
+import { putHallBook } from "./hallBook";
 import { asOwner } from "./helpers";
 
 const fresh = () => convexTest(schema, import.meta.glob("../convex/**/*.ts"));
@@ -41,6 +42,16 @@ describe("the board in two parts", () => {
     });
     await t.mutation(api.students.giveMany, { ids: [first._id], unitId: skb, stage: "master", given: true });
     await t.mutation(api.sakarath.open, { id: first._id, unitId: sk });
+    // A student of the class of two halls (31 Dec 2026): his practice sheets' book rides along (`hall`), marked or not.
+    const u5 = await putHallBook(raw, "G7-U05");
+    const halls: Id<"students">[] = [];
+    for (const name of ["Asha H", "Bala H", "Not here"]) {
+      const id = await t.mutation(api.students.add, { name, grade: 7, term: 1 });
+      if (name !== "Not here") await t.mutation(api.students.setPresent, { id, present: true });
+      halls.push(id);
+    }
+    await t.mutation(api.sheets.setClass, { studentIds: halls, on: true });
+    await t.mutation(api.focus.mark, { studentId: halls[1], unitId: u5, level: 1, set: [{ q: 1, g: 2 }], by: "correction" });
     // A call open (the board carries it), and the simulation's students on the server too (the real board leaves them out).
     await t.mutation(api.calls.create, { studentIds: [first._id], room: "evaluation", kind: "evaluation", consult: true });
     await t.mutation(api.sim.start, { level: "easy", count: 5, minutes: 20 });
@@ -55,6 +66,7 @@ describe("the board in two parts", () => {
     const more: Record<string, unknown> = {};
     const given: Record<string, unknown> = {};
     const skRows: Record<string, unknown> = {};
+    const hall: Record<string, unknown> = {};
     for (const id of list.ids) {
       const h = await t.query(api.state.his, { id: id as Id<"students"> });
       students.push(h.s);
@@ -63,15 +75,17 @@ describe("the board in two parts", () => {
       if (h.more) more[id] = h.more;
       if (h.given) given[id] = h.given;
       if (h.sk) skRows[id] = h.sk;
+      if (h.hall) hall[id] = h.hall;
     }
     expect(Object.keys(get.progress).length).toBeGreaterThan(3);
     expect(Object.keys(get.given).length).toBeGreaterThan(0);
     expect(Object.keys(get.sk)).toEqual([first._id]);
+    expect(Object.entries(get.hall).map(([id, h]) => [id, h.at, h.rows.length])).toEqual([[halls[0], u5, 0], [halls[1], u5, 1]]);
     expect(get.calls.length).toBe(1);
     expect(get.tests).toBe(5);
     const { legacy, ...rest } = get;
     expect(legacy).toBe(false);
-    expect({ ...light, calls: light.calls.filter((c) => ours.has(c.studentId)), tests: list.tests, students, progress, books, more, given, sk: skRows }).toEqual(rest);
+    expect({ ...light, calls: light.calls.filter((c) => ours.has(c.studentId)), tests: list.tests, students, progress, books, more, given, sk: skRows, hall }).toEqual(rest);
     // A phone still on an older version: `live` + each his (its row aside) is the same board.
     const live = await t.query(api.state.live, {});
     for (const s of live.students) {

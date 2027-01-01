@@ -3908,6 +3908,13 @@ body.locked.fc-marking .toasts {
 .fc-out .btn {
   flex: none;
 }
+/* A rehearsal's made-up student: the violet of the Halls page's line. */
+.fc-out.reh {
+  padding: 8px 10px;
+  border: 1.5px dashed var(--evaluation);
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+}
 .fc-lb:active {
   transform: scale(0.94);
 }
@@ -14429,32 +14436,6 @@ body.sb-on {
   font-size: 12.5px;
   color: var(--ink-2);
 }
-.sb-sumrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-.sb-sumrow .sb-sum {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-.sb-lvdl {
-  flex: none;
-  height: 34px;
-  padding: 0 12px;
-  border: 1.5px solid var(--ink);
-  border-radius: 17px;
-  background: var(--card);
-  color: var(--ink);
-  font-weight: 800;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.sb-lvdl:disabled {
-  opacity: 0.4;
-}
 /* inside a level: the group that joins its skill with others ("S3+S4"), above its questions */
 .sb-grp {
   display: flex;
@@ -15006,6 +14987,139 @@ body.sb-on {
   margin: 6px 0 0;
 }
 
+/* The class of two halls on Correction (31 Dec 2026): the units of his grade in one row where another student's books are
+   (the open one by its name, the others by their number, as on his sheet); what she tells him once a practice sheet is
+   saved; a question's Type on his theory sheet, on its card's top line and under a part's name. */
+.fc-hl {
+  flex: none;
+  font: 700 13px/1 var(--font);
+  color: var(--ink-3);
+}
+.fc-bk.fc-hu {
+  min-width: 36px;
+  padding: 0 9px;
+  justify-content: center;
+}
+.fc-bk.fc-hu.on span {
+  max-width: 11em;
+  font-size: 13.5px;
+}
+.fc-bk.fc-hu.gap {
+  margin-left: 6px;
+}
+.fc-bk.fc-hu.going {
+  border-color: var(--ink);
+  opacity: 0.55;
+}
+.fc-bk.fc-hu[data-u="amber"]:not(.on) {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+.fc-hall {
+  padding: 11px 12px;
+  border-radius: 12px;
+  font: 700 20px/1.3 var(--font);
+  text-wrap: balance;
+}
+.fc-hall.ok {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+.fc-hall.no {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+.fc-hall.red {
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+/* Who waits in Room 2 (the class of two halls), before the names: always as wide, so no name moves. */
+.fc-r2 {
+  flex: none;
+  width: 104px;
+  height: 36px;
+  padding: 0 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink-3);
+  text-align: left;
+}
+.fc-r2 > small {
+  display: flex;
+  justify-content: space-between;
+  font: 600 11.5px/1 var(--font);
+  white-space: nowrap;
+}
+.fc-r2 > small > i {
+  font: 700 11.5px/1 var(--font);
+  font-style: normal;
+  color: var(--red-ink);
+}
+.fc-r2 > b {
+  overflow: hidden;
+  font: 700 14px/1.1 var(--font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fc-r2.on {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+.fc-r2:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.fc-qmeta.fc-tyl {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.fc-ty {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: var(--ink);
+}
+/* "4 marks · 2 parts": no room for the parts (320 px) and they go to a second line, which is not shown. */
+.fc-tym {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.2em;
+  overflow: hidden;
+  white-space: pre;
+}
+.fc-plt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+.fc-plt small {
+  font: 700 11px/1 var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+/* In the printed question (its icon on) the part's name is printed right above its answer: only the Type, in one line. */
+.bq-inline > .fc-part:not([data-loose]) > .fc-plt {
+  flex-direction: row;
+  gap: 5px;
+}
+.bq-inline > .fc-part:not([data-loose]) > .fc-plt > .fc-pl {
+  display: none;
+}
+.bq-inline > .fc-part[data-loose] > .fc-plt > .fc-pl {
+  min-width: 26px;
+  padding: 3px 5px;
+  font-size: 14px;
+}
+
 /* Progress → Sakarath (21 Nov 2026): the third view, gold like the book's S everywhere else; the whole book as one race
    (a block per unit), a term's units as the Term grid's squares in gold. The poster button is an icon on phones so the
    three views and it stay in one row at 320 px. */
@@ -15137,7 +15251,7 @@ body.sb-on {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 12px 0;
+  margin: 8px 12px;
   padding: 8px 10px;
   border: 1.5px dashed var(--line);
   border-radius: 12px;
@@ -15166,6 +15280,7 @@ body.sb-on {
   font-size: 13px;
 }
 .sb-wb-list {
+  list-style: disc;
   margin: 0 0 12px;
   padding-left: 18px;
   font-size: 14px;
@@ -15180,16 +15295,95 @@ body.sb-on {
   gap: 8px;
 }
 
+/* Teach and the question book apart (31 Dec 2026, src/cutSheet.tsx): the line, and the owner's one button */
+.sb-apart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 12px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--amber);
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.sb-apart span {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.sb-apart button {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+}
+.sb-cut-no {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+/* One level alone, a student's practice sheet: three buttons that never move */
+.sb-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.sb-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.sb-tools button:disabled {
+  opacity: 0.4;
+}
+/* A Type's heading over its questions: its number, its Tamil name, the English under it */
+.sb-grp.ty {
+  align-items: flex-start;
+}
+.sb-grp.ty b {
+  flex: none;
+}
+.sb-grp.ty > span {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.sb-grp.ty > span small {
+  font-weight: 400;
+}
+
 /* A big skill's strips on the T page (23 Nov 2026): one chip a part (`.sb-parts` is a question's parts' skills). */
-.sb-strips {
+.sb-head .sb-strips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 6px;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 12.5px;
   color: var(--ink-2);
 }
-.sb-strips span {
+.sb-head .sb-strips span {
+  display: block;
   padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -16409,11 +16603,170 @@ span.vs-play {
 /* ---- The teaching stages on the T page (22 Dec 2026, src/teachStages.tsx; `.stg-*`, the words' own signs from
    convex/lib/stageText.ts). Two buttons under the top bar (Teach | Question book), the skills' numbers, three stage
    buttons that never move, then the open stage. Each stage has its colour. ---- */
+/* Sheets and Interview on the T page (31 Dec 2026, src/theoryTab.tsx, src/wordsSheet.tsx) */
+.stg-pill.none:not(.on) {
+  opacity: 0.45;
+}
+.tht {
+  --stg: var(--ink);
+}
+.tht-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+.tht-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+}
+.tht-tools button.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.tht-tools button:disabled {
+  opacity: 0.4;
+}
+.tht-say,
+.tht-edits,
+.tht-old {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.tht-edits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.thv {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.thv-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.tht-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.tht-all span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  font-size: 14.5px;
+}
+.tht-all small {
+  display: block;
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.tht-all button {
+  flex: none;
+  width: 44px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+}
+.tht-all button:disabled {
+  opacity: 0.4;
+}
+.wds-t,
+.wds-n {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16.5px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.wds-n {
+  width: 110px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.wds-signs {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 8px 0 2px;
+}
+.wds-signs button {
+  height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 16px;
+}
+.wds-look {
+  min-height: 52px;
+  border-radius: 10px;
+  background: #fff;
+  overflow: auto hidden;
+}
+.wds-bad {
+  margin: 8px 0 0;
+  color: var(--red);
+  font-weight: 700;
+  font-size: 14px;
+}
+.wds-room {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.wds-room span {
+  flex: 1;
+}
+.wds-out {
+  display: block;
+  margin: 12px 0 4px;
+  min-height: 40px;
+}
+.wds-foot .btn {
+  width: 100%;
+}
 .sb-sides {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr 1fr 1.75fr;
-  gap: 4px;
+  grid-template-columns: auto auto auto auto;
+  gap: 2px;
   margin: 8px;
   padding: 3px;
   border-radius: 12px;
@@ -16423,9 +16776,9 @@ span.vs-play {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   height: 36px;
-  padding: 0 6px;
+  padding: 0 5px;
   border: 0;
   border-radius: 9px;
   background: none;
@@ -17157,109 +17510,16 @@ span.vs-play {
   gap: 8px;
 }
 
-/* ---- The class of two halls (31 Dec 2026): the T page's Sheets (src/unitSheets.tsx, `.ush-*`) and the Print page
-   (src/printPage.tsx, `.prt-*`; its frame, names and pad are the desk's, `.mnx-*`). T = theory, blue; P = practice, the
-   rooms' violet: the two colours are the two racks'. ---- */
-.ush {
-  padding: 0 12px calc(24px + env(safe-area-inset-bottom));
-}
-.ush-v {
-  margin: 6px 0 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.ush-v b {
-  flex: none;
-  font-size: 15.5px;
-  color: var(--ink);
-}
-.ush-next {
-  margin: 6px 0;
-}
-.ush-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.ush-sk {
-  padding: 9px 10px 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-}
-.ush-sk > p {
-  display: flex;
-  gap: 8px;
-  font: 700 14.5px/1.35 var(--font);
-}
-.ush-sk > p > b {
-  flex: none;
-  min-width: 20px;
-  font: 700 18px/1.1 var(--cond);
-}
-.ush-sk > p > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ush-two {
-  margin-top: 7px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.ush-cell {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 4px 4px 9px;
-  border-radius: 14px;
-  background: var(--theory-soft);
-}
-.ush-cell.k-P {
-  background: var(--evaluation-soft);
-}
-.ush-cell > b {
-  font: 700 18px/1 var(--cond);
-}
-.ush-cell > small {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: 11.5px;
-  color: var(--ink-2);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ush-cell.k-T > b,
+/* ---- The class of two halls (31 Dec 2026): the Print page (src/printPage.tsx, `.prt-*`; its frame, names and pad are the
+   desk's, `.mnx-*`; the road's squares also stand on the Halls page). T = theory, blue; P = practice, the rooms' violet: the
+   two colours are the two racks'. ---- */
 .prt-l.k-T {
   color: var(--theory-ink);
 }
-.ush-cell.k-P > b,
 .prt-l.k-P {
   color: var(--evaluation-ink);
 }
-.ush-off {
-  margin: 18px 0 0;
-}
 
-.prt-day {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  font: 600 13px/1.25 var(--font);
-  color: var(--ink-2);
-}
-.prt-day b {
-  font: 700 15.5px/1.2 var(--font);
-  color: var(--ink);
-}
 .prt-h {
   margin: 6px 2px 0;
 }
@@ -17303,13 +17563,6 @@ span.vs-play {
   border-color: var(--ink);
   background: var(--ink);
   color: #fff;
-}
-.prt-nounit {
-  height: 38px;
-  display: flex;
-  align-items: center;
-  font: 600 13px/1.25 var(--font);
-  color: var(--ink-2);
 }
 .prt-road {
   display: grid;
@@ -17367,16 +17620,6 @@ span.vs-play {
 .prt-ends .prt-c {
   height: 42px;
   font: 700 13.5px/1.1 var(--font);
-}
-.prt-go {
-  flex: none;
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--ink);
-  color: #fff;
-  font: 700 14px/1 var(--font);
 }
 /* To print */
 .prt-say {
@@ -17493,6 +17736,10 @@ span.vs-play {
 }
 .prt-n small {
   grid-column: 1 / -1;
+  /* in the middle under − and +; a longer one grows to the left, never over the card's edge */
+  justify-self: end;
+  min-width: 100%;
+  text-align: center;
   font: 600 11.5px/1.1 var(--font);
   color: var(--ink-3);
   white-space: nowrap;
@@ -17630,12 +17877,6 @@ span.vs-play {
   .prt-ends .prt-c {
     font-size: 12.5px;
   }
-  .ush-cell > small {
-    display: none;
-  }
-  .ush-cell > b {
-    flex: 1;
-  }
 }
 
 /* ---------- The Halls page (1 Jan 2027, src/halls.tsx, `.hls-*`; its frame, names and pad are the desk's, `.mnx-*`). Red = no
@@ -17726,7 +17967,8 @@ span.vs-play {
 .hls-p > em.k-T {
   color: var(--theory);
 }
-.hls-p > em.k-P {
+.hls-p > em.k-P,
+.hls-p > em.k-M {
   color: var(--evaluation);
 }
 .hls-p.hls-red {
@@ -17994,21 +18236,24 @@ span.vs-play {
   margin-right: 4px;
   font: 700 15px/1.2 var(--font);
 }
-.hls-twin {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  background: var(--green-soft);
+/* A question in parts: each part's label beside its answer, its Type after it where the parts differ. */
+.hls-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.hls-twin > b {
-  display: block;
-  margin-bottom: 3px;
-  font: 700 13px/1.2 var(--font);
-  color: var(--green-ink);
+.hls-parts > li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
 }
-.hls-twin .hls-ans .stg-w b,
-.hls-twin .hls-ans.all .stg-w {
-  color: var(--green-ink);
+.hls-parts > li > b {
+  font: 700 14px/1.2 var(--font);
+  color: var(--ink-3);
 }
 /* Room 1: a chair. The picked one shows everything; the other one the question he writes. */
 .hls-seat {
@@ -18124,7 +18369,7 @@ span.vs-play {
   min-height: 54px;
   padding: 6px 10px;
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(20px, auto) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   border: 1.5px solid var(--line);

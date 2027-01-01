@@ -11,6 +11,8 @@
 // - `move` (Books or the owner): one question to another group of skills, checked like a Claude link save.
 // - `useAsWorkbook` (the owner, 23 Nov 2026: "skill book is the workbook"): the unit's workbook becomes the skill book
 //   it shows, the whole unit at once: renumbered as printed, levels by skill, its students' old marks gone (XP kept).
+// - `cut` (the owner, 31 Dec 2026: "in the teach tab you can see 10 skills. That's big problem. Why that's not sync"): the
+//   book is made again from Teach's list (planCut.ts); `unit` says when the two are apart, `cutLook` what a cut would do.
 
 import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
@@ -19,11 +21,14 @@ import { mutation } from "./lib/fn";
 import { actor, viewer } from "./lib/auth";
 import { asMaster, bookFor, cleanBy, currentSession, fail, keyRow, log, refresh, touch } from "./lib/backend";
 import { checkMaster, type MasterData } from "./lib/book";
-import { xpBefore } from "./lib/family";
 import { checkKey } from "./lib/key";
 import type { MState } from "./lib/master";
+import { apart } from "./lib/planBook";
 import { groupLabel, keepExamples, moveTo, needs, skillLevels, skillWorkbook, statsOf } from "./lib/skillBook";
-import { knownFor, skillsProblem, type Skill, type SkillTag } from "./lib/skills";
+import { byTag, knownFor, skillsProblem, type Skill, type SkillTag } from "./lib/skills";
+import { clearWork, moveNumbers, studentsIn, workIn } from "./bookWork";
+import { cutCounts, cutWords, readyCut, writeCut, type CutCounts } from "./planCut";
+import { stagesOf } from "./teachStages";
 
 const token = v.optional(v.string());
 
@@ -51,6 +56,9 @@ export type SkillBookUnit = {
   updatedAt: number;
   /** Its term and the term's units in order (its number and Tamil name): the cover's index beside its drawing (25 Nov 2026). */
   term: { n: number; units: { no: number; ta: string }[] };
+  /** The skills of its list in Teach (0 = no stages yet), and where the book is not the cut of that list ("" = one list; 31 Dec 2026). */
+  teach: number;
+  apart: string;
 };
 
 /** How the real students did on each question of a workbook (the T page's easy → hard). */
@@ -86,6 +94,7 @@ export const unit = query({
       for (const s of r.skills) if (used.has(s.id)) names[s.id] = { ta: s.ta, en: s.en };
     }
     const stats = [...(await statsFor(ctx, args.unitId, data))].map(([q, s]): [number, number, number] => [q, s.n, s.right]);
+    const plan = (await stagesOf(ctx, unit._id))?.plan ?? null;
     // The term's units, as the workbook engine's cover lists them (its term index, this unit pulled out).
     const termUnits = (await ctx.db
       .query("units")
@@ -108,6 +117,8 @@ export const unit = query({
       stats,
       updatedAt: row.updatedAt,
       term: { n: unit.term, units: termUnits },
+      teach: plan?.skills.length ?? 0,
+      apart: plan ? apart(plan, (await keyRow(ctx, unit._id, "master"))?.answers ?? null, row, data) : "",
     };
   },
 });
@@ -191,7 +202,7 @@ export const useAsWorkbook = mutation({
     if (!unit || !book || !row || book.data.kind !== "master") fail("This unit has no skills in the app.");
     const data = asMaster(book);
     if (data.skills) fail("This unit's workbook is the skill book already.");
-    const { levels, number } = skillLevels(unit.key, data, row.tags, row.skills.map((x) => x.id), await statsFor(ctx, unit._id, data));
+    const { levels, number } = skillLevels(unit.key, data, row.tags, row.skills, await statsFor(ctx, unit._id, data));
     const printed = levels.filter((l) => l.qs.length);
     if (printed.flatMap((l) => l.qs).join(",") !== args.order.join(",")) {
       fail("The skill book changed since this page opened (new marks or a move): close it, open it again, look, then switch.");
@@ -211,9 +222,6 @@ export const useAsWorkbook = mutation({
       if (wrong.length) fail(wrong[0]);
       await ctx.db.patch(key._id, { answers, updatedAt: now });
     }
-    for (const f of await ctx.db.query("phoneFixes").withIndex("by_unit", (q) => q.eq("unitId", unit._id)).collect()) {
-      await ctx.db.patch(f._id, { q: re(f.q) });
-    }
     for (const r of await ctx.db
       .query("questions")
       .withIndex("by_book", (x) => x.eq("unitId", unit._id).eq("stage", "master"))
@@ -221,69 +229,13 @@ export const useAsWorkbook = mutation({
       if (map.has(r.q)) await ctx.db.patch(r._id, { q: re(r.q) });
       else await ctx.db.delete(r._id);
     }
-    const tags = row.tags.map((t) => ({ ...t, q: re(t.q) })).sort((a, b) => a.q - b.q || (a.p ?? "").localeCompare(b.p ?? ""));
+    const tags = row.tags.map((t) => ({ ...t, q: re(t.q) })).sort(byTag);
     const skills = row.skills.map((x) => (x.eg === undefined ? x : { ...x, eg: re(x.eg) }));
     await ctx.db.patch(row._id, { tags, skills, by: "app", updatedAt: now });
-    // An online explanation's thread stays with its question (the teachers' voice notes in it).
-    const prefix = `h:${unit._id}:`;
-    for (const r of await ctx.db
-      .query("usRooms")
-      .withIndex("by_key", (q) => q.gte("key", prefix).lt("key", `${prefix}\uffff`))
-      .collect()) {
-      if (r.hq === undefined || !map.has(r.hq)) continue;
-      const n = re(r.hq);
-      await ctx.db.patch(r._id, { hq: n, hn: made.data.levels.find((l) => n >= l.from && n <= l.to)?.n, key: `${prefix}${n}` });
-    }
+    await moveNumbers(ctx, unit._id, map, made.data);
 
     // The students' work in the old numbers goes (his OK); each row keeps its XP.
-    const rows = await ctx.db
-      .query("progress")
-      .withIndex("by_unit_stage", (q) => q.eq("unitId", unit._id).eq("stage", "master"))
-      .collect();
-    const sids = new Set<Id<"students">>();
-    let marked = 0;
-    for (const p of rows) {
-      sids.add(p.studentId);
-      if (!p.m) continue;
-      if (Object.keys(p.m.lv).length || Object.keys(p.m.q).length) marked++;
-      const x0 = xpBefore(p.m);
-      await ctx.db.patch(p._id, { m: { q: {}, lv: {}, ...(p.m.sk ? { sk: p.m.sk } : {}), ...(x0.length ? { x0 } : {}) }, updatedAt: now });
-    }
-    const gone = async <T extends { _id: Id<any> }>(list: T[], also?: (r: T) => Promise<void>) => {
-      for (const r of list) {
-        if (also) await also(r);
-        await ctx.db.delete(r._id);
-      }
-      return list.length;
-    };
-    const mine = <T extends { unitId: Id<"units"> }>(list: T[]) => list.filter((r) => r.unitId === unit._id);
-    await gone(mine(await ctx.db.query("drafts").collect()));
-    await gone(mine(await ctx.db.query("claims").collect()));
-    await gone(mine(await ctx.db.query("familyLive").collect()));
-    await gone(await ctx.db.query("familyAnswers").withIndex("by_unit", (q) => q.eq("unitId", unit._id)).collect());
-    const photos = await ctx.db.query("homePhotos").withIndex("by_unit", (q) => q.eq("unitId", unit._id)).collect();
-    for (const ph of photos) sids.add(ph.studentId);
-    await gone(photos, async (ph) => {
-      for (const f of ph.files) await ctx.storage.delete(f).catch(() => {});
-    });
-    for (const sid of sids) {
-      await gone(
-        await ctx.db
-          .query("aiChecks")
-          .withIndex("by_q", (q) => q.eq("sid", sid).eq("u", unit._id))
-          .collect(),
-        async (c) => {
-          if (c.photo) await ctx.storage.delete(c.photo).catch(() => {});
-        },
-      );
-      await gone(
-        await ctx.db
-          .query("helpAsks")
-          .withIndex("by_sid", (q) => q.eq("sid", sid).eq("unitId", unit._id))
-          .collect(),
-      );
-    }
-
+    const { sids, marked } = await clearWork(ctx, unit._id, now);
     await ctx.db.patch(book._id, { data: { ...made.data, since: now }, updatedAt: now });
     const session = await currentSession(ctx, now);
     for (const sid of sids) await refresh(ctx, sid, now, session);
@@ -295,5 +247,59 @@ export const useAsWorkbook = mutation({
     });
     await touch(ctx, session, now);
     return { levels: made.data.levels.length, questions: made.map.size, students: marked };
+  },
+});
+
+/** What a cut from Teach's list would make of this unit's book: `no` = why it can't be, in plain words. */
+export type CutLook = { no: string } | (CutCounts & { /** What students did in it ("" = nothing), and whose marks would go. */ work: string; names: string[] });
+
+/** The sheet behind "Make them one list" (the owner; asked once, when it opens): everything is worked out, nothing is written. */
+export const cutLook = query({
+  args: { token, unitId: v.id("units") },
+  handler: async (ctx, args): Promise<CutLook> => {
+    await viewer(ctx, args.token, "owner");
+    const unit = await ctx.db.get(args.unitId);
+    const has = unit ? await stagesOf(ctx, unit._id) : null;
+    if (!unit || !has) return { no: "Teach has no skills for this unit yet." };
+    const r = await readyCut(ctx, unit, has.plan);
+    if (typeof r === "string") return { no: r };
+    const names: string[] = [];
+    for (const id of (await studentsIn(ctx, unit._id)).marked) names.push((await ctx.db.get(id))?.name ?? "?");
+    return { ...cutCounts(r), work: await workIn(ctx, unit._id), names: names.sort() };
+  },
+});
+
+/**
+ * Teach's list becomes the unit's question book (31 Dec 2026, the founder: "question book ... only 4 skill ... in the teach tab
+ * you can see 10 skills ... Why that's not sync"): cut whole from the plan as it is now (planCut.ts), as often as Teach changes.
+ * The owner only. Its questions get other numbers, so a book students worked in is refused, unless `clear`: then their marks
+ * in this workbook go as in `useAsWorkbook` (XP stays).
+ */
+export const cut = mutation({
+  args: { token, unitId: v.id("units"), clear: v.optional(v.boolean()), by: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    await actor(ctx, args.token, ["owner"]);
+    const now = Date.now();
+    const unit = await ctx.db.get(args.unitId);
+    const has = unit ? await stagesOf(ctx, unit._id) : null;
+    if (!unit || !has) fail("Teach has no skills for this unit yet.");
+    const r = await readyCut(ctx, unit, has.plan);
+    if (typeof r === "string") fail(r);
+    const used = await workIn(ctx, unit._id);
+    if (used && !args.clear) fail(`Nothing changed: ${used}. Open this again: it says whose marks go.`);
+    const gone = used ? await clearWork(ctx, unit._id, now) : null;
+    await writeCut(ctx, r, "app", has, now);
+    const session = await currentSession(ctx, now);
+    for (const sid of new Set([...(await studentsIn(ctx, unit._id)).all, ...(gone?.sids ?? [])])) await refresh(ctx, sid, now, session);
+    const c = cutCounts(r);
+    const marked = gone?.marked ?? 0;
+    await log(ctx, session, now, {
+      kind: "book-cut",
+      by: cleanBy(args.by),
+      unit: unit.key,
+      value: `${cutWords(c)}${marked ? `; ${marked === 1 ? "1 student's" : `${marked} students'`} old marks cleared` : ""}`,
+    });
+    await touch(ctx, session, now);
+    return { ...c, students: marked };
   },
 });

@@ -21,7 +21,9 @@ const TAP_ZOOM = 2.5;
 
 type View = { k: number; fit: number; host: HTMLElement | null; h: number };
 
-export function BookPreview(props: { plan: PrintPlan; css: string | null; title: string; onPdf: () => void; onClose: () => void }) {
+/** `draw` (31 Dec 2026): other papers than the book (the theory sheets, the interview card), laid out by their own code. */
+type Laid = { pages: number; fonts: boolean; host: HTMLElement };
+export function BookPreview(props: { plan?: PrintPlan; css?: string | null; draw?: (into: HTMLElement) => Promise<Laid>; title: string; onPdf: () => void; onClose: () => void }) {
   useBackClose(props.onClose);
   const scroller = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
@@ -56,7 +58,7 @@ export function BookPreview(props: { plan: PrintPlan; css: string | null; title:
     let live = true;
     const z = sizer.current;
     if (!z) return;
-    previewSkillBook(props.plan, props.css, z)
+    (props.draw ? props.draw(z) : props.plan ? previewSkillBook(props.plan, props.css ?? null, z) : Promise.reject(new Error("nothing to show")))
       .then((r) => {
         if (!live) return;
         const v = view.current;

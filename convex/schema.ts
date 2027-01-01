@@ -75,14 +75,16 @@ export const pageId = v.union(
   v.literal("progress"),
   v.literal("us"),
 );
-/** A student's sheet (31 Dec 2026, convex/lib/sheets.ts): theory, practice, skill check, unit test. */
-export const classKind = v.union(v.literal("T"), v.literal("P"), v.literal("C"), v.literal("U"));
-/** The next sheet he gets; N = he had the unit test too: the next unit. */
+/** A student's sheet (31 Dec 2026, convex/lib/sheets.ts): theory, practice, the unit's Mixed sheet. */
+export const classKind = v.union(v.literal("T"), v.literal("P"), v.literal("M"));
+/** The skill check and the unit test, gone since the evening of 1 Jan 2027: only in rows made before (`stepNow`, `seatNow`). */
+const goneKind = v.union(v.literal("C"), v.literal("U"));
+/** The next sheet he gets; N = he has finished the unit: the next one. */
 export const stepKind = v.union(classKind, v.literal("N"));
-/** One sheet of one version, as the racks and the print files count them. */
+/** One sheet of one version (lib/sheets.ts `versionOf`), as the racks and the print files count them. */
 export const sheetOf = { u: v.id("units"), k: classKind, s: v.number(), v: v.number() };
-/** The halls (1 Jan 2027, convex/lib/halls.ts): what he is on (a skill, the skill check, the unit test) and his place. */
-export const seatOn = v.union(v.literal("S"), v.literal("C"), v.literal("U"));
+/** The halls (1 Jan 2027, convex/lib/halls.ts): what he is on (a skill, the Mixed sheet) and his place. */
+export const seatOn = v.union(v.literal("S"), v.literal("M"));
 export const seatPlace = v.union(...PLACES.map((p) => v.literal(p)));
 /** The sheet he gets next, at the desk. */
 export const seatGive = v.object({ u: v.id("units"), k: classKind, s: v.number() });
@@ -242,6 +244,7 @@ export const masterData = v.object({
       /** A skill workbook's level (23 Nov 2026): its name ("3", or "3·2" for a big skill's part) and its skill. */
       name: v.optional(v.string()),
       skill: v.optional(v.string()),
+      mix: v.optional(v.literal(true)),
     }),
   ),
   marks: v.optional(v.record(v.string(), v.number())),
@@ -502,8 +505,18 @@ export default defineSchema({
     unitId: v.id("units"),
     stage: bookStage,
     /** k = the skill's permanent key (23 Nov 2026, lib/skills.ts carryKeys): its videos follow it, whatever its number. */
-    skills: v.array(v.object({ id: v.string(), ta: v.string(), en: v.string(), eg: v.optional(v.number()), k: v.optional(v.string()) })),
-    tags: v.array(v.object({ q: v.number(), p: v.optional(v.string()), s: v.string(), x: v.optional(v.array(v.string())) })),
+    skills: v.array(
+      v.object({
+        id: v.string(),
+        ta: v.string(),
+        en: v.string(),
+        eg: v.optional(v.number()),
+        k: v.optional(v.string()),
+        types: v.optional(v.array(v.object({ ta: v.string(), en: v.string() }))),
+        mix: v.optional(v.literal(true)),
+      }),
+    ),
+    tags: v.array(v.object({ q: v.number(), p: v.optional(v.string()), s: v.string(), x: v.optional(v.array(v.string())), t: v.optional(v.number()) })),
     by: v.string(),
     updatedAt: v.number(),
   }).index("by_book", ["unitId", "stage"]),
@@ -666,58 +679,49 @@ export default defineSchema({
   teachPlans: defineTable({ unitId: v.id("units"), plan: v.any() }).index("by_unit", ["unitId"]),
 
   /**
-   * The sheets of the class of two halls (31 Dec 2026, convex/lib/sheets.ts): one small row a unit that has any. `v` = the
-   * version in use and `set` the files it came in (0 = none whole yet), its skills' Tamil names in order; `next` = a version
-   * on its way in, which takes over only once its plan and every file are in. The T page and the Print page read it.
+   * A unit's theory sheets and interview cards as words (31 Dec 2026, convex/lib/theory.ts): one small row a unit that has any.
+   * `list` = a line a skill: `name` = the skill's Tamil name on Teach when the sheet was made (another name there now = an old
+   * sheet), `say` = its title, `v` its version, `at` its last change, `edits` his own changes since a chat sent it, `sides` how many
+   * sides it prints on, `types` how many Types it has. Never the sheets themselves: those are `theorySheets`, a row a skill, read by the page that shows them.
+   */
+  theoryUnits: defineTable({
+    unitId: v.id("units"),
+    list: v.array(v.object({ s: v.number(), name: v.string(), say: v.string(), v: v.number(), at: v.number(), edits: v.number(), sides: v.optional(v.number()), types: v.optional(v.number()) })),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId"]),
+  /** One skill's sheet and card (`TheorySkill`), and his changes on the page, oldest first (a chat never writes over them unread). */
+  theorySheets: defineTable({
+    unitId: v.id("units"),
+    s: v.number(),
+    sheet: v.any(),
+    edits: v.array(v.object({ at: v.number(), by: v.string(), path: v.string(), was: v.union(v.string(), v.number(), v.boolean()), now: v.union(v.string(), v.number(), v.boolean()) })),
+    by: v.string(),
+    updatedAt: v.number(),
+  }).index("by_unit", ["unitId", "s"]),
+
+  /**
+   * The units of the class of two halls (31 Dec 2026; 1 Jan 2027: worked out by the app, convex/lib/sheetUnits.ts): one small
+   * row a unit that has its skills on Teach. `v` = its question book's own stamp when the three last were one list (Teach, a
+   * theory sheet a skill, the question book cut from Teach; 0 = they never were): the version of every copy in a rack. `n`
+   * skills by their Tamil names, `types` = how many Types each has, `mix` = the book has a Mixed level. `miss` = what is not
+   * there or no longer fits, in words (unset: the unit is in the halls and on the print list); `book` = the question book's
+   * part of it, kept so that a word changed on a theory sheet needn't read the book again.
    */
   sheetUnits: defineTable({
     unitId: v.id("units"),
     v: v.number(),
-    set: v.number(),
+    n: v.number(),
+    mix: v.boolean(),
     skills: v.array(v.string()),
-    by: v.string(),
-    updatedAt: v.number(),
-    next: v.optional(v.object({ v: v.number(), set: v.number(), skills: v.array(v.string()), by: v.string(), at: v.number() })),
+    types: v.array(v.number()),
+    miss: v.optional(v.string()),
+    book: v.optional(v.string()),
+    at: v.number(),
   }).index("by_unit", ["unitId"]),
 
-  /** A version's sheets.json (`SheetsPlan`: his questions and answers), read only by a page that needs them. */
-  sheetPlans: defineTable({ unitId: v.id("units"), set: v.number(), v: v.number(), plan: v.any() }).index("by_unit", ["unitId", "set"]),
-
-  /** One row a file of a version (k = its kind, s = its skill or 0); the PDF itself in file storage. */
-  sheetFiles: defineTable({
-    unitId: v.id("units"),
-    set: v.number(),
-    v: v.number(),
-    k: v.string(),
-    s: v.number(),
-    pages: v.number(),
-    bytes: v.number(),
-    sha: v.string(),
-    file: v.id("_storage"),
-    updatedAt: v.number(),
-  }).index("by_unit", ["unitId", "set", "k", "s"]),
-
-  /** A file on its way in, and its parts (as the Fighter book's): gone once it is stored; `err` = refused, and why. */
-  sheetJobs: defineTable({
-    unitId: v.id("units"),
-    set: v.number(),
-    v: v.number(),
-    k: v.string(),
-    s: v.number(),
-    parts: v.number(),
-    pages: v.number(),
-    bytes: v.number(),
-    sha: v.string(),
-    by: v.string(),
-    state: v.union(v.literal("parts"), v.literal("storing"), v.literal("failed")),
-    err: v.optional(v.string()),
-    at: v.number(),
-  }).index("by_file", ["unitId", "set", "k", "s"]),
-  sheetParts: defineTable({ jobId: v.id("sheetJobs"), i: v.number(), n: v.number(), b: v.bytes() }).index("by_job", ["jobId", "i"]),
-
   /**
-   * The next sheet each student gets, tapped once a class on the Print page: one row a student and class day. `n` = the T and
-   * P sheets he got since the row before (unset: his first), `c` = his classes since then: his usual number (paceOf).
+   * The next sheet each student gets, from the taps in the halls: one row a student and class day. `n` = the T and P sheets he
+   * got since the row before (unset: his first), `c` = his classes since then: his usual number (paceOf).
    * `used` = the copies this tap took out of the racks, or (`p`) out of a print still "at the shop" (put back when the tap is
    * changed); `had` = every unit he was in.
    */
@@ -725,7 +729,7 @@ export default defineSchema({
     sid: v.id("students"),
     day: v.string(),
     u: v.id("units"),
-    k: stepKind,
+    k: v.union(stepKind, goneKind),
     s: v.number(),
     at: v.number(),
     by: v.optional(v.string()),
@@ -733,7 +737,7 @@ export default defineSchema({
     c: v.optional(v.number()),
     used: v.array(v.object({ ...sheetOf, p: v.optional(v.id("sheetPrints")) })),
     had: v.array(v.id("units")),
-    /** The skills of `u` signed on his skill check (1 Jan 2027): no theory sheet of these is printed for him. */
+    /** Of the skill check, gone since the evening of 1 Jan 2027: unread. */
     skip: v.optional(v.array(v.number())),
   }).index("by_sid", ["sid", "day"]),
 
@@ -754,36 +758,40 @@ export default defineSchema({
     // The teacher who has him in front of her now (`halls.hold`): the next tap ends it.
     held: v.optional(v.object({ by: v.string(), at: v.number() })),
     u: v.optional(v.id("units")),
-    k: seatOn,
+    k: v.union(seatOn, goneKind),
     s: v.number(),
     p: seatPlace,
     since: v.number(),
     dry: v.optional(v.number()),
     q: v.number(),
     g: v.boolean(),
+    g2: v.optional(v.boolean()),
     tries: v.number(),
     back: v.boolean(),
-    skip: v.array(v.number()),
     x: v.array(v.number()),
+    pct: v.optional(v.number()),
     ty: v.array(v.number()),
     ask: v.optional(v.number()),
     asked: v.array(v.number()),
-    to: v.optional(seatGive),
+    to: v.optional(v.object({ u: v.id("units"), k: v.union(classKind, goneKind), s: v.number() })),
     lane: v.optional(v.union(v.literal("first"), v.literal("next"))),
     away: v.optional(v.boolean()),
-    tv: v.number(),
-    pv: v.number(),
+    // Of the skill check and the sheets' own versions, gone since the evening of 1 Jan 2027: unread.
+    skip: v.optional(v.array(v.number())),
+    tv: v.optional(v.number()),
+    pv: v.optional(v.number()),
     had: v.array(v.id("units")),
   })
     .index("by_here", ["here"])
     .index("by_sid", ["sid"]),
 
   /**
-   * The story of one skill (or check, or test) of a student: every tap with its time, who tapped, the place it led to (`ev`;
-   * "home" and "here" = he left and came again in the middle of it), and what came of it: how often Room 1 sent him back
-   * (`tries`), red sheets (`reds`), the wrong questions of the front and the back the first time (`front`, `back`), of the
-   * check or the test (`x`), both signatures, when it was done; `skip` = his theory sheet was skipped. No page reads these
-   * live: his numbers are worked out of them after class.
+   * The story of one skill of a student (k S), or of his unit's Mixed sheet (k M): every tap with its time, who tapped, the
+   * place it led to (`ev`; "home" and "here" = he left and came again in the middle of it), and what came of it: how often
+   * Room 1 sent him back (`tries`), red sheets (`reds`), his wrong questions and percent the first time (`x`, `pct`), what was
+   * still wrong after a red sheet (`again`), the three signatures (`sig1` the theory's, Room 1; `sig2` the guided questions',
+   * the Hall 1 teacher; `sig3` the practice sheet's, the Hall 2 teacher), when it was done. `v` = the unit's version then. No
+   * page reads these live: his numbers are worked out of them after class.
    */
   sheetRuns: defineTable({
     sid: v.id("students"),
@@ -796,12 +804,12 @@ export default defineSchema({
     up: v.number(),
     tries: v.number(),
     reds: v.number(),
-    skip: v.optional(v.boolean()),
-    front: v.optional(v.array(v.number())),
-    back: v.optional(v.array(v.number())),
     x: v.optional(v.array(v.number())),
+    pct: v.optional(v.number()),
+    again: v.optional(v.array(v.number())),
     sig1: v.optional(v.number()),
     sig2: v.optional(v.number()),
+    sig3: v.optional(v.number()),
     done: v.optional(v.number()),
     ev: v.array(
       v.object({
@@ -812,6 +820,7 @@ export default defineSchema({
         t: v.optional(v.number()),
         ask: v.optional(v.number()),
         x: v.optional(v.array(v.number())),
+        pct: v.optional(v.number()),
         g: v.optional(v.boolean()),
       }),
     ),
@@ -836,9 +845,6 @@ export default defineSchema({
       }),
     ),
   }).index("by_sid", ["sid"]),
-
-  /** A version's questions and answers, a row a skill (k S), the skill check (C) and the unit test (U): a post reads one. */
-  sheetSkills: defineTable({ unitId: v.id("units"), v: v.number(), k: seatOn, s: v.number(), d: v.any() }).index("by_unit", ["unitId", "v", "k", "s"]),
 
   /** Copies in a rack, a sheet and version a row. `cAt` / `cBy` = when they were last counted, and by whom. */
   sheetRack: defineTable({
@@ -871,6 +877,22 @@ export default defineSchema({
     printedBy: v.optional(v.string()),
     cash: v.optional(v.id("cash")),
   }).index("by_state", ["state", "at"]),
+
+  /**
+   * A sheet's own PDF (1 Jan 2027, convex/lib/sheetMade.ts): made by the PDF server when a print needs it, kept while nothing on
+   * it changes; one row a sheet. `made` = its last file and what it was made from (`of`). `job` = it is being made from `of`
+   * since `at`, or the last try failed (`err`). `h` = the hash of the ticket the PDF server reads this one sheet with meanwhile.
+   */
+  sheetMade: defineTable({
+    u: v.id("units"),
+    k: classKind,
+    s: v.number(),
+    made: v.optional(v.object({ of: v.string(), file: v.id("_storage"), pages: v.number(), bytes: v.number(), at: v.number() })),
+    job: v.optional(v.object({ of: v.string(), at: v.number(), err: v.optional(v.string()) })),
+    h: v.optional(v.string()),
+  })
+    .index("by_sheet", ["u", "k", "s"])
+    .index("by_ticket", ["h"]),
 
   /**
    * The government's own textbook for a unit (23 Nov 2026, convex/lib/gov.ts): the row says a unit HAS one and how
@@ -1038,12 +1060,20 @@ export default defineSchema({
     lessonTest: v.optional(v.boolean()),
     /**
      * He is in the class of two halls (31 Dec 2026; Settings → Students → Class of two halls): he learns from the sheets
-     * (convex/lib/sheets.ts), the Print page counts him, and the old pages leave him alone: no book of his on them, never
-     * out of work, never called. Signing in and the fees stay. Unset = as before.
+     * (convex/lib/sheets.ts), the Print page counts him, his practice sheets are marked on Correction (convex/lib/hallMarks.ts),
+     * and the other pages leave him alone: no book of his on them, never out of work, never called. Signing in and the fees
+     * stay. Unset = as before.
      */
     sheet: v.optional(v.boolean()),
     /** When he was ticked: a class day before it was one of the old kind. */
     sheetAt: v.optional(v.number()),
+    /**
+     * His practice sheets on Correction (31 Dec 2026, convex/hallMarks.ts): `hall` = the unit whose question book he was marked in
+     * last (written with a first mark, so the board needn't read every row of his to know it), `hallSee` = the one a
+     * corrector opened from the row of units on his paper (it comes along for a while; nothing of his is written by looking).
+     */
+    hall: v.optional(v.object({ u: v.id("units"), at: v.number() })),
+    hallSee: v.optional(v.object({ u: v.id("units"), at: v.number() })),
     /** His index number (1001, 1002…, never reused): he types it with his code in the family app. Not secret. */
     index: v.optional(v.number()),
     /**

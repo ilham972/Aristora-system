@@ -11,6 +11,7 @@ import type { Id } from "./_generated/dataModel";
 import { viewer } from "./lib/auth";
 import { asMaster, bookFor, keyRow } from "./lib/backend";
 import type { MasterData } from "./lib/book";
+import { numbersIn } from "./lib/planBook";
 import { placesProblems, type TeachPlan } from "./lib/teachStages";
 
 const token = v.optional(v.string());
@@ -26,11 +27,11 @@ const planRow = (ctx: QueryCtx, unitId: Id<"units">) =>
     .withIndex("by_unit", (q) => q.eq("unitId", unitId))
     .first();
 
-/** A unit's stages with who saved them and when (null: none yet). */
+/** A unit's stages with who saved them and when (null: none yet), our own questions with the numbers they have in the book as it is now. */
 export async function stagesOf(ctx: QueryCtx, unitId: Id<"units">): Promise<{ plan: TeachPlan; by: string; updatedAt: number } | null> {
   const row = await rowOf(ctx, unitId);
   const p = row ? await planRow(ctx, unitId) : null;
-  return row && p ? { plan: p.plan as TeachPlan, by: row.by, updatedAt: row.updatedAt } : null;
+  return row && p ? { plan: numbersIn(p.plan as TeachPlan, await stagesBook(ctx, unitId)), by: row.by, updatedAt: row.updatedAt } : null;
 }
 
 /** The workbook a unit's stages place the questions of (null: none in the app yet). */

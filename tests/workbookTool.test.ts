@@ -7,9 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { outOf } from "../convex/lib/book";
+import { MIX_EN, type SkillFile } from "../convex/lib/skills";
+import { check, read, sameSkills, written } from "../scripts/skills";
 import { checkUnit, coverArt, lay, readBuild } from "../scripts/workbook";
 import { readWorkbookHtml } from "../src/workbookFile";
 import U01 from "./fixtures/workbook-g8-u01.html?raw";
+import { madeUpPlan, own } from "./stagesPlan";
 
 const BOOK = readWorkbookHtml(U01, "G8_U01_Workbook_source_v3.zip")[0];
 const box = (v: string) => ({ k: "box", b: [{ v: [v] }] });
@@ -117,5 +120,75 @@ describe("scripts/workbook.ts: lay and check, offline", () => {
     expect(got!.req.cover).toBe(art);
     expect(got!.made.cover).toBe(art);
     expect(said.join("\n")).not.toMatch(/No cover drawing/);
+  });
+
+  /** Teach's stages of the fixture: three skills, one question of ours, one card (Q60) whose two parts belong to two skills. */
+  const planned = () => {
+    const plan = madeUpPlan([
+      [{ d: [1, 2, 3].map((q) => ({ q })), e: Array.from({ length: 27 }, (_, i) => ({ q: i + 4 })) }],
+      [{ d: [{ q: 31 }, own(31)], e: Array.from({ length: 21 }, (_, i) => ({ q: i + 32 })) }, { d: [{ q: 53 }, { q: 60, p: ["i"] }] }],
+      [{ d: [{ q: 54 }, { q: 60, p: ["ii"] }], e: Array.from({ length: 19 }, (_, i) => ({ q: i + 55 })).filter((x) => x.q !== 60) }],
+    ]);
+    const key = JSON.parse(keyFile()) as { units: { questions: { q: number; marks: number; a: unknown }[] }[] };
+    const q60 = key.units[0].questions.find((x) => x.q === 60)!;
+    q60.a = [{ p: "i", a: "**1**", m: 1, t: box("1") }, { p: "ii", a: "**2**", m: q60.marks - 1, t: box("2") }];
+    writeFileSync(join(build, "answer-key.json"), JSON.stringify(key));
+    return plan;
+  };
+
+  test("Teach's stages as plan.json (31 Dec 2026): the unit is judged as their cut, skills.json is not looked at", () => {
+    const plan = planned();
+    lay(dir, "G8-U01", build);
+    writeFileSync(join(dir, "G8-U01", "skills.json"), "not even JSON");
+    writeFileSync(join(dir, "G8-U01", "plan.json"), JSON.stringify(plan));
+    said.length = 0;
+    const got = checkUnit(dir, "G8-U01");
+    const out = said.join("\n");
+    expect(got, out).not.toBeNull();
+    expect(out).toMatch(/G8-U01: from Teach's stages \(plan\.json\); skills\.json is not looked at\./);
+    expect(got!.made.items).toHaveLength(74); // 73 and ours
+    expect(got!.made.plan!.skills[1].types[0].d[1]).toMatchObject({ n: 32 });
+    expect("skills" in got!.req).toBe(false);
+    expect(out).toMatch(/THE SKILL BOOK \(what the T page will show, and what prints\): 4 levels/);
+    expect(out).toMatch(new RegExp(`Level 4 · ${MIX_EN} · Q74 · 1 question`));
+    expect(out).toMatch(/G8-U01: READY to ship/);
+    // Mixed is no lesson: never "one question: is it a lesson of its own?".
+    expect(out).not.toMatch(/Level 4 has one question/);
+    // Something wrong in the stages: the app's own words, before anything is sent.
+    plan.skills[2].types[0].t = [];
+    writeFileSync(join(dir, "G8-U01", "plan.json"), JSON.stringify(plan));
+    said.length = 0;
+    expect(checkUnit(dir, "G8-U01")).toBeNull();
+    expect(said.join("\n")).toMatch(/WRONG: Teach's plan: Skill 3, type 1: Stage 2 needs 1 to 4 questions of it\./);
+  });
+
+  test("a cut unit pulled and read again: its Types, each question's, and Mixed are carried (scripts/skills.ts)", () => {
+    const plan = planned();
+    lay(dir, "G8-U01", build);
+    writeFileSync(join(dir, "G8-U01", "plan.json"), JSON.stringify(plan));
+    const { made } = checkUnit(dir, "G8-U01")!;
+    const udir = join(dir, "G8-U01");
+    const kept: SkillFile = { skills: made.skills.map((s, i) => ({ ...s, k: `k${i + 1}` })), tags: made.tags };
+    const file = written("G8-U01", kept);
+    expect(file.skills[3]).toEqual({ id: "S4", ta: "கலந்த வினாக்கள்", en: MIX_EN, mix: true, k: "k4" });
+    expect([file.tags["1"], file.tags["74"]]).toEqual(["S1.1", { i: "S2.2", ii: "S3.1" }]);
+    // The laid-out folder as a pull of the unit now: the book of the cut.
+    const unit = JSON.parse(readFileSync(join(udir, "unit.json"), "utf8"));
+    writeFileSync(join(udir, "unit.json"), JSON.stringify({ ...unit, data: made.data, answers: made.answers }));
+    writeFileSync(join(udir, "skills.json"), JSON.stringify(file));
+    const back = read(udir, { ...unit, data: made.data, answers: made.answers });
+    expect(back.wrong).toEqual([]);
+    expect(back.file).toEqual(kept);
+    said.length = 0;
+    expect(check(udir), said.join("\n")).toBe(true);
+    const out = said.join("\n");
+    expect(out).toMatch(/74 questions · 3 skills/);
+    expect(out).toMatch(/Mixed 1 q · they need two of this unit's skills or more: 74/);
+    expect(out).toMatch(/This unit's skills are Teach's list, and its book is cut from it: change a skill there/);
+    expect(out).not.toMatch(/No question carries/);
+    // Read back from the app: the same, whatever keys the app gave; another Type is not the same.
+    expect(sameSkills(back.file, made)).toBe(true);
+    expect(sameSkills(back.file, { ...made, tags: made.tags.map((t) => (t.q === 1 ? { ...t, t: 2 } : t)) })).toBe(false);
+    expect(sameSkills(back.file, { ...made, skills: made.skills.map((s) => (s.mix ? { ...s, mix: undefined } : s)) })).toBe(false);
   });
 });

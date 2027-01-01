@@ -1,13 +1,15 @@
 // Test harness: the real phone app (dist/) in Chromium, talking to the real
 // Convex functions running in convex-test, through a bridge instead of the network.
 
-import { convexTest } from "convex-test";
+import { convexTest, type TestConvex } from "convex-test";
 import { makeFunctionReference } from "convex/server";
+import { convexToJson, jsonToConvex, type JSONValue } from "convex/values";
 import { readFile } from "node:fs/promises";
-import http from "node:http";
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize } from "node:path";
 import schema from "../../convex/schema";
+import { inTurnStores } from "../actionStore";
 
 const require = createRequire(import.meta.url);
 // Playwright is installed globally in this environment.
@@ -23,7 +25,7 @@ type Context = import("playwright").BrowserContext;
  * before it still check a level once, at its end.
  */
 export function makeBackend(modules: Record<string, () => Promise<unknown>>, opts: { each?: boolean } = {}) {
-  const t = convexTest(schema, modules);
+  const t: TestConvex<typeof schema> = convexTest(schema, inTurnStores(modules, () => t));
   let once: Promise<unknown> | null = null;
   const subs = new Map<string, { page: Page; name: string; args: Record<string, unknown> }>();
   let chain: Promise<unknown> = Promise.resolve();
@@ -214,13 +216,42 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-/** Serve dist/ with the same headers Vercel will send (from vercel.json). */
-export async function serveDist(root: string): Promise<{ url: string; close: () => Promise<void> }> {
+type Server = { url: string; close: () => Promise<void> };
+async function listen(server: http.Server): Promise<Server> {
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as { port: number }).port;
+  return { url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(() => r())) };
+}
+
+/**
+ * The backend's queries over HTTP, as a server asks Convex (1 Jan 2027: the PDF server with its ticket, api/pdf.mjs; its
+ * ARISTORA_CONVEX_URL). `t` = the backend of the run-through that is on. Nobody is signed in there.
+ */
+export async function serveQueries(t: () => TestConvex<typeof schema>): Promise<Server> {
+  return await listen(
+    http.createServer(async (req, res) => {
+      let body = "";
+      for await (const c of req) body += c;
+      const { path, args } = JSON.parse(body) as { path: string; args: JSONValue[] };
+      let out: unknown;
+      try {
+        out = { status: "success", value: convexToJson(((await t().query(makeFunctionReference<"query">(path), jsonToConvex(args[0]) as never)) ?? null) as never) };
+      } catch (e) {
+        out = { status: "error", errorMessage: String((e as Error).message ?? e) };
+      }
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(out));
+    }),
+  );
+}
+
+/** Serve dist/ with the same headers Vercel will send (from vercel.json); `pdf` = the app's PDF server at /api/pdf, as there. */
+export async function serveDist(root: string, pdf?: (req: IncomingMessage, res: ServerResponse) => Promise<unknown>): Promise<Server> {
   const config = JSON.parse(await readFile(join(root, "..", "vercel.json"), "utf8")) as {
     headers: { source: string; headers: { key: string; value: string }[] }[];
   };
   const server = http.createServer(async (req, res) => {
     const path = decodeURIComponent((req.url ?? "/").split("?")[0]);
+    if (pdf && path === "/api/pdf") return void (await pdf(req, res));
     const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path)); // a folder: its index.html, as on Vercel
     if (!file.startsWith(root)) {
       res.writeHead(403).end();
@@ -237,7 +268,5 @@ export async function serveDist(root: string): Promise<{ url: string; close: () 
       res.writeHead(404).end("Not found");
     }
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  const port = (server.address() as { port: number }).port;
-  return { url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(() => r())) };
+  return await listen(server);
 }

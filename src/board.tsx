@@ -11,6 +11,7 @@ import type { SectionData } from "../convex/lib/book";
 import type { MarkState } from "../convex/lib/status";
 import { mutate } from "./backend";
 import type { View } from "./derive";
+import { isHallView } from "./focusData";
 import { CorrectSheet, MasterBook, MasterStrip, TheorySheet, theoryChoices, theoryWords } from "./master";
 import { MoveSheet } from "./move";
 import { nextOf, nowOf } from "./nextData";
@@ -138,6 +139,8 @@ export function Book(props: { role: Role; v: View; onMove: () => void; onCorrect
   // Sending home and back to the hall are Correction's (the owner too); sending to Theory: Correction or Evaluation.
   const canCorrect = may("correction");
   const canRefer = role !== "theory" && (canCorrect || may("evaluation"));
+  // A practice sheet's book of the class of two halls (Correction only): no room takes it, and he is moved nowhere.
+  const hall = isHallView(v);
   return (
     <div class="book-open">
       <p class="book-title">
@@ -160,7 +163,7 @@ export function Book(props: { role: Role; v: View; onMove: () => void; onCorrect
             Going home
           </button>
         )}
-        {v.ms && canRefer && (
+        {v.ms && canRefer && !hall && (
           <button type="button" class={`btn ghost small${v.ms.reteach ? " on" : ""}`} onClick={props.onTheory}>
             {v.ms.reteach ? `Theory: ${theoryWords(v.ms)} ✓` : "Needs theory"}
           </button>
@@ -174,9 +177,11 @@ export function Book(props: { role: Role; v: View; onMove: () => void; onCorrect
             Back in the hall
           </button>
         )}
-        <button type="button" class="btn ghost small" onClick={props.onMove}>
-          Move: unit or stage
-        </button>
+        {!hall && (
+          <button type="button" class="btn ghost small" onClick={props.onMove}>
+            Move: unit or stage
+          </button>
+        )}
       </div>
       {v.kind === "fighter" && <FighterBook role={role} v={v} />}
       {v.kind === "master" && <MasterBook role={role} v={v} onCorrect={props.onCorrect} />}

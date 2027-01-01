@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
+import { hallOf, type HallPart } from "./hallMarks";
 import { viewer } from "./lib/auth";
 import { attendanceOff, givenWork, hereNow, mayBeOpen, openWork } from "./lib/backend";
 import { classList } from "./lib/roster";
@@ -14,7 +15,9 @@ import { recentSim, simInfo } from "./sim";
  * in, marks to explain, questions for Theory), so Evaluation, Theory and Correction see every book; `given` = the
  * books given to him (not his book now): whether each still has work (then he is not "out of work") and whether it is
  * finished (Correction's row of his books leaves it out); `sk` = his rows in the printed Sakarath book he holds (19 Nov
- * 2026: given on the Books page), every unit he has a row in whatever it waits for, for Correction only.
+ * 2026: given on the Books page), every unit he has a row in whatever it waits for, for Correction only; `hall` = a student
+ * of the class of two halls (31 Dec 2026): the question book of the unit he is in, whose levels are his practice sheets, for
+ * Correction only (convex/hallMarks.ts).
  * Two classes share the server (31 Oct 2026): the real class, and the simulation's made-up students (test students,
  * 1 Nov 2026) that only a phone showing the simulation sees (`test`). Each phone gets its own class's students and their
  * calls; `tests` = how many test students there are (so a real-class phone can offer the switch); `sim` = the
@@ -31,6 +34,7 @@ export const get = query({
     const more: Record<string, Doc<"progress">[]> = {};
     const given: Record<string, Given[]> = {};
     const sk: Record<string, Doc<"progress">[]> = {};
+    const hall: Record<string, HallPart> = {};
     const cache = new Map<string, Doc<"books"> | null>();
     for (const s of light.students) {
       const h = await hisBoard(ctx, s, light.calls, cache, light.attOff);
@@ -39,8 +43,9 @@ export const get = query({
       if (h.more) more[s._id] = h.more;
       if (h.given) given[s._id] = h.given;
       if (h.sk) sk[s._id] = h.sk;
+      if (h.hall) hall[s._id] = h.hall;
     }
-    return { ...light, progress, books, more, given, sk };
+    return { ...light, progress, books, more, given, sk, hall };
   },
 });
 
@@ -114,7 +119,7 @@ export const his = query({
   handler: async (ctx, args) => {
     await viewer(ctx, args.token);
     const s = await ctx.db.get(args.id);
-    if (!s || s.archived) return { s: null, progress: null, books: {}, more: null, given: null, sk: null };
+    if (!s || s.archived) return { s: null, progress: null, books: {}, more: null, given: null, sk: null, hall: null };
     const calls = [
       ...(await ctx.db
         .query("calls")
@@ -179,6 +184,7 @@ async function hisBoard(
   let more: Doc<"progress">[] | null = null;
   let given: Given[] | null = null;
   let sk: Doc<"progress">[] | null = null;
+  let hall: HallPart | null = null;
   let progress: Doc<"progress"> | null = null;
   const bookOf = async (unitId: Id<"units">, stage: "fighter" | "master") => {
     const key = `${unitId}:${stage}`;
@@ -193,8 +199,14 @@ async function hisBoard(
     }
     return cache.get(key) ?? null;
   };
-  // The class of two halls (31 Dec 2026): he learns from his sheets; no old page reads a book of his (his marks stay).
-  if (s.sheet) return { progress, books, more, given, sk };
+  // The class of two halls (31 Dec 2026): he learns from his sheets; no other page reads a book of his (his marks stay).
+  // Correction marks his practice sheets: the question book of the unit he is in comes along for it alone.
+  if (s.sheet) {
+    const h = await hallOf(ctx, s, hereNow(s, off), bookOf, Date.now);
+    if (h) for (const b of h.books) books[`${b.unitId}:master`] = b;
+    hall = h?.part ?? null;
+    return { progress, books, more, given, sk, hall };
+  }
   const mine = calls.filter((c) => c.studentId === s._id);
   if (hereNow(s, off)) {
     // A book a room has him for travels while the call lasts (so her card shows that book, even with nothing left).
@@ -248,7 +260,7 @@ async function hisBoard(
     const b = await bookOf(unitId, stage);
     if (b) books[`${unitId}:${stage}`] = b;
   }
-  return { progress, books, more, given, sk };
+  return { progress, books, more, given, sk, hall };
 }
 
 export const archived = query({

@@ -32,6 +32,8 @@ crons.weekly("the week's most improved in Us", { dayOfWeek: "sunday", hourUTC: 1
 crons.daily("drop app time older than two months", { hourUTC: 19, minuteUTC: 5 }, internal.online.sweep, {});
 crons.daily("drop AI checks older than three days", { hourUTC: 19, minuteUTC: 15 }, internal.ai.sweep, {});
 crons.daily("drop the owl's old chat lines and clips", { hourUTC: 19, minuteUTC: 25 }, internal.owl.sweep, {});
+// The units of the class of two halls (1 Jan 2027, convex/lib/sheetUnits.ts): their rows follow by themselves; one never made is made here.
+crons.interval("keep the halls' units ready", { hours: 12 }, internal.halls.fillUnits, {});
 crons.daily("drop the shop's print files older than a day", { hourUTC: 19, minuteUTC: 35 }, internal.sheets.sweep, {});
 crons.interval("the AI takes the cards it never checked (its switch on)", { minutes: 30 }, internal.ai.autoSweep, {});
 crons.weekly("pay day: last week's XP pays coins", { dayOfWeek: "sunday", hourUTC: 18, minuteUTC: 45 }, internal.coins.payday, {});

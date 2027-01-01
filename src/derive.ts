@@ -4,6 +4,7 @@
 
 import { fighter, type Fighter, lvLabel, type MasterData, type SectionData } from "../convex/lib/book";
 import { slDay } from "../convex/lib/day";
+import { classOnly } from "../convex/lib/hallMarks";
 import { computeMaster, EMPTY_MASTER, masterEvalUrgency, type MState, type MStatus } from "../convex/lib/master";
 import { isSkbGrade } from "../convex/lib/sakarath";
 import {
@@ -91,6 +92,16 @@ export type View = {
    * book of his, whatever it waits for. Correction's only (its units row and papers); no other page reads it.
    */
   sk: View[];
+  /**
+   * The class of two halls (31 Dec 2026): the question books of his practice sheets, the unit he is in first (`hallAt`; null
+   * with `hallNo` = that unit has no question book). Correction's only: his main view has no book, and no other page reads
+   * these.
+   */
+  hall: View[];
+  hallAt?: string | null;
+  hallNo?: string | null;
+  /** On one of those: his row as it is on the server (`mm` leaves out what only his phone marked at home). */
+  raw?: MState;
   /** On one of his other books: his main view (his book now, where he is). */
   home?: View;
 };
@@ -117,7 +128,7 @@ function bookView(home: View, p: Progress): View | null {
   const unit = unitOf(p.unitId);
   const doc = bookDocAt(p.unitId, p.stage);
   if (!unit || !doc) return null;
-  const base = { ...home, unit, stage: p.stage as Stage, home, others: [], sk: [], tag: tagOf(home.s, unit), key: `${home.s._id}:${p.unitId}:${p.stage}` };
+  const base = { ...home, unit, stage: p.stage as Stage, home, others: [], sk: [], hall: [], tag: tagOf(home.s, unit), key: `${home.s._id}:${p.unitId}:${p.stage}` };
   if (doc.data.kind === "fighter" && p.stage === "fighter") {
     const f = fighter(doc.data);
     const saved = (p.marks ?? {}) as Marks;
@@ -132,6 +143,22 @@ function bookView(home: View, p: Progress): View | null {
     return { ...base, kind: "master", f: null, st: null, marks: {}, mb: doc.data, ms, mm, pending: ms.pending };
   }
   return null;
+}
+
+/**
+ * A question book of a student of the class of two halls, as a view of its own: its levels are his practice sheets. No row
+ * there yet (`p` missing) = nothing marked: looking never makes one. What he lost waits for nobody here (`pending`).
+ */
+function hallView(home: View, unitId: string, p: Progress | undefined): View | null {
+  const unit = unitOf(unitId);
+  const doc = bookDocAt(unitId, "master");
+  if (!unit || doc?.data.kind !== "master") return null;
+  const raw = p ? masterStateIn(home.s, p) : EMPTY_MASTER;
+  const mm = classOnly(raw, doc.data);
+  return {
+    ...home, unit, stage: "master", kind: "master", home, others: [], sk: [], hall: [], tag: tagOf(home.s, unit), key: `${home.s._id}:${unitId}:master`,
+    f: null, st: null, marks: {}, mb: doc.data, ms: computeMaster(mm, doc.data), mm, raw, pending: [],
+  };
 }
 
 /** "3 min", or "under 1 min". */
@@ -189,7 +216,8 @@ export function buildViews(board: Board, now: number): View[] {
   }
   const views = board.students.map((s): View => {
     // The class of two halls (31 Dec 2026, `sheet`): he learns from his sheets, so no book of his is read here. He is never
-    // out of work, quiet, waiting or called: only signed in or not (his marks and his book wait, untouched).
+    // out of work, quiet, waiting or called: only signed in or not (his marks and his book wait, untouched). The question
+    // book of his practice sheets is `hall`, below: Correction's alone.
     const unit = s.sheet ? null : unitOf(s.unitId);
     const stage = (s.sheet ? null : (s.stage ?? null)) as Stage | null;
     const f = stage === "fighter" ? fighterOf(s) : null;
@@ -321,6 +349,7 @@ export function buildViews(board: Board, now: number): View[] {
       given,
       others: [],
       sk: [],
+      hall: [],
     };
     for (const p of board.more?.[s._id] ?? []) {
       const b = bookView(view, p);
@@ -329,6 +358,15 @@ export function buildViews(board: Board, now: number): View[] {
     for (const p of board.sk?.[s._id] ?? []) {
       const b = bookView(view, p);
       if (b) view.sk.push(b);
+    }
+    const h = s.sheet ? board.hall?.[s._id] : undefined;
+    if (h) {
+      view.hallAt = h.at;
+      view.hallNo = h.no ?? null;
+      for (const id of h.units) {
+        const b = hallView(view, id, h.rows.find((p) => p.unitId === id));
+        if (b) view.hall.push(b);
+      }
     }
     return view;
   });

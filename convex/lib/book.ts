@@ -44,6 +44,8 @@ export interface MasterLevel {
   name?: string;
   /** A skill workbook's level: its skill ("G8-U05-S3"). */
   skill?: string;
+  /** The Mixed level (31 Dec 2026): questions that need two of the unit's skills or more; said as "Mixed", never "S11". */
+  mix?: true;
 }
 
 export interface MasterData {
@@ -59,7 +61,8 @@ export interface MasterData {
    * skillWorkbook): levels by skill, named; Part I and Part II as runs where they fall inside a level.
    */
   skills?: true;
-  /** Each question's number in the book before (index = question − first): the hidden permanent number. */
+  /** Each question's number in the book before (index = question − first): the hidden permanent number; 0 = a question of
+   *  our own, written by Teach's plan (31 Dec 2026, lib/planBook.ts). */
   was?: number[];
   /** When it became the skill workbook (the history's older lines keep their old level numbers). */
   since?: number;
@@ -241,6 +244,11 @@ export function levelOutOf(data: MasterData, l: MasterLevel): number[] | null {
 /** The first question of a workbook: 1, or where a topic tute's past papers start (they go on from its ladder). */
 export function firstQuestion(data: MasterData): number {
   return data.parts.length ? data.parts[0].from : 1;
+}
+
+/** A question of our own (lib/planBook.ts: Teach's plan holds its words; the next cut writes it again from there), not a past paper's. */
+export function isOurs(data: MasterData, q: number): boolean {
+  return data.was?.[q - firstQuestion(data)] === 0;
 }
 
 export function bookTotal(data: MasterData): number {

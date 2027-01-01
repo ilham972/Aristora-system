@@ -1446,6 +1446,8 @@ function describe(e: Doc<"events">): string {
       return `Q${e.q ?? "?"} moved to another skill: ${v}`;
     case "book-skills":
       return `the skill book is the workbook now: ${v}`;
+    case "book-cut":
+      return `the question book made from Teach's list: ${v}`;
     case "session-start":
       return "Session started";
     case "session-end":

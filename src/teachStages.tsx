@@ -244,7 +244,7 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
     );
   };
   const ownQuestion = (o: OwnItem, no: number, id: string) => (
-    <Question key={id} no={no} from={o.g ? `Like the government book · ${o.g}` : "New question"} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={o.s} a={o.a} afig={o.afig} />}>
+    <Question key={id} no={no} from={`${o.n === undefined ? "" : `Q${o.n} · `}${o.g ? `Like the government book · ${o.g}` : "New question"}`} open={isOpen(id)} onTap={() => flip(id)} answer={<Steps s={o.s} a={o.a} afig={o.afig} />}>
       <Words t={o.ask} cls="ask" />
       {o.fig && <Figure svg={o.fig} />}
     </Question>
@@ -259,6 +259,7 @@ export function TeachStages(props: { unit: Unit; stages: StagesUnit; printed: Pr
       for (const x of t.d) {
         n++;
         if (isBook(x)) inBook.push(itemLabel(x));
+        else if (x.n !== undefined) inBook.push(`Q${x.n}`); // one of ours, in the question book since 31 Dec 2026 (lib/planBook.ts)
         else own.push(n);
       }
   }
