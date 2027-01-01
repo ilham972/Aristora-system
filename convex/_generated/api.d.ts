@@ -111,6 +111,7 @@ import type * as lib_seal from "../lib/seal.js";
 import type * as lib_sha256 from "../lib/sha256.js";
 import type * as lib_sheetMade from "../lib/sheetMade.js";
 import type * as lib_sheetRows from "../lib/sheetRows.js";
+import type * as lib_sheetTicket from "../lib/sheetTicket.js";
 import type * as lib_sheetUnits from "../lib/sheetUnits.js";
 import type * as lib_sheets from "../lib/sheets.js";
 import type * as lib_sim from "../lib/sim.js";
@@ -277,6 +278,7 @@ declare const fullApi: ApiFromModules<{
   "lib/sha256": typeof lib_sha256;
   "lib/sheetMade": typeof lib_sheetMade;
   "lib/sheetRows": typeof lib_sheetRows;
+  "lib/sheetTicket": typeof lib_sheetTicket;
   "lib/sheetUnits": typeof lib_sheetUnits;
   "lib/sheets": typeof lib_sheets;
   "lib/sim": typeof lib_sim;

@@ -175,10 +175,13 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
 
   const warm = (list: readonly { u: string; k: PrintLine["k"]; s: number }[], again?: true) => mutate(api.sheetMade.warm, { sheets: list.map((x) => ({ u: x.u as Id<"units">, k: x.k, s: x.s })), again });
   // A sheet of the list without a file (never made, or a word on it changed): started here, one job a sheet, never twice (the
-  // server sees to it). A file for the shop made before that is an old one.
+  // server sees to it). A file for the shop made before that is an old one. As the page opens it asks once in any case: the
+  // server then looks whether the site draws the sheets another way since.
   const todo = files.todo.map((x) => sheetKey(x.u, x)).join(" ");
+  const asked = useRef(false);
   useEffect(() => {
-    if (!todo) return;
+    if (!todo && asked.current) return;
+    asked.current = true;
     made.current = null;
     void warm(files.todo).catch(() => undefined); // no signal: Share makes them
   }, [todo]);

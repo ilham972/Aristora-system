@@ -1,6 +1,7 @@
 // The sheets' own files, made when a print needs them (1 Jan 2027; the rules and the why: convex/lib/sheetMade.ts). Two public
 // functions and the steps of the action that makes them (convex/sheetPdf.ts):
 // - `warm` (the Print page, as it opens): today's sheets without a fresh file are started, so that Share is quick in the shop.
+//   With none to start it still looks whether the site draws the sheets another way since (`looked`).
 // - `paper` (**open on purpose**: its key is a ticket): what the PDF server (api/pdf.mjs) needs to print the one sheet this
 //   ticket was made for, and nothing else. An action has no sign-in, and nobody's token is ever kept or handed on: the action
 //   makes a secret of 32 random bytes for one sheet, gives the app its hash (`start`), the secret itself to the PDF server
@@ -18,9 +19,10 @@ import type { MasterData } from "./lib/book";
 import { feeCfg } from "./lib/feeRows";
 import { internalMutation, mutation } from "./lib/fn";
 import { PAPER_DEFAULT } from "./lib/money";
-import { claim, TICKET_MS, ticketHash } from "./lib/sheetMade";
+import { claim, JOB_MS, LOOK_KEY, lookRow, nowOf } from "./lib/sheetMade";
 import { unitsIn } from "./lib/sheetRows";
 import { costOfList, failedWords, LINES_MOST, refOk, sheetKey, sheetName, versionOf } from "./lib/sheets";
+import { isTicket, TICKET_MS, ticketHash } from "./lib/sheetTicket";
 import { storedLevels } from "./lib/skillBook";
 import type { Skill, SkillTag } from "./lib/skills";
 import { classKind } from "./schema";
@@ -41,7 +43,7 @@ export const warm = mutation({
       if (!refs.length || u.miss) continue;
       for (const c of await claim(ctx, u, refs, now, args.again ? Infinity : 0)) if (c.st === "mine") ids.push(c.id);
     }
-    if (ids.length) await ctx.scheduler.runAfter(0, internal.sheetPdf.sheets, { ids });
+    await ctx.scheduler.runAfter(0, internal.sheetPdf.sheets, { ids });
     return ids.length;
   },
 });
@@ -91,7 +93,7 @@ async function levelPaper(ctx: QueryCtx, r: Doc<"sheetMade">): Promise<SheetPape
 export const paper = query({
   args: { ticket: v.string() },
   handler: async (ctx, args): Promise<SheetPaper | null> => {
-    if (!/^[0-9a-f]{64}$/.test(args.ticket)) return null;
+    if (!isTicket(args.ticket)) return null;
     const r = await ctx.db
       .query("sheetMade")
       .withIndex("by_ticket", (q) => q.eq("h", ticketHash(args.ticket)))
@@ -108,14 +110,37 @@ export const paper = query({
 
 // ---------------------------------------------------------------- the steps of the action (convex/sheetPdf.ts)
 
-/** This sheet's turn: its ticket begins. null = nothing to do any more (made meanwhile, or taken by another job). */
+/** How the sheets look on the site now: another look than before = every file is old (lib/sheetMade.ts). */
+export const looked = internalMutation({
+  args: { look: v.string() },
+  handler: async (ctx, a): Promise<void> => {
+    const row = await lookRow(ctx);
+    if (!row) await ctx.db.insert("meta", { key: LOOK_KEY, value: a.look });
+    else if (row.value !== a.look) await ctx.db.patch(row._id, { value: a.look });
+  },
+});
+
+/**
+ * This sheet's turn: its ticket begins, and the job says what the sheet is made from at this moment (he may have changed a word
+ * since it was claimed). null = nothing to do here: another job is at it this moment, it was made meanwhile, or it can't be
+ * printed now.
+ */
 export const start = internalMutation({
   args: { id: v.id("sheetMade"), h: v.string() },
   handler: async (ctx, a): Promise<{ of: string } | null> => {
     const r = await ctx.db.get(a.id);
     if (!r?.job || r.job.err) return null;
-    await ctx.db.patch(r._id, { h: a.h, job: { of: r.job.of, at: Date.now() } });
-    return { of: r.job.of };
+    const now = Date.now();
+    const unit = (await unitsIn(ctx)).find((x) => x.u === r.u);
+    const of = unit && !unit.miss && refOk(r, unit) ? (await nowOf(ctx, unit)).of(r) : null;
+    if (of === null || r.made?.of === of) {
+      await ctx.db.patch(r._id, { h: undefined, job: undefined });
+      return null;
+    }
+    // (Claimed again for a word he changed while it waited its turn: two jobs have it in their lists.)
+    if (r.h && r.job.of === of && now - r.job.at < JOB_MS) return null;
+    await ctx.db.patch(r._id, { h: a.h, job: { of, at: now } });
+    return { of };
   },
 });
 

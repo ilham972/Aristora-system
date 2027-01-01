@@ -28,12 +28,14 @@ export async function sheetPdf(k: string, s: number, pages: number, lines = 0): 
 export type Asked = { name: string; ticket: string };
 /**
  * Stands in for the PDF server until `vi.unstubAllGlobals()`. `pages` = how many a sheet has ("T1", "P3", "M"); `say` = another
- * answer instead (a server that is down …); `gate` = nothing is answered before. `asked` = what it was asked for, in order.
+ * answer instead (a server that is down …); `gate` = nothing is answered before; `look` = how the site draws the sheets (the name
+ * of its print page's script). `asked` = what it was asked for, in order.
  */
-export function pdfServer(t: TestConvex<typeof schema>, o: { pages?: (name: string) => number; say?: (name: string) => Response | undefined; gate?: Promise<void> } = {}): { asked: Asked[] } {
+export function pdfServer(t: TestConvex<typeof schema>, o: { pages?: (name: string) => number; say?: (name: string) => Response | undefined; gate?: Promise<void>; look?: () => string } = {}): { asked: Asked[] } {
   const asked: Asked[] = [];
   const json = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
   vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+    if (url === "http://127.0.0.1:9/print.html") return new Response(`<script type="module" src="/assets/print-${o.look?.() ?? "ONE"}.js"></script>`);
     if (url !== "http://127.0.0.1:9/api/pdf") throw new Error(`a test asked ${url}`);
     const { ticket } = JSON.parse(init.body) as { ticket: string };
     const x = await t.query(api.sheetMade.paper, { ticket });

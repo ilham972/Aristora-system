@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { pagesIn, printFile } from "../convex/lib/printFile";
-import { JOB_MS, TICKET_MS, ticketHash } from "../convex/lib/sheetMade";
+import { JOB_MS } from "../convex/lib/sheetMade";
 import { sheetPill } from "../convex/lib/sheets";
+import { TICKET_MS, ticketHash } from "../convex/lib/sheetTicket";
 import schema from "../convex/schema";
 import { inTurnStores } from "./actionStore";
 import { PER_SKILL, putHallUnit } from "./hallUnit";
@@ -114,8 +115,9 @@ describe("the sheets' files on the server", () => {
     expect(await raw.run(async (ctx) => (await ctx.db.query("cash").collect()).map((c) => [c.a, c.papers]))).toEqual([[91, 13], [21, 3]]);
   }, 60_000);
 
-  test("a file is kept while nothing on it changes: a word on a theory sheet makes that one anew, a question put right every practice sheet, the unit's name all of them; the old files go", async () => {
-    const { asked } = pdfServer(raw);
+  test("a file is kept while nothing on it changes: a word on a theory sheet makes that one anew, a question put right every practice sheet, the unit's name or another look of the sheets all of them; the old files go", async () => {
+    let look = "ONE";
+    const { asked } = pdfServer(raw, { look: () => look });
     const all = ["T1", "P1", "T2", "P2", "M"];
     await print(items(2, ...all));
     const files0 = await stored();
@@ -137,8 +139,16 @@ describe("the sheets' files on the server", () => {
     expect(await again()).toBe("M P1 P2");
     await t.mutation(api.catalog.renameUnit, { unitId: u05, en: "Whole numbers", ta: "முழு எண்கள் (புதிது)" });
     expect(await again()).toBe("M P1 P2 T1 T2");
-    // Five prints, five sheets: nothing else is kept.
-    expect(await stored()).toBe(files0 + 4);
+    expect(await again()).toBe("");
+    // The site draws the sheets another way now: a print finds out by itself; so does the page as it opens, with nothing to start.
+    look = "TWO";
+    expect(await again()).toBe("M P1 P2 T1 T2");
+    look = "THREE";
+    expect((await files()).every((x) => x.includes(" ok "))).toBe(true);
+    expect(await warm([])).toBe(0);
+    await until(async () => (await files()).every((x) => x.includes(" none ")), "every file is old");
+    // Seven prints, five sheets: nothing else is kept.
+    expect(await stored()).toBe(files0 + 6);
     expect((await rows()).length).toBe(5);
   }, 60_000);
 
@@ -161,7 +171,7 @@ describe("the sheets' files on the server", () => {
     // Claimed, then nothing (its action never ran).
     await raw.run((ctx) => ctx.db.insert("sheetMade", { u: u05, k: "T", s: 1, job: { of: "x", at: Date.now() } }));
     const id = (await rows())[0]._id;
-    await warm(["T1"]); // made from something else by now: this one is another job
+    await warm(["T1"]); // the sheet is another one by now: this is another job
     await until(async () => (await row("T1")).made, "T1");
     const of = (await row("T1")).made!.of;
     await raw.run((ctx) => ctx.db.patch(id, { made: undefined, job: { of, at: Date.now() } }));
@@ -233,9 +243,8 @@ describe("the sheets' files on the server", () => {
   /** This sheet's job, begun with a ticket of the test's own. */
   const ticketFor = async (name: string, ticket: string) => {
     const [r] = refs(name);
-    const id = await raw.run((ctx) => ctx.db.insert("sheetMade", { u: u05, ...r, job: { of: "now", at: Date.now() } }));
-    await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(ticket) });
-    return id;
+    const id = await raw.run((ctx) => ctx.db.insert("sheetMade", { u: u05, ...r, job: { of: "claimed", at: Date.now() } }));
+    return { id, of: (await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(ticket) }))!.of };
   };
   const open = (ticket: string) => raw.query(api.sheetMade.paper, { ticket });
 
@@ -256,7 +265,7 @@ describe("the sheets' files on the server", () => {
   }, 60_000);
 
   test("a ticket that is unknown, over, used up or no ticket at all opens nothing", async () => {
-    const id = await ticketFor("T1", TICKET);
+    const { id, of } = await ticketFor("T1", TICKET);
     expect(await open(TICKET)).not.toBeNull();
     for (const x of [OTHER, "", "x", TICKET.toUpperCase(), `${TICKET}0`, ticketHash(TICKET)]) expect(await open(x)).toBeNull();
     vi.setSystemTime(Date.now() + TICKET_MS + 1000);
@@ -264,11 +273,31 @@ describe("the sheets' files on the server", () => {
     vi.setSystemTime(Date.now() - 2 * MIN);
     expect(await open(TICKET)).not.toBeNull();
     // Made, or failed: over at once.
-    await raw.mutation(internal.sheetMade.done, { id, of: "now", err: "the PDF server took too long" });
+    await raw.mutation(internal.sheetMade.done, { id, of, err: "the PDF server took too long" });
     expect(await open(TICKET)).toBeNull();
     // A sheet he takes up again begins with another one.
     await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(TICKET) });
     expect(await open(TICKET)).toBeNull();
+  }, 60_000);
+
+  test("he changes a word between the claim and the sheet's turn: the file is stamped with the words it is made from; a unit that can't be printed any more: no ticket at all", async () => {
+    const id = await raw.run((ctx) => ctx.db.insert("sheetMade", { u: u05, k: "T", s: 1, job: { of: "claimed", at: Date.now() } }));
+    await t.mutation(api.theory.edit, { unitId: u05, s: 1, path: "min", to: 20 });
+    const now = (await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(TICKET) }))!.of;
+    // Claimed twice meanwhile (the word changed while it waited): the second job finds the first one at it.
+    expect(await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(OTHER) })).toBeNull();
+    const a = (await open(TICKET))!;
+    expect("theory" in a && a.theory.plan.skills[0].min).toBe(20);
+    const file = await raw.run((ctx) => ctx.storage.store(new Blob(["x"])));
+    await raw.mutation(internal.sheetMade.done, { id, of: now, file, pages: 4, bytes: 1 });
+    expect((await files())[0]).toBe("T1 ok 4");
+    await raw.run(async (ctx) => {
+      await ctx.db.patch(id, { made: undefined, job: { of: "claimed", at: Date.now() } });
+      const r = (await ctx.db.query("sheetUnits").collect())[0];
+      await ctx.db.patch(r._id, { miss: "Skill 2 has no theory sheet yet" });
+    });
+    expect(await raw.mutation(internal.sheetMade.start, { id, h: ticketHash(OTHER) })).toBeNull();
+    expect([await open(OTHER), (await row("T1")).job]).toEqual([null, undefined]);
   }, 60_000);
 
   test("no secret is kept: the app has the tickets' hashes alone, and nothing scheduled carries a ticket or anybody's sign-in", async () => {

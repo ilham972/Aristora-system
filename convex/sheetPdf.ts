@@ -11,7 +11,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { pagesIn, printFile } from "./lib/printFile";
-import { ticketHash } from "./lib/sheetMade";
+import { ticketHash } from "./lib/sheetTicket";
 
 /** Where the PDF server is. ARISTORA_SITE: the run-throughs' own. */
 const SITE = () => process.env.ARISTORA_SITE || "https://system.aristora.org";
@@ -26,6 +26,16 @@ const LOOK_MS = 1500;
 
 const words = (e: unknown) => String(e instanceof Error ? e.message : e).slice(0, 200);
 const pdf = (bytes: Uint8Array) => new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" });
+
+/** How the sheets look on the site now: the name of the script that draws them, made from its content (scripts/build.mjs). */
+async function look(ctx: ActionCtx): Promise<void> {
+  const page = await fetch(`${SITE()}/print.html`, { signal: AbortSignal.timeout(10_000) }).then(
+    (r) => (r.ok ? r.text() : ""),
+    () => "",
+  );
+  const name = /\/assets\/(print-[\w-]+)\.js/.exec(page)?.[1];
+  if (name) await ctx.runMutation(internal.sheetMade.looked, { look: name });
+}
 
 /** One sheet from the PDF server, or what is wrong. A file with a question or its letters missing is never kept. */
 async function fetchSheet(ticket: string): Promise<{ bytes: Uint8Array; pages: number } | { err: string; final?: boolean }> {
@@ -75,7 +85,10 @@ async function inTurns(ctx: ActionCtx, ids: readonly Id<"sheetMade">[]): Promise
 /** These sheets' files (the Print page is open: convex/sheetMade.ts `warm`). */
 export const sheets = internalAction({
   args: { ids: v.array(v.id("sheetMade")) },
-  handler: async (ctx, a): Promise<void> => await inTurns(ctx, a.ids),
+  handler: async (ctx, a): Promise<void> => {
+    await look(ctx);
+    await inTurns(ctx, a.ids);
+  },
 });
 
 /** The shop's file: each sheet of the list, repeated, in the list's order; kept a day (`sheets.sweep`). */
@@ -85,6 +98,7 @@ export const make = internalAction({
     const end = (x: { file?: Id<"_storage">; bytes?: number; err?: string }) => ctx.runMutation(internal.sheets.printMade, { id: a.id, ...x });
     const till = Date.now() + PRINT_MS;
     try {
+      await look(ctx);
       for (;;) {
         const p = await ctx.runMutation(internal.sheetMade.gather, { id: a.id });
         if (!p) return;

@@ -3,44 +3,46 @@
 // it, and it is kept as long as nothing on it changes. One row a sheet (`sheetMade`): its last file, and the job making it.
 // - `nowOf` = what a file is made from, as a short text (`of`); another one = the file is old. A theory sheet: its own last change,
 //   its skill's name, how many skills the unit has (they stand in its head). A practice sheet and Mixed: the question book's
-//   last change (a cut, a question put right, its style). Every sheet: its unit's name and number.
-//   **The look of the sheets changed in the code (src/theoryPrint.ts, src/skillPrint.ts …): raise PRINT_LOOK**, or the shop
-//   goes on getting the files made before.
+//   last change (a cut, a question put right, its style). Every sheet: its unit's name and number, and how the sheets look: the
+//   code that draws them (src/printEntry.ts and all under it) has a name of its own on the site, made from its content
+//   (scripts/build.mjs). The action reads that name before it makes anything (`LOOK_KEY`), so sheets drawn another way are made
+//   anew with nobody to remember it, and never stamped with a look the site does not have yet (at a deploy the server is first).
 // - One job a sheet, never twice: a mutation claims it (`claim`), the Print page's as it opens or that of a print that needs it.
 // - The PDF server reads the one sheet with a **ticket** (convex/sheetMade.ts `paper`), not with anybody's sign-in.
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { bookFor } from "./backend";
-import { sha256Hex } from "./sha256";
 import { unitsIn, type UnitIn } from "./sheetRows";
 import { KIND_PAGES, markOf, refOk, roadOf, sheetKey, type ClassKind } from "./sheets";
 
-/** Raise it when the sheets look different from the same words: every file is made anew. */
-export const PRINT_LOOK = 1;
+/** In `meta`: the look of the sheets on the site, as last seen ("print-YHTFTER5"). */
+export const LOOK_KEY = "sheets.look";
+export const lookRow = (ctx: QueryCtx) =>
+  ctx.db
+    .query("meta")
+    .withIndex("by_key", (q) => q.eq("key", LOOK_KEY))
+    .first();
 /** A job that hasn't ended by now is dead (the server stopped in the middle): it may be claimed again. */
 export const JOB_MS = 4 * 60_000;
-/** So long the PDF server may read a sheet with its ticket. */
-export const TICKET_MS = 10 * 60_000;
-/** A ticket as the app keeps it: only its hash, so the database opens nothing. */
-export const ticketHash = (ticket: string) => sha256Hex(`aristora:sheet-ticket:${ticket}`);
 
 type UnitId = Id<"units">;
 type Row = Doc<"sheetMade">;
 type Ref = { k: ClassKind; s: number };
 
 /** What each sheet of this unit is made from now (`of`), and how many sides a phone counted of a theory sheet (`sides`). */
-async function nowOf(ctx: QueryCtx, u: UnitIn): Promise<{ of: (r: Ref) => string; sides: (r: Ref) => number | undefined }> {
+export async function nowOf(ctx: QueryCtx, u: UnitIn): Promise<{ of: (r: Ref) => string; sides: (r: Ref) => number | undefined }> {
   const unitId = u.u as UnitId;
   const theory = await ctx.db
     .query("theoryUnits")
     .withIndex("by_unit", (q) => q.eq("unitId", unitId))
     .first();
   const book = (await bookFor(ctx, unitId, "master"))?.updatedAt ?? 0;
+  const look = String((await lookRow(ctx))?.value ?? "");
   const line = (r: Ref) => (r.k === "T" ? theory?.list.find((l) => l.s === r.s) : undefined);
   const head = `${u.grade}|${u.code}|${u.ta}`;
   return {
-    of: (r) => (r.k === "T" ? `${PRINT_LOOK}.${line(r)?.at ?? 0}.${markOf(`${head}|${u.n}|${u.skills[r.s - 1]}`)}` : `${PRINT_LOOK}.${book}.${markOf(head)}`),
+    of: (r) => `${look}.${r.k === "T" ? `${line(r)?.at ?? 0}.${markOf(`${head}|${u.n}|${u.skills[r.s - 1]}`)}` : `${book}.${markOf(head)}`}`,
     sides: (r) => line(r)?.sides,
   };
 }
