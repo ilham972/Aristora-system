@@ -22,7 +22,7 @@ declare global {
 
 window.aristoraBook = async ({ u, css, qs, only, year, cover, brand }) => {
   const stats = new Map<number, QStat>(u.stats.map(([q, n, right]) => [q, { n, right }]));
-  const { levels, number } = bookLevels(u.key, u.data, u.tags, u.skills.map((s) => s.id), stats);
+  const { levels, number } = bookLevels(u.key, u.data, u.tags, u.skills, stats);
   const { plan, missing } = skillBookPlan(u, levels, number, new Map(qs), year, cover ?? null, brand ?? null);
   const r = await layoutSkillBook(plan, css, only);
   document.body.classList.add("sb-printing");

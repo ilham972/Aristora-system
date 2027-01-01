@@ -14423,32 +14423,6 @@ body.sb-on {
   font-size: 12.5px;
   color: var(--ink-2);
 }
-.sb-sumrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-.sb-sumrow .sb-sum {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-.sb-lvdl {
-  flex: none;
-  height: 34px;
-  padding: 0 12px;
-  border: 1.5px solid var(--ink);
-  border-radius: 17px;
-  background: var(--card);
-  color: var(--ink);
-  font-weight: 800;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.sb-lvdl:disabled {
-  opacity: 0.4;
-}
 /* inside a level: the group that joins its skill with others ("S3+S4"), above its questions */
 .sb-grp {
   display: flex;
@@ -15172,6 +15146,84 @@ body.sb-on {
 .sb-wb-acts {
   display: flex;
   gap: 8px;
+}
+
+/* Teach and the question book apart (31 Dec 2026, src/cutSheet.tsx): the line, and the owner's one button */
+.sb-apart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--amber);
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.sb-apart span {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.sb-apart button {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+}
+.sb-cut-no {
+  margin: 0 0 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+/* One level alone, a student's practice sheet: three buttons that never move */
+.sb-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.sb-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.sb-tools button:disabled {
+  opacity: 0.4;
+}
+/* A Type's heading over its questions: its number, its Tamil name, the English under it */
+.sb-grp.ty {
+  align-items: flex-start;
+}
+.sb-grp.ty b {
+  flex: none;
+}
+.sb-grp.ty > span {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.sb-grp.ty > span small {
+  font-weight: 400;
 }
 
 /* A big skill's strips on the T page (23 Nov 2026): one chip a part (`.sb-parts` is a question's parts' skills). */
