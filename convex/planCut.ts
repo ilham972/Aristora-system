@@ -89,9 +89,9 @@ export function cutCounts(r: ReadyCut) {
 }
 export type CutCounts = ReturnType<typeof cutCounts>;
 
-/** "10 skills, 99 questions (29 our own, 14 mixed)" */
+/** "10 skills, 99 questions (29 of ours, 14 mixed)" */
 export function cutWords(c: CutCounts): string {
-  const some = [c.ours ? `${c.ours} our own` : "", c.mixed ? `${c.mixed} mixed` : ""].filter(Boolean).join(", ");
+  const some = [c.ours ? `${c.ours} of ours` : "", c.mixed ? `${c.mixed} mixed` : ""].filter(Boolean).join(", ");
   return `${c.skills} ${c.skills === 1 ? "skill" : "skills"}, ${c.questions} questions${some ? ` (${some})` : ""}`;
 }
 
