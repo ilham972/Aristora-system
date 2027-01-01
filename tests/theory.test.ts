@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { seal, sha256, toB64, unseal } from "../convex/lib/seal";
-import { blanks, changeAt, filled, pieceAt, roomOf, sheetProblems, sheetTextProblem, theoryProblems, type TheoryOf, type TheoryPlan, type TheorySkill } from "../convex/lib/theory";
+import { blanks, glued, changeAt, filled, pieceAt, roomOf, sheetProblems, sheetTextProblem, theoryProblems, type TheoryOf, type TheoryPlan, type TheorySkill } from "../convex/lib/theory";
 import schema from "../convex/schema";
 import { addPerson, asOwner, asPhone } from "./helpers";
 import { plainPlan } from "./sheetsPlan";
@@ -36,6 +36,10 @@ describe("a box holds its answer", () => {
     expect(blanks("@ladder 2:[8] 2:4 2:2 :1").answers).toEqual(["$8$"]);
     // A table's cells are words, unless they say they are maths.
     expect(blanks("@table a|b // [சொல்]|$[5]$").answers).toEqual(["சொல்", "$5$"]);
+  });
+  test("a number and its Tamil ending stay on one line; a word that only begins like one is free", () => {
+    expect(glued("$x^2$ இன் பெறுமானம்; 2 ஆல பெருக்குங்க, [8] ஐ எழுது")).toBe("$x^2$\u00A0இன் பெறுமானம்; 2\u00A0ஆல பெருக்குங்க, [8]\u00A0ஐ எழுது");
+    expect(glued("5 ஆயிரம், $x$ இருக்கு, ஒரு ஐ")).toBe("5 ஆயிரம், $x$ இருக்கு, ஒரு ஐ");
   });
   test("room to write: its own, else a line under boxes and three without", () => {
     expect([roomOf({ q: "$2 = [2]$" }), roomOf({ q: "$2$ ஐ எழுதுக" }), roomOf({ q: "x", mm: 0 })]).toEqual([5, 13, 0]);

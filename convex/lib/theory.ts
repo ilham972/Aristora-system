@@ -122,6 +122,10 @@ export function blanks(text: string): { show: string; answers: string[]; /** Let
   return { show: pieces.join("$"), answers, size: answers.map((a) => [...textWords(a)].filter((c) => !/[\s\u0B82\u0BBE-\u0BCD\u0BD7]/.test(c)).length) };
 }
 
+/** A number or a sign and its Tamil ending ("5 ஐ", "$x^2$ இன்", "2 ஆல") are one word to a reader: never on two lines. */
+const ENDING = /([\d$)\]}\uE000]) (?=(?:ஐ|ஐயும்|ஐயே|ஐத்|ஐச்|ஐப்|ஐக்|இன்|இனை|இனது|இல்|இலும்|ஆல|ஆல்|ஆலயும்|ஆலும்|க்கு|க்கும்|க்குள்ள|க்குத்தான்|ட|ல|லயும்|லேயும்|லயே|ங்கிற|ங்கிறது|ங்கிறதுல|ன்னு|ன்னும்|ன்னா|ன்னே|ன்னாதான்|உம்|ஆம்|ஆவது|ஆ|தான்|வது)(?![\u0B80-\u0BFF]))/g;
+export const glued = (text: string) => text.replace(ENDING, "$1\u00A0");
+
 /** The text with its answers in the boxes: for the app's own screens and the checks. */
 export const filled = (text: string) => text.replace(/\[([^[\]]*)\]/g, (_, x: string) => (x.trim() ? x.trim() : "□"));
 
