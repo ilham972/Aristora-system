@@ -92,7 +92,7 @@ export const make = internalAction({
           await inTurns(ctx, p.mine);
           continue;
         }
-        if (p.failed.length) return void (await end({ err: p.failed.join(" ") }));
+        if (p.failed) return void (await end({ err: p.failed }));
         if (!p.wait) {
           const blobs = await Promise.all(p.files.map((f) => ctx.storage.get(f.file)));
           // (null: a sheet was made anew this very moment, its old file is gone: look again.)

@@ -20,7 +20,7 @@ import { internalMutation, mutation } from "./lib/fn";
 import { PAPER_DEFAULT } from "./lib/money";
 import { claim, TICKET_MS, ticketHash } from "./lib/sheetMade";
 import { unitsIn } from "./lib/sheetRows";
-import { costOfList, LINES_MOST, refOk, sheetKey, sheetName, versionOf } from "./lib/sheets";
+import { costOfList, failedWords, LINES_MOST, refOk, sheetKey, sheetName, versionOf } from "./lib/sheets";
 import { storedLevels } from "./lib/skillBook";
 import type { Skill, SkillTag } from "./lib/skills";
 import { classKind } from "./schema";
@@ -140,30 +140,31 @@ export const done = internalMutation({
 
 /**
  * A print's sheets as they stand now: `mine` = claimed for it (to be made), `wait` = being made by another job, `failed` = what
- * couldn't be made since it was asked for, in words. None of the three: every file is there (`files`, in the list's order), and
- * the print has its real papers and rupees. null = nobody waits for this print any more.
+ * couldn't be made since it was asked for, in words ("" = all well). None of the three: every file is there (`files`, in the
+ * list's order), and the print has its real papers and rupees. null = nobody waits for this print any more.
  */
 export const gather = internalMutation({
   args: { id: v.id("sheetPrints") },
-  handler: async (ctx, a): Promise<{ mine: Id<"sheetMade">[]; wait: number; failed: string[]; files: { file: Id<"_storage">; n: number }[] } | null> => {
+  handler: async (ctx, a): Promise<{ mine: Id<"sheetMade">[]; wait: number; failed: string; files: { file: Id<"_storage">; n: number }[] } | null> => {
     const p = await ctx.db.get(a.id);
     if (p?.state !== "making") return null;
     const now = Date.now();
     const units = await unitsIn(ctx);
-    const out = { mine: [] as Id<"sheetMade">[], wait: 0, failed: [] as string[], files: [] as { file: Id<"_storage">; n: number }[] };
+    const out = { mine: [] as Id<"sheetMade">[], wait: 0, failed: "", files: [] };
+    const failed: { name: string; err: string }[] = [];
     const got = new Map<string, { file: Id<"_storage">; pages: number; v: number }>();
     for (const u of new Set(p.items.map((x) => x.u))) {
       const unit = units.find((x) => x.u === u);
       const refs = p.items.filter((x) => x.u === u);
-      if (!unit || unit.miss || refs.some((x) => !refOk(x, unit))) return { ...out, failed: [`${unit?.miss ?? "A sheet of this list is not in the app any more. Look at the list again"}.`] };
+      if (!unit || unit.miss || refs.some((x) => !refOk(x, unit))) return { ...out, failed: `${unit?.miss ?? "a sheet of this list is not in the app any more, look at the list again"}.` };
       for (const c of await claim(ctx, unit, refs, now, p.at)) {
         if (c.st === "mine") out.mine.push(c.id);
         else if (c.st === "wait") out.wait++;
-        else if (c.st === "failed") out.failed.push(`${sheetName(unit, c.ref)}: ${c.err}.`);
+        else if (c.st === "failed") failed.push({ name: sheetName(unit, c.ref), err: c.err ?? "" });
         else got.set(sheetKey(u, c.ref), { file: c.made!.file, pages: c.made!.pages, v: versionOf(unit, c.ref) });
       }
     }
-    if (out.mine.length || out.wait || out.failed.length) return out;
+    if (out.mine.length || out.wait || failed.length) return { ...out, failed: failedWords(failed) };
     const at = (x: (typeof p.items)[number]) => got.get(sheetKey(x.u, x))!;
     const sum = costOfList(p.items.map((x) => ({ n: x.n, pages: at(x).pages })), (await feeCfg(ctx))?.paper ?? PAPER_DEFAULT);
     await ctx.db.patch(p._id, { ...sum, items: p.items.map((x) => ({ ...x, v: at(x).v })) });

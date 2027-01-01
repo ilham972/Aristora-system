@@ -284,12 +284,16 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
       )}
       {stuck.map((u) => (
         <p key={u.u} class="boss-say t-amber prt-stuck">
-          <b>{unitName(u)} can't be printed now.</b> {u.miss}.
+          <span>
+            <b>{unitName(u)} can't be printed now.</b> {u.miss}.
+          </span>
         </p>
       ))}
       {files.failed.length > 0 && (
         <p class="boss-say t-red prt-say prt-failed">
-          <span>{failedWords(files.failed)}</span>
+          <span>
+            <b>{files.failed.length === 1 ? "A sheet" : `${files.failed.length} sheets`} couldn't be made.</b> {failedWords(files.failed)}
+          </span>
           <button type="button" class="btn small" onClick={() => void act(() => warm(files.failed.map((x) => x.item), true))}>
             Try again
           </button>
@@ -428,7 +432,7 @@ function Racks(props: { d: PrintBoard }) {
             <b>
               {name(o.u)}: {o.n} old {o.n === 1 ? "copy" : "copies"}
             </b>{" "}
-            ({o.names}). {o.why} Throw {o.n === 1 ? "it" : "them"} away.
+            ({o.names}): throw {o.n === 1 ? "it" : "them"} away. {o.why}
           </span>
           <button
             type="button"

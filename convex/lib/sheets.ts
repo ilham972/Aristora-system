@@ -250,6 +250,17 @@ export function costOfList(items: readonly { n: number; pages: number }[], paper
   return { copies, papers, pages: 2 * papers, rs: papers * paperRs };
 }
 
+/** "Asha, Bala, Deepa and 12 more": a list of names that stays short. */
+export function fewNames(names: readonly string[], most = 3): string {
+  return names.length <= most + 1 ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`;
+}
+/** Sheets that couldn't be made, those with the same reason together: "7·05·3 P, 7·05·4 P: the PDF server took too long." */
+export function failedWords(failed: readonly { name: string; err: string }[]): string {
+  const by = new Map<string, string[]>();
+  for (const x of failed) by.set(x.err, [...(by.get(x.err) ?? []), x.name]);
+  return [...by].map(([err, names]) => `${fewNames(names)}: ${err}.`).join(" ");
+}
+
 /** The most copies of one sheet, lines and pages of one print file. */
 export const COPIES_MOST = 200;
 export const LINES_MOST = 300;

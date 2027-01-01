@@ -99,9 +99,9 @@ describe("the list on the screen", () => {
     const f = filesOfList(board({ files }), send);
     expect([f.ok, f.todo.map((x) => `${x.k}${x.s}`), f.failed.map((x) => x.name)]).toEqual([1, ["T2"], ["7·05·2 P"]]);
     expect([makingWords(f.ok, send.length), makingWords(0, 1), makingWords(4, 4)]).toEqual(["Making 2 of 4 sheets …", "Making 1 of 1 sheet …", "Putting all the copies into one file …"]);
-    expect(failedWords(f.failed)).toBe("7·05·2 P couldn't be made: the PDF server can't be reached.");
+    expect(failedWords(f.failed)).toBe("7·05·2 P: the PDF server can't be reached.");
     const down = ["1 T", "2 T", "3 T", "1 P", "2 P"].map((x) => ({ name: `7·05·${x}`, err: "the PDF server took too long" }));
-    expect(failedWords([...down, { name: "7·05 Mixed", err: "2 of its questions are not in the app as printed" }])).toBe("7·05·1 T, 7·05·2 T, 7·05·3 T and 2 more couldn't be made: the PDF server took too long. 7·05 Mixed couldn't be made: 2 of its questions are not in the app as printed.");
+    expect(failedWords([...down, { name: "7·05 Mixed", err: "2 of its questions are not in the app as printed" }])).toBe("7·05·1 T, 7·05·2 T, 7·05·3 T and 2 more: the PDF server took too long. 7·05 Mixed: 2 of its questions are not in the app as printed.");
   });
 
   test("where the sheets end: which unit must be made, how many students get there, and when", () => {
@@ -117,6 +117,7 @@ describe("the list on the screen", () => {
     const soon = { U04: "no", U07: "Skill 4 has no theory sheet yet" };
     expect(unitToMake(e, all, d.units, soon)?._id).toBe("U07");
     expect(endWords(e, { no: "7", ta: "அலகு U07", miss: soon.U07 }).head).toBe("Grade 7: Unit 7 (அலகு U07) is not ready: Skill 4 has no theory sheet yet.");
+    expect(endWords(e, { no: "7", ta: "அலகு U07", miss: "The question book doesn't follow Teach: there is none yet" }).head).toContain("is not ready: the question book doesn't follow Teach: there is none yet.");
     // A grade with no sheets at all: its first unit.
     const [g8] = endsOf(board({ kids: [kid("Mala", { grade: 8 })] }));
     expect(endWords(g8, null)).toEqual({ head: "Grade 8: no unit has its sheets yet.", who: "1 student gets there: Mala now." });
@@ -134,17 +135,17 @@ describe("the racks", () => {
     const d = board({ rack: [rack("U05", "T", 2, 4, { cAt: 5, cBy: "Kavi" }), rack("U05", "T", 1, 7, { v: 0 })] });
     expect(slotsOf(d, d.units[0], "desk").map((s) => [`${s.k}${s.s}`, s.have, s.cBy])).toEqual([["T1", 0, null], ["T2", 4, "Kavi"], ["T3", 0, null]]);
     expect(slotsOf(d, d.units[0], "hall2").map((s) => `${s.k}${s.s || ""}`)).toEqual(["P1", "P2", "P3", "M"]);
-    expect(oldCopies(d)).toEqual([{ u: "U05", n: 7, names: "T1", why: "On Teach another skill stands in their place now." }]);
+    expect(oldCopies(d)).toEqual([{ u: "U05", n: 7, names: "T1", why: "Another skill stands there on Teach now." }]);
   });
 
   test("old copies: practice sheets once the book is made again, a theory sheet only when its skill is another one; why, in words", () => {
     const d = board({ rack: [rack("U05", "P", 2, 3), rack("U05", "M", 0, 2), rack("U05", "P", 1, 4), rack("U05", "T", 1, 5)] });
     expect(oldCopies(d)).toEqual([]);
     const cut = { ...d, units: [unit("U05", { v: 2 })] };
-    expect(oldCopies(cut)).toEqual([{ u: "U05", n: 9, names: "P1, P2, Mixed", why: "The question book was made again since they were printed: other questions, or other numbers." }]);
+    expect(oldCopies(cut)).toEqual([{ u: "U05", n: 9, names: "P1, P2, Mixed", why: "The question book was made again since: other questions or other numbers." }]);
     expect(slotsOf(cut, cut.units[0], "desk").map((s) => s.have)).toEqual([5, 0, 0]);
     expect(slotsOf(cut, cut.units[0], "hall2").map((s) => s.have)).toEqual([0, 0, 0, 0]);
-    expect(oldCopies({ ...d, units: [unit("U05", { skills: ["வேறு", "ஆ", "இ"] })] })).toEqual([{ u: "U05", n: 5, names: "T1", why: "On Teach another skill stands in their place now." }]);
+    expect(oldCopies({ ...d, units: [unit("U05", { skills: ["வேறு", "ஆ", "இ"] })] })).toEqual([{ u: "U05", n: 5, names: "T1", why: "Another skill stands there on Teach now." }]);
     expect(oldCopies({ ...d, units: [unit("U05", { types: [3, 2, 2] })] })).toMatchObject([{ names: "T1" }]);
     // A unit that is off the app: whatever is left of it is old.
     expect(oldCopies(board({ units: [], rack: [rack("U05", "T", 1, 2), rack("U05", "P", 1, 0)] }))).toEqual([{ u: "U05", n: 2, names: "T1", why: "This unit is not in the halls any more." }]);

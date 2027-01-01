@@ -25,6 +25,7 @@ import {
 } from "../convex/lib/sheets";
 import type { PrintBoard, PrintKid } from "../convex/sheets";
 
+export { failedWords, fewNames } from "../convex/lib/sheets";
 export type PrintUnit = PrintBoard["units"][number];
 
 /** A student's units: those of his grade with sheets (Grades 10 and 11: the O/L topics too), and the one he is in. */
@@ -110,12 +111,6 @@ export function filesOfList(d: Files & Pick<PrintBoard, "units">, items: readonl
     failed: items.filter((x) => at(x)?.st === "failed").map((x) => ({ item: x, name: sheetName(unit(x), x), err: at(x).err ?? "" })),
   };
 }
-/** "7·05·3 P couldn't be made: …": the sheets with the same reason together, a reason a sentence. */
-export function failedWords(failed: readonly { name: string; err: string }[]): string {
-  const by = new Map<string, string[]>();
-  for (const x of failed) by.set(x.err, [...(by.get(x.err) ?? []), x.name]);
-  return [...by].map(([err, names]) => `${fewNames(names)} couldn't be made: ${err}.`).join(" ");
-}
 /** While the shop's file is being made: "Making 3 of 12 sheets …", then the copies are put together. */
 export const makingWords = (ok: number, all: number) => (ok < all ? `Making ${ok + 1} of ${all} ${all === 1 ? "sheet" : "sheets"} …` : "Putting all the copies into one file …");
 
@@ -134,10 +129,6 @@ export function whoWords(kids: readonly { name: string; classes: number }[]): st
   for (const k of kids) by.set(Math.max(0, k.classes), [...(by.get(Math.max(0, k.classes)) ?? []), k.name]);
   return [...by].map(([c, names]) => `${names.length <= 2 ? names.join(" and ") : by.size === 1 ? "all" : names.length} ${when(c)}`).join(", ");
 }
-/** "Asha, Bala, Deepa and 12 more": a list of names that stays short. */
-export function fewNames(names: readonly string[], most = 3): string {
-  return names.length <= most + 1 ? names.join(", ") : `${names.slice(0, most).join(", ")} and ${names.length - most} more`;
-}
 /** "today's class", "yesterday's class", "the class of Fri 15 Jan" (`day` in words, as the pages say it). */
 export const classWords = (day: string) => (/^(today|yesterday)$/i.test(day) ? `${day.toLowerCase()}'s class` : `the class of ${day}`);
 
@@ -148,7 +139,7 @@ export const classWords = (day: string) => (/^(today|yesterday)$/i.test(day) ? `
  */
 export function endWords(e: RoadEnd, next: { no: string; ta: string; miss?: string } | null): { head: string; who: string } {
   const head = next
-    ? `Grade ${e.grade}: Unit ${next.no} (${next.ta}) ${next.miss ? `is not ready: ${next.miss}.` : "has no sheets yet."}`
+    ? `Grade ${e.grade}: Unit ${next.no} (${next.ta}) ${next.miss ? `is not ready: ${next.miss.replace(/^The /, "the ")}.` : "has no sheets yet."}`
     : e.after
       ? `Grade ${e.grade}: no unit with sheets after ${unitName(e.after)}.`
       : `Grade ${e.grade}: no unit has its sheets yet.`;
@@ -200,8 +191,8 @@ export function oldCopies(d: Pick<PrintBoard, "units" | "rack">): { u: string; n
       why: !d.units.some((x) => x.u === u)
         ? "This unit is not in the halls any more."
         : list.every((x) => x.k === "T")
-          ? "On Teach another skill stands in their place now."
-          : "The question book was made again since they were printed: other questions, or other numbers.",
+          ? "Another skill stands there on Teach now."
+          : "The question book was made again since: other questions or other numbers.",
     };
   });
 }
