@@ -16,22 +16,37 @@
 //   { "skills": [{ "id": "S1", "en": "Add two negative numbers", "ta": "…", "eg": 4 }],
 //     "tags": { "1": "S1", "2": ["S3", "S1"], "53": { "i": "S1", "ii": ["S3", "S2"] }, "60": "G8-U01-S2" } }
 //   A list = every skill the solution uses, three at most, the main one first.
+//   A unit whose book is cut from Teach's list (31 Dec 2026, convex/lib/planBook.ts) has its skills' Types ("types"), a question's
+//   ("S3.2" = Type 2 of skill 3) and a last skill "Mixed" ("mix": true, carried by no question): kept here as the app has
+//   them, but changed in Teach, where the book is cut from.
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { firstQuestion, outOf } from "../convex/lib/book";
-import { skillCounts, skillHome, skillsProblem, SKILLS_MAX, type KnownSkill, type Skill, type SkillFile, type SkillTag } from "../convex/lib/skills";
+import { byTag, severalSkills, skillCounts, skillHome, skillKept, skillsProblem, SKILLS_MAX, tagKept, type KnownSkill, type Skill, type SkillFile, type SkillTag } from "../convex/lib/skills";
 import { exchange } from "./claude-link";
 import { blocks, bookList, load, outside, partRanges, plain, pull, readJson, type Unit } from "./digitize";
 
 /** skills.json as the tagger writes it. */
 type TagV = string | string[];
-type Short = { skills: { id: string; en: string; ta: string; eg?: number }[]; tags: Record<string, TagV | Record<string, TagV>> };
+type Short = { skills: Skill[]; tags: Record<string, TagV | Record<string, TagV>> };
 type KnownUnit = { key: string; grade: number; en: string; ta: string; skills: (Skill & { n: number })[] };
 
 const short = (unit: string, id: string) => (skillHome(id) === unit ? id.slice(unit.length + 1) : id);
 const full = (unit: string, id: string) => (/^S[1-9]\d?$/.test(id) ? `${unit}-${id}` : id);
+/** The main skill of a tag with its Type: "S3.2". */
+const typed = (unit: string, id: string): Pick<SkillTag, "s" | "t"> => {
+  const [, s, t] = /^(S[1-9]\d?)\.(\d+)$/.exec(id) ?? [null, id, ""];
+  return { s: full(unit, s), ...(t ? { t: Number(t) } : {}) };
+};
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** Are the skills and tags read back the ones sent (a skill's permanent key is the app's own to give)? */
+export function sameSkills(a: SkillFile, b: SkillFile): boolean {
+  const plain = (f: SkillFile) => JSON.parse(JSON.stringify({ skills: f.skills.map((s) => ({ ...skillKept(s), k: undefined })), tags: f.tags.map(tagKept).sort(byTag) })) as unknown;
+  return isDeepStrictEqual(plain(a), plain(b));
+}
 
 // ---------------------------------------------------------------- the sheet
 
@@ -92,6 +107,19 @@ export function knownFor(udir: string, u: Unit): Map<string, KnownSkill & { n: n
   return out;
 }
 
+/** What the app has → skills.json as a tagger writes it. */
+export function written(unit: string, f: SkillFile): Short {
+  const tags: Short["tags"] = {};
+  for (const t of f.tags) {
+    const s = `${short(unit, t.s)}${t.t !== undefined ? `.${t.t}` : ""}`;
+    const v: TagV = t.x?.length ? [s, ...t.x.map((id) => short(unit, id))] : s;
+    const had = tags[String(t.q)];
+    if (t.p === undefined) tags[String(t.q)] = v;
+    else tags[String(t.q)] = { ...(had && typeof had === "object" && !Array.isArray(had) ? had : {}), [t.p]: v };
+  }
+  return { skills: f.skills.map((s) => ({ ...s, id: short(unit, s.id) })), tags };
+}
+
 /** skills.json → what the app takes, and everything wrong with the file's own shape. */
 export function read(udir: string, u: Unit): { file: SkillFile; wrong: string[] } {
   const wrong: string[] = [];
@@ -107,16 +135,16 @@ export function read(udir: string, u: Unit): { file: SkillFile; wrong: string[] 
   const skills: Skill[] = [];
   for (const s of Array.isArray(raw.skills) ? raw.skills : []) {
     if (!s || typeof s.id !== "string" || !/^S[1-9]\d?$/.test(s.id)) wrong.push(`A skill's id is "S1", "S2" …: got ${JSON.stringify(s?.id)}.`);
-    else skills.push({ id: full(unit, s.id), ta: String(s.ta ?? ""), en: String(s.en ?? ""), ...(s.eg !== undefined ? { eg: s.eg } : {}) });
+    else skills.push(skillKept({ ...s, id: full(unit, s.id), ta: String(s.ta ?? ""), en: String(s.en ?? "") }));
   }
   const tags: SkillTag[] = [];
   const t = raw.tags && typeof raw.tags === "object" && !Array.isArray(raw.tags) ? raw.tags : {};
   if (t !== raw.tags) wrong.push(`"tags" is an object: { "1": "S1", "53": { "i": "S1", "ii": "S3" } }.`);
   // "S1", or ["S5", "S3"]: the main skill first, then the others the solution uses.
-  const one = (v: unknown): { s: string; x?: string[] } | null => {
-    if (typeof v === "string") return { s: full(unit, v) };
+  const one = (v: unknown): Pick<SkillTag, "s" | "t" | "x"> | null => {
+    if (typeof v === "string") return typed(unit, v);
     if (!Array.isArray(v) || v.length === 0 || !v.every((x) => typeof x === "string")) return null;
-    return { s: full(unit, v[0] as string), ...(v.length > 1 ? { x: (v.slice(1) as string[]).map((x) => full(unit, x)) } : {}) };
+    return { ...typed(unit, v[0] as string), ...(v.length > 1 ? { x: (v.slice(1) as string[]).map((x) => full(unit, x)) } : {}) };
   };
   for (const [q, v] of Object.entries(t)) {
     if (!/^\d+$/.test(q)) {
@@ -145,6 +173,8 @@ export function check(udir: string, verdict = true): boolean {
   const first = firstQuestion(u.data);
   const known = knownFor(udir, u);
   const { file, wrong } = read(udir, u);
+  // Mixed is a level, no skill: no question carries it.
+  const skills = file.skills.filter((s) => !s.mix);
   const own = new Set(file.skills.map((s) => s.id));
   const whole = new Set(file.tags.filter((t) => t.p === undefined).map((t) => t.q));
   const byPart = new Map<number, Set<string>>();
@@ -160,7 +190,7 @@ export function check(udir: string, verdict = true): boolean {
   const strange = [...new Set(file.tags.flatMap((t) => [t.s, ...(t.x ?? [])].filter((id) => !own.has(id) && !known.has(id)).map((id) => `${short(unit, id)} (Q${t.q})`)))];
   if (strange.length) wrong.push(`Not a skill of this unit, nor one in the app: ${strange.join(", ")}.`);
   const carried = new Set(file.tags.flatMap((t) => [t.s, ...(t.x ?? [])]));
-  const idle = file.skills.filter((s) => !carried.has(s.id)).map((s) => short(unit, s.id));
+  const idle = skills.filter((s) => !carried.has(s.id)).map((s) => short(unit, s.id));
   if (idle.length) wrong.push(`No question carries: ${idle.join(", ")}. Tag its questions, or take the skill out.`);
   // The app's own check is the judge; it names one problem at a time, so say it unless the lists above already did.
   const app = skillsProblem(unit, u.data, u.answers, file, known);
@@ -172,7 +202,7 @@ export function check(udir: string, verdict = true): boolean {
   const also = skillCounts(file.tags, true);
   const total = last - first + 1;
   const three = file.tags.filter((t) => (t.x?.length ?? 0) === 2).length;
-  console.log(`${unit} · ${u.unit.en} · ${total} questions · ${file.skills.length} skills · ${file.tags.filter((t) => t.x?.length).length} of ${file.tags.length} tags carry more than one skill`);
+  console.log(`${unit} · ${u.unit.en} · ${total} questions · ${skills.length} skills · ${file.tags.filter((t) => t.x?.length).length} of ${file.tags.length} tags carry more than one skill`);
   const qsOf = (id: string, beside = false) => {
     const seen = new Set<string>();
     for (const t of file.tags) if (beside ? t.x?.includes(id) : t.s === id) seen.add(t.p === undefined ? String(t.q) : `${t.q}(${t.p})`);
@@ -180,24 +210,26 @@ export function check(udir: string, verdict = true): boolean {
   };
   const row = (label: string, id: string, rest: string) =>
     console.log(`${label} ${String(n.get(id) ?? 0).padStart(3)} q${also.get(id) ? ` (+${also.get(id)} beside another)` : ""} · ${rest}\n       ${qsOf(id) || "—"}${qsOf(id, true) ? `\n       beside: ${qsOf(id, true)}` : ""}`);
-  for (const s of file.skills) row(short(unit, s.id).padEnd(4), s.id, `eg ${s.eg ?? "—"} · ${s.en} · ${s.ta}`);
+  for (const s of skills) row(short(unit, s.id).padEnd(4), s.id, `eg ${s.eg ?? "—"} · ${s.en} · ${s.ta}`);
+  if (skills.length < file.skills.length) console.log(`Mixed ${[...severalSkills(unit, file.tags)].length} q · they need two of this unit's skills or more: ${[...severalSkills(unit, file.tags)].join(" ")}`);
   const foreign = [...carried].filter((id) => !own.has(id) && known.has(id));
   for (const id of foreign) row(id, id, `from ${known.get(id)!.unit} · ${known.get(id)!.en}`);
 
   // What a teacher would ask about: not errors, but look again before sending.
   const look: string[] = [];
-  if (file.skills.length && file.skills.length < 4) look.push(`Only ${file.skills.length} skills: is each one really ONE method a teacher explains in six minutes?`);
-  if (file.skills.length > 16) look.push(`${file.skills.length} skills (${SKILLS_MAX} at most): are some the same method with other numbers? Join them.`);
-  const alone = file.skills.filter((s) => (n.get(s.id) ?? 0) + (also.get(s.id) ?? 0) === 1).map((s) => short(unit, s.id));
+  if (skills.some((s) => s.types)) look.push(`This unit's skills are Teach's list, and its book is cut from it: change a skill there and cut the book again (tell "stages" with "cut"), not here.`);
+  if (skills.length && skills.length < 4) look.push(`Only ${skills.length} skills: is each one really ONE method a teacher explains in six minutes?`);
+  if (skills.length > 16) look.push(`${skills.length} skills (${SKILLS_MAX} at most): are some the same method with other numbers? Join them.`);
+  const alone = skills.filter((s) => (n.get(s.id) ?? 0) + (also.get(s.id) ?? 0) === 1).map((s) => short(unit, s.id));
   if (alone.length) look.push(`One question only: ${alone.join(", ")}. Join each to the nearest skill, unless no other question needs that method.`);
-  const wide = file.skills.filter((s) => (n.get(s.id) ?? 0) > Math.max(8, total * 0.35)).map((s) => `${short(unit, s.id)} (${n.get(s.id)})`);
+  const wide = skills.filter((s) => (n.get(s.id) ?? 0) > Math.max(8, total * 0.35)).map((s) => `${short(unit, s.id)} (${n.get(s.id)})`);
   if (wide.length) look.push(`Very wide: ${wide.join(", ")}. Would one short lesson put right every question in it? If not, split it.`);
   if (three > Math.max(3, file.tags.length * 0.2)) look.push(`${three} tags carry three skills: list a skill only when the solution really uses its method (not "every question needs adding").`);
-  const never = file.skills.filter((s) => !n.has(s.id) && also.has(s.id)).map((s) => short(unit, s.id));
+  const never = skills.filter((s) => !n.has(s.id) && also.has(s.id)).map((s) => short(unit, s.id));
   if (never.length) look.push(`Never the main skill of a question: ${never.join(", ")}. Is it a method of this unit? Then some question should carry it first.`);
   const busy = file.skills.filter((s) => s.eg !== undefined && file.tags.some((t) => t.q === s.eg && t.s === s.id && t.x?.length) && file.tags.some((t) => t.s === s.id && !t.x?.length)).map((s) => `${short(unit, s.id)} (Q${s.eg})`);
   if (busy.length) look.push(`An example that needs other skills too: ${busy.join(", ")}. A question that needs this skill alone shows it better.`);
-  const noEg = file.skills.filter((s) => s.eg === undefined).map((s) => short(unit, s.id));
+  const noEg = skills.filter((s) => s.eg === undefined).map((s) => short(unit, s.id));
   if (noEg.length) look.push(`No example question ("eg"): ${noEg.join(", ")}. Give each skill its plainest question.`);
   const noTamil = file.skills.filter((s) => !/[஀-௿]/.test(s.ta)).map((s) => short(unit, s.id));
   if (noTamil.length) look.push(`The Tamil name has no Tamil letters: ${noTamil.join(", ")}.`);
@@ -258,7 +290,7 @@ function review(udir: string) {
   const n = skillCounts(file.tags);
   const also = skillCounts(file.tags, true);
   const carried = [...new Set(file.tags.flatMap((t) => [t.s, ...(t.x ?? [])]))];
-  const ids = [...file.skills.map((s) => s.id), ...carried.filter((id) => !file.skills.some((s) => s.id === id))];
+  const ids = [...file.skills.filter((s) => !s.mix).map((s) => s.id), ...carried.filter((id) => !file.skills.some((s) => s.id === id))];
   const body: string[] = [`<h1>${esc(u.unit.ta)} · ${esc(u.unit.en)} <small>${unit}</small></h1>`, `<p class="how">ஒவ்வொரு திறனின் கீழும் அதை முதன்மையாகக் கொண்ட வினாக்கள். ஒரு சிறிய பாடம் இவை எல்லாவற்றையும் சரி செய்யுமா? இல்லையெனில் அந்த வினாவின் எண்ணைக் குறித்துக்கொள்ளுங்கள். "+ S3" = அந்த வினாவுக்கு அத்திறனும் தேவை.<br>Under each skill, the questions that need it first. Would ONE short lesson put all of them right? If not, note the question's number. "+ S3" = the question needs that skill too.</p>`];
   for (const id of ids) {
     const s = file.skills.find((x) => x.id === id);
@@ -330,11 +362,12 @@ function table(udir: string) {
     cells.push(`<div class="c"><i>${q}</i> ${all ? nos(all) : ts.map((t) => `<span><em>${esc(t.p ?? "")}</em> ${nos(t)}</span>`).join(" ")}</div>`);
   }
   const foreign = [...new Set(file.tags.flatMap((t) => [t.s, ...(t.x ?? [])]))].filter((id) => skillHome(id) !== unit && known.has(id));
+  const own = file.skills.filter((s) => !s.mix);
   const list = [
-    ...file.skills.map((s) => `<tr><td class="no">${esc(paperNo(unit, s.id))}</td><td><b>${esc(s.ta)}</b><br><span>${esc(s.en)}</span></td><td class="eg">${s.eg !== undefined ? `Q${s.eg}` : ""}</td></tr>`),
+    ...own.map((s) => `<tr><td class="no">${esc(paperNo(unit, s.id))}</td><td><b>${esc(s.ta)}</b><br><span>${esc(s.en)}</span></td><td class="eg">${s.eg !== undefined ? `Q${s.eg}` : ""}</td></tr>`),
     ...foreign.map((id) => `<tr><td class="no">${esc(paperNo(unit, id))}</td><td><b>${esc(known.get(id)!.ta)}</b><br><span>${esc(known.get(id)!.en)} · ${known.get(id)!.unit}</span></td><td class="eg"></td></tr>`),
   ];
-  const queue = file.skills.map((s) => `<tr><td class="no">${esc(paperNo(unit, s.id))}</td><td class="nm">${esc(s.ta)}</td><td class="names"></td></tr>`);
+  const queue = own.map((s) => `<tr><td class="no">${esc(paperNo(unit, s.id))}</td><td class="nm">${esc(s.ta)}</td><td class="names"></td></tr>`);
   const rules = RULES.map(([ta, en, lines]) => `<div class="role"><h3>${ta} · ${en}</h3><ol>${lines.map(([t, e]) => `<li>${esc(t)}<br><span>${esc(e)}</span></li>`).join("")}</ol></div>`);
   const css = `body{font-family:"Noto Sans Tamil","Latha",system-ui,sans-serif;margin:14px;max-width:800px;color:#111;font-size:14px}h1{font-size:19px;margin:0 0 4px}h1 small{font-weight:400;color:#555}h2{font-size:15px;margin:18px 0 6px;padding:5px 8px;background:#16213e;color:#fff;border-radius:6px}h3{font-size:14px;margin:12px 0 4px}table{border-collapse:collapse;width:100%}td{border:1px solid #999;padding:5px 7px;vertical-align:top}td.no{width:34px;text-align:center;font-weight:700;font-size:17px}td.eg{width:52px;text-align:center;color:#444}td span,li span{color:#555;font-size:12px}td.nm{width:38%;font-size:12px}td.names{height:46px}.note{font-size:12px;color:#444;margin:4px 0 8px}.grid{columns:4 150px;column-gap:12px}.c{break-inside:avoid;border-bottom:1px dotted #bbb;padding:3px 0;font-size:14px}.c i{display:inline-block;min-width:30px;font-style:normal;color:#555}.c b{font-size:16px}.c em{font-style:normal;color:#777;font-size:12px}.c span{margin-right:8px;white-space:nowrap}.box{border:1px solid #999;height:110px}.role{break-inside:avoid}ol{margin:4px 0 0;padding-left:22px}li{margin:5px 0}@media print{body{margin:0;max-width:none}h2{background:none;color:#000;border:1px solid #000}.qu,.rules{break-before:page}}`;
   const page = `<!doctype html><html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${unit} skill table</title><style>${css}</style></head><body>
@@ -345,7 +378,7 @@ function table(udir: string) {
 <section class="rules"><h2>ஒவ்வொருவரின் விதிகள் · Each one's rules</h2>${rules.join("")}</section>
 </body></html>`;
   writeFileSync(join(udir, "table.html"), page);
-  console.log(`${join(udir, "table.html")} · ${file.skills.length} skills, questions ${first} to ${last} · to print for a class on paper (numbers and names only: no question's words)`);
+  console.log(`${join(udir, "table.html")} · ${own.length} skills, questions ${first} to ${last} · to print for a class on paper (numbers and names only: no question's words)`);
 }
 
 // ---------------------------------------------------------------- pull, known, units, push
@@ -364,16 +397,7 @@ async function pullAll(dir: string, keys: string[]) {
     const blind = last - firstQuestion(u.data) + 1 - html.size;
     if (blind > 0) console.log(`${key}: ${blind} questions are NOT PRINTED in the app (their words are missing from the sheet): tell the founder to upload this unit's zip with its questions first; don't tag what you can't read.`);
     // Tagged in the app already and nothing written here: start from what the app has.
-    if (u.skills && !existsSync(join(udir, "skills.json"))) {
-      const tags: Short["tags"] = {};
-      for (const t of u.skills.tags as SkillTag[]) {
-        const v: TagV = t.x?.length ? [t.s, ...t.x].map((id) => short(key, id)) : short(key, t.s);
-        const had = tags[String(t.q)];
-        if (t.p === undefined) tags[String(t.q)] = v;
-        else tags[String(t.q)] = { ...(had && typeof had === "object" && !Array.isArray(had) ? had : {}), [t.p]: v };
-      }
-      writeFileSync(join(udir, "skills.json"), JSON.stringify({ skills: u.skills.skills.map((s) => ({ ...s, id: short(key, s.id) })), tags }, null, 1));
-    }
+    if (u.skills && !existsSync(join(udir, "skills.json"))) writeFileSync(join(udir, "skills.json"), JSON.stringify(written(key, u.skills), null, 1));
     const others = knownFor(udir, u).size;
     console.log(`${key}: ${join(udir, "sheet.txt")} · questions ${firstQuestion(u.data)} to ${last} · ${u.skills ? `tagged in the app (${u.skills.skills.length} skills${u.skills.problem ? `; NOW WRONG: ${u.skills.problem}` : ""}): skills.json holds them` : "not tagged yet"} · ${others} skills of other units to reuse${others ? ` (known ${udir})` : ""}`);
   }
@@ -408,8 +432,7 @@ async function push(dir: string, keys: string[]) {
     const a = told[key];
     const b = back[key]?.skills as Unit["skills"];
     const f = files.get(key)!;
-    const sort = (t: SkillTag[]) => [...t].sort((x, y) => x.q - y.q || (x.p ?? "").localeCompare(y.p ?? "")).map((x) => `${x.q}|${x.p ?? ""}|${[x.s, ...(x.x ?? [])].join("+")}`).join(" ");
-    const same = !!a?.ok && !!b && b.problem === "" && JSON.stringify(b.skills.map((s) => [s.id, s.ta, s.en, s.eg ?? null])) === JSON.stringify(f.skills.map((s) => [s.id, s.ta.trim(), s.en.trim(), s.eg ?? null])) && sort(b.tags) === sort(f.tags);
+    const same = !!a?.ok && !!b && b.problem === "" && sameSkills(b, f);
     ok = ok && same;
     console.log(`${key}: ${a?.ok ? `saved ${JSON.stringify(a.saved)}` : `NOT SAVED: ${a?.error}`} · ${same ? "IN THE APP, read back the same" : a?.ok ? "READ BACK DIFFERENT: pull and look" : "nothing changed in the app"}`);
   }

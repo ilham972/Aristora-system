@@ -12,7 +12,8 @@
 //                                                        the app: <dir>/<KEY>/unit.json, q/, sheet.txt (scripts/skills.ts
 //                                                        check / review work on it as on a pulled unit)
 //   tsx scripts/workbook.ts check <dir> <KEY>           skills.json checked (everything at once), then the whole unit by the
-//                                                        app's own function, and the skill book it becomes: a line a level
+//                                                        app's own function, and the skill book it becomes: a line a level.
+//                                                        With plan.json there, that instead of skills.json (31 Dec 2026)
 //   tsx scripts/workbook.ts ship  <dir> <KEY> [again]   check, then saved whole and read back, in one trip (1–2 minutes).
 //                                                        `again` = replace the unit's workbook: only after the founder says
 //                                                        its book isn't printed (the app never replaces a used one)
@@ -27,18 +28,23 @@
 // <dir>/<KEY>/skills.json is the skill-tags skill's file (short ids, "S1" = this unit's skill 1; another unit's in full):
 //   { "skills": [{ "id": "S1", "en": "…", "ta": "…", "eg": 4 }], "tags": { "1": "S1", "2": ["S3", "S1"], "53": { "i": "S1" } } }
 // in the engine's question numbers (the book.html's): the app renumbers everything by skill when it saves.
+//
+// <dir>/<KEY>/plan.json (31 Dec 2026) = Teach's stages of the unit (a `TeachPlan`, convex/lib/teachStages.ts: { "v": 1, "skills": […] }),
+// in the engine's question numbers too: the unit is saved as the cut of it (convex/lib/planBook.ts: Teach's skills and Types, our
+// own questions among the past papers', Mixed), and the plan with it, so Teach and the question book are one list from the start.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { MasterData } from "../convex/lib/book";
 import { skillHome, type KnownSkill } from "../convex/lib/skills";
-import { levelLines, makeWholeUnit, type MadeUnit, type WholeUnit } from "../convex/lib/wholeUnit";
+import type { TeachPlan } from "../convex/lib/teachStages";
+import { levelLines, makeWholeUnit, type MadeUnit, type PlannedUnit, type WholeUnit } from "../convex/lib/wholeUnit";
 import { coverProblem, coverSize, divEnd } from "../convex/lib/cover";
 import { readWorkbookPages, type ReadWorkbook } from "../src/workbookRead";
 import { exchange } from "./claude-link";
 import { load, outside, readJson, type Unit } from "./digitize";
-import { check as skillsCheck, knownFor, read as readSkills, sheetHead, sheetOf } from "./skills";
+import { check as skillsCheck, knownFor, read as readSkills, sameSkills, sheetHead, sheetOf } from "./skills";
 
 /** The sealed box the link takes at most is 3,000,000 letters (convex/link.ts `opened`): the save stays well under. */
 const SEND_MAX_BYTES = 2_000_000;
@@ -173,36 +179,42 @@ export function lay(dir: string, key: string, build: string) {
   console.log(`${key}: ${w.questions!.size} questions (${parts}), ${w.total} marks, the key with ${w.key!.length} answers${kinds.length ? ` (photos: Q${kinds.join(", Q")})` : " (no photo)"}.`);
   const size = cover.art ? coverSize(cover.art) : null;
   console.log(cover.art ? `The cover drawing: ${size?.w} × ${size?.h} mm (cover.html).` : `NO COVER DRAWING: ${cover.why}.`);
-  console.log(`Laid out in ${udir}: unit.json, q/, sheet.txt${cover.art ? ", cover.html" : ""}. Next: write ${join(udir, "skills.json")} (engine numbers), then "check ${dir} ${key}".`);
+  console.log(`Laid out in ${udir}: unit.json, q/, sheet.txt${cover.art ? ", cover.html" : ""}. Next: write ${join(udir, "skills.json")}, or Teach's stages as plan.json there (engine numbers), then "check ${dir} ${key}".`);
 }
 
 // ---------------------------------------------------------------- check
 
-/** What the app will be sent, from the laid-out unit and skills.json. */
-function request(udir: string): { unit: Unit; req: WholeUnit; wrong: string[] } {
+/** Teach's stages of the unit, when plan.json holds them: then the book is cut from them. */
+const planFile = (udir: string) => join(udir, "plan.json");
+
+/** What the app will be sent, from the laid-out unit and plan.json, or skills.json. */
+function request(udir: string): { unit: Unit; req: WholeUnit | PlannedUnit; wrong: string[] } {
   const { u, html } = load(udir);
-  const { file, wrong } = readSkills(udir, u);
+  const planned = existsSync(planFile(udir));
+  const { file, wrong } = planned ? { file: null, wrong: [] } : readSkills(udir, u);
   const d = u.data;
-  const req: WholeUnit = {
+  const req: WholeUnit | PlannedUnit = {
     parts: d.parts.map((p) => (p.kind === "short" ? { id: p.id, to: p.to, each: p.each } : { id: p.id, to: p.to })),
     levels: d.levels.map((l) => ({ to: l.to, max: l.max })),
     marks: d.marks ?? {},
     answers: u.answers ?? [],
     items: [...html].map(([q, h]) => ({ q, html: h })).sort((a, b) => a.q - b.q),
     css: u.css ?? "",
-    skills: file.skills,
-    tags: file.tags,
+    ...(file ? { skills: file.skills, tags: file.tags } : { plan: readJson<TeachPlan>(planFile(udir)) }),
     ...(existsSync(join(udir, "cover.html")) ? { cover: readFileSync(join(udir, "cover.html"), "utf8") } : {}),
   };
   return { unit: u, req, wrong };
 }
 
 /** The whole unit as the app will judge it, and the skill book it becomes; null = not ready (everything said). */
-export function checkUnit(dir: string, key: string): { unit: Unit; req: WholeUnit; made: MadeUnit } | null {
+export function checkUnit(dir: string, key: string): { unit: Unit; req: WholeUnit | PlannedUnit; made: MadeUnit } | null {
   const udir = join(dir, key);
   if (!existsSync(join(udir, "unit.json"))) throw new Error(`No ${udir}/unit.json: "lay ${dir} ${key} <build>" first.`);
   // The skills first, every mistake at once (the skill-tags skill's own check), with its table and its LOOK AGAIN.
-  const skillsOk = skillsCheck(udir, false);
+  // Teach's stages instead (plan.json): the app's own function says what is wrong with them.
+  const planned = existsSync(planFile(udir));
+  if (planned) console.log(`${key}: from Teach's stages (plan.json)${existsSync(join(udir, "skills.json")) ? "; skills.json is not looked at" : ""}.`);
+  const skillsOk = planned || skillsCheck(udir, false);
   const { unit, req, wrong } = request(udir);
   if (!skillsOk || wrong.length) {
     console.log(`${key}: NOT READY: fix skills.json, check again.`);
@@ -222,7 +234,9 @@ export function checkUnit(dir: string, key: string): { unit: Unit; req: WholeUni
   const look: string[] = [];
   for (const l of made.levels) {
     const s = `S${l.n}`;
-    if (!l.qs.length) look.push(`${s} has no level of its own: every question that needs it also needs a later skill. If ${s} is only a step of a later skill, join them; if it is a lesson of its own, keep it (its level number is skipped in print).`);
+    if (l.mix) continue; // questions of several skills: one level, however long
+    if (!l.qs.length && made.plan) look.push(`${s} has no level of its own: every question of it needs another skill too (they are in Mixed). A question of ours in Teach would give a student one to practise ${s} alone.`);
+    else if (!l.qs.length) look.push(`${s} has no level of its own: every question that needs it also needs a later skill. If ${s} is only a step of a later skill, join them; if it is a lesson of its own, keep it (its level number is skipped in print).`);
     else if (l.qs.length === 1) look.push(`Level ${l.n} has one question (${l.max ?? "?"} marks): right when ${s} is a lesson of its own; if it is only a step of the next skill, join them.`);
     else if ((l.max ?? 0) > 80) look.push(`Level ${l.n} is ${l.max} marks (${l.parts.length} strips): would ONE short lesson put all of it right? If ${s} is two methods, split it.`);
   }
@@ -247,6 +261,7 @@ async function ship(dir: string, key: string, again: boolean) {
   const r = await exchange([
     { name: "save", fn: "tell", req: save },
     { name: "back", fn: "ask", req: { op: "unit", unitId: unit.unit.unitId } },
+    ...(made.plan ? [{ name: "stages", fn: "ask" as const, req: { op: "stages", unitId: unit.unit.unitId } }] : []),
   ]);
   const a = r.save;
   if (!a?.ok) {
@@ -266,15 +281,15 @@ async function ship(dir: string, key: string, again: boolean) {
   const data = b?.ok ? ({ ...(b.data as MasterData) } as MasterData) : null;
   if (data) delete data.since;
   const sizes = (b?.questions as { q: number; size: number }[] | undefined)?.map((x) => `${x.q}:${x.size}`).join(" ");
-  const tagLine = (t: { q: number; p?: string; s: string; x?: string[] }[]) => [...t].sort((x, y) => x.q - y.q || (x.p ?? "").localeCompare(y.p ?? "")).map((x) => `${x.q}|${x.p ?? ""}|${[x.s, ...(x.x ?? [])].join("+")}`).join(" ");
   const same =
     !!b?.ok &&
     isDeepStrictEqual(plain(data), plain(made.data)) &&
     isDeepStrictEqual(plain(b.answers), plain(made.answers)) &&
     sizes === made.items.map((x) => `${x.q}:${x.html.length}`).join(" ") &&
     b.skills?.problem === "" &&
-    tagLine(b.skills.tags) === tagLine(made.tags) &&
-    JSON.stringify((b.skills.skills as { id: string; eg?: number }[]).map((s) => [s.id, s.eg ?? null])) === JSON.stringify(made.skills.map((s) => [s.id, s.eg ?? null]));
+    sameSkills(b.skills, made) &&
+    // Teach's stages came with it, and the app finds the book to be their cut.
+    (!made.plan || (r.stages?.ok && r.stages.apart === "" && r.stages.stages?.skills.length === made.plan.skills.length));
   console.log(same ? `${key}: IN THE APP, read back the same.` : `${key}: READ BACK DIFFERENT: run "known" and "check" again, and look.`);
   if (!same) process.exitCode = 1;
 }

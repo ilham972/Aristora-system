@@ -21,6 +21,7 @@
 // - A whole unit (24 Nov 2026, convex/lib/wholeUnit.ts; his pick: "one chat ... saves it straight into the app ... no
 //   PDF"): `tell` "workbook" saves a unit's book, key with every kind, printed questions, style and skills in one go, and
 //   the unit's workbook is its skill book at once (the owner's switch's own code). Never over a book students used.
+//   With Teach's `plan` instead of `skills` and `tags` (31 Dec 2026): the book is cut from it, and the plan saved with it.
 // - A unit's cover drawing (25 Nov 2026, convex/lib/cover.ts; his ask: "each unit need to have cover page when I
 //   download"): `tell` "cover" saves the engine's illustration for a unit's skill book cover (also inside "workbook").
 // - The Sakarath book (17 Nov 2026, convex/lib/sakarath.ts; his ask: "you will upload from here ... one time upload"):
@@ -44,7 +45,10 @@
 // - A unit's teaching stages (22 Dec 2026, convex/lib/teachStages.ts; his ask: "stage one, stage two, stage three like
 //   that for each skill"): `tell` "stages" saves a unit's whole plan (`stagesProblems`, all or nothing); `ask` "stages"
 //   says what a unit has, and hands back one skill of it at a time (an answer has a second to seal itself). Only the T
-//   page reads them: no tag, no book, no student's app changes.
+//   page reads them: no tag, no book, no student's app changes. **With `cut`** (31 Dec 2026, convex/planCut.ts; his words:
+//   "in the teach tab you can see 10 skills. That's big problem. Why that's not sync") the unit's question book is cut from
+//   the plan in the same request, all or nothing, never over a book students used. The cut gives the questions new numbers:
+//   `since` (in every answer, and sent back with the next save) is the book the plan's numbers are of.
 // - A unit's sheets for the class of two halls (31 Dec 2026, convex/lib/sheets.ts; his ask: "we have to build a system in the
 //   app"): `tell` "sheets" with `plan` saves a version's sheets.json (`sheetsProblems`, whole or not at all), without it one
 //   part of one PDF, as the Fighter book's; the version is the unit's only once every file is in. `ask` "sheets" reads back
@@ -62,6 +66,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation } from "./lib/fn";
 import { actor, viewer } from "./lib/auth";
 import { bookFor, cleanBy, currentSession, fail, keyRow, log, refresh, touch } from "./lib/backend";
+import { studentsIn, threadsIn, workIn } from "./bookWork";
+import { cutCounts, cutWords, readyCut, writeCut, type ReadyCut } from "./planCut";
 import { bookTotal, fighter, type FighterData, type MasterData, type SectionData } from "./lib/book";
 import { checkFighterKey, checkKey, slotProblem, type KeyAnswer } from "./lib/key";
 import { ladderKeys, ladderShape, secQs } from "./lib/ladder";
@@ -74,13 +80,13 @@ import { placesProblems, stagesProblems, typeCounts, type TeachPlan } from "./li
 import { dropGov } from "./gov";
 import { putStages, stagesBook, stagesOf } from "./teachStages";
 import { askTheory, saveTheory } from "./theory";
-import { carryKeys, knownFor, sameName, skillCounts, skillHome, skillsProblem, type Skill, type SkillFile, type SkillTag } from "./lib/skills";
+import { byTag, carryKeys, knownFor, sameName, skillCounts, skillHome, skillKept, skillsProblem, tagKept, type Skill, type SkillFile } from "./lib/skills";
+import { apart, withNumbers } from "./lib/planBook";
 import { keyMaker, videosByKey } from "./lib/skillKeys";
 import { ensureSkb, EXAM_GRADES, olSkKey, sakarathProblem, sameLevels, skGrade, skKey, skNames, SK_TITLE } from "./lib/sakarath";
 import { OL, unitKey } from "./lib/syllabus";
 import { linkReply, linkThread, linkThreads } from "./linkThreads";
-import { hasWork } from "./catalog";
-import { levelLines, makeWholeUnit, type WholeUnit } from "./lib/wholeUnit";
+import { levelLines, makeWholeUnit, type PlannedUnit, type WholeUnit } from "./lib/wholeUnit";
 import { coverProblem, coverSize } from "./lib/cover";
 import { filePartProblem, type Brand, type FilePart } from "./lib/fighterFiles";
 import { academies, filesOf, takePart } from "./fighterFiles";
@@ -402,7 +408,7 @@ export const ask = query({
             if (!r) return [];
             const n = skillCounts(r.tags);
             const also = skillCounts(r.tags, true);
-            return [{ key: u.key, grade: u.grade, en: u.en, ta: u.ta, updatedAt: r.updatedAt, skills: r.skills.map((s) => ({ ...s, n: n.get(s.id) ?? 0, also: also.get(s.id) ?? 0 })) }];
+            return [{ key: u.key, grade: u.grade, en: u.en, ta: u.ta, updatedAt: r.updatedAt, skills: r.skills.filter((s) => !s.mix).map((s) => ({ ...s, n: n.get(s.id) ?? 0, also: also.get(s.id) ?? 0 })) }];
           }),
       });
     }
@@ -456,15 +462,19 @@ export const ask = query({
       if (!unit) return sealed(o, { ok: false, error: "Which unit?" });
       const m = { unit, data: await stagesBook(ctx, unit._id) };
       const r = await stagesOf(ctx, m.unit._id);
+      const since = m.data?.since ?? 0;
       if (typeof req.skill === "number") {
         const one = r?.plan.skills[req.skill - 1];
-        return sealed(o, one ? { ok: true, unit: m.unit.key, skill: req.skill, of: r!.plan.skills.length, data: one } : { ok: false, error: `${m.unit.key} has no skill ${req.skill} in its stages.` });
+        return sealed(o, one ? { ok: true, unit: m.unit.key, since, skill: req.skill, of: r!.plan.skills.length, data: one } : { ok: false, error: `${m.unit.key} has no skill ${req.skill} in its stages.` });
       }
       const key = await keyRow(ctx, m.unit._id, "master");
       return sealed(o, {
         ok: true,
         unit: m.unit.key,
+        since,
         stages: r ? { skills: r.plan.skills.map((x) => ({ ta: x.ta, en: x.en, types: x.types.length })), by: r.by, updatedAt: r.updatedAt, stale: placesProblems(r.plan, m.data, key?.answers ?? null) } : null,
+        // Is the question book the cut of these stages ("" = one list; a unit with no workbook has nothing to be apart from)?
+        apart: r && m.data ? apart(r.plan, key?.answers ?? null, (await skillRows(ctx)).find((x) => x.unitId === unit._id) ?? null, m.data) : "",
       });
     }
     // A unit's theory sheets and interview cards (31 Dec 2026, convex/theory.ts): a line a skill; with `skill`, that one whole.
@@ -626,7 +636,7 @@ async function saveUnit(ctx: MutationCtx, row: Row, req: Asked, now: number): Pr
  * must find it still here and still the same skill; every skill keeps its permanent key (23 Nov 2026: its videos follow
  * the skill, never its number; lib/skills.ts carryKeys), and a skill with a video can't go, or quietly become another
  * skill. The skills with their keys, the unit's row before, and `save` (the key counter, written once with the rest), or
- * plain words. Nothing is written here.
+ * plain words. Nothing is written here. `cut` = they come from Teach's plan: a key goes by the skill's name, never its number.
  */
 async function skillsKept(
   ctx: MutationCtx,
@@ -634,6 +644,7 @@ async function skillsKept(
   next: readonly Skill[],
   rows: readonly Doc<"skillTags">[],
   units: readonly Doc<"units">[],
+  cut = false,
 ): Promise<{ skills: Skill[]; old: Doc<"skillTags"> | undefined; save: () => Promise<void> } | string> {
   // A skill of this unit that another unit's question carries must stay.
   const ids = new Set(next.map((s) => s.id));
@@ -646,14 +657,14 @@ async function skillsKept(
   }
   const old = rows.find((r) => r.unitId === unit._id);
   const keys = await keyMaker(ctx);
-  const carry = carryKeys(old?.skills ?? [], next, keys.fresh);
+  const carry = carryKeys(old?.skills ?? [], next, keys.fresh, cut);
   if (typeof carry === "string") return carry;
   const vids = await videosByKey(ctx, unit._id);
   const before = new Map((old?.skills ?? []).filter((s) => s.k).map((s) => [s.k as string, s]));
   for (const k of carry.gone) {
     const n = vids.get(k);
     const was = before.get(k);
-    if (n && was) return `Skill ${was.id} (${was.en}) has ${n} video${n > 1 ? "s" : ""}: keep it (send it with "k": "${k}"), or take its video off first (Settings → Books → T).`;
+    if (n && was) return `Skill ${was.id} (${was.en}) has ${n} video${n > 1 ? "s" : ""}: keep it (${cut ? "a skill of the plan with that English name" : `send it with "k": "${k}"`}), or take its video off first (Settings → Books → T).`;
   }
   for (const s of carry.skills) {
     const was = s.k ? before.get(s.k) : undefined;
@@ -684,19 +695,11 @@ async function saveSkills(ctx: MutationCtx, row: Row, req: Asked, now: number): 
   const units = await ctx.db.query("units").collect();
   const bad = skillsProblem(m.unit.key, m.data, key?.answers ?? null, file, knownFor(m.unit, rows, units));
   if (bad) return { ok: false, error: bad };
-  const kept = await skillsKept(
-    ctx,
-    m.unit,
-    file.skills.map((s) => ({ id: s.id, ta: s.ta.trim(), en: s.en.trim(), ...(s.eg !== undefined ? { eg: s.eg } : {}), ...(s.k !== undefined ? { k: s.k } : {}) })),
-    rows,
-    units,
-  );
+  const kept = await skillsKept(ctx, m.unit, file.skills.map(skillKept), rows, units);
   if (typeof kept === "string") return { ok: false, error: kept };
   const { old } = kept;
   const skills: Skill[] = kept.skills;
-  const tags: SkillTag[] = file.tags
-    .map((t) => ({ q: t.q, ...(t.p !== undefined ? { p: t.p } : {}), s: t.s, ...(t.x?.length ? { x: [...t.x] } : {}) }))
-    .sort((a, b) => a.q - b.q || (a.p ?? "").localeCompare(b.p ?? ""));
+  const tags = file.tags.map(tagKept).sort(byTag);
   await kept.save();
   if (old) await ctx.db.patch(old._id, { skills, tags, by: row.by, updatedAt: now });
   else await ctx.db.insert("skillTags", { unitId: m.unit._id, stage: "master", skills, tags, by: row.by, updatedAt: now });
@@ -709,28 +712,6 @@ async function saveSkills(ctx: MutationCtx, row: Row, req: Asked, now: number): 
 }
 
 /**
- * What students did in a unit's workbook, in plain words ("" = nothing): marks, answers or photos from home, a level being
- * corrected or open on a phone, online explanations on its questions. A used book's numbers are on paper and in their
- * marks: fixed for the year (the founder, 24 Nov 2026: "one edition a year").
- */
-async function workIn(ctx: QueryCtx, unitId: Id<"units">): Promise<string> {
-  const progress = await ctx.db
-    .query("progress")
-    .withIndex("by_unit_stage", (x) => x.eq("unitId", unitId).eq("stage", "master"))
-    .collect();
-  const marked = progress.filter(hasWork).length;
-  if (marked) return `${marked === 1 ? "a student has" : `${marked} students have`} marks in it`;
-  if (await ctx.db.query("familyAnswers").withIndex("by_unit", (x) => x.eq("unitId", unitId)).first()) return "students answered it at home";
-  if (await ctx.db.query("homePhotos").withIndex("by_unit", (x) => x.eq("unitId", unitId)).first()) return "students sent photos of it from home";
-  if ((await ctx.db.query("drafts").collect()).some((r) => r.unitId === unitId)) return "a level of it is being corrected";
-  if ((await ctx.db.query("claims").collect()).some((r) => r.unitId === unitId)) return "a level of it is being corrected";
-  if ((await ctx.db.query("familyLive").collect()).some((r) => r.unitId === unitId)) return "a level of it is open on a phone";
-  const prefix = `h:${unitId}:`;
-  if (await ctx.db.query("usRooms").withIndex("by_key", (x) => x.gte("key", prefix).lt("key", `${prefix}\uffff`)).first()) return "its questions have online explanations";
-  return "";
-}
-
-/**
  * A whole unit, saved as its skill book (24 Nov 2026, the founder: "you just say done ... I can download that directly
  * from the skill page"; lib/wholeUnit.ts makes it): the book, its key with every kind, every question as printed, the
  * style and the skills in one save, all or nothing. The unit's workbook IS its skill book at once: no "Use as the
@@ -739,6 +720,7 @@ async function workIn(ctx: QueryCtx, unitId: Id<"units">): Promise<string> {
  * - Never over a book a student has used (`workIn`): its numbers are fixed for the year; a fix goes through `save`.
  * - A unit with a workbook already is replaced only with `again`: its book may be printed, so the chat asks the founder
  *   first. The old book's typed answers go (they were for its numbers); its skills keep their keys and their videos.
+ * - With `plan` (31 Dec 2026): Teach's list instead of skills and tags; the book is its cut, and the plan is saved with it.
  */
 async function saveWhole(ctx: MutationCtx, row: Row, req: Asked, now: number): Promise<Record<string, unknown>> {
   const id = typeof req.unitId === "string" ? ctx.db.normalizeId("units", req.unitId) : null;
@@ -747,7 +729,7 @@ async function saveWhole(ctx: MutationCtx, row: Row, req: Asked, now: number): P
   if (unit.grade < 6 || unit.grade > 11) return { ok: false, error: `${unit.key}: only a school unit (Grades 6–11) is saved whole; an O/L topic is a topic tute, with its own upload.` };
   const old = await bookFor(ctx, unit._id, "master");
   if (old?.tute) return { ok: false, error: `${unit.key} holds a topic tute: it keeps its own upload.` };
-  const used = await workIn(ctx, unit._id);
+  const used = (await workIn(ctx, unit._id)) || (await threadsIn(ctx, unit._id));
   if (used) {
     return { ok: false, error: `${unit.key}: ${used}, so its numbers are fixed for this year. Fix a question, a key or a kind with a save of its questions; adding, removing or moving questions waits for its next edition.` };
   }
@@ -757,9 +739,9 @@ async function saveWhole(ctx: MutationCtx, row: Row, req: Asked, now: number): P
   }
   const rows = await skillRows(ctx);
   const units = await ctx.db.query("units").collect();
-  const made = makeWholeUnit(unit, req as unknown as WholeUnit, knownFor(unit, rows, units));
+  const made = makeWholeUnit(unit, req as unknown as WholeUnit | PlannedUnit, knownFor(unit, rows, units), rows.find((r) => r.unitId === unit._id)?.skills);
   if (typeof made === "string") return { ok: false, error: `${unit.key}: ${made}` };
-  const kept = await skillsKept(ctx, unit, made.skills, rows, units);
+  const kept = await skillsKept(ctx, unit, made.skills, rows, units, !!made.plan);
   if (typeof kept === "string") return { ok: false, error: kept };
 
   // Everything is right: now it is written.
@@ -790,6 +772,7 @@ async function saveWhole(ctx: MutationCtx, row: Row, req: Asked, now: number): P
   }
   // Its cover drawing, when it came with the unit (25 Nov 2026); else a drawing it had stays.
   if (made.cover) await putCover(ctx, unit._id, made.cover, row.by, now);
+  if (made.plan) await putStages(ctx, unit._id, made.plan, row.by, now);
   const book = (await bookFor(ctx, unit._id, "master"))!;
   const share = await shareOf(ctx, { unit, book, stage: "master", data, fdata: null, secs: [], key: null, answers: made.answers }, made.answers);
   const session = await currentSession(ctx, now);
@@ -806,12 +789,12 @@ async function saveWhole(ctx: MutationCtx, row: Row, req: Asked, now: number): P
     kind: "book-save",
     by: "claude",
     unit: unit.key,
-    value: `Claude link (${row.by}): the skill book, ${own} levels (${strips} strips), ${n} questions, ${kept.skills.length} skills${made.cover ? ", its cover drawing" : ""}; the phone marks ${share.marks}/${share.max} marks, ${share.parts.read} typed, ${share.parts.photo} photos`,
+    value: `Claude link (${row.by}): the skill book, ${own} levels (${strips} strips), ${n} questions, ${kept.skills.length} skills${made.plan ? " cut from its teaching stages, saved with it" : ""}${made.cover ? ", its cover drawing" : ""}; the phone marks ${share.marks}/${share.max} marks, ${share.parts.read} typed, ${share.parts.photo} photos`,
   });
   await touch(ctx, session, now);
   const names = new Map(kept.skills.map((s) => [s.id, s.en]));
   const cover = !!(await coverRow(ctx, unit._id));
-  return { ok: true, unitId: unit._id, made: !old, questions: n, strips, skills: kept.skills.length, cover, levels: levelLines(made.levels, names), share };
+  return { ok: true, unitId: unit._id, made: !old, questions: n, strips, skills: kept.skills.length, cover, levels: levelLines(made.levels, names), share, ...(made.plan ? { stages: made.plan.skills.length } : {}) };
 }
 
 async function coverRow(ctx: QueryCtx, unitId: Id<"units">) {
@@ -856,23 +839,57 @@ async function saveCover(ctx: MutationCtx, row: Row, req: Asked, now: number): P
 
 /**
  * A unit's teaching stages, whole (22 Dec 2026, convex/lib/teachStages.ts): every rule checked, then the one before is
- * replaced. Nothing else of the unit is touched: its skill tags, levels, questions and the students' app stay.
+ * replaced. Alone it touches nothing else of the unit (the answer says where the question book is apart from them now).
+ * `cut` (31 Dec 2026): the question book is cut from them too (planCut.ts), everything worked out before anything is written;
+ * a book students used refuses the whole request: only the owner lets their marks go (the T page's button).
+ * `since` = the book the plan's numbers are of, as the chat read it: cut again meanwhile, a number may be another question's.
  */
 async function saveStages(ctx: MutationCtx, row: Row, req: Asked, now: number): Promise<Record<string, unknown>> {
   const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
   if (!unit) return { ok: false, error: "Which unit?" };
-  const m = { unit, data: await stagesBook(ctx, unit._id) };
-  const key = await keyRow(ctx, m.unit._id, "master");
-  const plan = req.plan as TeachPlan;
-  const bad = stagesProblems(plan, m.data, key?.answers ?? null);
+  const data = await stagesBook(ctx, unit._id);
+  if (req.since !== undefined && req.since !== (data?.since ?? 0)) {
+    return { ok: false, error: `${unit.key}: its question book was made again since you read these stages, so a question's number may be another's now. Read the stages again (ask "stages") and change those.` };
+  }
+  const answers = (await keyRow(ctx, unit._id, "master"))?.answers ?? null;
+  const before = await stagesOf(ctx, unit._id);
+  const plan = withNumbers(req.plan as TeachPlan, before?.plan ?? null, data);
+  const bad = stagesProblems(plan, data, answers);
   if (bad.length) return { ok: false, error: `${bad.slice(0, 5).join(" ")}${bad.length > 5 ? ` … ${bad.length} things in all.` : ""}` };
-  const made = await putStages(ctx, m.unit._id, plan, row.by, now);
+  let cut: ReadyCut | null = null;
+  if (req.cut === true) {
+    const used = await workIn(ctx, unit._id);
+    if (used) return { ok: false, error: `${unit.key}: ${used}, so its numbers are fixed. Nothing was saved. Send the stages without "cut"; the founder can cut the book himself then (Settings → Books → T → Question book → Make them one list): their marks in it go, their XP stays.` };
+    const r = await readyCut(ctx, unit, plan);
+    if (typeof r === "string") return { ok: false, error: `${unit.key}: ${r}` };
+    cut = r;
+  }
+
+  // Everything is right: now it is written.
+  const session = await currentSession(ctx, now);
+  if (cut) {
+    await writeCut(ctx, cut, row.by, { by: row.by, updatedAt: now }, now);
+    for (const sid of (await studentsIn(ctx, unit._id)).all) await refresh(ctx, sid, now, session);
+  } else await putStages(ctx, unit._id, plan, row.by, now);
   const types = plan.skills.flatMap((x) => x.types);
   const n = types.map(typeCounts).reduce((a, c) => ({ ex: a.ex + c.ex, tries: a.tries + c.tries, todo: a.todo + c.todo, extra: a.extra + c.extra }), { ex: 0, tries: 0, todo: 0, extra: 0 });
-  const session = await currentSession(ctx, now);
-  await log(ctx, session, now, { kind: "book-save", by: "claude", unit: m.unit.key, value: `Claude link (${row.by}): the teaching stages, ${plan.skills.length} skills, ${types.length} types` });
+  const c = cut ? cutCounts(cut) : null;
+  await log(ctx, session, now, {
+    kind: "book-save",
+    by: "claude",
+    unit: unit.key,
+    value: `Claude link (${row.by}): the teaching stages, ${plan.skills.length} skills, ${types.length} types${c ? `; the question book cut from them: ${cutWords(c)}` : ""}`,
+  });
   await touch(ctx, session, now);
-  return { ok: true, saved: { unit: m.unit.key, skills: plan.skills.length, types: types.length, ...n }, made };
+  return {
+    ok: true,
+    saved: { unit: unit.key, skills: plan.skills.length, types: types.length, ...n },
+    made: !before,
+    since: cut ? now : (data?.since ?? 0),
+    ...(cut
+      ? { cut: c, levels: levelLines(cut.made.levels, new Map(cut.made.skills.map((s) => [s.id, s.en]))), apart: "" }
+      : { apart: data ? apart(plan, answers, (await skillRows(ctx)).find((x) => x.unitId === unit._id) ?? null, data) : "" }),
+  };
 }
 
 /**

@@ -3,61 +3,15 @@
 // skills go to "a last sheet, Mixed"): convex/lib/planBook.ts, the levels and groups it needs (convex/lib/skillBook.ts), what
 // a skill's Types and Mixed may be (convex/lib/skills.ts). Made-up skills, questions and answers only (the repo is public).
 import { describe, expect, test } from "vitest";
-import { checkMaster, isOurs, lvLabel, type MasterData } from "../convex/lib/book";
-import type { KeyAnswer } from "../convex/lib/key";
-import { apart, cutBook, madeProblem, numbersIn, planTags, withNumbers, type BookNow, type CutBook } from "../convex/lib/planBook";
+import { checkMaster, isOurs, lvLabel } from "../convex/lib/book";
+import { apart, becameOf, cutBook, madeProblem, numbersIn, planTags, withNumbers, type BookNow, type CutBook } from "../convex/lib/planBook";
 import { bookLevels, groupLabel, levelLabel, skillGroups, skillLabel, skillLevels, skillWorkbook, storedLevels, typeOf } from "../convex/lib/skillBook";
-import { MIX_EN, MIX_TA, severalSkills, skillId, skillKept, skillsProblem, tagKept, type KnownSkill, type Skill, type SkillTag } from "../convex/lib/skills";
+import { knownFor, MIX_EN, MIX_TA, severalSkills, skillKept, skillsProblem, tagKept, type KnownSkill, type Skill, type SkillTag } from "../convex/lib/skills";
 import { isBook, placesProblems, stagesProblems, type BookItem, type OwnItem, type StageItem, type TeachPlan } from "../convex/lib/teachStages";
 import { levelLines, makeWholeUnit, type PlannedUnit, type WholeUnit } from "../convex/lib/wholeUnit";
+import { BOOK, box, DATA, html, KEY, part, PLAN, S, UNIT } from "./cutUnit";
 import { madeUpPlan, own } from "./stagesPlan";
 
-const UNIT = { key: "G7-U03", grade: 7 };
-const S = (n: number) => skillId(UNIT.key, n);
-const box = (v: string) => ({ k: "box" as const, b: [{ v: [v] }] });
-const part = (p: string, v: string, m: number) => ({ p, a: `**${v}**`, m, t: box(v) });
-
-// By levels, as an upload leaves it: Part I 1–8 (2 marks each), Part II 9–13.
-const DATA: MasterData = {
-  kind: "master",
-  parts: [
-    { id: "I", from: 1, to: 8, kind: "short", each: 2 },
-    { id: "II", from: 9, to: 13, kind: "cards" },
-  ],
-  levels: [
-    { n: 1, from: 1, to: 8, max: 16 },
-    { n: 2, from: 9, to: 13, max: 22 },
-  ],
-  marks: { "9": 4, "10": 4, "11": 6, "12": 3, "13": 5 },
-  free: [3],
-};
-const KEY: KeyAnswer[] = [
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map((q) => ({ q, a: `**${q * 11}**`, t: box(String(q * 11)) })),
-  { q: 9, parts: [part("i", "91", 2), part("ii", "92", 2)] },
-  { q: 10, parts: [part("i", "101", 1), part("ii", "102", 3)] },
-  { q: 11, parts: [part("a", "111", 2), part("b", "112", 2), part("c", "113", 2)] },
-  { q: 12, parts: [part("i", "121", 1), part("ii", "122", 2)] },
-  { q: 13, parts: [part("i", "130", 5)] },
-];
-const html = (q: number) => `<div class="si" data-q="${q}"><span class="qn">${q}</span><div class="sit">A made-up question ${q}</div></div>`;
-const BOOK: BookNow = { data: DATA, answers: KEY, items: Array.from({ length: 13 }, (_, i) => ({ q: i + 1, html: html(i + 1) })) };
-
-/**
- * Three skills. Q9's two parts ask two Types of skill 2; Q10, Q11 and Q12 belong to two or three skills; three questions of
- * ours, one of them with marks of its own.
- */
-const PLAN = (): TeachPlan =>
-  madeUpPlan([
-    [
-      { d: [{ q: 1 }, own(31), { q: 2 }], e: [{ q: 3 }] },
-      { d: [{ q: 10, p: ["i"] }, { ...own(32, "பயிற்சி 1"), m: 3 } as OwnItem, { q: 11, p: ["a"] }] },
-    ],
-    [
-      { d: [{ q: 5 }, { q: 9, p: ["i"] }], e: [{ q: 4 }] },
-      { d: [{ q: 6 }, { q: 9, p: ["ii"], lead: true }, { q: 10, p: ["ii"] }, { q: 11, p: ["b"] }], e: [{ q: 12, p: ["i"] }] },
-    ],
-    [{ d: [{ q: 13 }, own(33), { q: 7 }, { q: 11, p: ["c"] }], e: [{ q: 8 }, { q: 12, p: ["ii"] }] }],
-  ]);
 const cut = (book: BookNow = BOOK, plan = PLAN(), before: Skill[] = [], unit = UNIT): CutBook => {
   const r = cutBook(unit, book, plan, before);
   if (typeof r === "string") throw new Error(r);
@@ -248,6 +202,22 @@ describe("cut again: whatever changes in Teach", () => {
     expect(cut(BOOK, twins, before).skills.map((s) => s.k)).toEqual(["k7", undefined, undefined, "k9"]);
   });
 
+  test("where an old skill went: to the one of its name, else to the one that took most of its questions and parts", () => {
+    const row = {
+      skills: [1, 2, 3, 4].map((n) => ({ id: S(n), ta: "பழைய", en: n === 2 ? "a made-up FIRST skill" : `Old ${n}` })),
+      // Old 1: Q5, Q6 (skill 2) and Q7 (skill 3). Old 2 has the name of the first. Old 3: one part each of two mixed questions,
+      // both of skill 3, beside Q1. Old 4 only stands beside another.
+      tags: [{ q: 5, s: S(1) }, { q: 6, s: S(1), x: [S(4)] }, { q: 7, s: S(1) }, { q: 8, s: S(2) }, { q: 11, p: "c", s: S(3) }, { q: 12, p: "ii", s: S(3) }, { q: 1, s: S(3) }] as SkillTag[],
+    };
+    expect([...becameOf(row, cut())]).toEqual([
+      [S(1), { id: S(2), same: false }],
+      [S(2), { id: S(1), same: true }],
+      [S(3), { id: S(3), same: false }],
+      [S(4), { id: S(2), same: false }],
+    ]);
+    expect(becameOf(null, cut()).size).toBe(0);
+  });
+
   test("refused in plain words, the first thing that stops it", () => {
     const no = (book: Partial<BookNow>, plan = PLAN()) => {
       const r = cutBook(UNIT, { ...BOOK, ...book }, plan);
@@ -303,9 +273,9 @@ describe("one list, or apart", () => {
     expect(teach((p) => p.skills[0].types[0].d.push(own(70)))).toBe("1 of Teach's new questions is not in this book.");
     expect(teach((p) => p.skills.forEach((s) => s.types[0].d.push(own(70 + s.ta.length))))).toBe("3 of Teach's new questions are not in this book.");
     expect(teach((p) => (ours(p)[1].n = ours(p)[0].n))).toBe("1 of Teach's new questions is not in this book."); // one number, two questions
-    expect(teach((p) => (ours(p)[0].a = "$963$"))).toBe("The answer of 1 new question changed in Teach.");
-    expect(teach((p) => (ours(p)[0].k = { k: "box", b: [{ v: ["962"] }] }))).toBe("The answer of 1 new question changed in Teach.");
-    expect(teach((p) => (ours(p)[1].m = 4))).toBe("The answer of 1 new question changed in Teach.");
+    expect(teach((p) => (ours(p)[0].a = "$963$"))).toBe("1 new question has another answer in Teach.");
+    expect(teach((p) => (ours(p)[0].k = { k: "box", b: [{ v: ["962"] }] }))).toBe("1 new question has another answer in Teach.");
+    expect(teach((p) => (ours(p)[1].m = 4))).toBe("1 new question has another answer in Teach.");
     expect(teach((p) => p.skills[0].types[0].d.splice(1, 1))).toBe("1 question of this book is not in Teach any more.");
     expect(teach((p) => delete p.skills[0].types[0].e)).toBe("Teach's list doesn't fit this book: Q4 is in no type.");
     // Q8 to the other Type of its skill; a question's part to another skill.
@@ -398,6 +368,9 @@ describe("a skill's Types, a tag's Type, and Mixed (lib/skills.ts)", () => {
     expect(check(alone, known)).toBe(`Skill ${S(4)} (${MIX_EN}) has no question: each one needs one skill of this unit.`);
     expect(check((f) => (alone(f), f.skills.pop()), known)).toBe("");
     expect([...severalSkills(UNIT.key, made.tags)]).toEqual([14, 15, 16]);
+    // Nor does another unit's question: Mixed is no skill.
+    const units = [{ _id: "a", key: UNIT.key, grade: 7 }, { _id: "b", key: "G7-U09", grade: 7 }];
+    expect([...knownFor(units[1], [{ unitId: "a", skills: made.skills }], units).keys()]).toEqual([S(1), S(2), S(3)]);
   });
   test("a save copies a skill and a tag with everything they have", () => {
     const s: Skill = { id: S(1), ta: " அ ", en: " a ", eg: 1, k: "k1", types: [{ ta: " வ ", en: " t " }], mix: true };

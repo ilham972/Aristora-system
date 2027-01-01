@@ -26,6 +26,7 @@ import { outOf, partOf, type MasterData } from "../convex/lib/book";
 import { checkKey, slotProblem, type Ans, type BoxAns, type KeyAnswer, type KeyPart } from "../convex/lib/key";
 import { boxCount, markQuestion, normalize, phoneKey, phonePart, readPart, wantsOf, wantWords, type Box, type KeyQ } from "../convex/lib/phone";
 import { unsafeHtml } from "../convex/lib/questions";
+import type { Skill, SkillTag } from "../convex/lib/skills";
 import { exchange, type Req } from "./claude-link";
 import type { Decision, Kinds, Op, Spec, Split } from "./digitize-kinds";
 
@@ -41,7 +42,7 @@ export type Unit = {
   questions: { q: number; size: number }[];
   share: Record<string, unknown>;
   /** Its skills as the app has them (scripts/skills.ts), and what is wrong with them now ("" = fine). */
-  skills?: { skills: { id: string; ta: string; en: string; eg?: number }[]; tags: { q: number; p?: string; s: string; x?: string[] }[]; updatedAt: number; problem: string } | null;
+  skills?: { skills: Skill[]; tags: SkillTag[]; updatedAt: number; problem: string } | null;
 };
 
 const repo = resolve(import.meta.dirname, "..");

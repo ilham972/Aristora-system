@@ -321,7 +321,7 @@ export function textWords(text: string): string {
       .replace(/^@(ladder|sum|table|c)\s*/gm, "")
       .replace(/\s*\/\/\s*/g, " · ")
       .replace(/\*\*/g, "")
-      .replace(/\$[^$]*\$/g, (m) => m.replace(/"/g, ""))
+      .replace(/\$[^$]*\$/g, (m) => m.replace(/"/g, "").replace(/-/g, "−"))
       .replace(/\[\[([^\]]*)\]\]/g, "($1)")
       .replace(/\[\s*\]/g, "□")
       .replace(/\[([^\]]*)\]/g, "$1")
@@ -332,7 +332,7 @@ export function textWords(text: string): string {
       .replace(/_\{?([A-Za-z0-9]+)\}?/g, "$1"),
   )
     .replace(/\$/g, "")
-    .replace(/-/g, "−")
+    .replace(/(?<![A-Za-z\u0B80-\u0BFF])-|-(?![A-Za-z\u0B80-\u0BFF])/g, "−") // "x-axis" is a word, not a sum
     .replace(/[ \t]+/g, " ")
     .trim();
 }

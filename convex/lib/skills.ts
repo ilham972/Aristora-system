@@ -41,10 +41,10 @@ export type SkillFile = { skills: Skill[]; tags: SkillTag[] };
 /** A skill another unit owns, as a question here may carry it. */
 export type KnownSkill = { unit: string; ta: string; en: string };
 
-/** The skills a unit's questions may carry besides its own: every other unit's, of its grade or an earlier one. */
+/** The skills a unit's questions may carry besides its own: every other unit's, of its grade or an earlier one (never a "Mixed": no skill). */
 export function knownFor(
   unit: { _id: string; grade: number },
-  rows: readonly { unitId: string; skills: readonly { id: string; ta: string; en: string }[] }[],
+  rows: readonly { unitId: string; skills: readonly { id: string; ta: string; en: string; mix?: true }[] }[],
   units: readonly { _id: string; key: string; grade: number }[],
 ): Map<string, KnownSkill> {
   const byId = new Map(units.map((u) => [u._id, u]));
@@ -52,7 +52,7 @@ export function knownFor(
   for (const r of rows) {
     const u = byId.get(r.unitId);
     if (!u || u._id === unit._id || u.grade > unit.grade) continue;
-    for (const s of r.skills) known.set(s.id, { unit: u.key, ta: s.ta, en: s.en });
+    for (const s of r.skills) if (!s.mix) known.set(s.id, { unit: u.key, ta: s.ta, en: s.en });
   }
   return known;
 }
@@ -118,8 +118,10 @@ export type KeyCarry = {
  * Every skill keeps its permanent key across a save (23 Nov 2026): a key sent with the skill wins (the chat read it with
  * the skills: a skill that moved to another number keeps its key, so its videos follow it); else the key of the same id
  * before; else a new key (`fresh`). A key must be one of this unit's, once. Plain words when one is wrong.
+ * `cut` (31 Dec 2026): skills cut from Teach's list bring the keys they keep (by their names: lib/planBook.ts); one without a key
+ * is a new skill, whatever the skill of its number was.
  */
-export function carryKeys(before: readonly Skill[], next: readonly Skill[], fresh: () => string): KeyCarry | string {
+export function carryKeys(before: readonly Skill[], next: readonly Skill[], fresh: () => string, cut = false): KeyCarry | string {
   const had = new Map(before.filter((s) => s.k).map((s) => [s.k as string, s]));
   const claimed = new Set<string>();
   for (const s of next) {
@@ -131,7 +133,7 @@ export function carryKeys(before: readonly Skill[], next: readonly Skill[], fres
   const byId = new Set<string>();
   const skills = next.map((s): Skill => {
     if (s.k !== undefined) return s;
-    const same = before.find((b) => b.id === s.id && b.k && !claimed.has(b.k));
+    const same = cut ? undefined : before.find((b) => b.id === s.id && b.k && !claimed.has(b.k));
     if (same?.k) {
       claimed.add(same.k);
       byId.add(s.id);
