@@ -2961,15 +2961,16 @@ learning app of our education institute"): one profile, his class times, what he
     and says why; the PDF leaves it out, and no other skill takes its number. Until 22 Nov each group was a level of
     its own (S1, S2, S1+S2, S3, S2+S3 …): many levels of one or two questions.
   - The page (full screen, Back closes it): the **levels** as pills in one row (`HRow`: "S3" and its count). Under
-    them: the open level's skill (Tamil and English), "Level 3 · 12 questions · 24 marks · PDF Q21–32" and its own
-    **Level 3 PDF** button; then its questions, each group after the first under a small heading ("S2+S3", the
+    them: the open level's skill (Tamil and English), "Level 3 · 12 questions · 24 marks · PDF Q21–32" and, for this level
+    alone, three buttons that never move (31 Dec 2026): **Look** (the Preview), **PDF**, **Share**; then its questions, each group after the first under a small heading ("S2+S3", the
     skills' Tamil names, its count); each question **as printed** (the app's copy drawn with the book's CSS, the
     printed number hidden: "Q37" above it is the app's number, "PDF 12" its number in the downloaded book), **easy →
     hard** inside its group (`skillGroups`): Part I first, then Part II; inside each, the book's own order (built easy
     → hard) averaged with the students' marks once 5 students had its level corrected (`hardness`, `statsOf`: real
     students only, free marks out); each card says "% right · students" (red under half, grey with fewer than 5), and
     the parts' own skills when tagged part by part.
-  - **Move** (Books or the owner, `skillBook.move`): to another group in one tap (each says the Level it is in), or
+  - **Move** (Books or the owner, `skillBook.move`; not in a unit that has its list in Teach: the book is cut from there, "One
+    list with Teach" below): to another group in one tap (each says the Level it is in), or
     to a new group (tick one to three skills). The question then needs exactly those, for the whole question (part
     tags go: `moveTo`); its main skill stays when it is still there, else the last one. A skill's lesson example is
     chosen again when it moves (`keepExamples`). Checked like a Claude link save (`skillsProblem`): a skill left with
@@ -3020,7 +3021,15 @@ learning app of our education institute"): one profile, his class times, what he
       takes.
     - **One level alone** (23 Nov 2026): laid out on its own pages, numbered from 1, its questions keeping the whole
       book's numbers (Level 2 = Q12–36), no cover, contents or marks sheet. Until 23 Nov its pages were cut out of the
-      whole book's (each level began a page then).
+      whole book's (each level began a page then). **In a book cut from Teach's list it is a student's practice sheet** (31 Dec
+      2026, the class of two halls: alone in Hall 2, like an exam, corrected in Room 2, explained and signed in Hall 2; `alone`,
+      `headHtml`): under its band a head to fill (name, number, date; started, finished; Room 2: marks ___ / 16; Hall 2: one
+      sign), one line of what to do ("தனியே செய்க. உதவி கேட்க வேண்டாம். செய்கையையும் எழுதுக.") and the name the class says,
+      "7·05·3 P", the last one "7·05 Mixed" (`sheetCode`). Its pages are always an even number, an empty last one when need be:
+      copies one after another in one file print right on both sides. Files "G7_U05_Practice3", "G7_U05_Mixed".
+    - **By Type** (31 Dec 2026): in such a book each Type's questions stand under the black tab ("Type 2", no name: his theory
+      sheet and the teachers say the number); Mixed has no tabs. A short question of ours with other marks than the level's note
+      says them beside it ("(3 புள்ளிகள்)"). A unit without Types prints as before.
     - **The pieces**: the cover (the unit's Tamil name as the title, on one line: 54 pt or smaller, measured;
       "திறன் வழிப் பயிற்சி"; grade · unit · levels · questions · marks; every level = its skill with its Tamil and
       English names and its questions, one column up to 10 levels, two up to 22, then three), the contents on the
@@ -3084,7 +3093,43 @@ learning app of our education institute"): one profile, his class times, what he
       (Android's print window may still read it after `print()` returns). Files: "G8_U04_Skills_Book",
       "G8_U04_Skills_Level3". The toast also says how many questions aren't in the app as printed (a dash in their
       place).
-  - **Use as the workbook** (23 Nov 2026, his answers: "For the new year our work book is turning into skill book,
+  - **One list with Teach** (31 Dec 2026, his words: "question book ... only 4 skill ... in the teach tab you can see 10 skills.
+    That's big problem. Why that's not sync"; "right now I don't have features like types, and new questions also not appear
+    there"; "instead one by one, each skill separately"; rules, pure: `convex/lib/planBook.ts` `cutBook`). **Teach's plan is the
+    one list of a unit's skills and Types, and the question book is cut from it**, by code alone, as often as Teach changes:
+    - **Level n = Teach's skill n.** In it the questions by Type, in a Type in Teach's own order: done in class, then the extra
+      ones. A question whose parts ask two Types of one skill stands once, at the last of them. One whose parts belong to two
+      skills or more goes, whole, to a last level **Mixed** (his answer: long questions go to "a last sheet, Mixed"): fewer
+      skills first, then fewer marks, then the old number. It is said "Mixed" everywhere, never "S11" (`levelLabel`); in the
+      app's numbers it is level 11, its strips "11·1", "11·2". A skill whose questions are all in Mixed keeps an empty place.
+    - **Our own Stage 3 questions are questions of the book**: short ones of the grade, 2 marks unless the plan says other
+      (`m`), printed exactly as the engine prints one, "புதிய வினா" where a paper's name stands (`convex/lib/ownQuestion.ts`: the
+      stages' signs with the engine's classes; a blank as wide as what goes in it; the room by the steps it takes, or the plan's
+      `mm`), with their line in the key (bold = the answer; a table row by row) and the phone's way of answering (`k`). Their
+      number is the app's (`OwnItem.n`: whatever a chat writes there is dropped), the book's `was` says 0 for them, and **every
+      cut writes them again from the plan**: such a question is changed in Teach, never in the book.
+    - The unit's skills are Teach's, each with its Types (`Skill.types`), then one entry Mixed (`Skill.mix`; no question carries
+      it); each question, or each of its parts, has its skill and Type (`SkillTag.t`). A skill's permanent key (its videos, its
+      lesson) stays with the same English name only, never with a number: a skill that has a video or a lesson and is gone from
+      Teach stops the cut, in words.
+    - **On the T page** a line says where the two are apart ("Teach has 10 skills, this book has 4.", "3 of Teach's new questions
+      are not in this book.": `apart`, in `skillBook.unit`), and the owner has one button, **Make them one list**
+      (`src/cutSheet.tsx`). Its sheet says first what happens, worked out by the server (`skillBook.cutLook`): the skills, the
+      questions, how many are new, Mixed, that the numbers change and old copies must go, whose marks go and that XP stays; one
+      tap does it (`skillBook.cut`). Then the line is green: "One list with Teach". Whatever changes in Teach later, the line
+      comes back. Under the open level each Type has a heading ("Type 2 · its Tamil name"), ours say "New question", and a
+      question placed part by part shows it ("(iii) S2 · Type 4").
+    - **A book students worked in** is never cut without his yes: then their work in it goes as with "Use as the workbook" below
+      (one code, `convex/bookWork.ts`; XP stays). What hangs on a question goes along with it: the key, the answers a teacher
+      typed for the phone, the online explanations (they alone stop nothing). The skills' ids mean other skills afterwards: a
+      question of another unit that carries one, and the lessons students got, go to the skill the old one became: the one of
+      its name, else the one that took most of its questions (`becameOf`, `convex/planCut.ts`).
+    - **A chat** saves the stages with `cut` and the book follows in the same request, all or nothing, never over a book students
+      used. Every answer carries `since`, the book its numbers are of; sent back with the next save, an old one is refused (the
+      numbers may be other questions' by then).
+    - Tried on his real Unit 5: 70 past-paper questions and 29 of ours = 99, ten skills and Mixed (14 questions), 20 pages; each
+      practice sheet one paper, Mixed three.
+  - **Use as the workbook** (only where Teach has no list for the unit; 23 Nov 2026, his answers: "For the new year our work book is turning into skill book,
     skill book is the workbook, we can delete old data, because now students going to new grade" and "whole unit at
     once"; his "otherwise correction teacher will confuse"; `skillBook.useAsWorkbook`, `skillWorkbook`, `storedLevels`,
     `bookLevels`): the owner's button on the T page ("The workbook still has its old levels. · Use as the workbook"),
@@ -3095,7 +3140,7 @@ learning app of our education institute"): one profile, his class times, what he
     question's old number kept inside (`was`, the hidden permanent number). Refused while a question has no skill or
     unknown marks. The key, the phone's own readings (`phoneFixes`), the printed questions, the tags and the lessons'
     examples, and the online explanations' threads (`usRooms` "h": the teachers' voice notes stay with their
-    question) follow the new numbers. **Deleted** (his OK): every student's marks and levels in that workbook, drafts,
+    question, a student's own thread with one teacher stays his own) follow the new numbers. **Deleted** (his OK): every student's marks and levels in that workbook, drafts,
     the paper being corrected (claims), levels open on the phone (`familyLive`), answers typed at home, photos from
     home (their files), AI checks, online asks. **Kept**: each row's XP and learning days (`m.x0`, `xpBefore`: the race,
     the flame and the coins don't move), the theory book, the history. Afterwards: a green line on the T page, no
@@ -3130,7 +3175,8 @@ learning app of our education institute"): one profile, his class times, what he
     year": a fix goes through `save`, adding, removing or moving questions waits for its next edition); a unit with a
     workbook already, unless the request says `again` (the chat asks him first: its book may be printed); a topic tute;
     an O/L or Sakarath unit (Grades 6–11 only). Its skills keep their permanent keys and videos (`skillsKept`, shared
-    with the skills save). Checked on three real units read through the link (G8-U04, G9-U27, G10-U31): every check
+    with the skills save). **With Teach's stages** (`plan`, 31 Dec 2026) instead of skills and tags: the unit is saved as the
+    cut of them ("One list with Teach" above) and they are saved with it, all or nothing. Checked on three real units read through the link (G8-U04, G9-U27, G10-U31): every check
     passes and the book is exactly the one the switch makes; the biggest save, 452 KB (2 MB at most from the tool).
   - **The cover drawing** (25 Nov 2026, his words: "each unit need to have cover page when I download ... the past
     paper workbook skill can build beautiful cover page. So we have to use those thing"; his pick: the drawing beside
@@ -3175,9 +3221,10 @@ learning app of our education institute"): one profile, his class times, what he
     plan). The T page opens on **Teach**; **Question book** beside it is the unit's book by skill, as it was (**Sheets**
     between them since 31 Dec 2026: "The class of two halls"). A unit
     without stages opens on the question book, and Teach says what to ask Claude.
-  - **Its own list of skills** (his words: "separate the skills perfectly ... not need to sync ... just build here"):
-    numbered 1, 2, 3 in the order he teaches. NOT the skill tags: the printed book, Correction, the lessons, the videos
-    and the students' app keep theirs, and nothing they show changes when a unit's stages are saved.
+  - **The one list of a unit's skills** (since 31 Dec 2026, his "in the teach tab you can see 10 skills. That's big problem. Why
+    that's not sync"; until then a list of its own, "not need to sync ... just build here"): numbered 1, 2, 3 in the order he
+    teaches. The question book is cut from it ("A unit's book by skill", **One list with Teach**): a save of the stages alone
+    changes nothing else, the T page then says where the book is apart, and one tap (or the chat's save with `cut`) makes them one.
   - **A skill = its notes and its types of question.** A type is a kind of question where a student who knows the types
     before it would still stop and call the teacher. It is the unit of the whole page: **every type is taught in Stage 1,
     tried in Stage 2 and practised in Stage 3**, or the save is refused (`stagesProblems`: 1–4 worked examples, a
@@ -3191,8 +3238,8 @@ learning app of our education institute"): one profile, his class times, what he
   - **Stage 3 · Practise**: they work alone and he corrects, by type, easy to hard. A past-paper question as the app
     prints it, a long one only with the parts this type asks (`onlyParts`, `src/questionParts.ts`; its first words stay
     with its first part, and with a later part that leans on them: `lead`), "Book Q48 iii · the paper"; ours say "Like the
-    government book · the exercise" or "New question". The line on top says which ones are in their printed book and which
-    are only here (the board, or the PDF).
+    government book · the exercise" or "New question", with their number once they are in the book ("Q14 · New question"). The
+    line on top says which ones are in their printed book and which are only here (the board, or the PDF).
   - **Balanced** (his second note the same day: "we can't distribute the questions equally ... some type of question have
     appeared once ... you can put government book questions also, just changing the number ... too much questions ... not
     efficient"): two to five of a type in class. A type the papers ask once or twice is filled up with the government

@@ -12,7 +12,7 @@
 // itself: Look, PDF and Share beside its name.
 // Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx), and **Sheets** (31 Dec
 // 2026), the papers of the class of two halls (src/unitSheets.tsx).
-// Nothing here is connected to the family app or to the workbook's levels (his words: "not synced").
+// Until a unit's skill book is its workbook, nothing here touches the workbook's levels or the family app.
 
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -72,7 +72,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const lessons = useQuery<LessonList>(api.lessons.list, { unitId });
   // Teach (22 Dec 2026, the founder: "stage one, stage two, stage three like that for each skill ... when I teach this, I
   // will use this page"; src/teachStages.tsx) or the question book, two buttons under the top bar. A unit with its
-  // stages opens on Teach. The stages are their own list of skills: the book below keeps its levels ("not synced").
+  // stages opens on Teach. Since 31 Dec 2026 its skills are the unit's one list: the question book is cut from it.
   const stages = useQuery<StagesUnit | null>(api.teachStages.get, { unitId });
   // Sheets (31 Dec 2026): the unit's papers for the class of two halls, between the two (src/unitSheets.tsx).
   const sheets = useQuery<UnitSheets | null>(api.sheets.list, { unitId });
