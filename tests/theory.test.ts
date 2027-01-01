@@ -37,6 +37,11 @@ describe("a box holds its answer", () => {
     // A table's cells are words, unless they say they are maths.
     expect(blanks("@table a|b // [சொல்]|$[5]$").answers).toEqual(["சொல்", "$5$"]);
   });
+  test("the \"why\" may say which stop holds the reason: one of this sheet's", () => {
+    const stops = madeUpSheet(2).types.reduce((a, x) => a + x.stops.length, 0);
+    expect(with_((s) => void (s.whyAt = stops))).toBe("");
+    expect(with_((s) => void (s.whyAt = stops + 1))).toBe(`Skill 3: the "why" points at stop ${stops + 1}; its stops are 1 to ${stops}.`);
+  });
   test("a number and its Tamil ending stay on one line; a word that only begins like one is free", () => {
     expect(glued("$x^2$ இன் பெறுமானம்; 2 ஆல பெருக்குங்க, [8] ஐ எழுது")).toBe("$x^2$\u00A0இன் பெறுமானம்; 2\u00A0ஆல பெருக்குங்க, [8]\u00A0ஐ எழுது");
     expect(glued("5 ஆயிரம், $x$ இருக்கு, ஒரு ஐ")).toBe("5 ஆயிரம், $x$ இருக்கு, ஒரு ஐ");

@@ -58,6 +58,8 @@ export type TheorySkill = {
   check: { q: string; ok: boolean; fix?: string }[];
   /** What the interview teacher asks; the sheet's last stop tells him to say it aloud. */
   why: string;
+  /** The stop that holds the reason (its number when none is taken out): "don't you know? look at 8 again". */
+  whyAt?: number;
   guided: GuidedAsk[];
   card: { good: string; wrong: string; /** The Type to send him back to when the "why" is wrong. */ type?: number; ask: CardAsk[] };
 };
@@ -251,6 +253,7 @@ export function sheetProblems(s: TheorySkill, no: number, of: TheoryOf): string[
     if (s.check.every((c) => c?.ok) || s.check.every((c) => c?.ok === false)) out.push(`${at}: the owl's homework needs right ones and wrong ones.`);
   }
   words(`the "why"`, s.why);
+  if (s.whyAt !== undefined && !whole(s.whyAt, 1, stops)) out.push(`${at}: the "why" points at stop ${String(s.whyAt)}; its stops are 1 to ${stops}.`);
   const type = (where: string, t: unknown) => {
     if (!whole(t, 1, n)) out.push(`${at}, ${where}: its Type is 1 to ${n}, not ${String(t)}.`);
   };
