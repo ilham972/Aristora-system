@@ -136,7 +136,7 @@ describe("the owner's button: Make them one list", () => {
     const teach = async () => (await O.query(api.teachStages.get, { unitId }))!;
     expect([(await teach()).stale, ours((await teach()).plan).map((x) => x.n)]).toEqual(["", [2, 5, 11]]);
     const line = u.events.find((e) => e.kind === "book-cut")!;
-    expect([line.unit, line.by, line.value]).toEqual([UNIT.key, "owner", "3 skills, 16 questions (3 our own, 3 mixed)"]);
+    expect([line.unit, line.by, line.value]).toEqual([UNIT.key, "owner", "3 skills, 16 questions (3 of ours, 3 mixed)"]);
     // Another book in its place (an upload): the numbers ours had mean nothing in it.
     await raw.run(async (ctx) => await ctx.db.patch(u.book._id, { data: DATA }));
     expect(ours((await teach()).plan).map((x) => x.n)).toEqual([undefined, undefined, undefined]);
@@ -200,7 +200,7 @@ describe("the owner's button: Make them one list", () => {
     // The lessons he got: the skill that is the same one still, under its new number; another unit's as it was.
     expect(row.m!.sk).toEqual({ [S(3)]: T0 + 1, [`${OTHER}-S1`]: T0 + 2 });
     expect((await raw.run(async (ctx) => await ctx.db.query("drafts").collect())).map((d) => d.unitId)).toEqual([other]);
-    expect((await now()).events.find((e) => e.kind === "book-cut")!.value).toBe("3 skills, 16 questions (3 our own, 3 mixed); 1 student's old marks cleared");
+    expect((await now()).events.find((e) => e.kind === "book-cut")!.value).toBe("3 skills, 16 questions (3 of ours, 3 mixed); 1 student's old marks cleared");
   });
 
   test("what hangs on a question's number goes along: a teacher's typed answer, an online explanation; one of ours taken out leaves them", async () => {
@@ -323,7 +323,7 @@ describe("through the Claude link", () => {
     // One skill of it comes with its book's stamp, ours with their numbers.
     const one = await ask({ op: "stages", unitId, skill: 1 });
     expect([one.since, one.data.types[0].d[1].n]).toEqual([r.since, 2]);
-    expect(u.events.some((e) => e.kind === "book-save" && /the teaching stages, 3 skills, 5 types; the question book cut from them: 3 skills, 16 questions \(3 our own, 3 mixed\)$/.test(e.value ?? ""))).toBe(true);
+    expect(u.events.some((e) => e.kind === "book-save" && /the teaching stages, 3 skills, 5 types; the question book cut from them: 3 skills, 16 questions \(3 of ours, 3 mixed\)$/.test(e.value ?? ""))).toBe(true);
     // The skills a chat may carry in another unit: never Mixed.
     expect((await ask({ op: "skills", grade: 7 })).units[0].skills.map((s: Skill) => s.id)).toEqual([S(1), S(2), S(3)]);
   });

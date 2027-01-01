@@ -311,7 +311,8 @@ of his books in the scratchpad, the link's code in a file outside the repo:
 TSX=/opt/npm-tools/node_modules/tsx/dist/cli.mjs; export ARISTORA_LINK_FILE=$SCR/link-code; B=$SCR/units
 node $TSX scripts/workbook.ts known $B G9-U05            # books.json, known.json, known.txt; does G9-U05 have a book already?
 node $TSX scripts/workbook.ts lay $B G9-U05 ~/work/U     # the engine's book.html + answer-key.json → $B/G9-U05 (unit.json, q/, sheet.txt)
-#   write $B/G9-U05/skills.json (the skill-tags file, in the engine's question numbers)
+#   write $B/G9-U05/skills.json (the skill-tags file, in the engine's question numbers), or Teach's stages as
+#   $B/G9-U05/plan.json (31 Dec 2026; the engine's numbers too): then the unit is saved as the cut of them, and they with it
 node $TSX scripts/workbook.ts check $B G9-U05            # skills (everything at once) + the app's whole-unit check + the skill book, a line a level
 node $TSX scripts/workbook.ts ship $B G9-U05             # saved whole + read back, one trip; "IN THE APP, read back the same"
 ```
@@ -417,6 +418,17 @@ runs. Its commands import this repo's rules, page and print as they are (its `.a
 - **The words** (`convex/lib/stageText.ts`, its head lists every sign): plain signs, never HTML.
 - **A question's place follows the workbook's numbers.** A unit made the skill book, or uploaded again, is numbered anew:
   the T page says what no longer fits; `./st start`, fix the numbers, `./st ship`.
+- **The question book is cut from the stages** (31 Dec 2026, docs/how-it-works.md "One list with Teach"; `convex/lib/planBook.ts`).
+  `tell` "stages" with `"cut": true` saves the plan and the book in one request, all or nothing (never over a book students
+  used: then the founder's button); its answer brings `levels` (a line a level) and `cut` (the counts). Without `cut` only the
+  stages are saved, and `apart` says where the book differs now.
+- **Every cut gives the questions new numbers**, so a plan on a chat's disk is old after it. `ask` "stages" and every save answer
+  `since`: send it back with the next save; an old one is refused ("read the stages again"). Without it a stale file could
+  place questions wrong and pass every check (the same numbers, other questions).
+- **A question of ours in the book**: `"m"` its marks (none = the short part's 2), `"mm"` the room to write, `"k"` how the phone takes
+  the answer (a `fill` has one box for each empty `[ ]` of the question, in order); `"n"` is the app's own number: never write it.
+  It is changed here and cut again; a `save` of the book's own copy is gone at the next cut. Kinds that need printed options or
+  marks (`choose`, `tf`, `mark`) can't be used: the signs have none.
 - **An answer of the link carries at most `LINK_CHUNK` = 120,000 bytes** (it was 700,000 letters: G8-U03, 131 questions
   with their figures, answered "Server Error" every time: the seal is plain TypeScript and a query may run a second).
   Whatever reads more asks on from `next`.
@@ -824,6 +836,16 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
     `ctx.db` outside `lib/fn.ts`'s `mutation` would be missed). A run-through that acts out **real teachers in parallel** found
     what the tidy ones never do (a finished student who hid the others at the desk; "came in" refused in the second the sheet was
     given): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad.
+- **A question book cut from Teach's list (31 Dec 2026; `convex/planCut.ts`, `convex/bookWork.ts`).**
+  - **A question's number changes at every cut.** Anything new that is kept by a workbook's question number goes into `moveNumbers`
+    (it stays with its question) or `clearWork` (it goes with the students' work), or it hangs on another question afterwards. A
+    thread's key is `h:<unit>:<question>` **and its end** (`helpKey`: a student's own thread, the demo ones): keep the end.
+  - **So does what "S3" means.** What is kept by a skill's permanent key (`k`) follows by itself; anything kept by its id (another
+    unit's tag, the lessons a student got) goes into `writeCut`.
+  - **A page that read something by question number once** (`fetchOnce`) reads it again when the book's `since` changes: the T page
+    had shown each question under another one's words.
+  - **A new field of a skill or a tag goes into `skillKept` / `tagKept`** (`convex/lib/skills.ts`): every save copies through them, so
+    a field that is not there is gone at the next save.
 - **A new permission must be reachable on Settings → Roles, or it is worse than missing** (30 Nov 2026, Bookings): the
   extra existed in `convex/lib/auth.ts` and in Settings → People's old tick list, but the Roles page (the one he uses)
   never offered it — so he could not give it, and worse, `RoleSheet` rebuilds `can` from the ticks it shows, so saving

@@ -73,6 +73,9 @@ describe("our question as the engine prints one", () => {
     expect(blankWords(q("$[ ] + [ ] = 9$", "$9$"))).toEqual(["", ""]); // the answer doesn't say
     expect(blankWords(q("$[ ] + [ ] = 9$", "$9$", { k: { k: "fill", b: [{ v: ["4", "5"] }, { v: ["5"] }] } }))).toEqual(["4", "5"]);
     expect(blankWords(q("$[7] + [ ] = 9$", "$[7] + [2] = 9$"))).toEqual([""]); // a full box in the question is no blank: two full ones, one empty
+    // A ladder's and a sum's boxes too; outside the maths "[ ]" is two signs, no blank.
+    expect(blankWords(q("@ladder 2:12 [ ]:6 :3\n$[ ]$", "@ladder 2:12 [2]:6 :3\n$[36]$"))).toEqual(["2", "36"]);
+    expect(blankWords(q("சரியானதில் [ ] இடுக: $[ ] + 1$", "$[36] + 1$"))).toEqual(["36"]);
     // A table cell by cell; a cell he writes words in too.
     const t = q("நிரப்புக: $[ ]$\n@table எண்|வாசி // $4$|$[ ]$ // $[ ]$|ஐந்து", "$[1]$\n@table எண்|வாசி // $4$|நான்கு // $[5]$|ஐந்து");
     expect(blankWords(t)).toEqual(["1", "நான்கு", "5"]);
@@ -80,7 +83,9 @@ describe("our question as the engine prints one", () => {
     expect(["3", "3²", "243", "4 × 4 × n × n", ""].map((w) => blankMm(w))).toEqual([9, 11, 13, 36, 11]);
     expect([blankMm("4", true), blankMm("12", true), blankMm("x".repeat(80))]).toEqual([4.8, 7, 60]);
     expect(blankMm("நான்கு")).toBeGreaterThan(blankMm("nnn")); // three letters each: Tamil ones are wider by hand
-    expect(ownWords(q("$[ ] + 1$", "$[36] + 1$"))).toBe('<span class="nb"><span class="ab" style="width:11mm"></span> + 1</span>');
+    expect(ownWords(q("$[ ] + 1$", "$[36] + 1$"))).toBe('<span class="nb"><span class="ab" style="width:11mm;margin:.8mm .4mm"></span> + 1</span>');
+    // In a table's cell no air round it: the row is as high as the book's.
+    expect(ownWords(q("@table அ|ஆ // $4$|$[ ]$", "@table அ|ஆ // $4$|$[16]$"))).toContain('<td><span class="nb"><span class="ab" style="width:11mm"></span></span></td>');
     // In a power it is the engine's small box, raised by itself (the students' app looks for that style).
     expect(ownWords(q("$2^[ ]$", "$2^[3]$"))).toBe('<span class="nb">2<span class="ab" style="width:4.8mm;height:4.2mm;border-radius:.6mm;vertical-align:.62em"></span></span>');
     expect(ownWords(q("$x_[ ]$", "$x_[3]$"))).toContain("vertical-align:-.5em"); // below, for an index
@@ -150,6 +155,10 @@ describe("its line of the answer key", () => {
     expect(a("@table எண்|வர்க்கம் // $4$|$[16]$")).toBe("எண் | வர்க்கம் / 4 | **16**");
     expect(a("@ladder 2:12 2:6 3:3 :1")).toBe("**12 ÷ 2 = 6, 6 ÷ 2 = 3, 3 ÷ 3 = 1**");
     expect(a("@sum 47 | + 38 | = [85]")).toBe("**47 + 38 = 85**");
+    // Two numbers in one ladder; a sum under heads; a sum digit by digit.
+    expect(a("@ladder 2:12,18 3:[6],9 :2,3")).toBe("**(12, 18) ÷ 2 = (6, 9), (6, 9) ÷ 3 = (2, 3)**");
+    expect(a("@sum kg g | 5 250 | + 2 [ 900 ] | = 8 150")).toBe("**5 kg 250 g + 2 kg 900 g = 8 kg 150 g**");
+    expect(a("@sum 6 [2] | - 2 7 | = [3] 5")).toBe("**62 − 27 = 35**");
   });
   test("how the phone takes the answer comes along; a key's line is never longer than the key takes", () => {
     const k = { k: "box" as const, b: [{ v: ["8"] }] };
