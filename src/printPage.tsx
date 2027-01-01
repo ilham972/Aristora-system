@@ -4,14 +4,16 @@
 // - To print: what the next class needs beyond the racks, sheet by sheet, − and + on each; where the sheets end, in red;
 //   Share = one PDF with every copy inside, in the racks' order, and the message for the shop; then it waits "at the shop"
 //   (never asked for twice) until Printed puts the copies in the racks and the bill in the books (Undo).
-// - Racks: one number a slot, saved as it is typed (Mondays); copies of an old version, to throw away.
+//   Nothing is uploaded (1 Jan 2027): every sheet's file is made by the server from what the app holds now, started as the page
+//   opens and kept while nothing on it changes (convex/lib/sheetMade.ts), so that Share is quick in the shop.
+// - Racks: one number a slot, saved as it is typed (Mondays); copies that are another sheet by now, to throw away.
 
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { slClock, slDay } from "../convex/lib/day";
-import { bySkill, KIND_NAMES, papersOf, RACK_NAMES, rackOf, sheetName, unitName, type PrintLine, type Rack } from "../convex/lib/sheets";
+import { bySkill, KIND_NAMES, RACK_NAMES, rackOf, sheetKey, sheetName, sheetPill, unitName, type PrintLine, type Rack } from "../convex/lib/sheets";
 import type { PrintBoard, PrintJob } from "../convex/sheets";
 import { errorText, fetchOnce, mutate } from "./backend";
 import { useQuery } from "./live";
@@ -26,11 +28,15 @@ import {
   countState,
   endsOf,
   endWords,
+  failedWords,
   fewNames,
+  filesOfList,
   forgotten,
   gotOf,
   listOf,
+  makingWords,
   oldCopies,
+  paperWords,
   racksInUse,
   slotsOf,
   sumOf,
@@ -95,7 +101,7 @@ export function PrintPage(props: { /** Opens the Halls page (unset: not hers). *
           </button>
         </nav>
       </div>
-      {d.units.length === 0 && <p class="boss-say t-amber">No unit has its sheets in the app yet: Claude makes them and sends them in (Settings → Books → T → Sheets shows them).</p>}
+      {d.units.length === 0 && <p class="boss-say t-amber">No unit is ready yet. A unit needs its skills on Teach, a theory sheet for each of them, and its question book made from the same list (Settings → Books → T).</p>}
       {!ready ? (
         <p class="mnx-empty">
           Nobody learns from the sheets yet. Tick the class of two halls first: {may("students") ? "" : "whoever has the students' list opens "}Settings → Students → a grade → Class of two halls.
@@ -111,9 +117,9 @@ export function PrintPage(props: { /** Opens the Halls page (unset: not hers). *
 
 // ---------------------------------------------------------------- To print
 
-/** A print file's PDF once the server has made it (convex/sheetPdf.ts). */
+/** A print file's PDF once the server has made it (convex/sheetPdf.ts; the first time every sheet is made too: a minute or two). */
 async function fileOf(id: Id<"sheetPrints">): Promise<MadePdf> {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 500; i++) {
     const f = await fetchOnce(api.sheets.printFile, { id });
     if (!f) throw new Error("that file is not there any more: close this and tap Share again");
     if (f.err) throw new Error(f.err);
@@ -123,7 +129,7 @@ async function fileOf(id: Id<"sheetPrints">): Promise<MadePdf> {
       return { blob: await res.blob(), pages: f.pages, fonts: true, missing: 0, file: f.name };
     }
     if (f.state !== "making") throw new Error("that file is not kept any more");
-    await new Promise((ok) => setTimeout(ok, 700));
+    await new Promise((ok) => setTimeout(ok, 1000));
   }
   throw new Error("the server takes too long");
 }
@@ -156,7 +162,9 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
   /** The file made for exactly this list: opened twice, made once. */
   const made = useRef<{ key: string; id: Id<"sheetPrints"> } | null>(null);
   const send = toSend(lines, more);
-  const sum = sumOf(send, d.paper);
+  const sum = sumOf(d, send);
+  const about = sum.about ? "about " : "";
+  const files = filesOfList(d, send);
   const none = untapped(d);
   const counted = d.kids.filter((k) => k.counted);
   const out = d.kids.filter((k) => !k.counted);
@@ -164,6 +172,16 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
   const items = (): Listed => send.map((x) => ({ u: x.u as Id<"units">, k: x.k, s: x.s, n: x.n }));
   const shown = (l: PrintLine) => all || l.n > 0 || copiesOf(l, more) > 0 || more[l.key] !== undefined;
   const enough = lines.filter((l) => !shown(l)).length;
+
+  const warm = (list: readonly { u: string; k: PrintLine["k"]; s: number }[], again?: true) => mutate(api.sheetMade.warm, { sheets: list.map((x) => ({ u: x.u as Id<"units">, k: x.k, s: x.s })), again });
+  // A sheet of the list without a file (never made, or a word on it changed): started here, one job a sheet, never twice (the
+  // server sees to it). A file for the shop made before that is an old one.
+  const todo = files.todo.map((x) => sheetKey(x.u, x)).join(" ");
+  useEffect(() => {
+    if (!todo) return;
+    made.current = null;
+    void warm(files.todo).catch(() => undefined); // no signal: Share makes them
+  }, [todo]);
 
   const step = (l: PrintLine, by: number) => {
     tone("tick");
@@ -210,7 +228,6 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
     const n = copiesOf(l, more);
     const name = sheetName(l.u, l);
     const unit = d.units.find((x) => x.u === l.u.u);
-    const papers = n * papersOf(l.k);
     return (
       <li key={l.key} class={`prt-line${n ? "" : " none"}`} data-sheet={name}>
         <button type="button" class="prt-what" aria-expanded={open === l.key} onClick={() => setOpen(open === l.key ? null : l.key)}>
@@ -224,10 +241,10 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
             −
           </button>
           <b aria-label={`${name}: copies to print`}>{n}</b>
-          <button type="button" aria-label={`${name}: one copy more`} onClick={() => step(l, 1)}>
+          <button type="button" aria-label={`${name}: one copy more`} disabled={!!l.u.miss} onClick={() => step(l, 1)}>
             +
           </button>
-          <small>{n ? `${papers} ${papers === 1 ? "paper" : "papers"} · ${rs(papers * d.paper)}` : "enough"}</small>
+          <small>{n ? paperWords(d, l, n, rs) : l.u.miss && l.who.length > l.have + l.coming ? "not now" : "enough"}</small>
         </span>
         {open === l.key && (
           <p class="prt-who">
@@ -243,12 +260,14 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
     return (
       <>
         <h3 class="block-title prt-h">
-          {RACK_NAMES[r]} <small>{r === "desk" ? "theory sheets" : "practice, checks and tests"}</small>
+          {RACK_NAMES[r]} <small>{r === "desk" ? "theory sheets" : "practice sheets and Mixed"}</small>
         </h3>
         <ul class="prt-list">{list.map(line)}</ul>
       </>
     );
   };
+  /** Units on the list whose three are not one list just now: why nothing of them can be printed. */
+  const stuck = [...new Map(lines.filter((l) => l.u.miss).map((l) => [l.u.u, l.u])).values()];
   return (
     <div class="mnx-body">
       {none && (
@@ -263,9 +282,22 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
           )}
         </p>
       )}
+      {stuck.map((u) => (
+        <p key={u.u} class="boss-say t-amber prt-stuck">
+          <b>{unitName(u)} can't be printed now.</b> {u.miss}.
+        </p>
+      ))}
+      {files.failed.length > 0 && (
+        <p class="boss-say t-red prt-say prt-failed">
+          <span>{failedWords(files.failed)}</span>
+          <button type="button" class="btn small" onClick={() => void act(() => warm(files.failed.map((x) => x.item), true))}>
+            Try again
+          </button>
+        </p>
+      )}
       {endsOf(d).map((e) => {
-        const next = unitToMake(e, allUnits(), d.units);
-        const w = endWords(e, next ? { no: String(Number(unitNo(next.code)) || next.code), ta: next.ta || next.en } : null);
+        const next = unitToMake(e, allUnits(), d.units, d.soon);
+        const w = endWords(e, next ? { no: String(Number(unitNo(next.code)) || next.code), ta: next.ta || next.en, miss: d.soon[next._id] } : null);
         return (
           <p key={`${e.grade}:${e.after?.u ?? ""}`} class="boss-say t-red prt-end">
             <span>
@@ -306,7 +338,7 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
           </section>
         );
       })}
-      {!none && lines.length > 0 && lines.every((l) => l.n === 0) && (
+      {!none && !stuck.length && lines.length > 0 && lines.every((l) => l.n === 0) && (
         <p class="boss-say t-green">Nothing to print: {d.shop.length ? "the racks and the shop have" : "the racks have"} enough for the next class.</p>
       )}
       {rack("desk")}
@@ -343,14 +375,14 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
       <DeskPad label="Send the list to the shop" cls="prt-sendpad">
         <p class={`mnx-who${sum.copies ? "" : " idle"}`}>
           <b>{sum.copies ? `${sum.copies} ${sum.copies === 1 ? "copy" : "copies"}` : "Nothing to print"}</b>
-          <span>{sum.copies ? `${sum.papers} ${sum.papers === 1 ? "paper" : "papers"} · A4, both sides` : ""}</span>
+          <span>{sum.copies ? `${about}${sum.papers} ${sum.papers === 1 ? "paper" : "papers"} · A4, both sides` : ""}</span>
         </p>
         <div class="prt-sendrow">
           <button type="button" class={`prt-done${sure === "list" ? " sure" : ""}`} disabled={busy || !sum.copies} onClick={() => ask("list", () => void printed(null))}>
             {sure === "list" ? "Sure? Tap again" : "Printed already"}
           </button>
           <button type="button" class="mnx-paid prt-share" disabled={busy || !sum.copies} onClick={() => setSharing({ sub: amountWords(sum) })}>
-            <b>{sum.copies ? `Share · ${rs(sum.rs)}` : "Share"}</b>
+            <b>{sum.copies ? `Share · ${about}${rs(sum.rs)}` : "Share"}</b>
           </button>
         </div>
       </DeskPad>
@@ -360,7 +392,11 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
           code=""
           level={null}
           make={make}
-          once={{ sub: `The sheets for the next class · ${sharing.sub}`, caption: (pages) => onceCaption(pages, d.paper) }}
+          once={{
+            sub: `The sheets for the next class · ${sharing.sub}`,
+            caption: (pages) => onceCaption(pages, d.paper),
+            ...(sharing.id ? {} : { making: makingWords(files.ok, send.length) }),
+          }}
           onSent={() => void sent()}
           onClose={() => setSharing(null)}
         />
@@ -392,7 +428,7 @@ function Racks(props: { d: PrintBoard }) {
             <b>
               {name(o.u)}: {o.n} old {o.n === 1 ? "copy" : "copies"}
             </b>{" "}
-            (version {o.v.join(", ")}). {o.now ? `Version ${o.now} is in use: throw these away.` : "Its sheets are off the app."}
+            ({o.names}). {o.why} Throw {o.n === 1 ? "it" : "them"} away.
           </span>
           <button
             type="button"
@@ -495,7 +531,7 @@ function SlotBox(props: { slot: Slot; name: string; today: string }) {
   const done = slot.cAt !== null && slDay(slot.cAt) === props.today;
   return (
     <label class={`prt-slot${done ? " ok" : ""}${slot.have || typed ? "" : " zero"}`}>
-      <span>{slot.s ? `${slot.s} ${slot.k}` : slot.k}</span>
+      <span>{sheetPill(slot)}</span>
       <input
         inputMode="numeric"
         enterKeyHint="next"

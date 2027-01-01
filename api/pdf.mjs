@@ -7,12 +7,16 @@
 // The data comes from Convex with the caller's own sign-in (`skillBook.unit` and `skillBook.questions` check it: the
 // owner or Books), so it can print nothing the caller couldn't read; nothing is kept. The page may load nothing but
 // this site's print page, its script and its fonts.
+// Or with a **ticket** (1 Jan 2027): the app's own server asks for one sheet of the class of two halls, for the shop's file
+// (convex/sheetPdf.ts). Nobody is signed in there: the ticket opens that one sheet for some minutes (convex/sheetMade.ts
+// `paper`), whatever else the request says.
 //
 //   POST /api/pdf  {"token","unitId","only","brand"} → application/pdf; X-Pages, X-Fonts (1 = the book's fonts came),
 //                  + "stage": 1 | 2 | 3 (22 Dec 2026) → that teaching stage's sheets, `only` = a skill (from 0) or null
 //                  + "sheet": "theory" | "interview" (31 Dec 2026) → the unit's theory sheets, or the interview teacher's card
 //                                               X-Missing. `brand` (2 Dec 2026): another academy's key; its seal and
 //                                               words come from `brands.get` with the same sign-in (none = ARISTORA)
+//   POST /api/pdf  {"ticket"}                 → that one sheet's PDF, the same headers; 403 = no such ticket, or it is over
 //   GET  /api/pdf?health=1                    → {"ok":true,"chrome":"HeadlessChrome/…","ms":…}: Chrome starts and
 //                                               prints a test page (no data); kept 10 minutes per warm server.
 
@@ -95,6 +99,37 @@ async function bodyOf(req) {
   return JSON.parse(raw || "{}");
 }
 
+function sendPdf(res, done) {
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Pages", String(done.pages));
+  res.setHeader("X-Fonts", done.fonts ? "1" : "0");
+  res.setHeader("X-Missing", String(done.missing));
+  res.end(done.pdf);
+}
+const notMade = (res, e) => json(res, 500, { error: `The PDF couldn't be made: ${String(e && e.message ? e.message : e).slice(0, 200)}` });
+
+/** The one sheet a ticket was made for (`sheetMade.paper`): a theory sheet, or a level of the question book. */
+async function ticketed(res, site, ticket) {
+  if (typeof ticket !== "string" || !/^[0-9a-f]{64}$/.test(ticket)) return json(res, 400, { error: "Bad ticket." });
+  let x;
+  try {
+    x = await new ConvexHttpClient(CONVEX_URL).query(anyApi.sheetMade.paper, { ticket });
+  } catch (e) {
+    return json(res, 502, { error: String((e && e.message) || e).slice(0, 200) });
+  }
+  if (!x) return json(res, 403, { error: "This ticket is over." });
+  if (x.none) return json(res, 404, { error: x.none });
+  try {
+    const { theory, level } = x;
+    return sendPdf(res, theory ? await makeSheetsPdf({ site, data: theory, what: "theory", only: x.only }) : await makePdf({ site, load: async () => ({ u: level.u, printed: level }), only: level.only }));
+  } catch (e) {
+    return notMade(res, e);
+  }
+}
+
 let health = null;
 
 export default async function handler(req, res) {
@@ -127,6 +162,7 @@ export default async function handler(req, res) {
   } catch {
     return json(res, 400, { error: "Bad request." });
   }
+  if (args?.ticket !== undefined) return ticketed(res, site, args.ticket);
   const { token, unitId } = args ?? {};
   const only = args?.only ?? null;
   const brandKey = args?.brand ?? "aristora";
@@ -170,15 +206,8 @@ export default async function handler(req, res) {
       : stage === null
         ? await makePdf({ site, load: async () => ({ u, printed: book, brand }), only })
         : await makeStagesPdf({ site, load: async () => ({ stages: u, printed: book, answers: key?.answers ?? null, brand }), stage, only });
-    res.statusCode = 200;
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${done.file}.pdf"`);
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Pages", String(done.pages));
-    res.setHeader("X-Fonts", done.fonts ? "1" : "0");
-    res.setHeader("X-Missing", String(done.missing));
-    res.end(done.pdf);
+    sendPdf(res, done);
   } catch (e) {
-    return json(res, 500, { error: `The PDF couldn't be made: ${String(e && e.message ? e.message : e).slice(0, 200)}` });
+    return notMade(res, e);
   }
 }
