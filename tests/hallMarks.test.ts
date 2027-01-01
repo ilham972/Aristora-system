@@ -574,6 +574,23 @@ describe("Save on the Correction page moves his seat in the halls, in the same s
     expect([await racks(), await next()]).toEqual(["P1:8 P2:8 T1:8 T2:8", ["T3"]]);
   });
 
+  test("no signal in Room 2: her \"came in\" gets there after the Save that brought him in, and nobody has to read about it", async () => {
+    for (const o of ["give", "theory", "guided", "sign", "out"] as const) {
+      min(2);
+      await tap(o);
+    }
+    const d = await seat();
+    expect(d.p).toBe("exam");
+    min(9);
+    const late = { sid: kumar, id: "late-0000001", o: "in" as const, at: Date.now(), from: { p: d.p, since: d.since, k: "S" as const, s: 1 } };
+    await save(1, { 3: 0 });
+    min(1);
+    expect(await m.mutation(api.halls.tap, late)).toEqual({ ok: true });
+    expect(await seat()).toMatchObject({ p: "repair", x: [3], last: { o: "marks", by: "Mala" } });
+    // Any other tap that waited so long is refused, with where he is now.
+    await expect(m.mutation(api.halls.tap, { ...late, id: "late-0000002", o: "notyet" })).rejects.toThrow("Kumar is in Hall 2 with his wrong questions by now (Mala, 1 min ago).");
+  });
+
   test("a red sheet: 60% or less; its wrong questions again are tapped in Room 2; the Mixed sheet is never red, and ends the unit", async () => {
     await put("hand");
     min(1);

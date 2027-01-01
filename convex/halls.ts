@@ -151,9 +151,11 @@ export const tap = mutation({
       const f = a.from;
       const stay = !!f && f.k === d.k && f.s === d.s && f.p === d.p && Math.abs(f.since - d.since) < SAME_STAY_MS;
       if (!stay) {
-        // Two phones, the same tap: the second one changes nothing, and nobody has to read about it.
+        // Two phones, the same tap: the second one changes nothing, and nobody has to read about it. Nor about a "came in" that
+        // waited for a signal while Save on the Correction page went before it (that Save brought him in).
         const was = undone?.tap?.seat as Seat | undefined;
-        if (f && was && d.last?.o === a.o && was.p === f.p && was.k === f.k && was.s === f.s && now - d.last.at < UNDO_MS) return { ok: true };
+        const done = d.last?.o === a.o || (a.o === "in" && d.last?.o === "marks");
+        if (f && was && done && was.p === f.p && was.k === f.k && was.s === f.s && now - d.last!.at < UNDO_MS) return { ok: true };
         const on = !!f && f.k === d.k && f.s === d.s && f.p !== d.p;
         // The app called him in a moment before the desk did.
         if (a.o === "send" && on && d.p === "room1") return { ok: true };
