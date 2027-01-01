@@ -10,7 +10,7 @@
 //   Taught     -> Theory, for the questions sent to it.
 //   Re-teach   -> Correction or Evaluation asks Theory to teach the whole unit again.
 // The class of two halls (31 Dec 2026, `students.sheet`): his practice sheets are the levels of his units' question books,
-// corrected here like any level; his row in a book comes with its first mark, and no room takes his lost marks (lib/hall.ts).
+// corrected here like any level; his row in a book comes with its first mark, and no room takes his lost marks (lib/hallMarks.ts).
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -32,7 +32,7 @@ import {
 import { levelOutOf, lvLabel, type MasterData } from "./lib/book";
 import { computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
 import { freeRow, isFree } from "./lib/free";
-import { hallBefore, hallMoved, inClass } from "./lib/hall";
+import { hallBefore, hallMoved, inClass } from "./lib/hallMarks";
 import { actor } from "./lib/auth";
 import { closeClassPhotos } from "./lib/homeWork";
 import { unitNumber } from "./lib/family";

@@ -1,4 +1,4 @@
-// The class of two halls on the Correction page (31 Dec 2026; the why and the pure rules: convex/lib/hall.ts).
+// The class of two halls on the Correction page (31 Dec 2026; the why and the pure rules: convex/lib/hallMarks.ts).
 // - `hallOf` (state.ts `hisBoard`): the book the board carries for a ticked student: the question book of the unit he is in.
 //   Small on purpose: every phone reads it again at every change of his. In class it is his last tap on the Print page, one
 //   book and one row of marks; his other rows are read only while nobody has marked or tapped him yet.
@@ -12,7 +12,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { actor, viewer } from "./lib/auth";
 import { bookFor, fail, getStudent, lastVisit, masterState, progressFor } from "./lib/backend";
 import { mutation } from "./lib/fn";
-import { bookDone, byRoad, forHall, inClass, isQuestionBook } from "./lib/hall";
+import { bookDone, byRoad, forHall, inClass, isQuestionBook } from "./lib/hallMarks";
 import { gradeWords, OL } from "./lib/syllabus";
 
 type UnitId = Id<"units">;

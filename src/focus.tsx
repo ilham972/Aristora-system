@@ -22,14 +22,14 @@
 //    wait for the right student; theory marks: put back as they were).
 // A student of the class of two halls (31 Dec 2026): his practice sheets are the levels of his unit's question book, marked
 // here like any workbook's: the units of his grade in one row instead of his books, no room for his lost marks (Hall 2
-// explains them), and after Save what she tells him (src/focusData.ts `hallSaid`; the why: convex/lib/hall.ts).
+// explains them), and after Save what she tells him (src/focusData.ts `hallSaid`; the why: convex/lib/hallMarks.ts).
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Fighter, lvLabel, PART_NAME, partOf, type MasterLevel } from "../convex/lib/book";
-import { byRoad, levelSkill, typeWords } from "../convex/lib/hall";
+import { byRoad, levelSkill, typeWords } from "../convex/lib/hallMarks";
 import { awayWords, homeToCheck, levelWaits, teachState, tookWords, type TeachState } from "../convex/lib/master";
 import { isBirthday, slClock, slDate, slDay } from "../convex/lib/day";
 import { claimLive, CLAIM_PING_MS, type Claim } from "../convex/lib/claims";
@@ -699,7 +699,7 @@ async function bringHall(studentId: string, unitId: string, wanted: () => boolea
   const find = () => latestViews.find((x) => x.s._id === studentId)?.hall.find((b) => bookId(b) === unitId) ?? null;
   const had = find();
   if (had) return had;
-  const ok = await act(() => mutate(api.hall.open, { id: studentId as Id<"students">, unitId: unitId as Id<"units">, by: currentRole() }));
+  const ok = await act(() => mutate(api.hallMarks.open, { id: studentId as Id<"students">, unitId: unitId as Id<"units">, by: currentRole() }));
   if (!ok) return null;
   for (let k = 0; k < 50 && wanted(); k++) {
     const b = find();
@@ -910,7 +910,7 @@ export function Focus(props: { board: Board; views: View[]; now: number }) {
   // The class of two halls: the units of this grade with a question book (the row on a ticked student's paper), asked for
   // once, before a name is tapped: the row is there with the paper. (Nothing is asked where nobody of the grade is ticked.)
   const anyHalls = hallOk && grade !== null && views.some((x) => x.s.sheet && x.s.grade === grade);
-  const hallUnits = useQuery<{ grade: number; units: string[] }>(api.hall.units, { grade: grade ?? 0 }, !anyHalls);
+  const hallUnits = useQuery<{ grade: number; units: string[] }>(api.hallMarks.units, { grade: grade ?? 0 }, !anyHalls);
   const laneList = useLaneList(canPhotos, views);
   const ls = useLaneState();
   const home = canPhotos && (ls.on || !hallOk);

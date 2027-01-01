@@ -6,7 +6,7 @@ import { api } from "../convex/_generated/api";
 import { levelOutOf, lvLabel, PART_NAME } from "../convex/lib/book";
 import { boldRuns, type KeyAnswer } from "../convex/lib/key";
 import { levelWaits, partTotals } from "../convex/lib/master";
-import { levelSkill } from "../convex/lib/hall";
+import { levelSkill } from "../convex/lib/hallMarks";
 import { mutate } from "./backend";
 import type { View } from "./derive";
 import { isHallView, noRoom } from "./focusData";

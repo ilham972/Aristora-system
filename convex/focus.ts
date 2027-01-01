@@ -12,7 +12,7 @@ import { mutation } from "./lib/fn";
 import { actor, viewer } from "./lib/auth";
 import { asMaster, cleanBy, currentSession, fail, getStudent, masterPlace, masterState, mustHoldBook, touch } from "./lib/backend";
 import { claimLive } from "./lib/claims";
-import { hallMoved, inClass } from "./lib/hall";
+import { hallMoved, inClass } from "./lib/hallMarks";
 import { levelOutOf, lvLabel } from "./lib/book";
 import { draftMark } from "./schema";
 
@@ -71,7 +71,7 @@ export const mark = mutation({
     const l = book.levels.find((x) => x.n === args.level);
     if (!l) fail("That level is not in this workbook.");
     const m = masterState(progress);
-    // The class of two halls: a level only his phone marked at home is a practice sheet still to mark (lib/hall.ts).
+    // The class of two halls: a level only his phone marked at home is a practice sheet still to mark (lib/hallMarks.ts).
     const closed = (n: number) => (student.sheet ? inClass(m.lv[String(n)]) : !!m.lv[String(n)]?.fixed);
     if (closed(l.n)) fail(`Level ${lvLabel(l)} is already corrected. Change it on the Correction tab.`);
     const each = levelOutOf(book, l);

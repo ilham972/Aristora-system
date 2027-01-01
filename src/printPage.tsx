@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { slClock, slDay } from "../convex/lib/day";
-import { bySkill, KIND_NAMES, papersOf, RACK_NAMES, rackOf, sheetName, type PrintLine, type Rack } from "../convex/lib/sheets";
+import { bySkill, KIND_NAMES, papersOf, RACK_NAMES, rackOf, sheetName, unitName, type PrintLine, type Rack } from "../convex/lib/sheets";
 import type { PrintBoard, PrintJob } from "../convex/sheets";
 import { errorText, fetchOnce, mutate } from "./backend";
 import { useQuery } from "./live";
@@ -208,7 +208,7 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
 
   const line = (l: PrintLine) => {
     const n = copiesOf(l, more);
-    const name = sheetName(l.u, l, l.u.v);
+    const name = sheetName(l.u, l);
     const unit = d.units.find((x) => x.u === l.u.u);
     const papers = n * papersOf(l.k);
     return (
@@ -318,7 +318,7 @@ function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
       )}
       <p class="muted small prt-help">
         For {counted.length === 1 ? "the one student who comes" : `each of the ${counted.length} who come`} now: from his next sheet on, his usual number in a class (6 when new) and 2 more.
-        {fresh.length > 0 && ` New, from the skill check on: ${fewNames(fresh.map((k) => k.name))}.`}
+        {fresh.length > 0 && ` New, from the first theory sheet on: ${fewNames(fresh.map((k) => k.name))}.`}
         {out.length > 0 && ` Not counted, away for 2 weeks or more: ${fewNames(out.map((k) => k.name), 6)}.`}
       </p>
       {d.last.length > 0 && (
@@ -426,7 +426,7 @@ function Racks(props: { d: PrintBoard }) {
         {last && ` Counted ${lower(dayWords(last.day, d.today))}${last.by ? ` by ${last.by}` : ""}.`}
       </p>
       {units.map((u) => (
-        <section key={u.u} class="boss-card prt-rackcard" aria-label={`Racks of ${sheetName(u, { k: "U", s: 0 }, u.v).split(" ")[0]}`}>
+        <section key={u.u} class="boss-card prt-rackcard" aria-label={`Racks of ${unitName(u)}`}>
           <h3>
             <span class="mn-g">{u.grade === 12 ? "OL" : u.grade}</span>
             <span>
@@ -454,7 +454,7 @@ function Racks(props: { d: PrintBoard }) {
                 </p>
                 <div class="prt-slots">
                   {slots.map((s) => (
-                    <SlotBox key={s.key} slot={s} name={sheetName(u, s, u.v)} today={d.today} />
+                    <SlotBox key={s.key} slot={s} name={sheetName(u, s)} today={d.today} />
                   ))}
                 </div>
               </Fragment>

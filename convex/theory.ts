@@ -12,7 +12,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { actor, viewer } from "./lib/auth";
 import { currentSession, fail, log, touch } from "./lib/backend";
 import { textWords } from "./lib/stageText";
-import { changeAt, pieceAt, roomOf, sheetProblems, THEORY_VERSION_MAX, type SheetEdit, type TheoryOf, type TheorySkill } from "./lib/theory";
+import { changeAt, pieceAt, roomOf, sheetOld, sheetProblems, THEORY_VERSION_MAX, type SheetEdit, type TheoryOf, type TheorySkill } from "./lib/theory";
 import { stagesOf } from "./teachStages";
 
 const token = v.optional(v.string());
@@ -61,7 +61,7 @@ async function unitOf(ctx: QueryCtx, unitId: Id<"units">): Promise<TheoryUnit | 
     updatedAt: head?.updatedAt ?? 0,
     list: of.map((x, i) => {
       const l = head?.list.find((y) => y.s === i + 1);
-      return { s: i + 1, ta: x.ta, en: x.en, types: x.types.length, sheet: l ? { say: l.say, v: l.v, at: l.at, edits: l.edits, ...(l.sides !== undefined ? { sides: l.sides } : {}) } : null, old: !!l && l.name !== textWords(x.ta) };
+      return { s: i + 1, ta: x.ta, en: x.en, types: x.types.length, sheet: l ? { say: l.say, v: l.v, at: l.at, edits: l.edits, ...(l.sides !== undefined ? { sides: l.sides } : {}) } : null, old: !!l && sheetOld(l, { ta: x.ta, types: x.types.length }) };
     }),
   };
 }
@@ -252,7 +252,7 @@ export async function saveTheory(ctx: MutationCtx, by: string, req: Record<strin
     if (gone) await ctx.db.delete(gone._id);
   }
   if (head) await ctx.db.patch(head._id, { list: head.list.filter((l) => l.s <= of.length) });
-  await putLine(ctx, u._id, now, { s, name: textWords(of[s - 1].ta), say: sheet.say, v: version, at: now, edits: 0, ...sidesOf });
+  await putLine(ctx, u._id, now, { s, name: textWords(of[s - 1].ta), say: sheet.say, v: version, at: now, edits: 0, types: sheet.types.length, ...sidesOf });
   if (s === of.length || !row) {
     const session = await currentSession(ctx, now);
     await log(ctx, session, now, { kind: "book-save", by: "claude", unit: u.key, value: `Claude link (${by}): theory sheet ${s} of ${of.length}, version ${version}` });

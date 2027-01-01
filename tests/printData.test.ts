@@ -4,10 +4,10 @@ import { describe, expect, test } from "vitest";
 import type { PrintBoard, PrintKid } from "../convex/sheets";
 import { amountWords, classWords, copiesOf, countState, endsOf, endWords, fewNames, forgotten, gotOf, listOf, oldCopies, racksInUse, slotsOf, sumOf, toSend, unitsOfKid, unitToMake, untapped, whoWords } from "../src/printData";
 
-const unit = (code: string, over: Partial<PrintBoard["units"][number]> = {}): PrintBoard["units"][number] => ({ u: code, grade: 7, code, n: 3, v: 1, order: 1000 + Number(code.slice(1)), ta: `அலகு ${code}`, skills: ["அ", "ஆ", "இ"], ...over });
-const kid = (name: string, over: Partial<PrintKid> = {}): PrintKid => ({ id: name, name, grade: 7, day: "2027-01-15", counted: true, at: null, had: [], skip: [], pace: 6, here: false, done: false, ...over });
+const unit = (code: string, over: Partial<PrintBoard["units"][number]> = {}): PrintBoard["units"][number] => ({ u: code, grade: 7, code, n: 3, mix: true, v: 1, order: 1000 + Number(code.slice(1)), ta: `அலகு ${code}`, skills: ["அ", "ஆ", "இ"], types: [2, 2, 2], ...over });
+const kid = (name: string, over: Partial<PrintKid> = {}): PrintKid => ({ id: name, name, grade: 7, day: "2027-01-15", counted: true, at: null, had: [], pace: 6, here: false, done: false, ...over });
 const board = (over: Partial<PrintBoard> = {}): PrintBoard => ({ now: 0, today: "2027-01-15", day: "2027-01-15", paper: 7, units: [unit("U05")], kids: [], rack: [], shop: [], last: [], ...over });
-const rack = (u: string, k: "T" | "P" | "C" | "U", s: number, have: number, over: Partial<PrintBoard["rack"][number]> = {}) => ({ u, k, s, v: 1, have, cAt: null, cBy: null, ...over });
+const rack = (u: string, k: "T" | "P" | "M", s: number, have: number, over: Partial<PrintBoard["rack"][number]> = {}) => ({ u, k, s, v: 1, have, cAt: null, cBy: null, ...over });
 
 describe("the last class", () => {
   test("nobody was tapped on the Halls page, or half of them not: the list says so, with how many to put right", () => {
@@ -101,10 +101,10 @@ describe("the list on the screen", () => {
 });
 
 describe("the racks", () => {
-  test("the desk's slots, then Hall 2's: C, P1 …, U; copies of the version in use only", () => {
+  test("the desk's slots, then Hall 2's: P1 …, Mixed; copies of the version in use only", () => {
     const d = board({ rack: [rack("U05", "T", 2, 4, { cAt: 5, cBy: "Kavi" }), rack("U05", "T", 1, 7, { v: 0 })] });
     expect(slotsOf(d, d.units[0], "desk").map((s) => [`${s.k}${s.s}`, s.have, s.cBy])).toEqual([["T1", 0, null], ["T2", 4, "Kavi"], ["T3", 0, null]]);
-    expect(slotsOf(d, d.units[0], "hall2").map((s) => `${s.k}${s.s || ""}`)).toEqual(["C", "P1", "P2", "P3", "U"]);
+    expect(slotsOf(d, d.units[0], "hall2").map((s) => `${s.k}${s.s || ""}`)).toEqual(["P1", "P2", "P3", "M"]);
     expect(oldCopies(d)).toEqual([{ u: "U05", n: 7, v: [0], now: 1 }]);
     // Sheets taken off the app: whatever is left of them is old.
     expect(oldCopies(board({ units: [], rack: [rack("U05", "T", 1, 2), rack("U05", "P", 1, 0)] }))).toEqual([{ u: "U05", n: 2, v: [1], now: null }]);

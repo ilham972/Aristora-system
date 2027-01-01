@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { hallOf, type HallPart } from "./hall";
+import { hallOf, type HallPart } from "./hallMarks";
 import { viewer } from "./lib/auth";
 import { attendanceOff, givenWork, hereNow, mayBeOpen, openWork } from "./lib/backend";
 import { classList } from "./lib/roster";
@@ -17,7 +17,7 @@ import { recentSim, simInfo } from "./sim";
  * finished (Correction's row of his books leaves it out); `sk` = his rows in the printed Sakarath book he holds (19 Nov
  * 2026: given on the Books page), every unit he has a row in whatever it waits for, for Correction only; `hall` = a student
  * of the class of two halls (31 Dec 2026): the question book of the unit he is in, whose levels are his practice sheets, for
- * Correction only (convex/hall.ts).
+ * Correction only (convex/hallMarks.ts).
  * Two classes share the server (31 Oct 2026): the real class, and the simulation's made-up students (test students,
  * 1 Nov 2026) that only a phone showing the simulation sees (`test`). Each phone gets its own class's students and their
  * calls; `tests` = how many test students there are (so a real-class phone can offer the switch); `sim` = the

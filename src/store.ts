@@ -9,7 +9,7 @@ import { EMPTY_MASTER, type MState } from "../convex/lib/master";
 import { computeStatus, type Mark, type Marks, type Status } from "../convex/lib/status";
 import { SIGNED_OUT } from "../convex/lib/auth";
 import type { Dept, PageId } from "../convex/lib/dept";
-import type { HallPart } from "../convex/hall";
+import type { HallPart } from "../convex/hallMarks";
 import type { SimInfo } from "../convex/sim";
 import { isSkbGrade, isSkGrade, skbGrade, skGrade } from "../convex/lib/sakarath";
 import { OL } from "../convex/lib/syllabus";

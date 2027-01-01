@@ -6,18 +6,22 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { lastVisit } from "./backend";
 import { SL_OFFSET_MS, slDay } from "./day";
-import { bySkill, firstClass, sheetKey, sheetsBetween, type ClassKind, type SheetUnit, type Step } from "./sheets";
+import { bySkill, firstClass, sheetKey, sheetsBetween, stepNow, type ClassKind, type Road, type SheetUnit, type Step, type StepKind } from "./sheets";
 
 type UnitId = Id<"units">;
-/** A unit's sheets, as the rules read them, with their names and the set their files came in. */
-export type UnitIn = SheetUnit & { ta: string; skills: string[]; set: number };
+/** A unit of the halls, as the rules read it, with its names: the unit's, its skills', and how many Types each skill has. */
+export type UnitIn = SheetUnit & { ta: string; skills: string[]; types: number[] };
 
-/** The units whose sheets are in the app, by grade and in the syllabus' order. */
+/**
+ * The units of the halls, by grade and in the syllabus' order (convex/lib/sheetUnits.ts keeps their rows). One whose three are
+ * no longer one list carries `miss`, in words: it is there for the students who are in it; nobody else gets it, and nothing of
+ * it is printed. A unit that was never ready is not among them.
+ */
 export async function unitsIn(ctx: QueryCtx): Promise<UnitIn[]> {
   const out: UnitIn[] = [];
   for (const row of await ctx.db.query("sheetUnits").collect()) {
     const unit = row.v > 0 ? await ctx.db.get(row.unitId) : null;
-    if (unit) out.push({ u: unit._id as string, grade: unit.grade, code: unit.code, n: row.skills.length, v: row.v, order: (unit.term || 99) * 1000 + unit.order, ta: unit.ta, skills: row.skills, set: row.set });
+    if (unit) out.push({ u: unit._id as string, grade: unit.grade, code: unit.code, n: row.n, mix: row.mix, v: row.v, order: (unit.term || 99) * 1000 + unit.order, ...(row.miss ? { miss: row.miss } : {}), ta: unit.ta, skills: row.skills, types: row.types });
   }
   return out.sort((a, b) => a.grade - b.grade || a.order - b.order);
 }
@@ -28,13 +32,16 @@ export const rackRow = (ctx: QueryCtx, x: { u: UnitId; k: ClassKind; s: number; 
     .withIndex("by_sheet", (q) => q.eq("u", x.u).eq("v", x.v).eq("k", x.k).eq("s", x.s))
     .first();
 
+export type StepRow = Omit<Doc<"sheetSteps">, "k"> & { k: StepKind };
 /** His last class days with sheets, newest first (enough for his usual number). */
-export const stepsOf = (ctx: QueryCtx, sid: Id<"students">) =>
-  ctx.db
-    .query("sheetSteps")
-    .withIndex("by_sid", (q) => q.eq("sid", sid))
-    .order("desc")
-    .take(6);
+export const stepsOf = async (ctx: QueryCtx, sid: Id<"students">): Promise<StepRow[]> =>
+  (
+    await ctx.db
+      .query("sheetSteps")
+      .withIndex("by_sid", (q) => q.eq("sid", sid))
+      .order("desc")
+      .take(6)
+  ).map((r) => ({ ...r, ...stepNow(r) }));
 
 export type Used = Doc<"sheetSteps">["used"][number];
 
@@ -71,18 +78,18 @@ export async function giveBack(ctx: MutationCtx, x: Used, since: number, now: nu
 }
 
 /** What a tap did to his row and the racks, to be taken back whole (`undoStep`). */
-export type StepDone = { id: Id<"sheetSteps"> | null; before: Doc<"sheetSteps"> | null; took: Used[]; gave: Used[]; at: number };
+export type StepDone = { id: Id<"sheetSteps"> | null; before: StepRow | null; took: Used[]; gave: Used[]; at: number };
 
 /**
  * The next sheet he gets, kept with his class day, and the copies that leave the racks with it.
  * - `got` = the one copy this tap put into his hand (a post's tap: it leaves its rack now).
- * - No `got`, `jump` = he was put right (the class ran on paper, or a tap went wrong): the copies between his last place and
- *   this one leave the racks as if tapped; those of today that lie after it come back.
- * `skip` = the skills signed on his skill check: their theory sheets are nobody's.
+ * - No `got`, `jump` = he was put right (the class ran on paper, or a tap went wrong), or his sheet was corrected before
+ *   anybody had tapped it: the copies between his last place and this one leave the racks as if tapped; those of today that
+ *   lie after it come back.
  */
 export async function nextStep(
   ctx: MutationCtx,
-  a: { s: Doc<"students">; units: readonly UnitIn[]; to: Step; skip: readonly number[]; at: number; now: number; by: string; got?: { u: string; k: ClassKind; s: number }; jump?: boolean },
+  a: { s: Doc<"students">; units: readonly UnitIn[]; to: Step; at: number; now: number; by: string; got?: { u: string; k: ClassKind; s: number }; jump?: boolean },
 ): Promise<StepDone | null> {
   const { to, at, now } = a;
   const u = to.u as UnitId;
@@ -92,17 +99,15 @@ export async function nextStep(
   const day = steps[0] && steps[0].day > (visit?.day ?? "") ? steps[0].day : (visit?.day ?? slDay(at));
   const cur = steps.find((x) => x.day === day) ?? null;
   const prev = steps.find((x) => x.day < day) ?? null;
-  const skip = [...a.skip];
   const last = cur ?? prev;
-  const same = !!last && last.u === u && last.k === to.k && last.s === to.s && JSON.stringify(last.skip ?? []) === JSON.stringify(skip);
+  const same = !!last && last.u === u && last.k === to.k && last.s === to.s;
   if (same && !a.got) return null;
 
-  const n = (id: string) => a.units.find((x) => x.u === id)?.n ?? 0;
+  const road = (id: string): Road => a.units.find((x) => x.u === id) ?? { n: 0, mix: false };
   const v = (id: string) => a.units.find((x) => x.u === id)?.v;
-  const his = (x: { u: string; k: ClassKind; s: number }) => !(x.k === "T" && (x.u === to.u ? skip : last?.u === x.u ? (last.skip ?? []) : []).includes(x.s));
   /** Every sheet he got since the class before; in his first class from this unit's start on. */
-  const from: Step = prev && n(prev.u) ? { u: prev.u, k: prev.k, s: prev.s } : { u: to.u, k: "C", s: 0 };
-  const all = sheetsBetween(from, to, n).filter(his);
+  const from: Step = prev && road(prev.u).n ? { u: prev.u, k: prev.k, s: prev.s } : { u: to.u, k: "T", s: 1 };
+  const all = sheetsBetween(from, to, road);
   const took: Used[] = [];
   const gave: Used[] = [];
   let used = cur?.used ?? [];
@@ -146,7 +151,6 @@ export async function nextStep(
     c: prev ? Math.max(1, days) : undefined,
     used: [...used, ...took],
     had: [...new Set<UnitId>([...(last?.had ?? []), u])],
-    ...(skip.length ? { skip } : {}),
   };
   let id = cur?._id ?? null;
   if (cur) await ctx.db.replace(cur._id, row);

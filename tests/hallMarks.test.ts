@@ -1,6 +1,6 @@
 // The class of two halls on the Correction page (31 Dec 2026, the founder: "if you look at the correction tab, that's also
 // sync with this practice sheet. If not, you have to fix that"): a ticked student's practice sheets are the levels of his
-// unit's question book. Its rules (convex/lib/hall.ts), the book the board carries for him (convex/hall.ts, state.ts
+// unit's question book. Its rules (convex/lib/hallMarks.ts), the book the board carries for him (convex/hallMarks.ts, state.ts
 // `hall`), the marks that are saved for him (focus.ts, workbook.ts), unticking (sheets.ts), and what the Correction page
 // makes of it (src/focusData.ts). Made-up books only (tests/hallBook.ts; the repo is public).
 import { convexTest } from "convex-test";
@@ -9,7 +9,7 @@ import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { checkMaster, KNOWN_WORKBOOKS, PILOT_FIGHTER, type MasterData, type MasterLevel } from "../convex/lib/book";
 import { slDay } from "../convex/lib/day";
-import { bookDone, byRoad, classOnly, forHall, hallBefore, hallExplained, inClass, isQuestionBook, levelSkill, sheetOf, typeWords } from "../convex/lib/hall";
+import { bookDone, byRoad, classOnly, forHall, hallBefore, hallExplained, inClass, isQuestionBook, levelSkill, sheetOf, typeWords } from "../convex/lib/hallMarks";
 import { checkKey } from "../convex/lib/key";
 import { computeMaster, type MState } from "../convex/lib/master";
 import schema from "../convex/schema";
@@ -212,7 +212,7 @@ describe("the board carries his practice sheets' book, for Correction only", () 
     await tap(kumar, u05, "P", 3);
     advance(10);
     // In the middle of a class he is in Unit 6 already: the corrector picks it. Looking writes nothing in his marks.
-    expect(await t.mutation(api.hall.open, { id: kumar, unitId: u06, by: "correction" })).toBe(true);
+    expect(await t.mutation(api.hallMarks.open, { id: kumar, unitId: u06, by: "correction" })).toBe(true);
     expect((await his(kumar)).hall).toEqual({ at: u05, units: [u05, u06], rows: [] });
     expect(await rowsOf(kumar)).toEqual([]);
     await t.mutation(api.focus.mark, { studentId: kumar, unitId: u06, level: 1, set: [{ q: 1, g: 2 }], by: "correction" });
@@ -296,7 +296,7 @@ describe("the board carries his practice sheets' book, for Correction only", () 
   });
 
   test("gone home: the book leaves with him, unless a sheet is marked part of the way; marked or opened after he went, it stays a while (what she tells him is on her screen)", async () => {
-    await t.mutation(api.hall.open, { id: kumar, unitId: u08 });
+    await t.mutation(api.hallMarks.open, { id: kumar, unitId: u08 });
     advance(1);
     await t.mutation(api.students.setPresent, { id: kumar, present: false });
     expect((await his(kumar)).hall).toBeNull();
@@ -312,7 +312,7 @@ describe("the board carries his practice sheets' book, for Correction only", () 
     expect([h.at, h.units, h.rows[0].m!.lv["2"].got]).toEqual([u06, [u06], 8]);
     // Another sheet he left, of another unit: she opens it from the row and saves it; both papers stay.
     advance(1);
-    await t.mutation(api.hall.open, { id: kumar, unitId: u05 });
+    await t.mutation(api.hallMarks.open, { id: kumar, unitId: u05 });
     h = (await his(kumar)).hall!;
     expect([h.at, h.units]).toEqual([u06, [u06, u05]]);
     await save(kumar, u05, 1);
@@ -325,17 +325,17 @@ describe("the board carries his practice sheets' book, for Correction only", () 
 
   test("another unit is opened for a ticked student only, of his grade, with a question book; the row lists those units in order", async () => {
     const mala = await kid("Mala", { sheet: false });
-    await expect(t.mutation(api.hall.open, { id: mala, unitId: u06 })).rejects.toThrow(/Mala is not in the class of two halls/);
-    await expect(t.mutation(api.hall.open, { id: kumar, unitId: await unit("G8-U05") })).rejects.toThrow(/not a unit of Grade 7/);
-    await expect(t.mutation(api.hall.open, { id: kumar, unitId: await unit("G7-U04") })).rejects.toThrow(/G7-U04 has no question book/);
-    await expect(t.mutation(api.hall.open, { id: kumar, unitId: await unit("G7-U09") })).rejects.toThrow(/G7-U09 has no question book/);
-    expect(await t.query(api.hall.units, { grade: 7 })).toEqual({ grade: 7, units: [u05, u06, u08] });
-    expect(await t.query(api.hall.units, { grade: 8 })).toEqual({ grade: 8, units: [] });
+    await expect(t.mutation(api.hallMarks.open, { id: mala, unitId: u06 })).rejects.toThrow(/Mala is not in the class of two halls/);
+    await expect(t.mutation(api.hallMarks.open, { id: kumar, unitId: await unit("G8-U05") })).rejects.toThrow(/not a unit of Grade 7/);
+    await expect(t.mutation(api.hallMarks.open, { id: kumar, unitId: await unit("G7-U04") })).rejects.toThrow(/G7-U04 has no question book/);
+    await expect(t.mutation(api.hallMarks.open, { id: kumar, unitId: await unit("G7-U09") })).rejects.toThrow(/G7-U09 has no question book/);
+    expect(await t.query(api.hallMarks.units, { grade: 7 })).toEqual({ grade: 7, units: [u05, u06, u08] });
+    expect(await t.query(api.hallMarks.units, { grade: 8 })).toEqual({ grade: 8, units: [] });
     // Correction or Evaluation only.
     await addPerson(raw, { name: "Fees", token: "fees-hall-token-0123456789abcdefghijklmnopq", tabs: [], can: ["money"] });
     const f = asPhone(raw, "fees-hall-token-0123456789abcdefghijklmnopq");
-    await expect(f.query(api.hall.units, { grade: 7 })).rejects.toThrow();
-    await expect(f.mutation(api.hall.open, { id: kumar, unitId: u06 })).rejects.toThrow();
+    await expect(f.query(api.hallMarks.units, { grade: 7 })).rejects.toThrow();
+    await expect(f.mutation(api.hallMarks.open, { id: kumar, unitId: u06 })).rejects.toThrow();
   });
 
   test("marks are refused where he has no practice sheet, and nothing but a mark makes a row", async () => {

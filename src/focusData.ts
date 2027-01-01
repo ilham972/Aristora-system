@@ -16,7 +16,7 @@
 import { levelOutOf, lvLabel, type Fighter, type MasterLevel, type SectionData } from "../convex/lib/book";
 import { heldBy, type Claim } from "../convex/lib/claims";
 import { slDay } from "../convex/lib/day";
-import { sheetOf } from "../convex/lib/hall";
+import { sheetOf } from "../convex/lib/hallMarks";
 import type { KeyAnswer, KeyPart } from "../convex/lib/key";
 import { homeToCheck, type MLevel, type MQ, type MState } from "../convex/lib/master";
 import { isSkGrade } from "../convex/lib/sakarath";
@@ -519,7 +519,7 @@ export function skNext(v: View, units: readonly { _id: string }[], at: string): 
   return units.slice(i + 1).find((u) => !mine.get(u._id)?.ms?.finished)?._id ?? null;
 }
 
-// ---- The class of two halls on Correction (31 Dec 2026, convex/lib/hall.ts) ----
+// ---- The class of two halls on Correction (31 Dec 2026, convex/lib/hallMarks.ts) ----
 
 /** A question book of a ticked student: its levels are his practice sheets. */
 export const isHallView = (v: View): boolean => !!v.s.sheet && v.kind === "master";

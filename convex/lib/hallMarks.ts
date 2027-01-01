@@ -3,7 +3,7 @@
 // sheets of paper. His practice sheets ARE the levels of his unit's question book (the workbook by skill: Level 3 = skill
 // 3's practice sheet, a big skill's in strips 3·1, 3·2, the last level Mixed), and the correction teacher in Room 2 marks
 // them on the Correction page, with the answers shown there, as any workbook.
-// - The board carries one book for him, the question book of the unit he is in (convex/hall.ts `hallOf`, state.ts `hall`),
+// - The board carries one book for him, the question book of the unit he is in (convex/hallMarks.ts `hallOf`, state.ts `hall`),
 //   beside the other fields as the printed Sakarath book's `sk`, never as `more`: every other page leaves him alone.
 // - No room takes his lost marks: Hall 2's teacher explains them on the sheet itself and signs it.
 // - A level only his phone marked at home is not a practice sheet corrected: he does the sheet alone, with no help, like an
@@ -107,6 +107,9 @@ export function hallExplained(m: MState, book: Pick<MasterData, "levels">, since
 export function levelSkill(unitKey: string, l: Pick<MasterLevel, "skill" | "mix">): string {
   return l.mix ? "Mixed" : l.skill ? skillLabel(unitKey, l.skill) : "";
 }
+
+/** The Types of this skill a question asks (its parts may ask several), in order: what Hall 2 circles on his theory sheet. */
+export const typesOfQ = (tags: readonly SkillTag[], q: number, skill: string): number[] => [...new Set(tags.filter((t) => t.q === q && t.s === skill && t.t !== undefined).map((t) => t.t as number))].sort((a, b) => a - b);
 
 /**
  * The Type of a question on his theory sheet, for the teacher in Hall 2 ("look at Type 2"): `all` = the question's, `part` =
