@@ -807,6 +807,10 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   - **A ticked student (`s.sheet`) has no unit, stage or book in his View**, but his row still holds the old ones: a page that reads
     `v.s.unitId` or `v.s.stage` straight (Whole class, the owner's counts) must skip him by `v.s.sheet`. A new old-way page: ask
     `v.unit` / `v.stage` and he is left alone by itself.
+  - **His question books are `v.hall`, for Correction alone.** Never put them in `more` / `v.others` / `v.sk`: every page that loops over a
+    student's books (`withBooks`, `waitingAll`) would find him waiting. On such a view (`isHallView`) `mm` leaves out what only his
+    phone marked at home and `raw` is his row as the server has it: what a save is compared with, or undone to, is `raw`. A new
+    thing on Correction's paper that belongs to a room (a badge, a switch, a lane) asks `noRoom(v)`, not `isSkView(v)`.
   - **pdf-lib pauses** every 100 objects with a timer: under a test's fake clock `PDFDocument.load` never ends. The server's code
     opens with `ParseSpeeds.Fastest` and saves with `objectsPerTick: Infinity`; do the same in a test. A cut PDF loads fine and
     throws only when its pages are asked for: check pages inside the same try.
