@@ -6,7 +6,8 @@
 // - Every PDF is made from what is here now: nothing is uploaded, nothing gets old.
 
 import { v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { mutation } from "./lib/fn";
 import type { Doc, Id } from "./_generated/dataModel";
 import { actor, viewer } from "./lib/auth";
 import { currentSession, fail, log, touch } from "./lib/backend";
