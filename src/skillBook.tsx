@@ -20,7 +20,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { isOurs, partOf } from "../convex/lib/book";
 import { bySkill, paperNo } from "../convex/lib/path";
-import { bookLevels, groupKey, groupLabel, levelLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
+import { bookLevels, byType, groupKey, groupLabel, levelLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
 import { SKILLS_A_TAG } from "../convex/lib/skills";
 import { textHtml } from "../convex/lib/stageText";
 import type { SkillBookUnit } from "../convex/skillBook";
@@ -102,6 +102,19 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   /** The PDFs the server made for this page, kept while the unit's tags stay the same (Download then Share: one PDF). */
   const pdfs = useRef<{ u: SkillBookUnit | null | undefined; made: Map<string, Promise<MadePdf>> }>({ u: undefined, made: new Map() });
 
+  // The printed questions are read once, by number: read again when the book gets new numbers while the page is open (a cut,
+  // 31 Dec 2026: every question would stand under another's words).
+  const since = u === undefined ? null : (u?.data.since ?? 0);
+  const readOf = useRef(since);
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (since === null || since === readOf.current) return;
+    if (readOf.current !== null) {
+      setPrinted(null);
+      setAgain(since);
+    }
+    readOf.current = since;
+  }, [since]);
   useEffect(() => {
     let live = true;
     fetchOnce(api.skillBook.questions, { unitId })
@@ -111,7 +124,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       live = false;
       clearPrint();
     };
-  }, [unitId]);
+  }, [unitId, again]);
 
   const stats = useMemo(() => new Map<number, QStat>((u?.stats ?? []).map(([q, n, right]) => [q, { n, right }])), [u]);
   const groups = useMemo(() => (u ? skillGroups(u.data, u.tags, stats) : []), [u, stats]);
@@ -128,7 +141,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const name = (id: string) => u?.names[id] ?? { ta: id, en: "" };
   const label = (id: string) => (u ? skillLabel(u.key, id) : id);
   /** A level as a student's own sheet; an old skill book (no Types) calls it a level, as it always did. */
-  const typed = !!u?.skills.some((s) => s.types);
+  const typed = byType(levels);
   const sheetOf = (n: number) => (!typed ? `Level ${n}` : levels.find((l) => l.n === n)?.mix ? "Mixed sheet" : `Practice sheet ${n}`);
   /** The level a group sits in: its last skill of this unit (another unit's skills only: the first level). */
   const levelOf = (g: SkillGroup) => {
@@ -167,7 +180,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
         pages: Number(res.headers.get("X-Pages")) || 0,
         fonts: res.headers.get("X-Fonts") !== "0",
         missing: Number(res.headers.get("X-Missing")) || 0,
-        file: bookFileName(u.grade, u.code, only),
+        file: bookFileName(u.grade, u.code, only, levels),
       };
     })();
     pdfs.current.made.set(key, made);
@@ -184,7 +197,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       `The server couldn't make the PDF (${why}): printing on this phone instead. In the print window: Save as PDF, paper A4.${missing ? ` ${missing} questions aren't in the app as printed (a dash in their place).` : ""}`,
       "error",
     );
-    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only), only);
+    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only, levels), only);
     if (!r.fonts) toast("The book's fonts didn't all come (weak signal?): the PDF may use this phone's fonts. Try again on a better signal.", "error");
   };
 

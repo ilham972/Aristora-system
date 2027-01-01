@@ -80,7 +80,9 @@ describe("our question as the engine prints one", () => {
     expect(["3", "3²", "243", "4 × 4 × n × n", ""].map((w) => blankMm(w))).toEqual([9, 11, 13, 36, 11]);
     expect([blankMm("4", true), blankMm("12", true), blankMm("x".repeat(80))]).toEqual([4.8, 7, 60]);
     expect(blankMm("நான்கு")).toBeGreaterThan(blankMm("nnn")); // three letters each: Tamil ones are wider by hand
-    expect(ownWords(q("$[ ] + 1$", "$[36] + 1$"))).toBe('<span class="nb"><span class="ab" style="width:11mm"></span> + 1</span>');
+    expect(ownWords(q("$[ ] + 1$", "$[36] + 1$"))).toBe('<span class="nb"><span class="ab" style="width:11mm;margin:.8mm .4mm"></span> + 1</span>');
+    // In a table's cell no air round it: the row is as high as the book's.
+    expect(ownWords(q("@table அ|ஆ // $4$|$[ ]$", "@table அ|ஆ // $4$|$[16]$"))).toContain('<td><span class="nb"><span class="ab" style="width:11mm"></span></span></td>');
     // In a power it is the engine's small box, raised by itself (the students' app looks for that style).
     expect(ownWords(q("$2^[ ]$", "$2^[3]$"))).toBe('<span class="nb">2<span class="ab" style="width:4.8mm;height:4.2mm;border-radius:.6mm;vertical-align:.62em"></span></span>');
     expect(ownWords(q("$x_[ ]$", "$x_[3]$"))).toContain("vertical-align:-.5em"); // below, for an index
