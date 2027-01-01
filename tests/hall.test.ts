@@ -478,6 +478,26 @@ describe("what the Correction page makes of it", () => {
     expect(bookToOpen(no, [], null, 0, []).view).toBe(no);
   });
 
+  test("the phone builds his question book beside his row, never among the books the other pages read", async () => {
+    vi.resetModules();
+    vi.doMock("../src/store", async (real) => ({
+      ...(await real<Record<string, unknown>>()),
+      unitOf: (id: string) => (id === "u5" ? unitOf(id) : null),
+      bookDocAt: (id: string, stage: string) => (id === "u5" && stage === "master" ? { data: DATA } : null),
+    }));
+    const phone = await import("../src/derive");
+    vi.doUnmock("../src/store");
+    const now = Date.now();
+    const kid = { _id: "k", name: "Kumar", grade: 7, term: 1, stage: "master", unitId: "u5", present: true, archived: false, idleMs: 0, sheet: true };
+    // One sheet corrected with a mark lost, the next one handed in.
+    const row = { _id: "p", studentId: "k", unitId: "u5", stage: "master", marks: {}, m: { q: { "1": { got: 0, max: 2, lost: true, t: 1 } }, lv: { "1": { done: 1, fixed: 1, got: 7 }, "2": { done: 1 } } } };
+    const board = { students: [kid], progress: {}, books: {}, calls: [], session: null, legacy: false, hall: { k: { at: "u5", units: ["u5"], rows: [row] } } };
+    const vs = phone.buildViews(board as never, now);
+    expect(vs[0].hall.map((b) => [b.unit?._id, b.kind, b.mm.lv["1"]?.got])).toEqual([["u5", "master", 7]]);
+    expect([vs[0].kind, vs[0].others, vs[0].sk]).toEqual(["none", [], []]);
+    expect([phone.withBooks(vs).length, phone.waitingAll(vs[0]), phone.evalQueue(vs, now)]).toEqual([1, 0, []]);
+  });
+
   test("his paper is that book's, also where his old book was the same unit; another corrector's hold on it is seen", () => {
     const v = halls("Kumar", { u8: none });
     expect(booksIn(v)[0].unit?._id).toBe("u8");
