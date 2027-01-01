@@ -31,7 +31,7 @@ window.aristoraBook = async ({ u, css, qs, only, year, cover, brand }) => {
   const { plan, missing } = skillBookPlan(u, levels, number, new Map(qs), year, cover ?? null, brand ?? null);
   const r = await layoutSkillBook(plan, css, only);
   document.body.classList.add("sb-printing");
-  const file = bookFileName(u.grade, u.code, only);
+  const file = bookFileName(u.grade, u.code, only, levels);
   document.title = file;
   return { pages: r.pages, fonts: r.fonts, missing, file };
 };

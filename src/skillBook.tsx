@@ -12,7 +12,7 @@
 // itself: Look, PDF and Share beside its name.
 // Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx); **Sheets** (31 Dec 2026), the
 // theory sheet each student learns alone from, and **Interview**, the interview teacher's card (src/theoryTab.tsx).
-// Nothing here is connected to the family app or to the workbook's levels (his words: "not synced").
+// Until a unit's skill book is its workbook, nothing here touches the workbook's levels or the family app.
 
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -20,7 +20,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { isOurs, partOf } from "../convex/lib/book";
 import { bySkill, paperNo } from "../convex/lib/path";
-import { bookLevels, groupKey, groupLabel, levelLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
+import { bookLevels, byType, groupKey, groupLabel, levelLabel, levelSkillOf, needs, partName, skillLabel, skillGroups, STAT_MIN, type QStat, type SkillGroup, type SkillLevel } from "../convex/lib/skillBook";
 import { SKILLS_A_TAG } from "../convex/lib/skills";
 import { textHtml } from "../convex/lib/stageText";
 import type { SkillBookUnit } from "../convex/skillBook";
@@ -71,7 +71,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const lessons = useQuery<LessonList>(api.lessons.list, { unitId });
   // Teach (22 Dec 2026, the founder: "stage one, stage two, stage three like that for each skill ... when I teach this, I
   // will use this page"; src/teachStages.tsx) or the question book, two buttons under the top bar. A unit with its
-  // stages opens on Teach. The stages are their own list of skills: the book below keeps its levels ("not synced").
+  // stages opens on Teach. Since 31 Dec 2026 its skills are the unit's one list: the question book is cut from it.
   const stages = useQuery<StagesUnit | null>(api.teachStages.get, { unitId });
   // Between the two: Sheets and Interview (31 Dec 2026, src/theoryTab.tsx), the same skills in the same order.
   const [side, setSide] = useState<"teach" | "sheets" | "interview" | "book" | null>(null);
@@ -100,6 +100,19 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   /** The PDFs the server made for this page, kept while the unit's tags stay the same (Download then Share: one PDF). */
   const pdfs = useRef<{ u: SkillBookUnit | null | undefined; made: Map<string, Promise<MadePdf>> }>({ u: undefined, made: new Map() });
 
+  // The printed questions are read once, by number: read again when the book gets new numbers while the page is open (a cut,
+  // 31 Dec 2026: every question would stand under another's words).
+  const since = u === undefined ? null : (u?.data.since ?? 0);
+  const readOf = useRef(since);
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (since === null || since === readOf.current) return;
+    if (readOf.current !== null) {
+      setPrinted(null);
+      setAgain(since);
+    }
+    readOf.current = since;
+  }, [since]);
   useEffect(() => {
     let live = true;
     fetchOnce(api.skillBook.questions, { unitId })
@@ -109,7 +122,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       live = false;
       clearPrint();
     };
-  }, [unitId]);
+  }, [unitId, again]);
 
   const stats = useMemo(() => new Map<number, QStat>((u?.stats ?? []).map(([q, n, right]) => [q, { n, right }])), [u]);
   const groups = useMemo(() => (u ? skillGroups(u.data, u.tags, stats) : []), [u, stats]);
@@ -126,7 +139,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
   const name = (id: string) => u?.names[id] ?? { ta: id, en: "" };
   const label = (id: string) => (u ? skillLabel(u.key, id) : id);
   /** A level as a student's own sheet; an old skill book (no Types) calls it a level, as it always did. */
-  const typed = !!u?.skills.some((s) => s.types);
+  const typed = byType(levels);
   const sheetOf = (n: number) => (!typed ? `Level ${n}` : levels.find((l) => l.n === n)?.mix ? "Mixed sheet" : `Practice sheet ${n}`);
   /** The level a group sits in: its last skill of this unit (another unit's skills only: the first level). */
   const levelOf = (g: SkillGroup) => {
@@ -165,7 +178,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
         pages: Number(res.headers.get("X-Pages")) || 0,
         fonts: res.headers.get("X-Fonts") !== "0",
         missing: Number(res.headers.get("X-Missing")) || 0,
-        file: bookFileName(u.grade, u.code, only),
+        file: bookFileName(u.grade, u.code, only, levels),
       };
     })();
     pdfs.current.made.set(key, made);
@@ -182,7 +195,7 @@ export function SkillBookPage(props: { unit: Unit; gov: GovRow | null; onClose: 
       `The server couldn't make the PDF (${why}): printing on this phone instead. In the print window: Save as PDF, paper A4.${missing ? ` ${missing} questions aren't in the app as printed (a dash in their place).` : ""}`,
       "error",
     );
-    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only), only);
+    const r = await printSkillBook(plan, printed.css, bookFileName(u.grade, u.code, only, levels), only);
     if (!r.fonts) toast("The book's fonts didn't all come (weak signal?): the PDF may use this phone's fonts. Try again on a better signal.", "error");
   };
 

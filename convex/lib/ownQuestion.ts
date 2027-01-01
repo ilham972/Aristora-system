@@ -18,6 +18,9 @@ export const OWN_SOURCE = "புதிய வினா";
 /** A drawing wider than this is drawn smaller (mm): the column is 185, a question's words start 14 in. */
 const FIG_MAX = 160;
 
+/** The engine's own air round a blank among words (its `.st .ab`): two lines with a blank each don't touch. In a table: none. */
+const AIR = ";margin:.8mm .4mm";
+
 const EMPTY = /\[ *\]/g;
 /** Every table of a text: its cells, the head first. */
 const tablesOf = (text: string) =>
@@ -82,9 +85,9 @@ function bookSkin(words: string[], fill: boolean): Skin {
       const high = place !== "";
       const small = `height:4.2mm;border-radius:.6mm;vertical-align:${place === "down" ? "-.5em" : ".62em"}`;
       // With its answer in it (an example in the question): never a blank of the phone's.
-      if (inner) return `<span class="ab" style="width:auto;text-align:center;${high ? `min-width:4.8mm;padding:0 .8mm;font-size:.8em;line-height:4.3mm;${small}` : "min-width:9mm;height:auto;padding:0 1.6mm;line-height:7mm"}">${inner}</span>`;
+      if (inner) return `<span class="ab" style="width:auto;text-align:center;${high ? `min-width:4.8mm;padding:0 .8mm;font-size:.8em;line-height:4.3mm;${small}` : `min-width:9mm;height:auto;padding:0 1.6mm;line-height:7mm${AIR}`}">${inner}</span>`;
       const w = blankMm(words[at++] ?? "", high);
-      return `<span class="ab" style="width:${w}mm${high ? `;${small}` : ""}"${fill ? ` data-fill="${at}"` : ""}></span>`;
+      return `<span class="ab" style="width:${w}mm${high ? `;${small}` : AIR}"${fill ? ` data-fill="${at}"` : ""}></span>`;
     },
     fraction: (a, b) => `<span class="frc"><span class="nu">${a}</span><span class="de">${b}</span></span>`,
     root: (h, cube) =>
@@ -111,7 +114,7 @@ function bookSkin(words: string[], fill: boolean): Skin {
         )
         .join("")}</div>`,
     table: (head, body) =>
-      `<div style="margin:1.6mm 0 1mm"><table class="gt"><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`,
+      `<div style="margin:1.6mm 0 1mm"><table class="gt"><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body.map((r) => `<tr>${r.map((x) => `<td>${x.replaceAll(AIR, "")}</td>`).join("")}</tr>`).join("")}</table></div>`,
   };
 }
 
