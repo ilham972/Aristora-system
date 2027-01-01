@@ -16,7 +16,9 @@
 import { levelOutOf, lvLabel, type Fighter, type MasterLevel, type SectionData } from "../convex/lib/book";
 import { heldBy, type Claim } from "../convex/lib/claims";
 import { slDay } from "../convex/lib/day";
-import { sheetOf } from "../convex/lib/hall";
+import type { HallPaper } from "../convex/hallMarks";
+import { sheetOf, sheetOn } from "../convex/lib/hallMarks";
+import { withOther } from "../convex/lib/halls";
 import type { KeyAnswer, KeyPart } from "../convex/lib/key";
 import { homeToCheck, type MLevel, type MQ, type MState } from "../convex/lib/master";
 import { isSkGrade } from "../convex/lib/sakarath";
@@ -56,6 +58,9 @@ export function homeAll(v: View): number {
   return homeLevels(v).length + [...v.others, ...(v.sk ?? [])].reduce((a, b) => a + homeLevels(b).length, 0);
 }
 
+/** A made-up student of a rehearsal (the Halls page): his name stands in the row like any, he is never signed in, and he counts nowhere. */
+export const rehearses = (v: Pick<View, "s" | "where">): boolean => !!v.s.demo && !!v.s.sheet && v.where === "absent";
+
 /**
  * The name pills, in a fixed order (names never move under the finger): by grade, everyone signed in A–Z, then those
  * gone home with handed-in levels still to correct (their papers stayed). Every stage: the corrector may have to
@@ -65,13 +70,13 @@ export function focusPills(views: View[], drafts?: readonly Draft[] | null): Pil
   const here: View[] = [];
   const gone: View[] = [];
   for (const v of views) {
-    if (v.where !== "absent") here.push(v);
+    if (v.where !== "absent" || rehearses(v)) here.push(v);
     else if (v.ms?.waiting.length || halfMarked(v, drafts).length) gone.push(v);
   }
   const pill = (v: View): Pill => {
     const waiting = waitingAll(v); // in all his books (he works on several at once)
     let tone: PillTone = "";
-    if (v.where === "absent") tone = "home";
+    if (v.where === "absent" && !rehearses(v)) tone = "home";
     else if (v.s.sheet) tone = halfMarked(v, drafts).length ? "amber" : ""; // the class of two halls: he never waits, her own half-marked sheet does
     else if (v.kind === "none" && !waiting) tone = "nb";
     else if (v.noWork && v.ms?.needs.includes("correction")) tone = "red";
@@ -346,14 +351,17 @@ const fixedOrPre = (v: View, n: number) => {
 /**
  * The level his paper opens on: one he was marking (a draft, the latest), else the oldest handed in, else the one he
  * works on now (while he is in class). Null: every level is corrected (or done before the app): the unit's marks.
+ * `seat` = where he is in the class of two halls: then it is that sheet, whatever stands open before it.
  */
-export function autoLevel(v: View, drafts: readonly Draft[] | null | undefined, skip?: number): MasterLevel | null {
+export function autoLevel(v: View, drafts: readonly Draft[] | null | undefined, skip?: number, seat?: HallPaper | null): MasterLevel | null {
   if (!v.ms || !v.mb) return null;
   const mine = (drafts ?? [])
     .filter((d) => d.studentId === v.s._id && d.unitId === bookId(v) && !fixedOrPre(v, d.level) && Object.keys(d.q).length)
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const fromDraft = mine ? v.mb.levels.find((l) => l.n === mine.level) : undefined;
   if (fromDraft) return fromDraft;
+  const his = seatSheet(v, seat);
+  if (his) return his.find((l) => !fixedOrPre(v, l.n)) ?? his[0];
   if (v.ms.waiting.length) return v.ms.waiting[0];
   // Marked at home: his working to look at (he is here with his book), oldest first.
   const home = v.where !== "absent" ? homeLevels(v).find((l) => l.n !== skip) : undefined;
@@ -519,7 +527,7 @@ export function skNext(v: View, units: readonly { _id: string }[], at: string): 
   return units.slice(i + 1).find((u) => !mine.get(u._id)?.ms?.finished)?._id ?? null;
 }
 
-// ---- The class of two halls on Correction (31 Dec 2026, convex/lib/hall.ts) ----
+// ---- The class of two halls on Correction (31 Dec 2026, convex/lib/hallMarks.ts) ----
 
 /** A question book of a ticked student: its levels are his practice sheets. */
 export const isHallView = (v: View): boolean => !!v.s.sheet && v.kind === "master";
@@ -541,42 +549,32 @@ export function halfUnits(v: View, drafts: readonly Draft[] | null | undefined):
   return new Set([...halfMarked(v, drafts), ...away].map((d) => d.unitId));
 }
 
-/** The question book a tap on his name opens: one with a sheet marked part of the way, else the unit he is in. */
-export function hallToOpen(v: View, drafts: readonly Draft[] | null | undefined): View | null {
+/** The question book a tap on his name opens: one with a sheet marked part of the way, else his seat's unit, else the one he is in. */
+export function hallToOpen(v: View, drafts: readonly Draft[] | null | undefined, seat?: HallPaper | null): View | null {
   const of = (unitId: string | null | undefined) => (unitId ? (v.hall ?? []).find((b) => bookId(b) === unitId) : undefined);
-  return of(halfMarked(v, drafts)[0]?.unitId) ?? of(v.hallAt) ?? null;
+  return of(halfMarked(v, drafts)[0]?.unitId) ?? of(seat?.u) ?? of(v.hallAt) ?? null;
 }
+
+/** The practice sheet he is on in the halls, its strips in this book (null: no seat on a sheet of this unit). */
+export function seatSheet(v: View, seat: HallPaper | null | undefined): MasterLevel[] | null {
+  if (!seat || !v.mb || bookId(v) !== seat.u) return null;
+  const l = v.mb.levels.find((x) => {
+    const on = sheetOn(x);
+    return on?.k === seat.k && on.s === seat.s;
+  });
+  return l ? sheetOf(v.mb, l) : null;
+}
+
+/** Who waits in Room 2 with his paper, first come first; `other` = the corrector who has him already. */
+export type InRoom2 = { p: HallPaper; min: number; other: string | null };
+export const inRoom2 = (seats: readonly HallPaper[] | null | undefined, me: string, now: number): InRoom2[] =>
+  (seats ?? []).filter((x) => x.p === "hand").sort((a, b) => a.since - b.since).map((p) => ({ p, min: Math.max(0, Math.floor((now - p.since) / 60_000)), other: withOther(p, me, now) ? p.held!.by : null }));
+/** The next paper for her: the one who waits longest and whom nobody else has (`not` = the one whose paper lies open). */
+export const nextInRoom2 = (list: readonly InRoom2[], not?: string): InRoom2 | null => list.find((x) => !x.other && x.p.sid !== not) ?? null;
 
 /** The first practice sheet of this unit still to correct, in order; `done` = levels just saved (the board may not show them yet). */
 export function hallNext(v: View, done: readonly number[] = []): MasterLevel | null {
   return v.mb?.levels.find((l) => !done.includes(l.n) && !fixedOrPre(v, l.n)) ?? null;
-}
-
-/**
- * What she tells him once a level is saved, in his class's words. A big skill's practice sheet is several levels (3·1, 3·2):
- * the words for the whole sheet come with its last one, with what he lost on all of them today (a strip corrected another
- * day was explained that day); until then `next` = the strip of the same sheet that opens now. `pre` = levels that save
- * counted as done before the app.
- */
-export type HallSaid = { good: boolean; text: string; next: MasterLevel | null };
-export function hallSaid(v: View, l: MasterLevel, given: Record<number, Given>, now: number, pre: readonly number[] = []): HallSaid {
-  const each = marksOfLevel(v, l) ?? [];
-  const wrong = questionsOf(l).filter((q, i) => !isFreeQ(v, q) && marksOf(given[q]) < (each[i] ?? 0));
-  let left: MasterLevel | null = null;
-  for (const x of v.mb ? sheetOf(v.mb, l) : []) {
-    if (x.n === l.n) continue;
-    const at = v.mm.lv[String(x.n)]?.fixed;
-    if (at) {
-      if (slDay(at) === slDay(now)) wrong.push(...questionsOf(x).filter((q) => v.mm.q[String(q)]?.lost));
-    } else if (!left && !fixedOrPre(v, x.n) && !pre.includes(x.n)) left = x;
-  }
-  const good = wrong.length === 0;
-  const lost = `Wrong: ${wrong.sort((a, b) => a - b).map((q) => `Q${q}`).join(", ")}.`;
-  if (left) return { good, text: `${good ? "All right." : lost} Now Level ${lvLabel(left)}.`, next: left };
-  if (!good) return { good, text: `${lost} Hall 2 explains.`, next: null };
-  const after = v.mb?.levels.find((x) => x.n > l.n && x.skill !== l.skill);
-  const then = after ? (after.mix ? "now the Mixed sheet" : "the next theory sheet") : hallNext(v, [l.n, ...pre]) ? "" : "the unit is finished";
-  return { good, text: then ? `100%: ${then}.` : "100%.", next: null };
 }
 
 /** The view a paper is on: his book now, or one of his other books (null: he left, or that book has nothing now). */
@@ -602,9 +600,10 @@ export function bookToOpen(
   me: string | null | undefined,
   now: number,
   drafts?: readonly Draft[] | null,
+  seat?: HallPaper | null,
 ): { view: View; held: Claim | null; skipped: Claim | null } {
   if (v.s.sheet) {
-    const b = hallToOpen(v, drafts);
+    const b = hallToOpen(v, drafts, seat);
     return { view: b ?? v, held: b ? heldBy(claims, me, v.s._id, bookId(b), now) : null, skipped: null };
   }
   const here = v.where !== "absent";

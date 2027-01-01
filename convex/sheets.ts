@@ -1,352 +1,46 @@
-// The sheets of the class of two halls (31 Dec 2026; the rules and the why: convex/lib/sheets.ts).
-// - In: a chat sends a version's sheets.json, then its PDFs in parts, through the Claude link (`takePlan`, `takeSheet`,
-//   read back with `sheetsAsk`). The version takes over only once its plan and every file are in: a unit never shows half
-//   a set. A version whose copies are printed is never written over: a changed sheet has a new number.
-// - The T page: `list`, `url`, `drop`.
+// The class of two halls: who is in it, and the Print page (31 Dec 2026; the rules and the why: convex/lib/sheets.ts).
 // - Who is in the class: `setClass`, one tick a student (Settings → Students → Class of two halls).
 // - The Print page (`print`; the Money tick, which its page brings): what the next class needs. Which sheet a student gets
-//   next, how fast he is and what left the racks is known from the Halls page's taps (convex/halls.ts → `nextStep` in
-//   convex/lib/sheetRows.ts; until 1 Jan 2027 one tap a folder after class). The list itself is worked out on the phone by
-//   the same rules (`printList`). `makePrint` → one file for the shop, `sent`, `printed` (racks + cost), `unprint`, `count`
-//   (Monday), `throwAway` (an old version).
+//   next, how fast he is and what left the racks is known from the Halls page's taps (convex/lib/hallTap.ts → `nextStep` in
+//   convex/lib/sheetRows.ts), which units there are from their rows (`unitsIn`: a unit is there by itself once its three are one
+//   list, convex/lib/sheetUnits.ts). The list itself is worked out on the phone by the same rules (`printList`).
+//   `makePrint` → one file for the shop, `sent`, `printed` (racks + cost), `unprint`, `count` (Monday), `throwAway` (copies of
+//   a book cut before).
 // Nothing of the class's board reads any of this.
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { actor, viewer } from "./lib/auth";
 import { activeCalls, bookFor, cleanBy, currentSession, fail, getStudent, lastVisit, log, masterState, refresh, touch } from "./lib/backend";
 import { DAY_MS, slDay } from "./lib/day";
 import { feeCfg } from "./lib/feeRows";
 import { internalMutation, mutation } from "./lib/fn";
-import { govWords, wholeProblem } from "./lib/gov";
-import { hallExplained, isQuestionBook } from "./lib/hall";
-import { dropPapers, savePapers } from "./lib/hallSeats";
+import { hallExplained, isQuestionBook } from "./lib/hallMarks";
 import { PAPER_DEFAULT, rupees } from "./lib/money";
-import { fromB64 } from "./lib/seal";
-import { rackRow, stepsOf, unitsIn } from "./lib/sheetRows";
+import { rackRow, stepsOf, unitsIn, type UnitIn } from "./lib/sheetRows";
 import {
   byRack,
   COPIES_MOST,
   costOfList,
   isClassKind,
-  KIND_PAGES,
   LINES_MOST,
   MAY_COME_DAYS,
   NEW_COME_DAYS,
   paceOf,
   PRINT_PAGES_MOST,
   refOk,
-  sheetFile,
   sheetKey,
-  sheetName,
-  sheetPartProblem,
-  sheetsOf,
-  sheetsProblems,
+  unitName,
   type ClassKind,
-  type SheetPart,
-  type SheetsPlan,
-  type SheetUnit,
   type Step,
 } from "./lib/sheets";
 import { TAKE_BACK_MS } from "./money";
 import { classKind } from "./schema";
-import { stagesOf } from "./teachStages";
 
 const token = v.optional(v.string());
 type UnitId = Id<"units">;
-
-const rowOf = (ctx: QueryCtx, unitId: UnitId) =>
-  ctx.db
-    .query("sheetUnits")
-    .withIndex("by_unit", (q) => q.eq("unitId", unitId))
-    .first();
-const filesIn = (ctx: QueryCtx, unitId: UnitId, set: number) =>
-  ctx.db
-    .query("sheetFiles")
-    .withIndex("by_unit", (q) => q.eq("unitId", unitId).eq("set", set))
-    .collect();
-const fileAt = (ctx: QueryCtx, unitId: UnitId, set: number, k: string, s: number) =>
-  ctx.db
-    .query("sheetFiles")
-    .withIndex("by_unit", (q) => q.eq("unitId", unitId).eq("set", set).eq("k", k).eq("s", s))
-    .first();
-const planAt = (ctx: QueryCtx, unitId: UnitId, set: number) =>
-  ctx.db
-    .query("sheetPlans")
-    .withIndex("by_unit", (q) => q.eq("unitId", unitId).eq("set", set))
-    .first();
-const jobsOf = (ctx: QueryCtx, unitId: UnitId) =>
-  ctx.db
-    .query("sheetJobs")
-    .withIndex("by_file", (q) => q.eq("unitId", unitId))
-    .collect();
-const partsOf = (ctx: QueryCtx, jobId: Id<"sheetJobs">) =>
-  ctx.db
-    .query("sheetParts")
-    .withIndex("by_job", (q) => q.eq("jobId", jobId))
-    .collect();
-// ---------------------------------------------------------------- a version on its way in (the Claude link)
-
-async function dropJob(ctx: MutationCtx, job: Doc<"sheetJobs">) {
-  for (const p of await partsOf(ctx, job._id)) await ctx.db.delete(p._id);
-  await ctx.db.delete(job._id);
-}
-
-/** Everything of a unit's sheets but this set: plans, files (and their PDFs), files on their way. */
-async function dropOthers(ctx: MutationCtx, unitId: UnitId, keep: readonly number[]) {
-  const all = <T extends { set: number }>(rows: T[]) => rows.filter((r) => !keep.includes(r.set));
-  for (const p of all(await ctx.db.query("sheetPlans").withIndex("by_unit", (q) => q.eq("unitId", unitId)).collect())) await ctx.db.delete(p._id);
-  for (const f of all(await ctx.db.query("sheetFiles").withIndex("by_unit", (q) => q.eq("unitId", unitId)).collect())) {
-    await ctx.storage.delete(f.file).catch(() => undefined);
-    await ctx.db.delete(f._id);
-  }
-  for (const j of all(await jobsOf(ctx, unitId))) await dropJob(ctx, j);
-}
-
-/** Copies of this version were printed, counted, or are at the shop: its sheets can't change any more under that number. */
-async function onPaper(ctx: QueryCtx, unitId: UnitId, ver: number): Promise<boolean> {
-  const inRack = await ctx.db
-    .query("sheetRack")
-    .withIndex("by_sheet", (q) => q.eq("u", unitId).eq("v", ver))
-    .first();
-  if (inRack) return true;
-  const atShop = await ctx.db
-    .query("sheetPrints")
-    .withIndex("by_state", (q) => q.eq("state", "sent"))
-    .collect();
-  return atShop.some((p) => p.items.some((x) => x.u === unitId && x.v === ver));
-}
-
-/** The names of the files a version still needs. */
-async function missingOf(ctx: QueryCtx, unit: Doc<"units">, next: { v: number; set: number; skills: string[] }): Promise<string[]> {
-  const here = new Set((await filesIn(ctx, unit._id, next.set)).map((f) => `${f.k}${f.s}`));
-  return sheetsOf(next.skills.length)
-    .filter((r) => !here.has(`${r.k}${r.s}`))
-    .map((r) => sheetName(unit, r, next.v));
-}
-
-/** Its plan and every file are in: the version is the unit's from now on, the ones before are gone. */
-async function takeOver(ctx: MutationCtx, unit: Doc<"units">, now: number): Promise<boolean> {
-  const row = await rowOf(ctx, unit._id);
-  if (!row?.next || !(await planAt(ctx, unit._id, row.next.set)) || (await missingOf(ctx, unit, row.next)).length) return false;
-  const { v: ver, set, skills, by } = row.next;
-  const plan = (await planAt(ctx, unit._id, set))!.plan as SheetsPlan;
-  if (row.v === ver && (await onPaper(ctx, unit._id, ver))) {
-    // Someone printed this version while the same number was on its way in again: the printed one stays.
-    await ctx.db.patch(row._id, { next: undefined });
-    await dropOthers(ctx, unit._id, [row.set]);
-    return false;
-  }
-  await ctx.db.patch(row._id, { v: ver, set, skills, by, updatedAt: now, next: undefined });
-  await dropOthers(ctx, unit._id, [set]);
-  // Its questions a row a skill, for the halls: a student may still hold a sheet of the version before (his answers stay).
-  await savePapers(ctx, unit._id, ver, plan);
-  const session = await currentSession(ctx, now);
-  await log(ctx, session, now, { kind: "sheets-in", by: "claude", unit: unit.key, value: `version ${ver}, ${skills.length} skills, ${sheetsOf(skills.length).length} files (Claude link, ${by})` });
-  await touch(ctx, session, now);
-  return true;
-}
-
-/**
- * A version's sheets.json (the link's `tell` "sheets" with `plan`): checked whole against the unit's skills on the T page.
- * The version in use stays until the new one's files are all in. The same version sent again goes on where it stopped.
- */
-export async function takePlan(ctx: MutationCtx, unit: Doc<"units">, by: string, plan: SheetsPlan, now: number): Promise<Record<string, unknown>> {
-  const stages = await stagesOf(ctx, unit._id);
-  const bad = sheetsProblems(plan, unit.key, stages ? stages.plan.skills.map((s) => ({ ta: s.ta, types: s.types.length })) : null);
-  if (bad.length) return { ok: false, error: `${bad.slice(0, 8).join(" ")}${bad.length > 8 ? ` … ${bad.length} things in all.` : ""}`, problems: bad.slice(0, 60) };
-  const ver = plan.version;
-  const row = await rowOf(ctx, unit._id);
-  if (row && row.v > ver) return { ok: false, error: `${unit.key} has version ${row.v} already: this one is version ${ver}. Give it a higher number.` };
-  if (await onPaper(ctx, unit._id, ver)) return { ok: false, error: `Copies of version ${ver} are printed: a changed sheet is version ${ver + 1}, so the old copies can be told apart (the number is on the paper too).` };
-  const again = row?.next?.v === ver ? row.next : null;
-  const next = { v: ver, set: again?.set ?? Math.max(now, (row?.set ?? 0) + 1, (row?.next?.set ?? 0) + 1), skills: plan.skills.map((s) => s.ta), by, at: now };
-  if (row) await ctx.db.patch(row._id, { next });
-  else await ctx.db.insert("sheetUnits", { unitId: unit._id, v: 0, set: 0, skills: [], by, updatedAt: now, next });
-  // A version that was on its way under another number is given up.
-  await dropOthers(ctx, unit._id, [row?.set ?? 0, next.set]);
-  const had = await planAt(ctx, unit._id, next.set);
-  if (had) await ctx.db.patch(had._id, { v: ver, plan });
-  else await ctx.db.insert("sheetPlans", { unitId: unit._id, set: next.set, v: ver, plan });
-  const live = await takeOver(ctx, unit, now);
-  return { ok: true, saved: { unit: unit.key, version: ver, skills: next.skills.length, live, missing: live ? [] : await missingOf(ctx, unit, next) } };
-}
-
-/** One part of one file (the link's `tell` "sheets" with `kind`): the last part stores it (convex/sheetPdf.ts). */
-export async function takeSheet(ctx: MutationCtx, unit: Doc<"units">, by: string, p: SheetPart, now: number): Promise<Record<string, unknown>> {
-  const row = await rowOf(ctx, unit._id);
-  if (!row?.next || row.next.v !== p.version) return { ok: false, error: `${unit.key}: send version ${String(p.version)}'s sheets.json first.` };
-  const { set, skills } = row.next;
-  const bad = sheetPartProblem(p, skills.length);
-  const name = () => sheetName(unit, { k: p.kind, s: p.skill }, p.version);
-  if (bad) return { ok: false, error: `${unit.key}: ${bad}` };
-  const bytes = fromB64(p.b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
-  if (!bytes || bytes.length !== p.n) return { ok: false, error: `${name()}: part ${p.part} is not the bytes it says.` };
-  let job = await ctx.db
-    .query("sheetJobs")
-    .withIndex("by_file", (q) => q.eq("unitId", unit._id).eq("set", set).eq("k", p.kind).eq("s", p.skill))
-    .first();
-  if (p.part === 0) {
-    if (job) await dropJob(ctx, job);
-    const id = await ctx.db.insert("sheetJobs", { unitId: unit._id, set, v: p.version, k: p.kind, s: p.skill, parts: p.parts, pages: p.pages, bytes: p.bytes, sha: p.sha, by, state: "parts", at: now });
-    job = await ctx.db.get(id);
-  } else if (!job || job.state !== "parts" || job.sha !== p.sha || job.parts !== p.parts || job.bytes !== p.bytes || job.pages !== p.pages) {
-    return { ok: false, error: `${name()}: send part 0 of that file first (or the whole file again).` };
-  }
-  const jobId = job!._id;
-  const had = await ctx.db
-    .query("sheetParts")
-    .withIndex("by_job", (q) => q.eq("jobId", jobId).eq("i", p.part))
-    .first();
-  const b = bytes.slice().buffer as ArrayBuffer;
-  if (had) await ctx.db.patch(had._id, { n: p.n, b });
-  else await ctx.db.insert("sheetParts", { jobId, i: p.part, n: p.n, b });
-  const saved = { sheet: name(), part: p.part, of: p.parts };
-  if (p.part < p.parts - 1) return { ok: true, saved };
-  const parts = await partsOf(ctx, jobId);
-  const hole = wholeProblem(parts.map((x) => ({ i: x.i, n: x.n })), { parts: p.parts, bytes: p.bytes });
-  if (hole) return { ok: false, error: `${name()}: ${hole}` };
-  await ctx.db.patch(jobId, { state: "storing", at: now });
-  await ctx.scheduler.runAfter(0, internal.sheetPdf.store, { jobId });
-  return { ok: true, saved: { ...saved, storing: true } };
-}
-
-/** What a chat reads back: the version in use and the one on its way, every file's sha, what is missing or refused. */
-export async function sheetsAsk(ctx: QueryCtx, unit: Doc<"units">): Promise<Record<string, unknown>> {
-  const row = await rowOf(ctx, unit._id);
-  const files = async (set: number) => (await filesIn(ctx, unit._id, set)).map((f) => ({ k: f.k, s: f.s, pages: f.pages, bytes: f.bytes, sha: f.sha }));
-  const stages = await stagesOf(ctx, unit._id);
-  return {
-    ok: true,
-    unit: unit.key,
-    stages: stages ? stages.plan.skills.map((s) => ({ ta: s.ta, types: s.types.length })) : null,
-    live: row && row.v > 0 ? { version: row.v, skills: row.skills.length, files: await files(row.set), onPaper: await onPaper(ctx, unit._id, row.v) } : null,
-    next: row?.next ? { version: row.next.v, skills: row.next.skills.length, files: await files(row.next.set), missing: await missingOf(ctx, unit, row.next) } : null,
-    coming: (await jobsOf(ctx, unit._id)).map((j) => ({ k: j.k, s: j.s, state: j.state, err: j.err ?? null, sha: j.sha })),
-  };
-}
-
-// ---- the store action's side (convex/sheetPdf.ts)
-
-export const fileJob = internalQuery({
-  args: { jobId: v.id("sheetJobs") },
-  handler: async (ctx, a) => {
-    const job = await ctx.db.get(a.jobId);
-    if (!job) return null;
-    return { job, parts: (await partsOf(ctx, a.jobId)).map((p) => ({ i: p.i, n: p.n })).sort((x, y) => x.i - y.i) };
-  },
-});
-export const filePart = internalQuery({
-  args: { jobId: v.id("sheetJobs"), i: v.number() },
-  handler: async (ctx, a) => {
-    const p = await ctx.db
-      .query("sheetParts")
-      .withIndex("by_job", (q) => q.eq("jobId", a.jobId).eq("i", a.i))
-      .first();
-    return p ? p.b : null;
-  },
-});
-/** The file is in storage: its row, the parts gone; the last one of a version makes it the unit's. */
-export const fileStored = internalMutation({
-  args: { jobId: v.id("sheetJobs"), file: v.id("_storage") },
-  handler: async (ctx, a) => {
-    const now = Date.now();
-    const j = await ctx.db.get(a.jobId);
-    const unit = j ? await ctx.db.get(j.unitId) : null;
-    const row = unit ? await rowOf(ctx, unit._id) : null;
-    if (!j || !unit || j.state !== "storing" || row?.next?.set !== j.set) {
-      await ctx.storage.delete(a.file).catch(() => undefined);
-      if (j) await dropJob(ctx, j);
-      return false;
-    }
-    const old = await fileAt(ctx, j.unitId, j.set, j.k, j.s);
-    const fields = { unitId: j.unitId, set: j.set, v: j.v, k: j.k, s: j.s, pages: j.pages, bytes: j.bytes, sha: j.sha, file: a.file, updatedAt: now };
-    if (old) {
-      if (old.file !== a.file) await ctx.storage.delete(old.file).catch(() => undefined);
-      await ctx.db.patch(old._id, fields);
-    } else await ctx.db.insert("sheetFiles", fields);
-    await dropJob(ctx, j);
-    await takeOver(ctx, unit, now);
-    return true;
-  },
-});
-export const fileFailed = internalMutation({
-  args: { jobId: v.id("sheetJobs"), err: v.string() },
-  handler: async (ctx, a) => {
-    const j = await ctx.db.get(a.jobId);
-    if (!j) return;
-    for (const p of await partsOf(ctx, a.jobId)) await ctx.db.delete(p._id);
-    await ctx.db.patch(a.jobId, { state: "failed", err: a.err.slice(0, 300), at: Date.now() });
-  },
-});
-
-// ---------------------------------------------------------------- the T page
-
-export type UnitSheets = {
-  v: number;
-  by: string;
-  updatedAt: number;
-  /** Its skills' Tamil names, in order. */
-  skills: string[];
-  files: { k: string; s: number; name: string; pages: number; words: string }[];
-  /** A version on its way in: how many of its files are here, and which are not. */
-  next: { v: number; here: number; of: number; missing: string[] } | null;
-};
-
-/** A unit's sheets, for the T page (null: none yet). Names and numbers, never a page or a question. */
-export const list = query({
-  args: { token, unitId: v.id("units") },
-  handler: async (ctx, args): Promise<UnitSheets | null> => {
-    await viewer(ctx, args.token, "books");
-    const unit = await ctx.db.get(args.unitId);
-    const row = unit ? await rowOf(ctx, unit._id) : null;
-    if (!unit || !row) return null;
-    const missing = row.next ? await missingOf(ctx, unit, row.next) : [];
-    const of = row.next ? sheetsOf(row.next.skills.length).length : 0;
-    return {
-      v: row.v,
-      by: row.by,
-      updatedAt: row.updatedAt,
-      skills: row.skills,
-      files: row.v > 0 ? (await filesIn(ctx, unit._id, row.set)).map((f) => ({ k: f.k, s: f.s, name: sheetName(unit, f, f.v), pages: f.pages, words: govWords(f.pages, f.bytes) })) : [],
-      next: row.next ? { v: row.next.v, here: of - missing.length, of, missing } : null,
-    };
-  },
-});
-
-/** Where one sheet is (its storage link), to preview, download or share it: read once, at the tap. */
-export const url = query({
-  args: { token, unitId: v.id("units"), k: v.string(), s: v.number() },
-  handler: async (ctx, args) => {
-    await viewer(ctx, args.token, "books");
-    const unit = await ctx.db.get(args.unitId);
-    const row = unit ? await rowOf(ctx, unit._id) : null;
-    const f = row && row.v > 0 ? await fileAt(ctx, args.unitId, row.set, args.k, args.s) : null;
-    const link = f ? await ctx.storage.getUrl(f.file) : null;
-    return unit && f && link ? { url: link, name: sheetFile(unit, f, f.v), pages: f.pages } : null;
-  },
-});
-
-/** The owner takes a unit's sheets off, every version (the racks keep their count: their copies are then old ones). */
-export const drop = mutation({
-  args: { token, unitId: v.id("units") },
-  handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["owner"]);
-    const now = Date.now();
-    const unit = await ctx.db.get(args.unitId);
-    const row = unit ? await rowOf(ctx, unit._id) : null;
-    if (!unit || !row) fail("This unit has no sheets in the app.");
-    await dropOthers(ctx, unit._id, []);
-    await dropPapers(ctx, unit._id);
-    await ctx.db.delete(row._id);
-    const session = await currentSession(ctx, now);
-    await log(ctx, session, now, { kind: "sheets-off", by: "owner", unit: unit.key, value: `version ${row.v || row.next?.v}` });
-    await touch(ctx, session, now);
-    return true;
-  },
-});
 
 // ---------------------------------------------------------------- who is in this class
 
@@ -355,7 +49,7 @@ export const CLASS_MAX = 200;
 
 /**
  * What he lost on practice sheets while he was ticked was explained in Hall 2: once he is unticked, no room of the old class
- * finds it waiting (31 Dec 2026, his sheets are marked on Correction; lib/hall.ts).
+ * finds it waiting (31 Dec 2026, his sheets are marked on Correction; lib/hallMarks.ts).
  */
 async function leaveHalls(ctx: MutationCtx, s: Doc<"students">, now: number) {
   for (const p of await ctx.db.query("progress").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) {
@@ -408,11 +102,9 @@ export type PrintKid = {
   /** His last day in this class (null: none yet; he may have come to the old kind), and whether the next class counts him. */
   day: string | null;
   counted: boolean;
-  /** The next sheet he gets (null: he has had none: he starts at the skill check of his first unit). */
+  /** The next sheet he gets (null: he has had none: he starts with the first theory sheet of his first unit). */
   at: Step | null;
   had: string[];
-  /** Skills of his unit signed on the skill check: no theory sheet of these. */
-  skip: number[];
   pace: number;
   /** In class now. */
   here: boolean;
@@ -444,7 +136,8 @@ export type PrintBoard = {
   day: string | null;
   /** Rupees a paper. */
   paper: number;
-  units: (SheetUnit & { ta: string; skills: string[] })[];
+  /** One with `miss` is not one list just now: its students are on the list, nothing of it can be printed (why = the words). */
+  units: UnitIn[];
   kids: PrintKid[];
   /** Copies in the racks, old versions too (those are to be thrown away). */
   rack: { u: string; k: ClassKind; s: number; v: number; have: number; cAt: number | null; cBy: string | null }[];
@@ -512,7 +205,6 @@ export const print = query({
         counted: !last || now - last.inAt < (top ? MAY_COME_DAYS : NEW_COME_DAYS) * DAY_MS,
         at: top ? { u: top.u, k: top.k, s: top.s } : null,
         had: top?.had ?? [],
-        skip: top?.skip ?? [],
         pace: paceOf(steps.map((x) => ({ n: x.n, c: x.c })).reverse()),
         here: s.present,
         done: tapped.has(s._id) || (!!top && (!here || top.day >= here)),
@@ -524,7 +216,7 @@ export const print = query({
       today: slDay(now),
       day,
       paper: cfg?.paper ?? PAPER_DEFAULT,
-      units: units.map(({ set: _set, ...u }) => u),
+      units,
       kids,
       rack: rack.map((r) => ({ u: r.u, k: r.k, s: r.s, v: r.v, have: r.have, cAt: r.cAt ?? null, cBy: r.cBy ?? null })),
       shop,
@@ -544,7 +236,8 @@ async function checkList(ctx: QueryCtx, items: readonly Item[]) {
   const seen = new Set<string>();
   const out = items.map((x) => {
     const at = units.find((y) => y.u === x.u);
-    if (!at || !isClassKind(x.k) || !refOk(x, at.n)) fail("A sheet of this list is not in the app any more. Look at the list again.");
+    if (!at || !isClassKind(x.k) || !refOk(x, at)) fail("A sheet of this list is not in the app any more. Look at the list again.");
+    if (at.miss) fail(`${unitName(at)} can't be printed just now. ${at.miss}.`);
     if (!Number.isInteger(x.n) || x.n < 1 || x.n > COPIES_MOST) fail(`Copies: a whole number, 1 to ${COPIES_MOST}.`);
     const key = sheetKey(x.u, x);
     if (seen.has(key)) fail("One sheet is in the list twice.");
@@ -679,7 +372,7 @@ export const count = mutation({
     for (const a of args.items) {
       if (!Number.isInteger(a.n) || a.n < 0 || a.n > 999) fail("Copies: a whole number, 0 to 999.");
       const at = units.find((x) => x.u === a.u);
-      if (!at || !refOk(a, at.n)) fail("That sheet is not in the app any more.");
+      if (!at || !refOk(a, at)) fail("That sheet is not in the app any more.");
       const x = { u: a.u, k: a.k, s: a.s, v: at.v };
       const row = await rackRow(ctx, x);
       const said = { have: a.n, at: now, cAt: now, cBy: me.name };
@@ -714,22 +407,6 @@ export const throwAway = mutation({
 
 // ---- the print action's side (convex/sheetPdf.ts), and the daily sweep
 
-/** The list with each sheet's file, for the action that makes the PDF. */
-export const printJob = internalQuery({
-  args: { id: v.id("sheetPrints") },
-  handler: async (ctx, a) => {
-    const p = await ctx.db.get(a.id);
-    if (!p || p.state !== "making") return null;
-    const items: { name: string; n: number; file: Id<"_storage"> | null }[] = [];
-    for (const x of p.items) {
-      const unit = await ctx.db.get(x.u);
-      const row = await rowOf(ctx, x.u);
-      const f = row && row.v === x.v ? await fileAt(ctx, x.u, row.set, x.k, x.s) : null;
-      items.push({ name: unit ? sheetName(unit, x, x.v) : "A sheet", n: x.n, file: f?.file ?? null });
-    }
-    return { items, pages: p.items.reduce((a2, x) => a2 + x.n * (KIND_PAGES[x.k] ?? 2), 0), title: `ARISTORA sheets, ${slDay(p.at)}` };
-  },
-});
 export const printMade = internalMutation({
   args: { id: v.id("sheetPrints"), file: v.optional(v.id("_storage")), bytes: v.optional(v.number()), err: v.optional(v.string()) },
   handler: async (ctx, a) => {
@@ -743,7 +420,7 @@ export const printMade = internalMutation({
   },
 });
 
-/** Every night: print files older than a day go (a list never sent goes with its file), uploads nobody finished too. */
+/** Every night: print files older than a day go (a list never sent goes with its file). */
 export const sweep = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -764,11 +441,6 @@ export const sweep = internalMutation({
         else await ctx.db.delete(p._id);
         n++;
       }
-    }
-    for (const j of await ctx.db.query("sheetJobs").collect()) {
-      if (j.at > old - 6 * DAY_MS) continue;
-      await dropJob(ctx, j);
-      n++;
     }
     return n;
   },

@@ -49,10 +49,6 @@
 //   "in the teach tab you can see 10 skills. That's big problem. Why that's not sync") the unit's question book is cut from
 //   the plan in the same request, all or nothing, never over a book students used. The cut gives the questions new numbers:
 //   `since` (in every answer, and sent back with the next save) is the book the plan's numbers are of.
-// - A unit's sheets for the class of two halls (31 Dec 2026, convex/lib/sheets.ts; his ask: "we have to build a system in the
-//   app"): `tell` "sheets" with `plan` saves a version's sheets.json (`sheetsProblems`, whole or not at all), without it one
-//   part of one PDF, as the Fighter book's; the version is the unit's only once every file is in. `ask` "sheets" reads back
-//   every file's sha, what is missing and what was refused.
 // - The threads link (20 Nov 2026, convex/linkThreads.ts; his ask: "so many pendings and so many follow-ups ... create
 //   the link feature ... same like that"): a link of its own (`scope` "threads", Settings → Community), whose code reads
 //   the open threads and answers them (`ask` "threads" / "thread", `tell` "reply") and nothing else; the books link's
@@ -92,8 +88,6 @@ import { filePartProblem, type Brand, type FilePart } from "./lib/fighterFiles";
 import { academies, filesOf, takePart } from "./fighterFiles";
 import { saveBrand } from "./brands";
 import { lessonSave, lessonsAsk, voiceSave } from "./lessonLink";
-import type { SheetPart, SheetsPlan } from "./lib/sheets";
-import { sheetsAsk, takePlan, takeSheet } from "./sheets";
 
 /** A link works this long, unless the owner turns it off first. */
 export const LINK_DAYS = 7;
@@ -304,8 +298,8 @@ export const ask = query({
       const govs = new Map((await ctx.db.query("govBooks").collect()).map((r) => [r.unitId as string, r]));
       // Which units' skill books have their cover drawing (25 Nov 2026): yes or no, never the drawing.
       const covers = new Set((await ctx.db.query("bookCovers").collect()).map((r) => r.unitId as string));
-      // Its sheets for the class of two halls (31 Dec 2026): the version in use, never a page.
-      const sheets = new Map((await ctx.db.query("sheetUnits").collect()).map((r) => [r.unitId as string, r.v]));
+      // Is the unit in the class of two halls (1 Jan 2027, convex/lib/sheetUnits.ts)? What is still in the way, in words.
+      const halls = new Map((await ctx.db.query("sheetUnits").collect()).map((r) => [r.unitId as string, r.miss ?? ""]));
       // Its Fighter book's print files (2 Dec 2026): "academy/file" for each, never the PDF.
       const prints = new Map<string, string[]>();
       for (const r of await ctx.db.query("fighterFiles").collect()) prints.set(r.unitId as string, [...(prints.get(r.unitId as string) ?? []), `${r.brand}/${r.kind}`]);
@@ -333,8 +327,8 @@ export const ask = query({
               // Its theory book's ladder (`stage: "fighter"` in a request): its questions, from and to.
               fighter: lad.length ? { questions: lad.flatMap(secQs).length, from: Math.min(...lad.flatMap(secQs)), to: Math.max(...lad.flatMap(secQs)), keyCount: f!.keyCount ?? 0, qCount: f!.qCount ?? 0, tute: !!f!.tute, updatedAt: f!.updatedAt } : null,
               prints: prints.get(u._id as string) ?? [],
-              // Its sheets' version in use (31 Dec 2026; 0 = none).
-              sheets: sheets.get(u._id as string) ?? 0,
+              // The class of two halls: "" = the unit is in it; words = why not; null = no skills on Teach yet.
+              halls: halls.get(u._id as string) ?? null,
             };
           }),
       });
@@ -487,11 +481,6 @@ export const ask = query({
       return sealed(o, { ok: true, unit: unit.key, ...(await filesOf(ctx, unit._id)) });
     }
     if (req.op === "brands") return sealed(o, { ok: true, academies: await academies(ctx) });
-    if (req.op === "sheets") {
-      // A unit's sheets (31 Dec 2026): the version in use, the one on its way, every file's sha. Never a page or a question.
-      const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
-      return sealed(o, unit ? await sheetsAsk(ctx, unit) : { ok: false, error: "Which unit?" });
-    }
     // A skill's lessons (4 Dec 2026, convex/lessonLink.ts): the skills' keys, each lesson, the lines still to voice.
     if (req.op === "lessons") return sealed(o, await lessonsAsk(ctx, req));
     return sealed(o, { ok: false, error: "The app doesn't know that request." });
@@ -933,14 +922,6 @@ async function saveGov(ctx: MutationCtx, row: Row, req: Asked, now: number): Pro
   return { ok: true, saved: { unit: unit.key, pages: p.pages, bytes: p.bytes, parts: p.parts, words: govWords(p.pages, p.bytes) } };
 }
 
-/** A unit's sheets (31 Dec 2026, convex/sheets.ts): a version's sheets.json, or one part of one of its PDFs. */
-async function saveSheets(ctx: MutationCtx, row: Row, req: Asked, now: number): Promise<Record<string, unknown>> {
-  const unit = typeof req.unitId === "string" ? await ctx.db.get(req.unitId as Id<"units">) : null;
-  if (!unit) return { ok: false, error: "Which unit?" };
-  if (req.plan !== undefined) return await takePlan(ctx, unit, row.by, req.plan as SheetsPlan, now);
-  return await takeSheet(ctx, unit, row.by, req as unknown as SheetPart, now);
-}
-
 /**
  * One part of one Fighter book print file (2 Dec 2026, convex/lib/fighterFiles.ts): checked here, kept by
  * `takePart`; the last part has the whole file checked and stored by a Node action, so the answer to it says
@@ -1072,8 +1053,7 @@ async function saveSakarath(ctx: MutationCtx, row: Row, req: Asked, now: number)
  * Write (the chat tells): `save` = a unit's key (every question's answer and kind) and the questions whose printed HTML
  * changed, checked like an uploaded zip, all or nothing; `skills` = a unit's skills and each question's skill, whole;
  * `workbook` = a whole unit as its skill book (`saveWhole`); `cover` = a unit's cover drawing (`saveCover`); `stages` = a
- * unit's teaching stages (`saveStages`); `theory` = one skill's theory sheet and interview card (`saveTheory`); `sheets` = a unit's sheets for the class of two halls, the plan or a part of a PDF
- * (`saveSheets`).
+ * unit's teaching stages (`saveStages`); `theory` = one skill's theory sheet and interview card (`saveTheory`).
  * The threads link's code: `reply` = a message into a thread (convex/linkThreads.ts).
  * Each request once: an older or the same one is refused.
  */
@@ -1108,8 +1088,6 @@ export const tell = mutation({
                 ? await saveGov(ctx, row, o.req, now)
                 : o.req.op === "theory"
                   ? await saveTheory(ctx, row.by, o.req, now)
-                : o.req.op === "sheets"
-                  ? await saveSheets(ctx, row, o.req, now)
                 : o.req.op === "fighter"
                   ? await saveFighterPart(ctx, row, o.req)
                   : o.req.op === "brand"

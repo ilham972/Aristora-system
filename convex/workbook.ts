@@ -10,7 +10,7 @@
 //   Taught     -> Theory, for the questions sent to it.
 //   Re-teach   -> Correction or Evaluation asks Theory to teach the whole unit again.
 // The class of two halls (31 Dec 2026, `students.sheet`): his practice sheets are the levels of his units' question books,
-// corrected here like any level; his row in a book comes with its first mark, and no room takes his lost marks (lib/hall.ts).
+// corrected here like any level; his row in a book comes with its first mark, and no room takes his lost marks (lib/hallMarks.ts).
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -32,7 +32,9 @@ import {
 import { levelOutOf, lvLabel, type MasterData } from "./lib/book";
 import { computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
 import { freeRow, isFree } from "./lib/free";
-import { hallBefore, hallMoved, inClass } from "./lib/hall";
+import { markedIn, seatMarks, seatUnmarks } from "./hallMarks";
+import { hallBefore, inClass, rehearsed, sheetMeans } from "./lib/hallMarks";
+import { seatOf } from "./lib/hallSeats";
 import { actor } from "./lib/auth";
 import { closeClassPhotos } from "./lib/homeWork";
 import { unitNumber } from "./lib/family";
@@ -232,6 +234,8 @@ export const correct = mutation({
       if (got < l.max && !Object.values(rows).some((r) => r.lost)) fail("Which questions lost marks? Tap them.");
       if (got === l.max && Object.values(rows).some((r) => r.lost)) fail(`Full marks (${l.max}) can't have questions that lost marks.`);
     }
+    // (The class of two halls: what his sheet meant for him until now, before these marks.)
+    const meant = student.sheet && book.skills ? sheetMeans(m, book, l) : null;
     Object.assign(m.q, rows);
     const key = String(l.n);
     const lv = m.lv[key] ?? {};
@@ -253,9 +257,12 @@ export const correct = mutation({
     await ctx.db.patch(progress._id, { m, updatedAt: now });
     // His paper corrected in class: the photos he sent for this level have nothing left to do (6 Nov 2026).
     if (lv.home) await closeClassPhotos(ctx, student._id, unit._id, l.n, now, me.name);
-    // The class of two halls: the unit he is in, for the board (an old sheet's marks changed say nothing of where he is).
-    await ctx.db.patch(student._id, { lastActivityAt: now, ...(student.sheet && !again ? hallMoved(student, unit._id, now) : {}) });
-    await log(ctx, session, now, {
+    // The class of two halls: the unit he is in, for the board (an old sheet's marks changed say nothing of where he is). His
+    // whole sheet corrected moves his seat with it, and what she tells him comes back from the same numbers.
+    await ctx.db.patch(student._id, { lastActivityAt: now, ...(student.sheet && !again ? await markedIn(ctx, student, unit._id, now) : {}) });
+    const hall = student.sheet && book.skills ? await seatMarks(ctx, { s: (await ctx.db.get(student._id))!, unit, book, m, l, meant, by: me.name, now }) : null;
+    // (A rehearsal's made-up student is in no number: nothing of him in the history.)
+    if (!rehearsed(student)) await log(ctx, session, now, {
       kind: again ? "level-remarks" : "level-marks",
       by,
       studentId: student._id,
@@ -283,6 +290,8 @@ export const correct = mutation({
       evaluation: lost.filter(([, r]) => !r.th && !r.x).map(([q]) => Number(q)),
       /** Levels before it now counted as done on paper before the app. */
       pre,
+      /** The class of two halls: what she tells him, the strip that opens next, his seat when it stayed (else null). */
+      hall,
     };
   },
 });
@@ -322,6 +331,7 @@ export const uncorrect = mutation({
     const l = levelOf(book, args.level);
     const key = String(l.n);
     const lv = m.lv[key];
+    const was = copy(m);
     if (!lv?.fixed) fail(`Level ${lvLabel(l)} isn't corrected: nothing to take back.`);
     if (lv.fixed !== args.fixed) fail(`Level ${lvLabel(l)} was corrected again since. Open it on the Correction tab.`);
     if (now - lv.fixed > UNCORRECT_MS) fail(`Too late to take back (over 30 minutes). Correct Level ${lvLabel(l)} again on the Correction tab.`);
@@ -354,9 +364,11 @@ export const uncorrect = mutation({
     }
     const session = await currentSession(ctx, now);
     await ctx.db.patch(progress._id, { m, updatedAt: now });
-    // The class of two halls: that save said which unit he is in; taken back, it says nothing.
-    if (student.sheet && student.hall?.u === unit._id && student.hall.at === args.fixed) await ctx.db.patch(student._id, { hall: undefined });
-    await log(ctx, session, now, {
+    // The class of two halls: his seat goes back to where that save found it; without a seat, that save said which unit he is
+    // in: taken back, it says nothing.
+    const seat = student.sheet && book.skills ? await seatUnmarks(ctx, { s: student, unit, book, was, l, now }) : "";
+    if (student.sheet && student.hall?.u === unit._id && student.hall.at === args.fixed && !(await seatOf(ctx, student._id))?.u) await ctx.db.patch(student._id, { hall: undefined });
+    if (!rehearsed(student)) await log(ctx, session, now, {
       kind: "level-unmarked",
       by: cleanBy(args.by),
       studentId: student._id,
@@ -366,7 +378,8 @@ export const uncorrect = mutation({
     });
     await refresh(ctx, student._id, now, session);
     await touch(ctx, session, now);
-    return true;
+    // (`seat`: his seat in the halls when it stayed where it is, in words.)
+    return student.sheet ? { seat } : true;
   },
 });
 

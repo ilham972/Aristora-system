@@ -13,7 +13,7 @@ import {
   roadEnds,
   roadOf,
   sheetKey,
-  sheetName,
+  unitName,
   type ClassKind,
   type PrintLine,
   type Rack,
@@ -104,7 +104,7 @@ export function endWords(e: RoadEnd, next: { no: string; ta: string } | null): {
   const head = next
     ? `Grade ${e.grade}: Unit ${next.no} (${next.ta}) has no sheets yet.`
     : e.after
-      ? `Grade ${e.grade}: no unit with sheets after ${sheetName(e.after, { k: "U", s: 0 }, e.after.v).split(" ")[0]}.`
+      ? `Grade ${e.grade}: no unit with sheets after ${unitName(e.after)}.`
       : `Grade ${e.grade}: no unit has its sheets yet.`;
   return { head, who: `${e.kids.length} ${e.kids.length === 1 ? "student gets" : "students get"} there: ${whoWords(e.kids)}.` };
 }
@@ -123,7 +123,7 @@ export function unitToMake<T extends { _id: string; grade: number; term: number;
 export type Slot = { key: string; u: string; k: ClassKind; s: number; have: number; cAt: number | null; cBy: string | null };
 /** A unit's slots in one rack, in their order. */
 export function slotsOf(d: Pick<PrintBoard, "rack">, u: PrintUnit, rack: Rack): Slot[] {
-  return roadOf(u.n)
+  return roadOf(u.n, u.mix)
     .filter((r) => rackOf(r.k) === rack)
     .sort(byRack(() => 0))
     .map((r) => {

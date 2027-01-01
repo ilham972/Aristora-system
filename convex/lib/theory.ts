@@ -69,6 +69,9 @@ export type TheoryPlan = { v: 2; unit: string; version: number; skills: TheorySk
 /** What a sheet follows: Teach's skills, their names and their Types'. */
 export type TheoryOf = { ta: string; en: string; types: { ta: string; en: string }[] };
 
+/** A sheet made before its skill changed on Teach: the skill has another name now, or another number of Types. (`types` is not there on a line from before 1 Jan 2027.) */
+export const sheetOld = (line: { name: string; types?: number }, of: { ta: string; types: number }): boolean => line.name !== textWords(of.ta) || (line.types !== undefined && line.types !== of.types);
+
 export const THEORY_VERSION_MAX = 99;
 /** The most bytes of one skill's sheet (a Tamil letter is three; the Claude link opens about this much in its second). */
 export const SHEET_MAX = 90_000;

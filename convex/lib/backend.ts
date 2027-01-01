@@ -9,7 +9,7 @@ import { DAY_MS, SL_OFFSET_MS, slDay } from "./day";
 import { computeMaster, EMPTY_MASTER, homeToCheck, type MState } from "./master";
 import { computeStatus } from "./status";
 import { isSkGrade } from "./sakarath";
-import { forHall, isQuestionBook } from "./hall";
+import { forHall, isQuestionBook } from "./hallMarks";
 import { digestOf, type Digest } from "./boss";
 import { wipeChats } from "./chat";
 import { backMoment } from "./us";

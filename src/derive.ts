@@ -4,7 +4,7 @@
 
 import { fighter, type Fighter, lvLabel, type MasterData, type SectionData } from "../convex/lib/book";
 import { slDay } from "../convex/lib/day";
-import { classOnly } from "../convex/lib/hall";
+import { classOnly } from "../convex/lib/hallMarks";
 import { computeMaster, EMPTY_MASTER, masterEvalUrgency, type MState, type MStatus } from "../convex/lib/master";
 import { isSkbGrade } from "../convex/lib/sakarath";
 import {
