@@ -222,7 +222,8 @@ export type HallAfter = HallSaid & { seat: string };
  * A level of his question book was saved (`m` = his marks with it). His whole sheet is corrected now: he counts as come in
  * with his paper, from wherever on this skill he was tapped last, and is corrected, by the same code as a tap. Saved again
  * while that is still his last tap: undone and done again. His seat is on another sheet, or past this one: it stays, in words
- * (none when a sheet corrected before means the same for him as it did, `meant`: then nothing in the halls is wrong).
+ * (none when a sheet corrected before means the same for him as it did, `meant`, or is all right now that he is past it: then
+ * nothing in the halls is wrong).
  */
 export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit: Doc<"units">; book: MasterData; m: MState; l: MasterLevel; meant: ReturnType<typeof sheetMeans>; by: string; now: number }): Promise<HallAfter> {
   const { s, m, book, l, now } = x;
@@ -240,7 +241,11 @@ export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit:
     if (d.x.join() === r.wrong.join() && (!r.wrong.length || d.pct === r.pct)) return { ...said, seat: "" };
     d = await undoTap(ctx, d, mine, now);
   }
-  if (!beforeMarks(stateOf(d), on)) return { ...said, seat: x.meant === sheetMeans(m, book, l) ? "" : seatSays(d, on, units) };
+  if (!beforeMarks(stateOf(d), on)) {
+    const means = sheetMeans(m, book, l);
+    const onIt = d.u === on.u && d.k === on.k && d.s === on.s && d.p !== "desk" && d.p !== "other";
+    return { ...said, seat: x.meant !== means && (x.meant === null || onIt || means !== "good") ? seatSays(d, on, units) : "" };
+  }
   const out = await doTap(ctx, s, d, units, { t: { o: "marks", x: r.wrong, pct: r.pct, paper: true }, id: `save-${now.toString(36)}-${s._id}`, at: now, now, by: x.by });
   await fillChairs(ctx, now);
   return { ...said, seat: typeof out === "string" ? `In Halls ${out}: put him right there.` : "" };
