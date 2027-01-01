@@ -81,7 +81,7 @@ export const classKind = v.union(v.literal("T"), v.literal("P"), v.literal("M"))
 const goneKind = v.union(v.literal("C"), v.literal("U"));
 /** The next sheet he gets; N = he has finished the unit: the next one. */
 export const stepKind = v.union(classKind, v.literal("N"));
-/** One sheet of one version, as the racks and the print files count them. */
+/** One sheet of one version (lib/sheets.ts `versionOf`), as the racks and the print files count them. */
 export const sheetOf = { u: v.id("units"), k: classKind, s: v.number(), v: v.number() };
 /** The halls (1 Jan 2027, convex/lib/halls.ts): what he is on (a skill, the Mixed sheet) and his place. */
 export const seatOn = v.union(v.literal("S"), v.literal("M"));
@@ -876,6 +876,22 @@ export default defineSchema({
     printedBy: v.optional(v.string()),
     cash: v.optional(v.id("cash")),
   }).index("by_state", ["state", "at"]),
+
+  /**
+   * A sheet's own PDF (1 Jan 2027, convex/lib/sheetMade.ts): made by the PDF server when a print needs it, kept while nothing on
+   * it changes; one row a sheet. `made` = its last file and what it was made from (`of`). `job` = it is being made from `of`
+   * since `at`, or the last try failed (`err`). `h` = the hash of the ticket the PDF server reads this one sheet with meanwhile.
+   */
+  sheetMade: defineTable({
+    u: v.id("units"),
+    k: classKind,
+    s: v.number(),
+    made: v.optional(v.object({ of: v.string(), file: v.id("_storage"), pages: v.number(), bytes: v.number(), at: v.number() })),
+    job: v.optional(v.object({ of: v.string(), at: v.number(), err: v.optional(v.string()) })),
+    h: v.optional(v.string()),
+  })
+    .index("by_sheet", ["u", "k", "s"])
+    .index("by_ticket", ["h"]),
 
   /**
    * The government's own textbook for a unit (23 Nov 2026, convex/lib/gov.ts): the row says a unit HAS one and how

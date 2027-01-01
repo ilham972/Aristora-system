@@ -49,7 +49,8 @@ async function until(check: () => Promise<boolean>, what: string, timeout = 1000
   }
   throw new Error(`Timed out waiting for: ${what}${last ? ` (${String(last)})` : ""}`);
 }
-const contains = (l: L, text: string) => until(async () => (await l.first().innerText()).includes(text), `"${text}" in ${l}`);
+/** (Any space is a space: a sheet keeps a number with its word by one that doesn't break.) */
+const contains = (l: L, text: string) => until(async () => (await l.first().innerText()).replace(/\s+/g, " ").includes(text), `"${text}" in ${l}`);
 const count = (l: L, n: number) => until(async () => (await l.count()) === n, `${n} of ${l}`);
 const shot = async (p: Page, name: string) => {
   await p.waitForTimeout(300);

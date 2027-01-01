@@ -14,13 +14,17 @@
 // - The cover (the unit's Tamil name; every level = its skill, with its questions), the contents (each level: its
 //   skill, questions, marks and first page), the levels (each from a new page, Level n = skill n:
 //   convex/lib/skillBook.ts), the marks sheet. Or one level alone: its pages, numbered as in the whole book.
+// - **A book cut from Teach's list** (31 Dec 2026, convex/lib/planBook.ts): inside a level each Type's questions under the small
+//   black tab ("Type 2"); the last level, Mixed, without tabs. One level alone is then the practice sheet a student gets by
+//   itself: a head to fill under its band (`headHtml`), and always an even number of pages, so that copies one after another
+//   print right on both sides. A unit without Types prints as it always did.
 // Chrome's own print makes the PDF (Save as PDF): its text stays sharp and the Tamil letters right. The seal is the
 // engine's (`seal`); the lines are drawn as the engine draws them, after the layout (`inkPage`, 24 Nov 2026): every
 // dotted line and the frame dot by dot where WeasyPrint puts its dots (src/printLines.ts), every solid border at the
 // width its CSS gives (Chrome rounds a border down to a whole pixel: a 1.3 pt card outline printed 0.25 mm, not 0.46).
 
 import { outOf, partOf, type MasterData } from "../convex/lib/book";
-import { partName, skillLabel, type SkillGroup, type SkillLevel, type SkillPart } from "../convex/lib/skillBook";
+import { byType, levelLabel, partName, skillLabel, type SkillGroup, type SkillLevel, type SkillPart } from "../convex/lib/skillBook";
 import { alphaOf, borderDots, borderStroke, cssPx, dotKey, dotsPath, fitRadii, frameDots, MM, n100, radiusPx, SIDES, type Dot, type DotBox, type Four } from "./printLines";
 import { printFontCss, printFontsReady } from "./printFonts";
 import { safeFragment } from "./questionView";
@@ -306,6 +310,24 @@ const PAGE_CSS = `
    the cards under it) */
 .grp.sbx-grp { display: flex; justify-content: flex-end; margin: 3.2mm 0 1.4mm 0; }
 .grp.sbx-grp .gb { flex: none; white-space: nowrap; }
+/* a short question with other marks than the level's note says (one of ours may have its own) */
+.si .sih > .pm { padding: .4mm 0 0 3mm; font-size: 8.6pt; white-space: nowrap; }
+/* a practice sheet's head, under its band: who and when, then the three who write on it; the lines are as high as a pen needs */
+.sbx-hd { border: 1.3pt solid #111; border-radius: 2.5mm; margin: 1.4mm 0 0; font-weight: 600; font-size: 9.2pt; line-height: 1.2; }
+.sbx-hd .a, .sbx-hd .w { display: flex; align-items: flex-end; gap: 1.6mm; }
+.sbx-hd .a { gap: 2.4mm; padding: 2mm var(--sbx-inr) 2.2mm var(--sbx-inl); }
+.sbx-hd .b { display: flex; border-top: .8pt solid #111; }
+.sbx-hd .b > div { flex: 1 1 0; padding: 1.2mm 3mm 2mm; }
+.sbx-hd .b > div:first-child { flex: 1.36 1 0; padding-left: var(--sbx-inl); } .sbx-hd .b > div:last-child { padding-right: var(--sbx-inr); }
+.sbx-hd .b > div + div { border-left: .8pt solid #111; }
+.sbx-hd span { flex: none; white-space: nowrap; }
+.sbx-hd i { flex: 1 1 0; height: 6.6mm; border-bottom: 1pt solid #111; }
+.sbx-hd .a i { height: 7mm; } .sbx-hd .a i.n { flex-grow: 3.2; } .sbx-hd .a i.d { flex-grow: 1.3; } .sbx-hd .a i.k { flex-grow: .9; }
+.sbx-hd b { display: block; flex: none; font-family: "Baloo Thambi 2", "TMuktaLat", "Mukta Malar", sans-serif; font-weight: 800; font-size: 9.6pt; line-height: 1.3; }
+.sbx-hd .c { margin-left: 1.6mm; border: 1.1pt solid #111; border-radius: 1.2mm; padding: .7mm 2mm 0; font-size: 10.4pt; letter-spacing: .2pt; line-height: 1.35; }
+.sbx-hd .lvb { margin: 0 0 0 .6mm; height: 6.8mm; } .sbx-hd .lvo { font-size: 11pt; line-height: 1.35; }
+.sbx-do { display: flex; align-items: baseline; justify-content: space-between; margin: 1.6mm 0 1.6mm; padding: 0 var(--sbx-inr) 0 var(--sbx-inl); font-weight: 700; font-size: 10.4pt; line-height: 1.3; }
+.sbx-do small { flex: none; font-size: 8.6pt; font-weight: 600; }
 /* the whole book runs on: a level's band in the middle of a page keeps some room from the level before it */
 .sbx-col > .band.sbx-band:not(:first-child) { margin-top: 6mm; }
 .band + .si, .pmn + .si, .sbx-grp + .si { border-top: none; padding-top: .8mm; }
@@ -501,16 +523,32 @@ export function printedLevels(levels: readonly SkillLevel[]): SkillLevel[] {
 
 function bandHtml(u: PrintUnit, l: SkillLevel): string {
   const n = String(l.n);
-  return `<div class="band sbx-band"><div class="let" style="font-size:${fitPt(n, [22, 17, 13])}pt">${n}</div><div><div class="tt sbx-bandt">${esc(names(u, [l.skill], "ta"))}</div><div class="sub">LEVEL ${n} · ${esc(names(u, [l.skill], "en"))}</div></div><div class="step">${esc(skillLabel(u.key, l.skill))}</div></div>`;
+  return `<div class="band sbx-band"><div class="let" style="font-size:${fitPt(n, [22, 17, 13])}pt">${n}</div><div><div class="tt sbx-bandt">${esc(names(u, [l.skill], "ta"))}</div><div class="sub">LEVEL ${n} · ${esc(names(u, [l.skill], "en"))}</div></div><div class="step">${esc(levelLabel(u.key, l))}</div></div>`;
+}
+
+/** A practice sheet's own name, the one the class says: "7·05·3 P"; the last one "7·05 Mixed". */
+export function sheetCode(u: Pick<PrintUnit, "grade" | "code">, l: Pick<SkillLevel, "n" | "mix">): string {
+  const unit = `${u.grade}·${u.code.replace(/\D/g, "") || u.code}`;
+  return l.mix ? `${unit} Mixed` : `${unit}·${l.n} P`;
+}
+
+/**
+ * The head of a level alone, a student's practice sheet in the class of two halls (31 Dec 2026, his road: alone in Hall 2, like an
+ * exam; Room 2 corrects it; the Hall 2 teacher explains what is wrong, then signs: one sign): who and when, his minutes, the
+ * marks, the sign, and one line of what to do. `each` = the note the book has over a level's short questions (their marks).
+ */
+function headHtml(u: PrintUnit, l: SkillLevel, each: string): string {
+  return `<div><div class="sbx-hd"><div class="a"><span>பெயர்</span><i class="n"></i><span>இல.</span><i class="k"></i><span>திகதி</span><i class="d"></i><b class="c">${esc(sheetCode(u, l))}</b></div><div class="b"><div><b>நேரம்</b><div class="w"><span>தொடங்கியது</span><i></i><span>முடித்தது</span><i></i></div></div><div><b>Room 2</b><div class="w"><span>புள்ளிகள்</span><span class="lvb"></span><span class="lvo">${l.max === null ? "" : `/ ${l.max}`}</span></div></div><div><b>Hall 2</b><div class="w"><span>கையொப்பம்</span><i></i></div></div></div></div><div class="sbx-do"><span>தனியே செய்க. உதவி கேட்க வேண்டாம். செய்கையையும் எழுதுக.</span>${each ? `<small>${each}</small>` : ""}</div></div>`;
 }
 
 /**
  * The small heading over a group that joins this level's skill with others: its skills as one badge ("S2 + S4"), no
  * names (23 Nov 2026, the founder: "we don't need to tell what is S3, S4 ... we already have that in the cover page";
- * a phrase of names over every group was too much for the students).
+ * a phrase of names over every group was too much for the students). A Type's questions: "Type 2", the number his theory
+ * sheet and the teachers say.
  */
 function groupHtml(u: PrintUnit, g: SkillGroup): string {
-  return `<div class="grp sbx-grp"><span class="gb">${esc(g.skills.map((id) => skillLabel(u.key, id)).join(" + "))}</span></div>`;
+  return `<div class="grp sbx-grp"><span class="gb">${esc(g.t !== undefined ? `Type ${g.t}` : g.skills.map((id) => skillLabel(u.key, id)).join(" + "))}</span></div>`;
 }
 
 /** A part's marks strip: "Level 3·2 · பகுதி 2 / 4 · வினாக்கள் 41 – 50 · புள்ளிகள் [ ] / 20" ("Level 3" for a level whole). */
@@ -673,7 +711,7 @@ function tocHead(): string {
 }
 
 function tocRow(u: PrintUnit, l: SkillLevel): string {
-  return `<div class="toc-r" data-lv="${l.n}"><span class="lvn">Level ${l.n}</span>${chip(skillLabel(u.key, l.skill))}<span class="tn">${esc(names(u, [l.skill], "ta"))}<small>${esc(names(u, [l.skill], "en"))}</small></span><span class="tk g">${range(l.from, l.to).replace(" – ", "–")}</span><span class="sbx-tm">${l.max === null ? "" : `/ ${l.max}`}</span><span class="pg"></span></div>`;
+  return `<div class="toc-r" data-lv="${l.n}"><span class="lvn">Level ${l.n}</span>${chip(levelLabel(u.key, l))}<span class="tn">${esc(names(u, [l.skill], "ta"))}<small>${esc(names(u, [l.skill], "en"))}</small></span><span class="tk g">${range(l.from, l.to).replace(" – ", "–")}</span><span class="sbx-tm">${l.max === null ? "" : `/ ${l.max}`}</span><span class="pg"></span></div>`;
 }
 
 function tocSheetRow(): string {
@@ -824,25 +862,36 @@ export class Pager {
   }
 }
 
+/** The marks most of a level's short questions carry (the note over them says it once; one with others says its own). */
+function usualMarks(data: MasterData, qs: readonly number[]): number | null {
+  const n = new Map<number, number>();
+  for (const q of qs) if (partOf(data, q)?.kind === "short") n.set(outOf(data, q) ?? 2, (n.get(outOf(data, q) ?? 2) ?? 0) + 1);
+  return n.size ? [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null;
+}
+
 /**
- * Every block of one level, in the book's order: its band, the Part I note, each group (headed when it joins others),
- * its strip. The whole book runs on from level to level (23 Nov 2026, the founder: "don't start the new skill in new
- * page ... too much pages"); `lv` remembers each block's level (the side tab, the contents' pages).
+ * Every block of one level, in the book's order: its band, (a practice sheet's) head, the Part I note, each group (headed when
+ * it joins others, or by its Type), its strip. The whole book runs on from level to level (23 Nov 2026, the founder: "don't
+ * start the new skill in new page ... too much pages"); `lv` remembers each block's level (the side tab, the contents' pages).
  */
-function levelItems(u: PrintUnit, l: SkillLevel, number: (q: number) => number, card: (q: number) => string | undefined, lv: Map<Element, number>): Item[] {
+function levelItems(u: PrintUnit, l: SkillLevel, number: (q: number) => number, card: (q: number) => string | undefined, lv: Map<Element, number>, head = false): Item[] {
   const mark = <T extends Element>(e: T): T => (lv.set(e, l.n), e);
   const out: Item[] = [{ t: "el", el: mark(el(bandHtml(u, l))), next: true }];
-  const short = l.qs.find((q) => partOf(u.data, q)?.kind === "short");
-  if (short !== undefined) out.push({ t: "el", el: mark(el(`<div class="pmn">ஒவ்வொரு குறு வினாவுக்கும் ${marksWord(outOf(u.data, short) ?? 2)}</div>`)), next: true });
+  const usual = usualMarks(u.data, l.qs);
+  const each = usual === null ? "" : `ஒவ்வொரு குறு வினாவுக்கும் ${marksWord(usual)}`;
+  if (head) out.push({ t: "el", el: mark(el(headHtml(u, l, each))), next: true });
+  else if (each) out.push({ t: "el", el: mark(el(`<div class="pmn">${each}</div>`)), next: true });
   // Each part's strip goes after its last question (a level whole: one strip at its end).
   const strips = new Map<number, HTMLElement>(l.parts.map((p) => [p.qs[p.qs.length - 1], mark(el(stripHtml(l, p)))]));
   l.groups.forEach((g, gi) => {
     const pure = g.skills.length === 1 && g.skills[0] === l.skill;
-    if (!pure || gi > 0) out.push({ t: "el", el: mark(el(groupHtml(u, g))), next: true });
+    if (!l.mix && (!pure || gi > 0 || g.t !== undefined)) out.push({ t: "el", el: mark(el(groupHtml(u, g))), next: true });
     for (const q of g.qs) {
       const strip = strips.get(q);
       const html = card(q) ?? `<div class="si"><div class="sih"><span class="qn">${number(q)}</span><div class="sib"><div class="sit">—</div></div></div></div>`;
       const e = mark(el(html));
+      const m = partOf(u.data, q)?.kind === "short" ? outOf(u.data, q) : usual;
+      if (m !== null && m !== usual) e.querySelector(".sih")?.appendChild(el(`<span class="pm">(${marksWord(m)})</span>`));
       // A card built in blocks (the engine since 25 Oct 2026) may continue between them; an older one stays whole.
       const parts = e.matches(".pq") && e.querySelector(":scope > .bk") ? ([...e.children] as HTMLElement[]).map(mark) : [];
       if (parts.length) out.push({ t: "card", wrap: e, parts, q: number(q), ...(strip ? { strip } : {}) });
@@ -1116,6 +1165,8 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
   const u = plan.unit;
   const levels = printedLevels(plan.levels);
   const shown = only === null ? levels : levels.filter((l) => l.n === only);
+  /** One level of a book cut from Teach's list, alone: a student's practice sheet. */
+  const alone = only !== null && byType(levels);
   const { root, book } = printRoot(css, plan.brand ?? null);
   const numberOf = (q: number) => {
     for (const l of levels) {
@@ -1127,7 +1178,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
 
   // Every block first, in one hidden column: the browser fetches the fonts their text needs; nothing is measured before.
   const lv = new Map<Element, number>();
-  const items = shown.flatMap((l) => levelItems(u, l, numberOf, (q) => plan.cards.get(q), lv));
+  const items = shown.flatMap((l) => levelItems(u, l, numberOf, (q) => plan.cards.get(q), lv, alone));
   const sheet = only === null ? el(sheetHtml(u, levels)) : null;
   const flow = document.createElement("div");
   flow.className = "sbx-flow";
@@ -1178,9 +1229,7 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
     }
     front = 1 + toc.pages.length;
     if (front % 2) {
-      const blank = document.createElement("div");
-      blank.className = "sbx-page sbx-blank";
-      book.appendChild(blank);
+      book.appendChild(el('<div class="sbx-page sbx-blank"></div>'));
       front++;
     }
   }
@@ -1192,6 +1241,8 @@ export async function layoutSkillBook(plan: PrintPlan, css: string | null, only:
   for (const it of items) pager.add(it);
   if (sheet) pager.add({ t: "el", el: sheet });
   flow.remove();
+  // A practice sheet is printed many times over in one file: its last paper has a back of its own, empty when need be.
+  if (alone && pager.pages.length % 2) book.appendChild(el('<div class="sbx-page sbx-blank"></div>'));
 
   // Footers, side tabs (the level the page starts with, as the engine's tab follows its first question), the
   // contents' page numbers (each level's band).
@@ -1302,7 +1353,13 @@ export function skillBookPlan(
   return { plan: { unit: { key: u.key, grade: u.grade, code: u.code, ta: u.ta, en: u.en, data: u.data, names: u.names, cover: art, term: u.term }, levels, cards, year, brand }, missing };
 }
 
-/** The file's name: "G8_U04_Skills_Book", or "G8_U04_Skills_Level3" for one level. */
-export function bookFileName(grade: number, code: string, only: number | null): string {
-  return only === null ? `G${grade}_${code}_Skills_Book` : `G${grade}_${code}_Skills_Level${only}`;
+/**
+ * The file's name: "G8_U04_Skills_Book", or "G8_U04_Skills_Level3" for one level; of a book cut from Teach's list, a student's
+ * sheet: "G7_U05_Practice3", "G7_U05_Mixed".
+ */
+export function bookFileName(grade: number, code: string, only: number | null, levels: readonly SkillLevel[] = []): string {
+  const unit = `G${grade}_${code}`;
+  if (only === null) return `${unit}_Skills_Book`;
+  if (!byType(levels)) return `${unit}_Skills_Level${only}`;
+  return levels.find((l) => l.n === only)?.mix ? `${unit}_Mixed` : `${unit}_Practice${only}`;
 }

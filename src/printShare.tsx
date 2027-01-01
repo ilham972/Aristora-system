@@ -61,7 +61,8 @@ function copyNow(text: string): boolean {
 /**
  * `academies` (2 Dec 2026): more than one = he picks the academy at the top (its seal and words on the PDF); `make` is
  * asked again for the one he picks. `what` names the file ("the whole book", "Fighter book") when it isn't a level.
- * `once` (31 Dec 2026, the Print page's sheets): a file with every copy inside: its own line and message, no copies to set.
+ * `once` (31 Dec 2026, the Print page's sheets): a file with every copy inside: its own line and message, no copies to set;
+ * `making` = how far it is, while it is made.
  * `onSent`: the phone's share list took the file (or, on a computer, it is in the downloads).
  */
 export function ShareSheet(props: {
@@ -71,7 +72,7 @@ export function ShareSheet(props: {
   what?: string;
   academies?: Academy[];
   make: (academy: string) => Promise<MadePdf>;
-  once?: { sub: string; caption: (pages: number) => string };
+  once?: { sub: string; caption: (pages: number) => string; making?: string };
   onSent?: () => void;
   onClose: () => void;
 }) {
@@ -180,7 +181,7 @@ export function ShareSheet(props: {
         ) : made ? (
           `✓ PDF ready · ${made.pages} pages${made.missing ? ` · ${made.missing} questions not in the app as printed` : ""}`
         ) : (
-          "Making the PDF… about 10 seconds the first time."
+          (props.once?.making ?? "Making the PDF… about 10 seconds the first time.")
         )}
       </p>
 

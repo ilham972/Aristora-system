@@ -6,7 +6,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { lastVisit } from "./backend";
 import { SL_OFFSET_MS, slDay } from "./day";
-import { bySkill, firstClass, sheetKey, sheetsBetween, stepNow, type ClassKind, type Road, type SheetUnit, type Step, type StepKind } from "./sheets";
+import { bySkill, firstClass, sheetKey, sheetsBetween, stepNow, versionOf, type ClassKind, type Road, type SheetUnit, type Step, type StepKind } from "./sheets";
 
 type UnitId = Id<"units">;
 /** A unit of the halls, as the rules read it, with its names: the unit's, its skills', and how many Types each skill has. */
@@ -104,7 +104,6 @@ export async function nextStep(
   if (same && !a.got) return null;
 
   const road = (id: string): Road => a.units.find((x) => x.u === id) ?? { n: 0, mix: false };
-  const v = (id: string) => a.units.find((x) => x.u === id)?.v;
   /** Every sheet he got since the class before; in his first class from this unit's start on. */
   const from: Step = prev && road(prev.u).n ? { u: prev.u, k: prev.k, s: prev.s } : { u: to.u, k: "T", s: 1 };
   const all = sheetsBetween(from, to, road);
@@ -112,8 +111,8 @@ export async function nextStep(
   const gave: Used[] = [];
   let used = cur?.used ?? [];
   const pull = async (x: { u: string; k: ClassKind; s: number }, since: number) => {
-    const ver = v(x.u);
-    const copy = ver ? await take(ctx, { u: x.u as UnitId, k: x.k, s: x.s, v: ver }, since, now) : null;
+    const unit = a.units.find((y) => y.u === x.u);
+    const copy = unit ? await take(ctx, { u: x.u as UnitId, k: x.k, s: x.s, v: versionOf(unit, x) }, since, now) : null;
     if (copy) took.push(copy);
   };
   if (a.got) await pull(a.got, at);

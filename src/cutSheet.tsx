@@ -87,11 +87,11 @@ function CutSheet(props: { unit: Unit; onClose: () => void }) {
           <li>
             {look.names.length ? (
               <>
-                <b>Their marks in this book go:</b> {named(look.names)}. Their XP stays.
+                <b>Their marks in this book go</b> (XP stays): {named(look.names)}
               </>
             ) : look.work ? (
               <>
-                <b>What students did in it goes</b> ({look.work}). Their XP stays.
+                <b>What students did in it goes</b> (XP stays): {look.work}
               </>
             ) : (
               "No student has marks in it."
@@ -106,7 +106,7 @@ function CutSheet(props: { unit: Unit; onClose: () => void }) {
             {busy ? "Working…" : "Make them one list"}
           </button>
         )}
-        <button type="button" class="btn" disabled={busy} onClick={props.onClose}>
+        <button type="button" class="btn ghost" disabled={busy} onClick={props.onClose}>
           {look && "no" in look ? "Close" : "Cancel"}
         </button>
       </div>

@@ -59,6 +59,9 @@ export function typeOf(tags: readonly SkillTag[], q: number): number | undefined
   return out;
 }
 
+/** Is this a book cut from Teach's list (31 Dec 2026): its questions by Type, its long ones in Mixed? Then each level alone is a student's practice sheet. */
+export const byType = (levels: readonly SkillLevel[]) => levels.some((l) => l.mix || l.groups.some((g) => g.t !== undefined));
+
 /** A group's pill: "S3", "S2 + S3", "G7 U10·S1 + S2". */
 export function groupLabel(unitKey: string, skills: readonly string[]): string {
   return skills.map((id) => skillLabel(unitKey, id)).join(" + ");
