@@ -260,7 +260,7 @@ The technical memory of the app, kept with the code and updated in the same comm
   mark, a level his phone marked, taken back, unticked, what a phone reads for him; 1 Jan 2027: **Save moves his seat**, from wherever he
   was tapped last, a red sheet, strips, changed marks, taken back, gone home; the page's rules and words); the made-up question book
   `hallBook.ts` (`putHallBook`, `hallItems`: three skills with Types, one in two strips, a Mixed level); `e2e/hallMarks.e2e.ts` (an
-  afternoon of a ticked student on that page; the old pages leave him alone). That no other page sees him: `sheets.test.ts` "his row on
+  afternoon of a ticked student on that page). That no other page sees him: `sheets.test.ts` "his row on
   every page"; the board in parts: `boardSplit.test.ts`.
 - `teachStages.test.ts` (22 Dec 2026, a unit in three stages; the made-up plan `stagesPlan.ts`, the run-through's too):
   the words (maths, boxes, a ladder, a table; HTML refused and escaped; what is wrong in plain words), the rules (every

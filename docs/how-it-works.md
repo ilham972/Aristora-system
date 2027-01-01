@@ -4658,8 +4658,8 @@ correct sees a pale button and who can. (`src/focusData.ts` its end, `convex/hal
   the copies leave the racks. His seat is on another sheet: it stays, and a line says so ("In Halls he is at skill 3: put him right there.").
 - **Who waits in Room 2** stands in one place, left of the names: "Room 2 · 4m +1 / Raj" = the longest, and one more; a tap opens his sheet. After
   Save, where Save was: "Next: Raj · 4 min in Room 2". Who comes with a red sheet's questions again: it leads to the Halls page, Room 2.
-- **Take back** (↶ Saved) puts his seat where that save found it. Undo on the Halls page leaves a corrected sheet alone. Other marks saved while that is
-  still his last tap: undone and done again; later his seat stays.
+- **Take back** (↶ Saved) puts his seat where that save found it; tapped again since, or gone home: his seat stays, and the line says where. Undo on
+  the Halls page leaves a corrected sheet alone. Other marks saved while that is still his last tap: undone and done again; later his seat stays.
 - **Two correctors**: one a book, as in any workbook (she asks for it, and the other gives it); each page and pad shows whom the other one has (`halls.hold`,
   `held`: until his next tap, four minutes at most), and the next one is somebody free.
 - **The rest is a workbook's paper**: big answers, drafts, the AI check. The Type stands on the card ("Type 2"; on Mixed "S2 · Type 4"). The units of
