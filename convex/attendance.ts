@@ -11,7 +11,7 @@ import { mutation } from "./lib/fn";
 export const day = query({
   args: { token: v.optional(v.string()), day: v.string() },
   handler: async (ctx, args) => {
-    await viewer(ctx, args.token, "correction");
+    await viewer(ctx, args.token, "correction", "halls");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.day)) return [];
     const rows = await ctx.db
       .query("attendance")
@@ -30,7 +30,7 @@ export const day = query({
 export const setMode = mutation({
   args: { token: v.optional(v.string()), on: v.boolean(), by: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const user = await actor(ctx, args.token, ["correction"], args.by);
+    const user = await actor(ctx, args.token, ["correction", "halls"], args.by);
     if (!args.on && user.role !== "owner") fail("Only the owner turns attendance mode off.");
     if ((await attendanceOff(ctx)) === !args.on) return true;
     const row = await ctx.db

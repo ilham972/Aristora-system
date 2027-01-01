@@ -288,8 +288,8 @@ export async function ensureSession(ctx: MutationCtx, now: number, by?: string):
  * the whole board on every tap; a class goes stale after 4 hours, so a minute changes nothing).
  */
 export const TOUCH_EVERY_MS = 60_000;
-export async function touch(ctx: MutationCtx, session: Doc<"sessions"> | null, now: number) {
-  if (session && now - session.lastActivityAt >= TOUCH_EVERY_MS) await ctx.db.patch(session._id, { lastActivityAt: now });
+export async function touch(ctx: MutationCtx, session: Doc<"sessions"> | null, now: number, every = TOUCH_EVERY_MS) {
+  if (session && now - session.lastActivityAt >= every) await ctx.db.patch(session._id, { lastActivityAt: now });
 }
 
 export async function activeCalls(ctx: QueryCtx, studentId: Id<"students">) {
@@ -475,6 +475,8 @@ export async function wipeStudent(ctx: MutationCtx, s: Doc<"students">) {
   for (const a of await ctx.db.query("attendance").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(a._id);
   for (const h of await ctx.db.query("handouts").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(h._id);
   for (const x of await ctx.db.query("sheetSteps").withIndex("by_sid", (q) => q.eq("sid", s._id)).collect()) await ctx.db.delete(x._id);
+  // The class of two halls (1 Jan 2027): his seat, his skills' stories.
+  for (const table of ["sheetSeats", "sheetUndo", "sheetRuns"] as const) for (const x of await ctx.db.query(table).withIndex("by_sid", (q) => q.eq("sid", s._id)).collect()) await ctx.db.delete(x._id);
   for (const d of await ctx.db.query("drafts").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(d._id);
   for (const c of await ctx.db.query("claims").withIndex("by_paper", (q) => q.eq("studentId", s._id)).collect()) await ctx.db.delete(c._id);
   await ctx.db.delete(s._id);

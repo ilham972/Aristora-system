@@ -813,6 +813,13 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   - **convex-test can't store two files at the same instant** ("Write outside of transaction"): in a test, run the scheduled
     functions after each upload. The real server can.
   - **`HRow`'s `data-u` is a colour** (red, amber or ""), not an id.
+  - **The Halls page (1 Jan 2027).** `hl-` is the home lane's class prefix, the halls' is `hls-`. **A rule of a seat lives in
+    `convex/lib/halls.ts` once**: the server, the phone's own drawing of a tap (`played`) and the tests replay it; a tap added there
+    needs its place in `FROM`, its words in `TAP_WORDS` and a button in `actsOf` (`tests/hallsData.test.ts` fails when a place has
+    none). A mutation that writes `students` needs nothing for the seats: `fn.ts` notes the write and `syncSeats` follows (a raw
+    `ctx.db` outside `lib/fn.ts`'s `mutation` would be missed). A run-through that acts out **real teachers in parallel** found
+    what the tidy ones never do (a finished student who hid the others at the desk; "came in" refused in the second the sheet was
+    given): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad.
 - **A new permission must be reachable on Settings → Roles, or it is worse than missing** (30 Nov 2026, Bookings): the
   extra existed in `convex/lib/auth.ts` and in Settings → People's old tick list, but the Roles page (the one he uses)
   never offered it — so he could not give it, and worse, `RoleSheet` rebuilds `can` from the ticks it shows, so saving

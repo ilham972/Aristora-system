@@ -4,10 +4,11 @@
 //   a set. A version whose copies are printed is never written over: a changed sheet has a new number.
 // - The T page: `list`, `url`, `drop`.
 // - Who is in the class: `setClass`, one tick a student (Settings → Students → Class of two halls).
-// - The Print page (`print`; the Money tick, which its page brings): `setNext` = the next sheet a student gets, one tap a
-//   folder after class: it says how fast he is, what he used, what the racks still hold. The list itself is worked out on
-//   the phone by the same rules (`printList`). `makePrint` → one file for the shop, `sent`, `printed` (racks + cost),
-//   `unprint`, `count` (Monday), `throwAway` (an old version).
+// - The Print page (`print`; the Money tick, which its page brings): what the next class needs. Which sheet a student gets
+//   next, how fast he is and what left the racks is known from the Halls page's taps (convex/halls.ts → `nextStep` in
+//   convex/lib/sheetRows.ts; until 1 Jan 2027 one tap a folder after class). The list itself is worked out on the phone by
+//   the same rules (`printList`). `makePrint` → one file for the shop, `sent`, `printed` (racks + cost), `unprint`, `count`
+//   (Monday), `throwAway` (an old version).
 // Nothing of the class's board reads any of this.
 
 import { v } from "convex/values";
@@ -16,19 +17,19 @@ import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_genera
 import { internal } from "./_generated/api";
 import { actor, viewer } from "./lib/auth";
 import { activeCalls, bookFor, cleanBy, currentSession, fail, getStudent, lastVisit, log, masterState, refresh, touch } from "./lib/backend";
-import { DAY_MS, SL_OFFSET_MS, slDay } from "./lib/day";
+import { DAY_MS, slDay } from "./lib/day";
 import { feeCfg } from "./lib/feeRows";
 import { internalMutation, mutation } from "./lib/fn";
 import { govWords, wholeProblem } from "./lib/gov";
 import { hallExplained, isQuestionBook } from "./lib/hall";
+import { dropPapers, savePapers } from "./lib/hallSeats";
 import { PAPER_DEFAULT, rupees } from "./lib/money";
 import { fromB64 } from "./lib/seal";
+import { rackRow, stepsOf, unitsIn } from "./lib/sheetRows";
 import {
   byRack,
-  bySkill,
   COPIES_MOST,
   costOfList,
-  firstClass,
   isClassKind,
   KIND_PAGES,
   LINES_MOST,
@@ -41,7 +42,6 @@ import {
   sheetKey,
   sheetName,
   sheetPartProblem,
-  sheetsBetween,
   sheetsOf,
   sheetsProblems,
   type ClassKind,
@@ -51,7 +51,7 @@ import {
   type Step,
 } from "./lib/sheets";
 import { TAKE_BACK_MS } from "./money";
-import { classKind, stepKind } from "./schema";
+import { classKind } from "./schema";
 import { stagesOf } from "./teachStages";
 
 const token = v.optional(v.string());
@@ -87,12 +87,6 @@ const partsOf = (ctx: QueryCtx, jobId: Id<"sheetJobs">) =>
     .query("sheetParts")
     .withIndex("by_job", (q) => q.eq("jobId", jobId))
     .collect();
-const rackRow = (ctx: QueryCtx, x: { u: UnitId; k: ClassKind; s: number; v: number }) =>
-  ctx.db
-    .query("sheetRack")
-    .withIndex("by_sheet", (q) => q.eq("u", x.u).eq("v", x.v).eq("k", x.k).eq("s", x.s))
-    .first();
-
 // ---------------------------------------------------------------- a version on its way in (the Claude link)
 
 async function dropJob(ctx: MutationCtx, job: Doc<"sheetJobs">) {
@@ -138,6 +132,7 @@ async function takeOver(ctx: MutationCtx, unit: Doc<"units">, now: number): Prom
   const row = await rowOf(ctx, unit._id);
   if (!row?.next || !(await planAt(ctx, unit._id, row.next.set)) || (await missingOf(ctx, unit, row.next)).length) return false;
   const { v: ver, set, skills, by } = row.next;
+  const plan = (await planAt(ctx, unit._id, set))!.plan as SheetsPlan;
   if (row.v === ver && (await onPaper(ctx, unit._id, ver))) {
     // Someone printed this version while the same number was on its way in again: the printed one stays.
     await ctx.db.patch(row._id, { next: undefined });
@@ -146,6 +141,8 @@ async function takeOver(ctx: MutationCtx, unit: Doc<"units">, now: number): Prom
   }
   await ctx.db.patch(row._id, { v: ver, set, skills, by, updatedAt: now, next: undefined });
   await dropOthers(ctx, unit._id, [set]);
+  // Its questions a row a skill, for the halls: a student may still hold a sheet of the version before (his answers stay).
+  await savePapers(ctx, unit._id, ver, plan);
   const session = await currentSession(ctx, now);
   await log(ctx, session, now, { kind: "sheets-in", by: "claude", unit: unit.key, value: `version ${ver}, ${skills.length} skills, ${sheetsOf(skills.length).length} files (Claude link, ${by})` });
   await touch(ctx, session, now);
@@ -342,6 +339,7 @@ export const drop = mutation({
     const row = unit ? await rowOf(ctx, unit._id) : null;
     if (!unit || !row) fail("This unit has no sheets in the app.");
     await dropOthers(ctx, unit._id, []);
+    await dropPapers(ctx, unit._id);
     await ctx.db.delete(row._id);
     const session = await currentSession(ctx, now);
     await log(ctx, session, now, { kind: "sheets-off", by: "owner", unit: unit.key, value: `version ${row.v || row.next?.v}` });
@@ -394,16 +392,6 @@ export const setClass = mutation({
 
 // ---------------------------------------------------------------- the Print page
 
-/** The units whose sheets are in the app, as the rules read them (with their names, for the page). */
-async function unitsIn(ctx: QueryCtx): Promise<(SheetUnit & { ta: string; skills: string[]; set: number })[]> {
-  const out = [];
-  for (const row of await ctx.db.query("sheetUnits").collect()) {
-    const unit = row.v > 0 ? await ctx.db.get(row.unitId) : null;
-    if (unit) out.push({ u: unit._id as string, grade: unit.grade, code: unit.code, n: row.skills.length, v: row.v, order: (unit.term || 99) * 1000 + unit.order, ta: unit.ta, skills: row.skills, set: row.set });
-  }
-  return out.sort((a, b) => a.grade - b.grade || a.order - b.order);
-}
-
 /** The class's own ticked students. */
 async function classOf(ctx: QueryCtx): Promise<Doc<"students">[]> {
   const rows = await ctx.db
@@ -413,14 +401,6 @@ async function classOf(ctx: QueryCtx): Promise<Doc<"students">[]> {
   return rows.filter((s) => !s.archived && !s.demo && !s.test).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** His last taps, newest first (enough for his usual number). */
-const stepsOf = (ctx: QueryCtx, sid: Id<"students">) =>
-  ctx.db
-    .query("sheetSteps")
-    .withIndex("by_sid", (q) => q.eq("sid", sid))
-    .order("desc")
-    .take(6);
-
 export type PrintKid = {
   id: string;
   name: string;
@@ -428,11 +408,15 @@ export type PrintKid = {
   /** His last day in this class (null: none yet; he may have come to the old kind), and whether the next class counts him. */
   day: string | null;
   counted: boolean;
-  /** The next sheet he gets (null: nobody has said it yet: he starts at the skill check of his first unit). */
+  /** The next sheet he gets (null: he has had none: he starts at the skill check of his first unit). */
   at: Step | null;
   had: string[];
+  /** Skills of his unit signed on the skill check: no theory sheet of these. */
+  skip: number[];
   pace: number;
-  /** Tapped since his last class. */
+  /** In class now. */
+  here: boolean;
+  /** Tapped on the Halls page since his last class began, or put right after it: his next sheet is known. */
   done: boolean;
 };
 export type PrintJob = {
@@ -456,7 +440,7 @@ export type PrintJob = {
 export type PrintBoard = {
   now: number;
   today: string;
-  /** The class whose folders are open: the last day anyone of this class came. */
+  /** The last day anyone of this class came. */
   day: string | null;
   /** Rupees a paper. */
   paper: number;
@@ -471,7 +455,8 @@ export type PrintBoard = {
 
 /**
  * Everything the Print page shows: the ticked students with the next sheet each gets, the units with sheets, the racks, what
- * is at the shop and what was printed last. Small rows only; the list is worked out on the phone (`printList`).
+ * is at the shop and what was printed last. Small rows only; the list is worked out on the phone (`printList`). A rehearsal's
+ * made-up students are never on it.
  */
 export const print = query({
   args: { token },
@@ -507,11 +492,15 @@ export const print = query({
         }),
       );
     const shop = await jobs("sent", 10);
-    // The first paper of this class the app knows of (in the racks, or sent to the shop), and the first class day somebody was
-    // tapped for. Who was never tapped has no folder from a day before his tick, or before there was any sheet to put into it:
-    // those were classes of the old kind, and nobody is asked to tap them.
+    // The first paper of this class the app knows of (in the racks, or sent to the shop), and the first class day somebody got a
+    // sheet. Who never got one was not in this class on a day before his tick, or before there was any sheet: those were
+    // classes of the old kind.
     const paperAt = Math.min(Infinity, ...rack.map((r) => r._creationTime), ...shop.map((p) => p.sentAt ?? Infinity));
     const tapDay = rows.flatMap((x) => x.steps.map((y) => y.day)).sort()[0] ?? "9999";
+    // Whoever was tapped in the last class (a class on paper has nobody).
+    const lastDay = rows.reduce((a, x) => (x.last && x.last.day > a ? x.last.day : a), "");
+    const began = Math.min(Infinity, ...rows.map((x) => (x.last?.day === lastDay ? x.last.inAt : Infinity)));
+    const tapped = new Set(began < Infinity ? (await ctx.db.query("sheetRuns").withIndex("by_up", (q) => q.gte("up", began)).collect()).map((r) => r.sid) : []);
     const kids = rows.map(({ s, last, steps }): PrintKid => {
       const top = steps[0];
       const here = last && (top || (last.day >= slDay(s.sheetAt ?? 0) && (paperAt < (last.outAt ?? now) || tapDay <= last.day))) ? last.day : null;
@@ -523,8 +512,10 @@ export const print = query({
         counted: !last || now - last.inAt < (top ? MAY_COME_DAYS : NEW_COME_DAYS) * DAY_MS,
         at: top ? { u: top.u, k: top.k, s: top.s } : null,
         had: top?.had ?? [],
+        skip: top?.skip ?? [],
         pace: paceOf(steps.map((x) => ({ n: x.n, c: x.c })).reverse()),
-        done: !!top && (!here || top.day >= here),
+        here: s.present,
+        done: tapped.has(s._id) || (!!top && (!here || top.day >= here)),
       };
     });
     const day = kids.reduce<string | null>((a, k) => (k.day && (!a || k.day > a) ? k.day : a), null);
@@ -539,112 +530,6 @@ export const print = query({
       shop,
       last: await jobs("printed", 3),
     };
-  },
-});
-
-type Used = Doc<"sheetSteps">["used"][number];
-
-/**
- * One copy he got in his class: out of its rack; the rack is empty and a print sent before that class still says "at the
- * shop" (Printed forgotten): out of that one, so the next list is right all the same. null = the app knows of no copy, or
- * the slot was counted since (the count saw it already).
- */
-async function take(ctx: MutationCtx, x: Used, since: number, now: number): Promise<Used | null> {
-  const row = await rackRow(ctx, x);
-  if (row?.cAt !== undefined && row.cAt >= since) return null;
-  if (row && row.have > 0) {
-    await ctx.db.patch(row._id, { have: row.have - 1, at: now });
-    return x;
-  }
-  const same = (i: Used) => i.u === x.u && i.k === x.k && i.s === x.s && i.v === x.v;
-  for (const p of await ctx.db.query("sheetPrints").withIndex("by_state", (q) => q.eq("state", "sent")).collect()) {
-    if ((p.sentAt ?? Infinity) >= since || !p.items.some((i) => same(i) && i.n > (i.t ?? 0))) continue;
-    await ctx.db.patch(p._id, { items: p.items.map((i) => (same(i) ? { ...i, t: (i.t ?? 0) + 1 } : i)) });
-    return { ...x, p: p._id };
-  }
-  return null;
-}
-
-/** A tap changed: its copy goes back where it came from (a slot counted since then stays as it was counted). */
-async function giveBack(ctx: MutationCtx, x: Used, since: number, now: number): Promise<void> {
-  const p = x.p ? await ctx.db.get(x.p) : null;
-  if (x.p && p?.state !== "printed") {
-    if (p) await ctx.db.patch(p._id, { items: p.items.map((i) => (i.u === x.u && i.k === x.k && i.s === x.s && i.v === x.v ? { ...i, t: Math.max(0, (i.t ?? 0) - 1) } : i)) });
-    return;
-  }
-  const row = await rackRow(ctx, x);
-  if (row && !(row.cAt !== undefined && row.cAt >= since)) await ctx.db.patch(row._id, { have: row.have + 1, at: now });
-}
-
-/**
- * The next sheet he gets, one tap a folder after class. Kept with his last class day: tapped again (a wrong tap, or later
- * the same evening) it takes that tap's place. From the tap before it follow how many sheets he did in a class and which
- * copies left the racks. The same sheet again = the tap taken back; `undo` only ever takes that very tap back (another
- * phone may have put him right meanwhile).
- */
-export const setNext = mutation({
-  args: { token, sid: v.id("students"), u: v.id("units"), k: stepKind, s: v.number(), undo: v.optional(v.boolean()) },
-  handler: async (ctx, args) => {
-    const me = await actor(ctx, args.token, ["money"]);
-    const now = Date.now();
-    const s = await getStudent(ctx, args.sid);
-    if (!s.sheet) fail(`${s.name} is not in the class of two halls (Settings → Students).`);
-    const units = await unitsIn(ctx);
-    const to: Step = { u: args.u, k: args.k, s: args.s };
-    const at = units.find((x) => x.u === args.u);
-    if (!at || !(args.k === "N" ? args.s === 0 : refOk(args, at.n))) fail("That sheet is not in the app any more. Look again.");
-    const visit = await lastVisit(ctx, s._id);
-    const steps = await stepsOf(ctx, s._id);
-    // His last class day; a later tap of his (made before he ever came, or his sign-in taken back since) is that tap still.
-    const day = steps[0] && steps[0].day > (visit?.day ?? "") ? steps[0].day : (visit?.day ?? slDay(now));
-    const cur = steps.find((x) => x.day === day) ?? null;
-    const prev = steps.find((x) => x.day < day) ?? null;
-    const same = !!cur && cur.u === to.u && cur.k === to.k && cur.s === to.s;
-    if (args.undo && !same) return { next: null };
-    // This class's tap before: its copies go back first.
-    if (cur) for (const x of cur.used) await giveBack(ctx, x, cur.at, now);
-    if (cur && same) {
-      await ctx.db.delete(cur._id);
-      return { next: null };
-    }
-    // The sheets he got since the tap before; his first tap: from this unit's start, one class's worth at most.
-    const n = (u: string) => units.find((x) => x.u === u)?.n ?? 0;
-    const from: Step = prev && n(prev.u) ? { u: prev.u, k: prev.k, s: prev.s } : { u: to.u, k: "C", s: 0 };
-    const got = sheetsBetween(from, to, n);
-    const used: Used[] = [];
-    for (const x of prev ? got : firstClass(got)) {
-      const ver = units.find((y) => y.u === x.u)?.v;
-      const copy = ver ? await take(ctx, { u: x.u as UnitId, k: x.k, s: x.s, v: ver }, visit?.inAt ?? now, now) : null;
-      if (copy) used.push(copy);
-    }
-    const days = prev
-      ? new Set(
-          (
-            await ctx.db
-              .query("attendance")
-              .withIndex("by_student", (q) => q.eq("studentId", s._id).gte("inAt", Date.parse(`${prev.day}T00:00:00Z`) - SL_OFFSET_MS))
-              .collect()
-          )
-            .map((x) => x.day)
-            .filter((d) => d > prev.day && d <= day),
-        ).size
-      : 0;
-    const row = {
-      sid: s._id,
-      day,
-      u: args.u,
-      k: args.k,
-      s: args.s,
-      at: now,
-      by: me.name,
-      n: prev ? got.filter((x) => bySkill(x.k)).length : undefined,
-      c: prev ? Math.max(1, days) : undefined,
-      used,
-      had: [...new Set<UnitId>([...(prev?.had ?? []), args.u])],
-    };
-    if (cur) await ctx.db.replace(cur._id, row);
-    else await ctx.db.insert("sheetSteps", row);
-    return { next: args.k === "N" ? "N" : sheetName(at, args as { k: ClassKind; s: number }, at.v) };
   },
 });
 

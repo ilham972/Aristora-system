@@ -515,7 +515,7 @@ export const setPresent = mutation({
     by: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["correction"], args.by);
+    await actor(ctx, args.token, ["correction", "halls"], args.by);
     const now = Date.now();
     const first = await getStudent(ctx, args.id);
     if (first.archived) fail(`${first.name} was removed from the class.`);
@@ -547,7 +547,7 @@ export const setPresentMany = mutation({
     by: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await actor(ctx, args.token, ["correction"], args.by);
+    await actor(ctx, args.token, ["correction", "halls"], args.by);
     if (args.ids.length > MANY_MAX) fail(`At most ${MANY_MAX} students at once.`);
     const now = Date.now();
     const by = cleanBy(args.by);

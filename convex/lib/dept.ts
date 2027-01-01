@@ -32,6 +32,7 @@ export type PageId =
   | "boss"
   | "class"
   | "register"
+  | "halls"
   | "fighter"
   | "master"
   | "skills"
@@ -51,6 +52,7 @@ export const PAGE_IDS: readonly PageId[] = [
   "boss",
   "class",
   "register",
+  "halls",
   "fighter",
   "master",
   "skills",
@@ -82,6 +84,7 @@ export const PAGE_LABEL: Record<PageId, string> = {
   boss: "Owner",
   class: "Class",
   register: "Register",
+  halls: "Halls",
   fighter: "Fighter",
   master: "Master",
   skills: "Skills",
@@ -103,13 +106,14 @@ export const PAGE_HELP: Record<PageId, string> = {
   boss: "the Owner page: now, today, the team, the business",
   class: "the hall and every room (the manager acts on it)",
   register: "everyone in class, row by row (else the list icon at the top)",
+  halls: "the class of two halls: Desk, Hall 1, Room 1, Hall 2, Room 2 on one page, a tap for every sheet that changes hands; signing students in",
   fighter: "theory books: the lessons and the wrong answers, grade by grade; she walks to them (no Call)",
   master: "workbooks: lost marks and blanks, and the theory they need, grade by grade; she walks to them (no Call)",
   skills: "teaching by skill: the lesson queue (one skill, its students, only Done) and one-to-one, for workbooks whose questions carry skills",
   correction: "Homework (photos from home) and Class (papers in the hall)",
   fees: "the students' class fees and book money: who paid today, who owes, one sheet to take it (the owner: the business)",
   books: "printed books: what to print, who has which book, who finishes soon, books not paid, the stock",
-  print: "the class of two halls: each student's next sheet after class, what to print, one file for the shop, the racks",
+  print: "the class of two halls: what to print for the next class, one file for the shop, the racks",
   theory: "the old Theory page: her room with Call, Arrived and Done",
   evaluation: "the old Evaluation page: her room with Call, Arrived and Done",
   teach: "freestyle teaching at the board: any grade, book, section or level",
@@ -164,7 +168,8 @@ export function jobsFor(pages: readonly PageId[], manager: boolean): Tab[] {
 
 /**
  * The extras the owner ticks himself in Settings → Roles ("Also"): every extra no page brings with it. Photos,
- * Consultation and Money are not here because `extrasFor` gives them with Correction, Consult, and Fees, Books or Print.
+ * Consultation, Money and Halls are not here because `extrasFor` gives them with Correction, Consult, Fees, Books or Print,
+ * and Halls.
  * Together the two must cover every extra there is (tests/desk.test.ts): one left out of both is a permission he can
  * never give on that page, and worse, saving anyone's app there takes it away again (30 Nov 2026, Bookings was).
  */
@@ -172,12 +177,13 @@ export const TICK_EXTRAS = ["students", "books", "reports", "feedback", "communi
 export type TickExtra = (typeof TICK_EXTRAS)[number];
 
 /** The extras her pages need: Correction's Homework mode = Photos; the Consultation page = Consultation; Fees, Books and
- *  Print (its Printed writes the shop's bill into the books) = Money. */
+ *  Print (its Printed writes the shop's bill into the books) = Money; Halls = Halls (a teacher at a post needs no money). */
 export function extrasFor(pages: readonly PageId[]): Extra[] {
   const x: Extra[] = [];
   if (pages.includes("correction")) x.push("photos");
   if (pages.includes("consult")) x.push("consult");
   if (pages.includes("fees") || pages.includes("books") || pages.includes("print")) x.push("money");
+  if (pages.includes("halls")) x.push("halls");
   return x;
 }
 
@@ -197,9 +203,10 @@ export function withNeeds(pages: readonly PageId[], tabs: readonly Tab[], can: r
   if (pages.includes("correction") && !t.has("correction") && !c.has("photos")) t.add("correction");
   if (pages.includes("consult")) c.add("consult");
   if (pages.includes("fees") || pages.includes("books") || pages.includes("print")) c.add("money");
+  if (pages.includes("halls")) c.add("halls");
   return {
     tabs: (["correction", "theory", "evaluation", "manager"] as Tab[]).filter((x) => t.has(x)),
-    can: (["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings"] as Extra[]).filter((x) => c.has(x)),
+    can: (["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings", "halls"] as Extra[]).filter((x) => c.has(x)),
   };
 }
 

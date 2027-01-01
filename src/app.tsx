@@ -23,6 +23,9 @@ import { Dashboard } from "./dash";
 import { FeesPage } from "./fees";
 import { BooksPage, redCopies, useBooksData } from "./books";
 import { PrintPage } from "./printPage";
+import { HallsLine, HallsPage } from "./halls";
+import { useHallDesk } from "./hallDesk";
+import { resumeHallTaps } from "./hallTaps";
 import { barPages, isTeachDept, PAGE_LABEL, type PageId } from "../convex/lib/dept";
 import { correctionSends, leadSends } from "./callRoute";
 import { useFeedbackNew } from "./feedbackList";
@@ -53,11 +56,12 @@ import { PdfHost } from "./pdfView";
  * Theory and Evaluation) only on his bar (convex/lib/dept.ts OWNER_PAGES).
  */
 type TabId = PageId;
-/** fees / books / print: the owner's (or a Money person's) pages when they aren't on the bar (his Dashboard opens them). */
-type Page = "board" | "register" | "settings" | "progress" | "boss" | "teach" | "consult" | "fees" | "books" | "print";
+/** fees / books / print / halls: the owner's (or a Money or Halls person's) pages when they aren't on the bar (his Dashboard opens them). */
+type Page = "board" | "register" | "settings" | "progress" | "boss" | "teach" | "consult" | "fees" | "books" | "print" | "halls";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "class", label: "Class" },
+  { id: "halls", label: "Halls" },
   { id: "correction", label: "Correction" },
   { id: "theory", label: "Theory" },
   { id: "evaluation", label: "Evaluation" },
@@ -77,7 +81,7 @@ function loadStart(): { tab: TabId | null; page: Page } {
     if (r === "theory" || r === "evaluation") return { tab: r, page: "board" };
     // Her own app's pages (8 Nov 2026), and the owner's own ones ("register" is his Register tab; the Register page of the
     // top bar is kept as "class").
-    if (r === "dash" || r === "fighter" || r === "master" || r === "skills" || r === "teach" || r === "consult" || r === "fees" || r === "books" || r === "print") return { tab: r, page: "board" };
+    if (r === "dash" || r === "fighter" || r === "master" || r === "skills" || r === "teach" || r === "consult" || r === "fees" || r === "books" || r === "print" || r === "halls") return { tab: r, page: "board" };
     if (r === "boss" || r === "progress" || r === "register") return { tab: r, page: "board" };
     if (r === "focus") return { tab: "correction", page: "board" };
     // ("manager": the Manager tab of 2–3 Nov 2026, now the Class tab.)
@@ -210,6 +214,17 @@ function PrintMark() {
   );
 }
 
+/** The Halls tab's mark (1 Jan 2027): two halls side by side, their two rooms between them. */
+function HallsMark() {
+  return (
+    <svg class="tab-plan" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 5h6.5v14H3zM14.5 5H21v14h-6.5z" />
+      <path d="M9.5 8.5h5M9.5 15.5h5" />
+      <path d="M6.2 11.2v1.6M17.8 11.2v1.6" />
+    </svg>
+  );
+}
+
 /** The owner's own pages as tabs (8 Nov 2026): the top bar's icons, the same pictures. */
 function OwnerMark() {
   return (
@@ -308,7 +323,7 @@ export function App() {
   const pages: PageId[] | null = user ? barPages(user) : null;
   const tabs = pages
     ? pages.map(pageTab)
-    : TABS.filter((t) => t.id === "class" || t.id === "us" || jobs.includes(t.id as Role) || (t.id === "correction" && photosOnly));
+    : TABS.filter((t) => t.id === "class" || t.id === "us" || jobs.includes(t.id as Role) || (t.id === "correction" && photosOnly) || (t.id === "halls" && may("halls")));
   // The Class tab's powers (send students, mark teachers arrived): the owner, and whoever has the Manager job.
   const isManager = user?.role === "owner" || !!user?.tabs.includes("manager");
   // Nothing kept on this phone: her own app opens on its first page; before, the managers on the Class tab, the others
@@ -317,6 +332,9 @@ export function App() {
   const tab: TabId = chosen && tabs.some((t) => t.id === chosen) ? chosen : first;
   // Correction (marking papers, and signing students in with its +) is Correction's job; Progress needs Reports.
   const canCorrect = may("correction");
+  // The class of two halls (1 Jan 2027): its page, and signing students in (the desk's +).
+  const canHalls = may("halls");
+  const canAttend = canCorrect || canHalls;
   const canProgress = may("reports");
   // The whole-class lesson (3 Nov 2026): whoever teaches (Theory, Evaluation) and the owner. In her own app it can be a
   // bottom tab (Teach, 8 Nov 2026: "let's put that freestyle teaching mode on the bottom bar"): then not in the top bar.
@@ -339,7 +357,8 @@ export function App() {
     (page === "boss" && !isOwner) ||
     (page === "teach" && !canTeach) ||
     (page === "consult" && !canConsult) ||
-    ((page === "fees" || page === "books" || page === "print") && !canMoney)
+    ((page === "fees" || page === "books" || page === "print") && !canMoney) ||
+    (page === "halls" && !canHalls)
       ? backTo
       : page;
   const base: Home = shown === "register" || shown === "board" ? shown : backTo;
@@ -352,9 +371,9 @@ export function App() {
     if (shown === "board" || shown === "register") setBackTo(shown);
     setPage(p);
   };
-  /** A page of the bar, or (Fees, Books, Print not on her bar) the same page opened over it: the Dashboard's buttons. */
+  /** A page of the bar, or (Fees, Books, Print, Halls not on her bar) the same page opened over it: the Dashboard's buttons. */
   const openPage = (t: TabId) => {
-    if (tabs.some((x) => x.id === t) || (t !== "fees" && t !== "books" && t !== "print")) {
+    if (tabs.some((x) => x.id === t) || (t !== "fees" && t !== "books" && t !== "print" && t !== "halls")) {
       setTab(t);
       setBackTo("board");
       setPage("board");
@@ -473,6 +492,13 @@ export function App() {
   const gearN = photos.n + fbNew + asks + gifts + bkNew;
   // Her private chats in Us with a message she hasn't read (8 Nov 2026): a number on the Us tab while she is elsewhere.
   const chatNew = useChatNew(!!me?.user);
+  // The halls: the desk's phone says who goes into Room 1, whatever page is open; its number on the tab while she is
+  // elsewhere. Taps a closed page left behind are sent.
+  const hallsRed = useHallDesk(!!me?.user && may("halls"));
+  const signedIn = me?.user?._id;
+  useEffect(() => {
+    if (signedIn && may("halls")) resumeHallTaps();
+  }, [signedIn]);
   // The Books tab's red count (9 Nov 2026): copies someone needs now and nobody has in hand. Read only with the tab.
   const booksTab = !!me?.user && !!barPages(me.user)?.includes("books") && may("money");
   const booksData = useBooksData(booksTab);
@@ -542,6 +568,9 @@ export function App() {
   // him): their strip under the top bar (on Correction and the Register, the page's own strip shows them).
   const leadBand = !!user && !!user.lead && isTeachDept(user.dept) && !(shown === "board" && (tab === "correction" || tab === "register")) && shown !== "register";
   const preview = previewing();
+  // On the Halls page the phone speaks for its post only: the old rooms' calls stay silent there.
+  const inHalls = shown === "halls" || (shown === "board" && tab === "halls");
+  const halls = <HallsPage now={now} views={views} onAttendance={() => setAttOpen(true)} />;
 
   return (
     <div
@@ -704,7 +733,7 @@ export function App() {
               test={testMode()}
               attOff={!!board.attOff}
               link={link}
-              onTap={canCorrect ? () => setAttOpen(true) : undefined}
+              onTap={canAttend ? () => setAttOpen(true) : undefined}
             />
             <button
               type="button"
@@ -792,9 +821,14 @@ export function App() {
       ) : shown === "books" ? (
         <BooksPage board={board} views={views} now={now} />
       ) : shown === "print" ? (
-        <PrintPage />
+        <PrintPage onHalls={canHalls ? () => openPage("halls") : undefined} />
+      ) : shown === "halls" ? (
+        halls
       ) : tab === "us" ? null : tab === "class" ? (
-        <ManagerPage board={board} views={views} now={now} canManage={isManager} meId={user._id} />
+        <>
+          {canHalls && !tabs.some((t) => t.id === "halls") && <HallsLine onOpen={() => openPage("halls")} />}
+          <ManagerPage board={board} views={views} now={now} canManage={isManager} meId={user._id} />
+        </>
       ) : tab === "correction" ? (
         <Focus board={board} views={views} now={now} />
       ) : tab === "evaluation" ? (
@@ -810,7 +844,9 @@ export function App() {
       ) : tab === "books" ? (
         <BooksPage board={board} views={views} now={now} />
       ) : tab === "print" ? (
-        <PrintPage />
+        <PrintPage onHalls={canHalls ? () => openPage("halls") : undefined} />
+      ) : tab === "halls" ? (
+        halls
       ) : tab === "boss" ? (
         <BossPage board={board} views={views} now={now} />
       ) : tab === "progress" ? (
@@ -846,6 +882,8 @@ export function App() {
               ? 0
               : r.id === "books"
                 ? booksRed
+              : r.id === "halls"
+                ? hallsRed
               : r.id === "fighter" || r.id === "master"
                 ? deptRed(r.id)
                 : r.id === "consult"
@@ -889,6 +927,8 @@ export function App() {
                 <BooksMark />
               ) : r.id === "print" ? (
                 <PrintMark />
+              ) : r.id === "halls" ? (
+                <HallsMark />
               ) : (
                 <span class="tab-mark" aria-hidden="true" />
               )}
@@ -898,10 +938,10 @@ export function App() {
           );
         })}
       </nav>
-      {attOpen && canCorrect && <AttendanceSheet board={board} views={views} now={now} onClose={() => setAttOpen(false)} />}
+      {attOpen && canAttend && <AttendanceSheet board={board} views={views} now={now} onClose={() => setAttOpen(false)} />}
       <Toasts />
       <PdfHost />
-      <Alerts role={role} board={board} views={views} now={now} live={link.connected} me={user} />
+      {!inHalls && <Alerts role={role} board={board} views={views} now={now} live={link.connected} me={user} />}
       {(hash.join || hash.setup) && (
         <Sheet
           title={`Signed in as ${user.name}`}
@@ -1066,6 +1106,8 @@ export function alertItems(role: Role, board: Board, views: View[], now: number,
   // taps Sent, then "Kumar hasn't reached Ilham." after 3 minutes; and a knock when one of her department's students runs
   // out of work. Nothing of Correction's: her Correction tab is for homework and papers.
   // The owner working in a department (Settings → Roles → your own app) hears it as its people do.
+  // Someone with no job in the old rooms (the class of two halls: a post, Fees, Print) never says their calls (1 Jan 2027).
+  if (person && person.role !== "owner" && person.tabs.length === 0 && !isTeachDept(person.dept)) return items;
   const lead = person && person.lead && isTeachDept(person.dept) ? person.dept : null;
   if (person && isTeachDept(person.dept)) {
     for (const c of board.calls) {

@@ -403,4 +403,28 @@ function DeskFor(props: { pick: DeskPick; view: View | null; acc: Acc | null; gr
 
 /** "Sure? Tap again" takes a second tap at least this long after the first. */
 export const SURE_MS = 450;
+/** "Sure? Tap again" for a few seconds; a double tap is not a yes. */
+export function useSure(): [string | null, (key: string, go: () => void) => void] {
+  const [sure, setSure] = useState<string | null>(null);
+  const at = useRef(0);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(null), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
+  return [
+    sure,
+    (key, go) => {
+      if (sure !== key) {
+        tone("tick");
+        at.current = Date.now();
+        setSure(key);
+        return;
+      }
+      if (Date.now() - at.current < SURE_MS) return;
+      setSure(null);
+      go();
+    },
+  ];
+}
 const EMPTY: Acc = { sid: "", name: "", owe: 0, cr: 0, c: 0, b: 0, o: 0, bu: [], np: 0, paid: 0 };

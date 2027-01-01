@@ -1,8 +1,6 @@
 // The Print page (31 Dec 2026, the founder's SOP for the class of two halls: "nothing is printed at the centre: the app
-// suggests, he shares to the shop"; the rules: convex/lib/sheets.ts, its sums and words: src/printData.ts). Three tabs:
-// - Folders, after class: the students of that class as pills; the pad at the bottom shows the picked one's unit, every
-//   skill with its theory (T) and practice (P) sheet, the one he was to get last time ringed. One tap = the sheet he gets
-//   next, saved at once; the next name is picked by itself, so a folder costs one tap. The same tap again takes it back.
+// suggests, he shares to the shop"; the rules: convex/lib/sheets.ts, its sums and words: src/printData.ts). Two tabs (the
+// third, one tap a folder after class, went on 1 Jan 2027: the Halls page knows each student's next sheet from its own taps):
 // - To print: what the next class needs beyond the racks, sheet by sheet, − and + on each; where the sheets end, in red;
 //   Share = one PDF with every copy inside, in the racks' order, and the message for the shop; then it waits "at the shop"
 //   (never asked for twice) until Printed puts the copies in the racks and the bill in the books (Undo).
@@ -13,13 +11,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { slClock, slDay } from "../convex/lib/day";
-import { bySkill, KIND_NAMES, papersOf, placeOn, RACK_NAMES, rackOf, sheetName, type PrintLine, type Rack, type Step, type StepKind } from "../convex/lib/sheets";
-import type { PrintBoard, PrintJob, PrintKid } from "../convex/sheets";
+import { bySkill, KIND_NAMES, papersOf, RACK_NAMES, rackOf, sheetName, type PrintLine, type Rack } from "../convex/lib/sheets";
+import type { PrintBoard, PrintJob } from "../convex/sheets";
 import { errorText, fetchOnce, mutate } from "./backend";
-import { TAP_GUARD_MS } from "./focusData";
-import { HRow } from "./hrow";
 import { useQuery } from "./live";
-import { DeskPad, NamePills, SURE_MS, useDeskPage, type NamePill } from "./moneyDesk";
+import { DeskPad, useDeskPage, useSure } from "./moneyDesk";
 import { rs } from "./moneyData";
 import { dayWords } from "./moneySheet";
 import { onceCaption } from "./printCost";
@@ -31,38 +27,31 @@ import {
   endsOf,
   endWords,
   fewNames,
-  foldersOf,
   forgotten,
   gotOf,
   listOf,
-  nextFolder,
   oldCopies,
   racksInUse,
-  refWords,
   slotsOf,
-  stepShort,
-  stepWords,
   sumOf,
   toSend,
-  unitFor,
   unitsOfKid,
   unitToMake,
-  type PrintUnit,
+  untapped,
   type Slot,
 } from "./printData";
 import { ShareSheet, type MadePdf } from "./printShare";
 import { act, allUnits, may, toast, unitOf } from "./store";
 import { tone } from "./tones";
 
-type Tab = "folders" | "toprint" | "racks";
+type Tab = "toprint" | "racks";
 const TAB_KEY = "aristora.printTab";
 
 function loadTab(): Tab {
   try {
-    const t = localStorage.getItem(TAB_KEY);
-    return t === "toprint" || t === "racks" ? t : "folders";
+    return localStorage.getItem(TAB_KEY) === "racks" ? "racks" : "toprint";
   } catch {
-    return "folders";
+    return "toprint";
   }
 }
 
@@ -70,7 +59,7 @@ const unitNo = (code: string) => code.replace(/\D/g, "") || code;
 /** "Today" in the middle of a sentence; a date ("Fri 15 Jan") keeps its capital. */
 const lower = (day: string) => day.replace(/^(Today|Yesterday)$/, (x) => x.toLowerCase());
 
-export function PrintPage() {
+export function PrintPage(props: { /** Opens the Halls page (unset: not hers). */ onHalls?: () => void }) {
   const d = useQuery<PrintBoard>(api.sheets.print, {});
   const [tab, setTabRaw] = useState<Tab>(loadTab);
   const ready = !!d && d.kids.length > 0;
@@ -92,16 +81,12 @@ export function PrintPage() {
       </main>
     );
   }
-  const left = foldersOf(d).left;
   const copies = listOf(d).reduce((a, l) => a + l.n, 0);
   const due = countState(d, slDay).due || oldCopies(d).length > 0;
   return (
     <main class="page mn-page mnx-page prt-page" data-mode={tab}>
       <div class="stick mnx-stick" ref={stick}>
         <nav class="segc plain mn-seg" aria-label="Print">
-          <button type="button" class={`segc-b${tab === "folders" ? " on" : ""}`} aria-pressed={tab === "folders"} onClick={() => setTab("folders")}>
-            Folders {left > 0 && <small>{left}</small>}
-          </button>
           <button type="button" class={`segc-b${tab === "toprint" ? " on" : ""}`} aria-pressed={tab === "toprint"} onClick={() => setTab("toprint")}>
             To print {copies > 0 && <small>{copies}</small>}
           </button>
@@ -115,10 +100,8 @@ export function PrintPage() {
         <p class="mnx-empty">
           Nobody learns from the sheets yet. Tick the class of two halls first: {may("students") ? "" : "whoever has the students' list opens "}Settings → Students → a grade → Class of two halls.
         </p>
-      ) : tab === "folders" ? (
-        <Folders d={d} onList={() => setTab("toprint")} />
       ) : tab === "toprint" ? (
-        <ToPrint d={d} onFolders={() => setTab("folders")} />
+        <ToPrint d={d} onHalls={props.onHalls} />
       ) : (
         <Racks d={d} />
       )}
@@ -126,198 +109,7 @@ export function PrintPage() {
   );
 }
 
-// ---------------------------------------------------------------- Folders
-
-const sameStep = (a: Step | null | undefined, b: Step) => !!a && a.u === b.u && a.k === b.k && a.s === b.s;
-
-function Folders(props: { d: PrintBoard; onList: () => void }) {
-  const { d } = props;
-  // A tap shows at once; when the server's answer is here its value counts again.
-  const [mine, setMine] = useState<Record<string, Step>>({});
-  useEffect(() => {
-    const kept = Object.entries(mine).filter(([id, s]) => {
-      const k = d.kids.find((x) => x.id === id);
-      return k && !(k.done && sameStep(k.at, s));
-    });
-    if (kept.length !== Object.keys(mine).length) setMine(Object.fromEntries(kept));
-  }, [d]);
-  const kids = d.kids.map((k): PrintKid => (mine[k.id] ? { ...k, at: mine[k.id], done: true } : k));
-  const f = foldersOf({ ...d, kids });
-  // The first folder not tapped yet is picked as the page opens; after that only her taps move it.
-  const [pick, setPick] = useState<string | null>(() => nextFolder(d, foldersOf(d).now, null));
-  const [unitOn, setUnitOn] = useState<string | null>(null);
-  const movedAt = useRef(0);
-  const k = kids.find((x) => x.id === pick) ?? null;
-  const units = k ? unitsOfKid(d, k) : [];
-  const u = units.find((x) => x.u === unitOn) ?? (k ? unitFor(units, k) : null);
-  const mixed = new Set(kids.map((x) => x.grade)).size > 1;
-
-  const choose = (id: string | null) => {
-    setPick(id);
-    setUnitOn(null);
-  };
-  const drop = (id: string) => setMine((m) => Object.fromEntries(Object.entries(m).filter(([x]) => x !== id)));
-  const tap = async (to: Step) => {
-    // A double tap must never land on the next student.
-    if (!k || Date.now() - movedAt.current < TAP_GUARD_MS) return;
-    const was = k;
-    const again = was.done && sameStep(was.at, to);
-    tone(again ? "clear" : "tick");
-    if (!again) setMine((m) => ({ ...m, [was.id]: to }));
-    if (!was.done) {
-      movedAt.current = Date.now();
-      choose(nextFolder(d, f.now, was.id));
-    }
-    const args = { sid: was.id as Id<"students">, u: to.u as Id<"units">, k: to.k, s: to.s };
-    const r = await act(() => mutate(api.sheets.setNext, args));
-    if (!r) {
-      drop(was.id);
-      choose(was.id);
-      return;
-    }
-    if (again) {
-      drop(was.id);
-      toast(`${was.name}: his tap is taken back.`);
-      return;
-    }
-    toast(`${was.name}: ${r.next === "N" ? "the unit is finished" : `next ${r.next}`}.`, "info", () => {
-      drop(was.id);
-      choose(was.id);
-      // Tapped before this class already: that tap comes back. Else only this very tap goes.
-      const back = was.done && was.at ? { sid: args.sid, u: was.at.u as Id<"units">, k: was.at.k, s: was.at.s } : { ...args, undo: true };
-      void act(() => mutate(api.sheets.setNext, back));
-    });
-  };
-
-  const pill = (x: PrintKid, away: boolean): NamePill => ({
-    id: x.id,
-    name: x.name,
-    cls: x.done && !away ? "mnx-s-paid" : away || !unitsOfKid(d, x).length ? "mnx-away" : "",
-    small: !unitsOfKid(d, x).length ? "no sheets" : x.done || away ? stepShort(x.at) || (away ? "new" : "") : "",
-    tag: mixed ? String(x.grade) : undefined,
-    aria: `${x.done && !away ? "tapped, " : ""}${stepWords(d, x)}`,
-  });
-  const allDone = f.now.length > 0 && f.left === 0;
-  const done = f.now.filter((x) => x.done).length;
-  /** Ticked, and nobody has had a class with sheets: nothing to tap, only the first list to send (until its copies are here). */
-  const first = !d.day && d.units.length > 0 && kids.every((x) => !x.at);
-  const list = allDone || (first && listOf(d).some((l) => l.n > 0));
-  return (
-    <div class="mnx-body">
-      <p class="prt-day">
-        <b>{d.day ? `Class: ${dayWords(d.day, d.today)}` : "No class with sheets yet"}</b>
-        <span>{!f.now.length ? "" : f.left === 0 ? "every folder is tapped" : `${done} of ${done + f.left} folders tapped`}</span>
-      </p>
-      {f.now.length > 0 && <NamePills label="The folders of this class" pills={f.now.map((x) => pill(x, false))} on={(id) => id === pick} onPick={(p) => choose(p.id)} empty="" />}
-      {f.rest.length > 0 && (
-        <>
-          <h3 class="block-title prt-h">{d.day ? "Not in that class" : "The students"}</h3>
-          <NamePills label={d.day ? "Students who were not in that class" : "The students"} pills={f.rest.map((x) => pill(x, true))} on={(id) => id === pick} onPick={(p) => choose(p.id)} empty="" />
-        </>
-      )}
-      <p class="muted small prt-help">
-        {first ? `Before the first class there is nothing to tap: everybody starts with the skill check${list ? ", and the first list is ready" : ""}. After it, for each folder: ` : ""}
-        {first ? "find" : "Open his folder, find"} his last sheet, tap the next one he gets: T = theory, P = practice. A sheet he hasn't finished stays in his folder: tap the one after it.
-      </p>
-      <DeskPad label={k ? `${k.name}: his next sheet` : "His next sheet"} cls="prt-pad">
-        <p class={`mnx-who${k ? "" : " idle"}`}>
-          <b>{k ? k.name : allDone ? "All folders are done" : first ? (list ? "The first list is ready" : "Ready for the first class") : "Tap a name"}</b>
-          {k && <i class="mn-g">{k.grade}</i>}
-          <span>{k ? stepWords(d, k) : allDone || first ? "" : "his unit opens here"}</span>
-          {!k && list && (
-            <button type="button" class="prt-go" onClick={props.onList}>
-              To print ›
-            </button>
-          )}
-        </p>
-        {units.length > 0 ? (
-          <HRow as="nav" class="prt-units" label="His unit" list={units.map((x) => x.u).join(",")} at={u?.u}>
-            {units.map((x) => (
-              <button key={x.u} type="button" class={`prt-u${x.u === u?.u ? " on" : ""}`} data-u="" aria-pressed={x.u === u?.u} aria-label={`Unit ${unitNo(x.code)}: ${x.ta}`} onClick={() => setUnitOn(x.u)}>
-                <b>{unitNo(x.code)}</b>
-                <span>{x.ta}</span>
-              </button>
-            ))}
-          </HRow>
-        ) : (
-          <p class="prt-nounit">{k ? `Grade ${k.grade} has no unit with sheets in the app yet.` : ""}</p>
-        )}
-        <Road u={u} k={k} onTap={(to) => void tap(to)} />
-      </DeskPad>
-    </div>
-  );
-}
-
-/** A unit's sheets as one square each: T and P of every skill, then the check, the test and "finished". Always in place. */
-function Road(props: { u: PrintUnit | null; k: PrintKid | null; onTap: (to: Step) => void }) {
-  const { u, k } = props;
-  const n = u?.n ?? 10;
-  // Ten squares in a line are as wide as a keyboard's keys; more skills than that take two lines each.
-  const cols = n > 10 ? Math.ceil(n / 2) : Math.max(5, n);
-  const lines = Array.from({ length: Math.ceil(n / cols) }, (_, i) => Array.from({ length: Math.min(cols, n - i * cols) }, (_, j) => i * cols + j + 1));
-  const at = u && k?.at?.u === u.u ? placeOn(n, k.at) : null;
-  const square = (kind: StepKind, s: number, text: string) => {
-    const place = placeOn(n, { k: kind, s });
-    const look = at === null ? "" : place === at ? (k!.done ? " on" : " was") : place < at ? " past" : "";
-    const skill = s && u ? `, ${u.skills[s - 1] ?? ""}` : "";
-    return (
-      <button key={`${kind}${s}`} type="button" class={`prt-c k-${kind}${look}`} disabled={!u || !k} aria-pressed={look === " on"} aria-label={`${refWords({ k: kind, s })}${skill}${look === " was" ? " (his next sheet last time)" : ""}`} onClick={() => u && props.onTap({ u: u.u, k: kind, s })}>
-        {text}
-      </button>
-    );
-  };
-  return (
-    <>
-      <div class={`prt-road${lines.length > 1 ? " two" : ""}`} style={{ gridTemplateColumns: `16px repeat(${cols}, minmax(0, 1fr))` }}>
-        {lines.map((skills, i) =>
-          (["T", "P"] as const).map((kind) => (
-            <Fragment key={`${kind}${i}`}>
-              <b class={`prt-l k-${kind}`} aria-hidden="true">
-                {kind}
-              </b>
-              {skills.map((s) => square(kind, s, String(s)))}
-              {Array.from({ length: cols - skills.length }, (_, j) => (
-                <i key={j} />
-              ))}
-            </Fragment>
-          )),
-        )}
-      </div>
-      <div class="prt-ends">
-        {square("C", 0, "Skill check")}
-        {square("U", 0, "Unit test")}
-        {square("N", 0, "Unit finished ✓")}
-      </div>
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- To print
-
-/** "Sure? Tap again" for a few seconds; a double tap is not a yes. */
-function useSure(): [string | null, (key: string, go: () => void) => void] {
-  const [sure, setSure] = useState<string | null>(null);
-  const at = useRef(0);
-  useEffect(() => {
-    if (!sure) return;
-    const t = setTimeout(() => setSure(null), 4000);
-    return () => clearTimeout(t);
-  }, [sure]);
-  return [
-    sure,
-    (key, go) => {
-      if (sure !== key) {
-        tone("tick");
-        at.current = Date.now();
-        setSure(key);
-        return;
-      }
-      if (Date.now() - at.current < SURE_MS) return;
-      setSure(null);
-      go();
-    },
-  ];
-}
 
 /** A print file's PDF once the server has made it (convex/sheetPdf.ts). */
 async function fileOf(id: Id<"sheetPrints">): Promise<MadePdf> {
@@ -351,7 +143,7 @@ async function markPrinted(what: { job: PrintJob } | { items: Listed; sum: { cop
 /** "today, 5:52 PM", "Mon 11 Jan, 5:52 PM": when a file went to the shop. */
 const whenWords = (p: PrintJob, today: string) => (p.sentAt ? `${lower(dayWords(slDay(p.sentAt), today))}, ${slClock(p.sentAt)}` : "");
 
-function ToPrint(props: { d: PrintBoard; onFolders: () => void }) {
+function ToPrint(props: { d: PrintBoard; onHalls?: () => void }) {
   const { d } = props;
   const lines = listOf(d);
   /** His − and +, by sheet, until the list is sent or printed. */
@@ -365,7 +157,7 @@ function ToPrint(props: { d: PrintBoard; onFolders: () => void }) {
   const made = useRef<{ key: string; id: Id<"sheetPrints"> } | null>(null);
   const send = toSend(lines, more);
   const sum = sumOf(send, d.paper);
-  const left = foldersOf(d).left;
+  const none = untapped(d);
   const counted = d.kids.filter((k) => k.counted);
   const out = d.kids.filter((k) => !k.counted);
   const fresh = counted.filter((k) => !k.at && unitsOfKid(d, k).length > 0);
@@ -459,14 +251,16 @@ function ToPrint(props: { d: PrintBoard; onFolders: () => void }) {
   };
   return (
     <div class="mnx-body">
-      {left > 0 && (
+      {none && (
         <p class="boss-say t-amber prt-say">
           <span>
-            {left} {left === 1 ? "folder" : "folders"} of {classWords(dayWords(d.day!, d.today))} {left === 1 ? "is" : "are"} not tapped yet. Tap {left === 1 ? "it" : "them"} first: this list follows.
+            {none.none === none.came ? "Nobody was" : `${none.none} of the ${none.came} who came were not`} tapped on the Halls page in {classWords(dayWords(d.day!, d.today))}: the list can't know their next sheet. First put them right from their folders: Halls › Desk › Not in class.
           </span>
-          <button type="button" class="btn small" onClick={props.onFolders}>
-            Folders
-          </button>
+          {props.onHalls && (
+            <button type="button" class="btn small" onClick={props.onHalls}>
+              Halls ›
+            </button>
+          )}
         </p>
       )}
       {endsOf(d).map((e) => {
@@ -512,7 +306,7 @@ function ToPrint(props: { d: PrintBoard; onFolders: () => void }) {
           </section>
         );
       })}
-      {lines.length > 0 && lines.every((l) => l.n === 0) && (
+      {!none && lines.length > 0 && lines.every((l) => l.n === 0) && (
         <p class="boss-say t-green">Nothing to print: {d.shop.length ? "the racks and the shop have" : "the racks have"} enough for the next class.</p>
       )}
       {rack("desk")}
@@ -701,7 +495,7 @@ function SlotBox(props: { slot: Slot; name: string; today: string }) {
   const done = slot.cAt !== null && slDay(slot.cAt) === props.today;
   return (
     <label class={`prt-slot${done ? " ok" : ""}${slot.have || typed ? "" : " zero"}`}>
-      <span>{stepShort({ u: slot.u, k: slot.k, s: slot.s })}</span>
+      <span>{slot.s ? `${slot.s} ${slot.k}` : slot.k}</span>
       <input
         inputMode="numeric"
         enterKeyHint="next"

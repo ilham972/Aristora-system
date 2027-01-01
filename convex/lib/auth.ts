@@ -11,12 +11,12 @@ import { inApp, onlinePaid } from "./member";
 import { sha256Hex } from "./sha256";
 
 export type Tab = "correction" | "theory" | "evaluation" | "manager";
-export type Extra = "students" | "books" | "reports" | "feedback" | "photos" | "consult" | "community" | "money" | "bookings";
+export type Extra = "students" | "books" | "reports" | "feedback" | "photos" | "consult" | "community" | "money" | "bookings" | "halls";
 /** "any" = any signed-in person; "owner" = the owner only. */
 export type Perm = Tab | Extra | "owner" | "any";
 
 export const TABS: Tab[] = ["correction", "theory", "evaluation", "manager"];
-export const EXTRAS: Extra[] = ["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings"];
+export const EXTRAS: Extra[] = ["students", "books", "reports", "feedback", "photos", "consult", "community", "money", "bookings", "halls"];
 
 /** The exact words every signed-out request fails with (the phones look for them). */
 export const SIGNED_OUT = "This phone is signed out. Sign in again.";
@@ -47,6 +47,7 @@ const PERM_WORDS: Record<Exclude<Perm, "any">, string> = {
   community: "Community (posts in the students' Us tab)",
   money: "Money (the Fees, Books and Print pages)",
   bookings: "Bookings (the O/L book's families: messages, payments, posting, and that page's settings)",
+  halls: "the Halls page (the class of two halls)",
   owner: "the owner",
 };
 

@@ -2,56 +2,41 @@
 // (convex/sheets.ts `print`; the server's own tests: tests/sheets.test.ts).
 import { describe, expect, test } from "vitest";
 import type { PrintBoard, PrintKid } from "../convex/sheets";
-import { amountWords, classWords, copiesOf, countState, endsOf, endWords, fewNames, foldersOf, forgotten, gotOf, listOf, nextFolder, oldCopies, racksInUse, slotsOf, stepShort, stepWords, sumOf, toSend, unitFor, unitsOfKid, unitToMake, whoWords } from "../src/printData";
+import { amountWords, classWords, copiesOf, countState, endsOf, endWords, fewNames, forgotten, gotOf, listOf, oldCopies, racksInUse, slotsOf, sumOf, toSend, unitsOfKid, unitToMake, untapped, whoWords } from "../src/printData";
 
 const unit = (code: string, over: Partial<PrintBoard["units"][number]> = {}): PrintBoard["units"][number] => ({ u: code, grade: 7, code, n: 3, v: 1, order: 1000 + Number(code.slice(1)), ta: `அலகு ${code}`, skills: ["அ", "ஆ", "இ"], ...over });
-const kid = (name: string, over: Partial<PrintKid> = {}): PrintKid => ({ id: name, name, grade: 7, day: "2027-01-15", counted: true, at: null, had: [], pace: 6, done: false, ...over });
+const kid = (name: string, over: Partial<PrintKid> = {}): PrintKid => ({ id: name, name, grade: 7, day: "2027-01-15", counted: true, at: null, had: [], skip: [], pace: 6, here: false, done: false, ...over });
 const board = (over: Partial<PrintBoard> = {}): PrintBoard => ({ now: 0, today: "2027-01-15", day: "2027-01-15", paper: 7, units: [unit("U05")], kids: [], rack: [], shop: [], last: [], ...over });
 const rack = (u: string, k: "T" | "P" | "C" | "U", s: number, have: number, over: Partial<PrintBoard["rack"][number]> = {}) => ({ u, k, s, v: 1, have, cAt: null, cBy: null, ...over });
 
-describe("the folders after class", () => {
-  test("the open class's names A–Z, the others under them; the next one not tapped yet, going round once", () => {
-    const d = board({ kids: [kid("vimal"), kid("Asha", { done: true }), kid("Kumar"), kid("Old", { day: "2027-01-08" }), kid("New", { day: null })] });
-    const f = foldersOf(d);
-    expect(f.now.map((k) => k.name)).toEqual(["Asha", "Kumar", "vimal"]);
-    expect(f.rest.map((k) => k.name)).toEqual(["New", "Old"]);
-    expect(f.left).toBe(2);
-    expect(nextFolder(d, f.now, null)).toBe("Kumar");
-    expect(nextFolder(d, f.now, "Kumar")).toBe("vimal");
-    expect(nextFolder(d, f.now, "vimal")).toBe("Kumar"); // round to the start
-    expect(nextFolder(d, [kid("Asha", { done: true })], "Asha")).toBeNull();
-    // A grade with no sheets at all has nothing to tap: never waited for.
-    const g9 = board({ kids: [kid("Asha", { done: true }), kid("Tara", { grade: 9 })] });
-    expect(foldersOf(g9).left).toBe(0);
-    expect(nextFolder(g9, foldersOf(g9).now, null)).toBeNull();
-    // A new version with fewer skills: his sheet is gone, his folder asks for a tap again.
-    const cut = board({ units: [unit("U05", { n: 2, v: 2 })], kids: [kid("Asha", { done: true, at: { u: "U05", k: "T", s: 3 } })] });
-    expect(foldersOf(cut).left).toBe(1);
-    expect(stepWords(cut, cut.kids[0])).toBe("version 2 has no skill 3: tap his next sheet");
-    // Nobody has come yet: everyone is under "the others".
-    expect(foldersOf(board({ day: null, kids: [kid("New", { day: null })] })).now).toEqual([]);
+describe("the last class", () => {
+  test("nobody was tapped on the Halls page, or half of them not: the list says so, with how many to put right", () => {
+    const say = (...xs: PrintKid[]) => {
+      const u = untapped(board({ kids: xs }));
+      return u && `${u.none} of ${u.came}`;
+    };
+    const kids = (n: number, over: Partial<PrintKid> = {}) => Array.from({ length: n }, (_, i) => kid(`K${i}${over.done ? "d" : ""}`, over));
+    expect(say(...kids(4))).toBe("4 of 4");
+    // The phones died in the middle: the rest is still said, until they are put right.
+    expect(say(...kids(7), ...kids(8, { done: true }))).toBe("7 of 15");
+    expect(say(...kids(4), ...kids(11, { done: true }))).toBe("4 of 15");
+    // Two or three slow ones who sat with one sheet the whole class are no paper class.
+    expect(say(...kids(3), ...kids(12, { done: true }))).toBeNull();
+    expect(say(...kids(2))).toBeNull();
+    // Still in class, not in that class, no sheets for his grade: nobody waits for him.
+    expect(say(...kids(4, { here: true }))).toBeNull();
+    expect(say(...kids(2), kid("Old", { day: "2027-01-08" }), kid("New", { day: null }), kid("Tara", { grade: 9 }))).toBeNull();
+    // Before the first class nobody has a folder.
+    expect(untapped(board({ day: null, kids: kids(4, { day: null }) }))).toBeNull();
   });
 
-  test("his pad opens on the unit he is in; finished or new: the first he hasn't had", () => {
+  test("a student's units: his grade's; the O/L topics for Grades 10 and 11; the one he is in", () => {
     const d = board({ units: [unit("U05"), unit("U06"), unit("U01", { u: "g8", grade: 8 }), unit("U01", { u: "ol", grade: 12 })] });
-    const his = (k: Partial<PrintKid>) => unitFor(unitsOfKid(d, kid("K", k)), kid("K", k))?.u ?? null;
-    expect(his({})).toBe("U05");
-    expect(his({ at: { u: "U06", k: "P", s: 2 }, had: ["U05", "U06"] })).toBe("U06");
-    expect(his({ at: { u: "U05", k: "N", s: 0 }, had: ["U05"] })).toBe("U06");
-    expect(his({ at: { u: "U06", k: "N", s: 0 }, had: ["U05", "U06"] })).toBe("U06"); // nothing after it yet: still his
-    expect(his({ grade: 8 })).toBe("g8");
-    expect(his({ grade: 9 })).toBeNull();
-    expect(unitsOfKid(d, kid("K", { grade: 11 })).map((u) => u.u)).toEqual(["ol"]);
-  });
-
-  test("his next sheet in a few words, as the sheet's own name", () => {
-    const d = board();
-    expect([null, { u: "U05", k: "T" as const, s: 2 }, { u: "U05", k: "C" as const, s: 0 }, { u: "U05", k: "N" as const, s: 0 }].map(stepShort)).toEqual(["", "2 T", "C", "unit ✓"]);
-    expect(stepWords(d, kid("K"))).toBe("new: he starts with the skill check");
-    expect(stepWords(d, kid("K", { grade: 9 }))).toBe("no sheets for his grade yet");
-    expect(stepWords(d, kid("K", { at: { u: "U05", k: "T", s: 2 } }))).toBe("next: 7·05·2 T1");
-    expect(stepWords(d, kid("K", { at: { u: "U05", k: "N", s: 0 } }))).toBe("7·05 is finished: the next unit");
-    expect(stepWords(d, kid("K", { at: { u: "gone", k: "T", s: 1 } }))).toMatch(/not in the app any more/);
+    const his = (k: Partial<PrintKid>) => unitsOfKid(d, kid("K", k)).map((u) => u.u);
+    expect(his({})).toEqual(["U05", "U06"]);
+    expect(his({ grade: 8, at: { u: "U06", k: "P", s: 2 }, had: ["U06"] })).toEqual(["U06", "g8"]);
+    expect(his({ grade: 11 })).toEqual(["ol"]);
+    expect(his({ grade: 9 })).toEqual([]);
   });
 });
 
