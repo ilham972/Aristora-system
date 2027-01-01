@@ -1100,8 +1100,30 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   const R2 = await at(backend, "room2");
   await contains(R2.locator(".hls-reh.on"), "Rehearsal.");
   expect(await R2.getByRole("button", { name: "End it" }).count()).toBe(0);
-  await corrects(R2, "Asha demo", [1, 3], "1 of 3 signed");
-  await does(O, "Asha demo", "Give 7·05·1 T1");
+  // One of them has written his practice sheet already: corrected on the Correction page like anybody's.
+  await pick(O, "Asha demo");
+  await padOf(O).getByRole("button", { name: /^More about Asha demo/ }).click();
+  await O.locator(".hls-him").getByRole("button", { name: "Practice sheet, skill 1" }).click();
+  await O.locator(".hls-him").getByRole("button", { name: "Writing it" }).click();
+  await nameOf(R2, "Asha demo").click();
+  await does(R2, "Asha demo", "Correct ›");
+  // Her name is in the row, as in a real class; nobody can sign her in from here, and Grade 7 counts only the real ones.
+  await contains(R2.locator(".fc-names .fc-nm.on"), "Asha demo");
+  await count(R2.locator(".fc-names .fc-nm"), 5);
+  await contains(R2.locator(".fc-out"), "Rehearsal. His marks count nowhere.");
+  await count(R2.getByRole("button", { name: "Sign him in" }), 0);
+  await contains(R2.locator(".fc-grades .gp.on"), "0/1");
+  await shot(R2, "h6-02-rehearsal-correction");
+  await marksSheet(R2, () => [2], "82%: Hall 2 explains. Wrong: Q2.");
+  await toHalls(R2);
+  await posts(O).getByRole("button", { name: /^Hall 2/ }).click();
+  await pick(O, "Asha demo");
+  await contains(O.locator(".hls-card"), "Q2");
+  await does(O, "Asha demo", "Explained");
+  await pick(O, "Asha demo");
+  await does(O, "Asha demo", "Practice sheet signed");
+  await posts(O).getByRole("button", { name: /^Desk/ }).click();
+  await does(O, "Asha demo", "Give 7·05·2 T");
   await shot(O, "h6-02-rehearsal");
   await O.setViewportSize({ width: 320, height: 568 });
   expect.soft(await fits(O), "the rehearsal at 320").toBe("");
@@ -1114,7 +1136,13 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   await O.getByRole("button", { name: "Sure? Tap again" }).click();
   await contains(O.locator(".mnx-empty"), "Nobody is in class.");
   await count(R2.locator(".mnx-p"), 0);
-  expect(await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").collect()).length)).toBe(0);
+  // Nothing of the made-up students stays: no seat, no story, no marks, no line of history (Kumar's own are still there).
+  const stays = await backend.t.run(async (ctx) => {
+    const of = async (x: { studentId?: Id<"students"> }) => (x.studentId ? ((await ctx.db.get(x.studentId))?.name ?? "somebody who is gone") : "nobody");
+    const rows = [...(await ctx.db.query("progress").collect()), ...(await ctx.db.query("events").collect())];
+    return { seats: (await ctx.db.query("sheetSeats").collect()).length, runs: (await ctx.db.query("sheetRuns").collect()).length, whose: [...new Set(await Promise.all(rows.map(of)))].sort(), told: (await ctx.db.query("events").collect()).filter((e) => /demo/.test(e.name ?? "")).length };
+  });
+  expect(stays).toEqual({ seats: 0, runs: 0, whose: ["Kumar", "nobody"], told: 0 });
 
   // Nila has no Halls page; the owner gives it to her, and her phone has it at once.
   const N = await phone(backend, "class", "nila-halls-token-0123456789abcdefghijklmnop");

@@ -3908,6 +3908,13 @@ body.locked.fc-marking .toasts {
 .fc-out .btn {
   flex: none;
 }
+/* A rehearsal's made-up student: the violet of the Halls page's line. */
+.fc-out.reh {
+  padding: 8px 10px;
+  border: 1.5px dashed var(--evaluation);
+  background: var(--evaluation-soft);
+  color: var(--evaluation-ink);
+}
 .fc-lb:active {
   transform: scale(0.94);
 }

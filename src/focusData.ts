@@ -58,6 +58,9 @@ export function homeAll(v: View): number {
   return homeLevels(v).length + [...v.others, ...(v.sk ?? [])].reduce((a, b) => a + homeLevels(b).length, 0);
 }
 
+/** A made-up student of a rehearsal (the Halls page): his name stands in the row like any, he is never signed in, and he counts nowhere. */
+export const rehearses = (v: Pick<View, "s" | "where">): boolean => !!v.s.demo && !!v.s.sheet && v.where === "absent";
+
 /**
  * The name pills, in a fixed order (names never move under the finger): by grade, everyone signed in A–Z, then those
  * gone home with handed-in levels still to correct (their papers stayed). Every stage: the corrector may have to
@@ -67,13 +70,13 @@ export function focusPills(views: View[], drafts?: readonly Draft[] | null): Pil
   const here: View[] = [];
   const gone: View[] = [];
   for (const v of views) {
-    if (v.where !== "absent") here.push(v);
+    if (v.where !== "absent" || rehearses(v)) here.push(v);
     else if (v.ms?.waiting.length || halfMarked(v, drafts).length) gone.push(v);
   }
   const pill = (v: View): Pill => {
     const waiting = waitingAll(v); // in all his books (he works on several at once)
     let tone: PillTone = "";
-    if (v.where === "absent") tone = "home";
+    if (v.where === "absent" && !rehearses(v)) tone = "home";
     else if (v.s.sheet) tone = halfMarked(v, drafts).length ? "amber" : ""; // the class of two halls: he never waits, her own half-marked sheet does
     else if (v.kind === "none" && !waiting) tone = "nb";
     else if (v.noWork && v.ms?.needs.includes("correction")) tone = "red";

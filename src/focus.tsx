@@ -108,6 +108,7 @@ import {
   skNext,
   skPick,
   nextInRoom2,
+  rehearses,
   type InRoom2,
 } from "./focusData";
 import { BookRaceSheet } from "./bookRace";
@@ -1429,12 +1430,13 @@ function GradeBar(props: {
     <div class="fc-tools">
       <nav class="grade-pills fc-grades" aria-label="Show one grade">
         {GRADES.map((g) => {
-          const all = props.views.filter((x) => x.s.grade === g);
+          const there = props.views.filter((x) => x.s.grade === g);
+          const all = there.filter((x) => !rehearses(x));
           const here = all.filter((x) => x.where !== "absent").length;
           const c = props.home ? null : per.get(g);
           const h = props.home?.get(g);
           const on = props.grade === g;
-          const words = !all.length
+          const words = !there.length
             ? `Grade ${g}: no students`
             : props.home
               ? `Grade ${g}: ${h ? `${h.n} with photos from home` : "no photos from home"}`
@@ -1443,10 +1445,10 @@ function GradeBar(props: {
             <button
               key={g}
               type="button"
-              class={`gp${on ? " on" : ""}${all.length ? "" : " none"}${here ? " some" : ""}`}
+              class={`gp${on ? " on" : ""}${there.length ? "" : " none"}${here ? " some" : ""}`}
               aria-pressed={on}
               aria-label={words}
-              disabled={all.length === 0}
+              disabled={there.length === 0}
               onClick={() => props.onPick(g)}
             >
               <b>{g}</b>
@@ -1877,7 +1879,15 @@ function PaperHead(props: { v: View; later?: () => void; onCard: () => void; dra
         <BookRow v={v.home ?? v} open={bookId(v)} openStage={v.stage} />
       )}
       {isSkView(v) && <SkRow home={v.home ?? v} open={bookId(v)!} />}
-      {v.where === "absent" && <SignedOut v={v} />}
+      {rehearses(v) ? (
+        <p class="fc-out reh" role="status">
+          <span>
+            <b>Rehearsal.</b> His marks count nowhere.
+          </span>
+        </p>
+      ) : (
+        v.where === "absent" && <SignedOut v={v} />
+      )}
       {race && raceBook && raceStage && (
         <BookRaceSheet
           unitId={raceBook}

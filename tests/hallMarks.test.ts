@@ -15,7 +15,7 @@ import { checkKey } from "../convex/lib/key";
 import { computeMaster, type MState } from "../convex/lib/master";
 import schema from "../convex/schema";
 import type { View } from "../src/derive";
-import { bookToOpen, booksIn, draftOf, autoLevel, focusNeeds, focusPills, halfMarked, halfUnits, hallNext, hallToOpen, inRoom2, isHallView, nextInRoom2, noRoom, nextOpen, seatSheet, viewOfPaper, type Draft } from "../src/focusData";
+import { bookToOpen, booksIn, draftOf, autoLevel, focusNeeds, focusPills, halfMarked, halfUnits, hallNext, hallToOpen, inRoom2, isHallView, nextInRoom2, noRoom, nextOpen, rehearses, seatSheet, viewOfPaper, type Draft } from "../src/focusData";
 import type { HallPaper } from "../convex/hallMarks";
 import { waitingAll, withBooks } from "../src/derive";
 import { HALL_DATA, HALL_KEY, HALL_TAGS, hallItems, putHallBook } from "./hallBook";
@@ -860,6 +860,17 @@ describe("what the Correction page makes of it", () => {
     expect(withBooks([v])).toEqual([v]);
     // His row of units: amber where a sheet is half marked, also in a book that isn't here.
     expect([...halfUnits(v, [draft("Kumar", "u5", 5), draft("Kumar", "u6", 1), draft("Mala", "u8", 1)])].sort()).toEqual(["u5", "u6"]);
+  });
+
+  test("a rehearsal's made-up students stand in the names row after the real ones, though nobody signs them in", () => {
+    const real = halls("Kumar", { u5: none });
+    const made = halls("Asha demo", { u5: none }, { where: "absent" });
+    made.s = { ...made.s, demo: true };
+    const pill = (drafts: Draft[] = []) => focusPills([made, real], drafts).map((p) => [p.v.s.name, p.tone]);
+    expect(pill()).toEqual([["Kumar", ""], ["Asha demo", ""]]);
+    expect(pill([draft("Asha demo", "u5", 1)])).toEqual([["Kumar", ""], ["Asha demo", "amber"]]);
+    // (A demo student of the old classes is signed in like any, or not there at all.)
+    expect(rehearses({ ...made, s: { ...made.s, sheet: false } })).toBe(false);
   });
 
   test("the next sheet still to correct, for a student whose unit is not on the Halls page: strips of his sheet first, then the unit's first open one", () => {
