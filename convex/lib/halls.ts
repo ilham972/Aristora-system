@@ -468,6 +468,7 @@ const PLACE_WORDS: Record<Place, string> = {
 /** "learning his theory sheet": after "he is". */
 export function placeWords(x: Pick<Seat, "p" | "k" | "back">): string {
   if (x.p === "exam" && (x.back || x.k === "M")) return x.back ? "writing his wrong questions again, alone" : "writing the Mixed sheet";
+  if (x.p === "hand" && x.back) return "in Room 2 with his wrong questions again";
   return PLACE_WORDS[x.p];
 }
 

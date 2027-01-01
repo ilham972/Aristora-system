@@ -274,7 +274,9 @@ let wanted: HallPaper | null = null;
 let cameFor: HallPaper | null = null;
 export function openHallPaper(seat: HallPaper): void {
   wanted = seat;
-  emit();
+  // The paper that lay open here (the one before him) is put away first, as by a tap on another name.
+  leave();
+  setPaper(null);
 }
 /** The Halls page at Room 2 with him picked (app.tsx's; unset: not for her). */
 let toHalls: ((sid: string) => void) | undefined;

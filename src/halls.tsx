@@ -260,6 +260,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
             <Rows lists={lists} pill={pill} at={shown?.sid} />
             {post === "hall2" && shown && <Hall2Card r={shown} units={units} paper={paper(shown)} />}
             {noMarks && <p class="hls-none">A practice sheet is marked on the Correction page, not on this phone. Who can: <b>{correctors ? correctors.join(", ") : "…"}</b>.</p>}
+            {post === "room2" && !noMarks && shown?.p === "hand" && !shown.back && <p class="hls-none">Correct › opens his sheet with its answers. Save there sends him on.</p>}
             {post === "room2" && shown?.p === "hand" && shown.back && <Answers r={shown} paper={paper(shown)} x={wrong[stay] ?? []} onTap={mark} />}
           </>
         )}

@@ -15022,6 +15022,51 @@ body.sb-on {
   background: var(--amber-soft);
   color: var(--amber-ink);
 }
+.fc-hall.red {
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+/* Who waits in Room 2 (the class of two halls), before the names: always as wide, so no name moves. */
+.fc-r2 {
+  flex: none;
+  width: 104px;
+  height: 36px;
+  padding: 0 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink-3);
+  text-align: left;
+}
+.fc-r2 > small {
+  display: flex;
+  justify-content: space-between;
+  font: 600 11.5px/1 var(--font);
+  white-space: nowrap;
+}
+.fc-r2 > small > i {
+  font: 700 11.5px/1 var(--font);
+  font-style: normal;
+  color: var(--red-ink);
+}
+.fc-r2 > b {
+  overflow: hidden;
+  font: 700 14px/1.1 var(--font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fc-r2.on {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+.fc-r2:active:not(:disabled) {
+  transform: scale(0.96);
+}
 .fc-qmeta.fc-tyl {
   display: flex;
   flex-direction: column;
@@ -18025,7 +18070,8 @@ span.vs-play {
 .hls-p > em.k-T {
   color: var(--theory);
 }
-.hls-p > em.k-P {
+.hls-p > em.k-P,
+.hls-p > em.k-M {
   color: var(--evaluation);
 }
 .hls-p.hls-red {
@@ -18293,21 +18339,24 @@ span.vs-play {
   margin-right: 4px;
   font: 700 15px/1.2 var(--font);
 }
-.hls-twin {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  background: var(--green-soft);
+/* A question in parts: each part's label beside its answer, its Type after it where the parts differ. */
+.hls-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.hls-twin > b {
-  display: block;
-  margin-bottom: 3px;
-  font: 700 13px/1.2 var(--font);
-  color: var(--green-ink);
+.hls-parts > li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
 }
-.hls-twin .hls-ans .stg-w b,
-.hls-twin .hls-ans.all .stg-w {
-  color: var(--green-ink);
+.hls-parts > li > b {
+  font: 700 14px/1.2 var(--font);
+  color: var(--ink-3);
 }
 /* Room 1: a chair. The picked one shows everything; the other one the question he writes. */
 .hls-seat {
@@ -18423,7 +18472,7 @@ span.vs-play {
   min-height: 54px;
   padding: 6px 10px;
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(20px, auto) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   border: 1.5px solid var(--line);
