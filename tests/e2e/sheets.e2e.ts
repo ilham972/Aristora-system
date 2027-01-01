@@ -102,8 +102,9 @@ const made = (backend: B, u: Id<"units">) =>
 /** Nothing is being made any more; the phones hear of every file meanwhile, as they do from the real server. */
 const quiet = (backend: B) =>
   until(async () => {
-    await backend.push();
-    return !(await backend.t.run(async (ctx) => (await ctx.db.query("sheetMade").collect()).some((r) => r.job && !r.job.err)));
+    const busy = await backend.t.run(async (ctx) => (await ctx.db.query("sheetMade").collect()).some((r) => r.job && !r.job.err));
+    await backend.push(); // (after the look: the last file is heard of too)
+    return !busy;
   }, "the files are made", 90_000);
 /** What each page of a PDF says it is: "7·05·1 T 1/4", "7·05·1 P", "7·05 Mixed"; "" = a page with no name on it (a back). */
 async function pagesOf(path: string): Promise<string[]> {
