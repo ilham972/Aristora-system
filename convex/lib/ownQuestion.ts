@@ -28,18 +28,21 @@ const tablesOf = (text: string) =>
     .split("\n")
     .filter((l) => l.startsWith("@table"))
     .map((l) => l.replace(/^@table\s*/, "").split("//").map((r) => r.split("|").map((x) => x.trim())));
-const boxesIn = (text: string) => [...text.matchAll(/(?<!\[)\[([^[\]]*)\](?!\])/g)].map((m) => m[1].trim());
+/** Where "[ ]" is a box: in a line's maths, and in the whole of a ladder or a column sum (elsewhere it is two signs). */
+const drawn = (line: string) => (/^@(?:ladder|sum)\b/.test(line) ? line : (line.match(/\$[^$]*\$/g) ?? []).join(" "));
+const boxesIn = (text: string) => text.split("\n").flatMap((l) => [...drawn(l).matchAll(/(?<!\[)\[([^[\]]*)\](?!\])/g)].map((m) => m[1].trim()));
+const emptyIn = (text: string) => text.split("\n").reduce((n, l) => n + (drawn(l).match(EMPTY)?.length ?? 0), 0);
 
 /**
  * What goes into each empty box of a question, in printed order ("" = not known): from its kind (`fill`), else from its
  * answer, which writes the same boxes full ("343 = 7^[ ]" → "343 = 7^[3]"), a table cell by cell.
  */
 export function blankWords(x: OwnItem): string[] {
-  const n = (x.ask.match(EMPTY) ?? []).length;
+  const n = emptyIn(x.ask);
   if (!n) return [];
   if (x.k?.k === "fill" && x.k.b.length === n) return x.k.b.map((b) => b.v[0]);
   const lines = (text: string) => text.split("\n").filter((l) => !l.startsWith("@table")).join("\n");
-  const free = (lines(x.ask).match(EMPTY) ?? []).length;
+  const free = emptyIn(lines(x.ask));
   const full = boxesIn(lines(x.a)).filter(Boolean);
   const answers = tablesOf(x.a);
   const out: string[] = [];
@@ -47,14 +50,14 @@ export function blankWords(x: OwnItem): string[] {
   let k = 0;
   for (const line of x.ask.split("\n")) {
     if (!line.startsWith("@table")) {
-      for (let i = (line.match(EMPTY) ?? []).length; i > 0; i--) out.push(full.length === free ? textWords(`$${full[k++]}$`) : "");
+      for (let i = emptyIn(line); i > 0; i--) out.push(full.length === free ? textWords(`$${full[k++]}$`) : "");
       continue;
     }
     const rows = tablesOf(line)[0];
     const same = answers[++table];
     rows.forEach((r, i) =>
       r.forEach((cell, j) => {
-        const empty = (cell.match(EMPTY) ?? []).length;
+        const empty = emptyIn(cell);
         const said = same?.[i]?.[j];
         const its = said === undefined ? [] : boxesIn(said).filter(Boolean);
         for (let b = 0; b < empty; b++) out.push(its.length === empty ? textWords(`$${its[b]}$`) : empty === 1 && said !== undefined && /^\$?\[ *\]\$?$/.test(cell) ? textWords(said) : "");
@@ -144,7 +147,7 @@ function figure(svg: string): string {
 export function ownRoom(t: StageType, x: OwnItem): number {
   if (x.mm !== undefined) return x.mm;
   const steps = x.s?.length ?? Math.max(0, ...t.ex.map((e) => e.s.length));
-  if (/\[ *\]/.test(x.ask)) return divides(t) || (steps > 1 && !x.ask.includes("@table")) ? 8 : 0;
+  if (emptyIn(x.ask)) return divides(t) || (steps > 1 && !x.ask.includes("@table")) ? 8 : 0;
   return divides(t) ? LADDER_MM : steps > 2 ? 15 : steps === 2 ? 11 : 8;
 }
 
@@ -164,10 +167,26 @@ const bolded = (line: string) =>
     .map((s) => `${/^\s/.test(s) ? " " : ""}${textWords(s)}${/\s$/.test(s) && s.trim() ? " " : ""}`)
     .join("**");
 
-/** A division ladder said in words: "2:12 2:6 3:3 :1" → "12 ÷ 2 = 6, 6 ÷ 2 = 3, 3 ÷ 3 = 1". */
+/** A ladder's or a sum's signs without the spaces inside its boxes; an empty box as □. */
+const tight = (rest: string) => rest.replace(/\[ *([^\]]*?) *\]/g, (_, x: string) => x || "□");
+/** A division ladder said in words: "2:12 2:6 3:3 :1" → "12 ÷ 2 = 6, 6 ÷ 2 = 3, 3 ÷ 3 = 1"; of two numbers "(12, 18) ÷ 2 = (6, 9)". */
 function ladderWords(rest: string): string {
-  const rows = rest.replace(/\[ *([^\]]*?) *\]/g, (_, x: string) => x || "□").split(/\s+/).filter(Boolean).map((r) => r.split(":"));
-  return rows.slice(0, -1).map(([d, n], i) => `${n} ÷ ${d} = ${rows[i + 1][1]}`).join(", ");
+  const rows = tight(rest).split(/\s+/).filter(Boolean).map((r) => r.split(":"));
+  const of = (n: string) => (n.includes(",") ? `(${n.split(",").join(", ")})` : n);
+  return rows.slice(0, -1).map(([d, n], i) => `${of(n)} ÷ ${d} = ${of(rows[i + 1][1])}`).join(", ");
+}
+/** A column sum in one line: "47 + 38 = 85"; under heads, each number with its own: "5 kg 250 g + 2 kg 900 g = 8 kg 150 g". */
+function sumWords(rest: string): string {
+  const rows = tight(rest).split("|").map((r) => r.trim().split(/\s+/));
+  const head = rows[0].some((x) => /[\d□]/.test(x)) ? null : rows.shift()!;
+  return rows
+    .map((r) => {
+      const sign = /^[-+−×÷*=]$/.test(r[0]) ? `${r.shift()} ` : "";
+      // The columns stand on the right; one digit a column = one number.
+      const n = head ? r.map((x, i) => `${x} ${head[head.length - r.length + i] ?? ""}`.trim()).join(" ") : r.join(r.every((x) => /^[\d□]$/.test(x)) ? "" : " ");
+      return `${sign}${n}`;
+    })
+    .join(" ");
 }
 
 /** The key's words of an answer: its lines (" / " breaks a line there), a table row by row with what he filled in bold. */
@@ -190,7 +209,7 @@ function keyWords(x: OwnItem): string {
       );
     }
     if (name === "ladder") return [ladderWords(rest)];
-    if (name === "sum") return [textWords(rest.replace(/\s*\|\s*/g, " "))];
+    if (name === "sum") return [textWords(sumWords(rest))];
     return [bolded(line)];
   });
   const all = lines.map((l) => l.trim().replace(/ +(?=[,;])/g, "")).filter(Boolean).join(" / ");

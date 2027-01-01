@@ -5,14 +5,13 @@
 // - the open level's questions as printed (drawn from the app's copy, not a photo), easy → hard, each with its skills,
 //   how many students got it right, its number in the PDF, and Move (to another group, or to a new group of skills);
 // - the PDF: the whole book (top right) or the open level alone (src/skillPrint.ts), numbered 1, 2, 3 … in this order.
-// The app keeps its own question numbers here (the family app and the class use them); only the PDF numbers again.
 // **One list with Teach** (31 Dec 2026, his "why that's not sync"): a book cut from Teach's list (convex/lib/planBook.ts) has its
 // skills, inside a level the questions by Type, our own new ones among them, and a last level Mixed; where it isn't the cut of
 // that list, a line says so and the owner's button makes it (src/cutSheet.tsx). Each level is a student's practice sheet by
-// itself: Look, PDF and Share beside its name.
+// itself: Look, PDF and Share beside its name. Such a book is the unit's workbook: one numbering, in the app and on paper.
+// A book that is still not the cut (made before the list): the app keeps its own question numbers, only the PDF numbers again.
 // Beside the question book: **Teach** (22 Dec 2026), the unit's three stages (src/teachStages.tsx); **Sheets** (31 Dec 2026), the
 // theory sheet each student learns alone from, and **Interview**, the interview teacher's card (src/theoryTab.tsx).
-// Until a unit's skill book is its workbook, nothing here touches the workbook's levels or the family app.
 
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
