@@ -364,20 +364,26 @@ const namesIn = async (l: L, list: string[]) => {
     throw new Error(`${e.message}; on screen: ${seen.join(", ")}`);
   });
 };
-/** The Correction page with his sheet open: every question has its full marks but these, saved; what she reads then. */
-const marksSheet = async (p: Page, wrong: number[], words: string) => {
-  const [, from, to] = /Q(\d+)[–-](\d+)/.exec(await until1(p.locator(".fc-lvline"), /Q\d+/))!.map(Number);
+/** The Correction page with his sheet open: every question has its full marks but these (nothing right), saved; what she reads then. */
+const marksSheet = async (p: Page, wrong: (from: number, to: number) => number[], words: string | ((x: number[], mixed: boolean) => string)) => {
+  const line = await until1(p.locator(".fc-lvline"), /Q\d+/);
+  const [from, to] = /Q(\d+)[–-](\d+)/.exec(line)!.slice(1).map(Number);
+  const x = wrong(from, to);
   for (let q = from; q <= to; q++) {
     await until(async () => (await p.locator(".fc-qn").innerText()).replace(/\D/g, "") === String(q), `Q${q} on the card`).catch(async (e) => {
       await shot(p, "h-stuck");
       throw e;
     });
+    await count(p.getByText("Loading the answer…"), 0);
     await p.waitForTimeout(390);
-    await (wrong.includes(q) ? p.getByRole("button", { name: `Q${q}: 0 of 2` }) : p.locator(".fc-go")).click();
+    const parts = x.includes(q) ? await p.getByRole("button", { name: /^Part \w+: 0 of/ }).all() : [];
+    for (const one of parts) await one.click();
+    if (parts.length) await p.waitForTimeout(390);
+    await (x.includes(q) && !parts.length ? p.getByRole("button", { name: `Q${q}: 0 of 2` }) : p.locator(".fc-go")).click();
   }
   await p.waitForTimeout(390);
   await p.locator(".fc-save").click();
-  await contains(p.locator(".fc-hall"), words);
+  await contains(p.locator(".fc-hall"), typeof words === "string" ? words : words(x, / Mixed/.test(line)));
 };
 /** The text of a line once it says this. */
 const until1 = async (l: L, what: RegExp): Promise<string> => {
@@ -396,7 +402,7 @@ const corrects = async (p: Page, name: string, wrong: number[], words: string, s
   await contains(main(p), sheet);
   await does(p, name, "Correct ›");
   await contains(p.locator(".fc-names .fc-nm.on"), name);
-  await marksSheet(p, wrong, words);
+  await marksSheet(p, () => wrong, words);
   await toHalls(p);
 };
 
@@ -510,7 +516,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await contains(R2.locator(".fc-names .fc-nm.on"), "Bala");
   await contains(R2.locator(".fc-lvline"), "Level 1 · Q1–5 · S1");
   await shot(R2, "h2-07-correction");
-  await marksSheet(R2, [3], "82%: Hall 2 explains. Wrong: Q3.");
+  await marksSheet(R2, () => [3], "82%: Hall 2 explains. Wrong: Q3.");
   await contains(R2.locator(".fc-next"), "Nobody else waits in Room 2");
   await contains(H2.locator(".hls-card"), "His wrong questions");
   await contains(H2.locator(".hls-card"), "Q3");
@@ -526,7 +532,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await R2.locator(".fc-next").click();
   await contains(R2.locator(".fc-names .fc-nm.on"), "Deepa");
   await contains(R2.locator(".fc-lvline"), "Level 2 · Q6–10 · S2"); // her seat's sheet, though level 1 was never corrected here
-  await marksSheet(R2, [], "100%: the next theory sheet.");
+  await marksSheet(R2, () => [], "100%: the next theory sheet.");
   await toHalls(R2);
 
   await pick(H2, "Bala");
@@ -605,16 +611,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await does(R2, "Asha", "Correct ›");
   await contains(R2.locator(".fc-lvline"), "Level 4 · Q16–17 · Mixed");
   // Both of its questions have nothing right: explained one by one, never red.
-  for (const q of [16, 17]) {
-    await until(async () => (await R2.locator(".fc-qn").innerText()).replace(/\D/g, "") === String(q), `Q${q} on the card`);
-    await R2.waitForTimeout(390);
-    for (const part of ["i", "ii"]) await R2.getByRole("button", { name: new RegExp(`^Part ${part}: 0 of`) }).click();
-    await R2.waitForTimeout(390);
-    await R2.locator(".fc-go").click();
-  }
-  await R2.waitForTimeout(390);
-  await R2.locator(".fc-save").click();
-  await contains(R2.locator(".fc-hall"), "0%: Hall 2 explains. Wrong: Q16, Q17.");
+  await marksSheet(R2, () => [16, 17], "0%: Hall 2 explains. Wrong: Q16, Q17.");
   await pick(H2, "Asha");
   await contains(H2.locator(".hls-card"), "S1 · Type 1");
   await shot(H2, "h2-13-mixed-wrong");
@@ -648,24 +645,28 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
 
 /** Always the same number for the same words, 0 to 99: how a student does on a paper. */
 const luck = (words: string) => [...words].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 100;
-/** His wrong answers on a side of a practice sheet: mostly none, now and then one, now and then a red sheet. */
-const wrongs = (name: string, sheet: string, side: string): number[] => {
-  const n = luck(`${name} ${sheet} ${side}`);
-  return n < 60 ? [] : n < 85 ? [(n % 5) + 1] : [1, 2 + (n % 4)];
+/** His wrong questions on the sheet that runs from … to …: mostly none, now and then one, now and then three (a red sheet; of the Mixed sheet both). */
+const wrongs = (name: string, from: number, to: number): number[] => {
+  const n = luck(`${name} sheet ${from}`);
+  return (n < 50 ? [] : n < 75 ? [from + (n % Math.min(4, to - from + 1))] : [from, from + 1, from + 2]).filter((q) => q <= to);
 };
+/** After a red sheet, his own sheet a second time: what is still wrong. */
+const still = (name: string, from: number): number[] => (luck(`${name} sheet ${from} again`) < 50 ? [] : [from + 1]);
 
 test("a class of eight through a whole unit, all five phones tapped by their own teachers at the same moment: everybody finishes, no tap is lost, the racks are right", async () => {
   problems.length = 0;
+  // Skill 1: Q1–5, skill 2: Q6–10, Mixed: Q11–12.
   const backend = await newClass([2, 3]);
   const names = ["Asha", "Bala", "Chitra", "Deepa", "Hana", "Kumar", "Raj", "Zara"];
   const id = await kids(backend, names);
   const u = backend.unit;
-  await backend.t.mutation(api.sheets.count, { token: OWNER_TOKEN, items: [["C", 0], ["T", 1], ["T", 2], ["P", 1], ["P", 2], ["U", 0]].map(([k, s]) => ({ u, k: k as "T", s: s as number, n: 20 })) });
+  await backend.t.mutation(api.sheets.count, { token: OWNER_TOKEN, items: ([["T", 1], ["T", 2], ["P", 1], ["P", 2], ["M", 0]] as const).map(([k, s]) => ({ u, k, s, n: 20 })) });
   const P = await five(backend);
   let taps = 0;
   const refused: string[] = [];
   let over = false;
   const word = async (l: L) => ((await l.textContent({ timeout: 400 }).catch(() => "")) ?? "").trim();
+  const placeNow = async (p: Page, name: string) => (await nameOf(p, name).getAttribute("data-place", { timeout: 300 }).catch(() => null)) as Place | null;
   /** One teacher: looks, thinks a moment, taps; what the app refuses is written down. */
   const works = async (post: Post, turn: (p: Page, name: string, label: string) => Promise<boolean>) => {
     const p = P[post];
@@ -688,7 +689,7 @@ test("a class of eight through a whole unit, all five phones tapped by their own
     await main(p).click({ timeout: 500 });
     return true;
   };
-  /** Somebody in her lists, picked by hand. */
+  /** Somebody in her lists, picked by hand (moved by another phone meanwhile: the button leads to that post, and she stays at hers). */
   const take = async (p: Page, places: Place[]): Promise<boolean> => {
     const all = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => ({ n: (x as HTMLElement).dataset.name!, p: (x as HTMLElement).dataset.place! })));
     const one = all.find((x) => places.includes(x.p as Place));
@@ -696,9 +697,23 @@ test("a class of eight through a whole unit, all five phones tapped by their own
     await nameOf(p, one.n).click({ timeout: 500 });
     await p.waitForTimeout(60);
     const [name, label] = [await word(who(p)), await word(main(p))];
-    return name === one.n && !(await main(p).isDisabled()) && (await main(p).click({ timeout: 500 }).then(() => !!label));
+    return name === one.n && !/›/.test(label) && !(await main(p).isDisabled()) && (await main(p).click({ timeout: 500 }).then(() => true));
+  };
+  const openName = async (p: Page) => ((await p.locator(".fc-names .fc-nm.on").getAttribute("aria-label", { timeout: 8000 })) ?? "").split(":")[0];
+  /** Cora on the Correction page: the sheet that is open, then whoever waits in Room 2 by then, one after the other; then back to her post. */
+  const sheets = async (p: Page) => {
+    for (let name = await openName(p); ; ) {
+      await marksSheet(p, (from, to) => wrongs(name, from, to), (x, mixed) => (!x.length ? "100%: " : x.length > 2 && !mixed ? "RED, 45%: " : `%: Hall 2 explains. Wrong: ${x.map((q) => `Q${q}`).join(", ")}.`));
+      taps++;
+      if (!/^Next: /.test(await word(p.locator(".fc-next")))) return await toHalls(p);
+      await p.waitForTimeout(700);
+      await p.locator(".fc-next").click();
+      const before = name;
+      await until(async () => (name = await openName(p)) !== before, `the next sheet after ${before}'s is open`);
+    }
   };
   const began = Date.now();
+  let broken = "";
   const teachers = Promise.all([
     works("desk", async (p, name, label) => (/^(Give|To Hall 2|Other work)/.test(label) ? await press(p, name, label) : false)),
     works("hall1", async (p, name, label) => (label.startsWith("Sat with him") ? await press(p, name, label) : await take(p, ["learn", "next", "guided", "fix"]))),
@@ -713,60 +728,65 @@ test("a class of eight through a whole unit, all five phones tapped by their own
       await padOf(p).getByRole("button", { name: /^Not yet: circle Type 1/ }).click({ timeout: 500 });
       return true;
     }),
-    works("hall2", async (p, name, label) => (label && label !== "–" && !label.startsWith("Room 2") && !label.startsWith("Signature 2") ? await press(p, name, label) : await take(p, ["back"]))),
-    works("room2", async (p, name) => {
-      const at = await p.locator(`.hls-page .mnx-p[data-name="${name}"]`).getAttribute("data-place", { timeout: 300 }).catch(() => null);
-      if (at !== "hand") {
-        const writing = await p.locator('.hls-page .mnx-p[data-place="exam"]').evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!));
-        if (!writing.length) return false;
-        await nameOf(p, writing[0]).click({ timeout: 500 });
+    works("hall2", async (p, name, label) => (["door", "repair", "red"].includes((await placeNow(p, name)) ?? "") ? await press(p, name, label) : await take(p, ["back"]))),
+    works("room2", async (p, name, label) => {
+      if ((await placeNow(p, name)) !== "hand") return await take(p, ["exam"]).then(() => false);
+      if (label.startsWith("Correct ›")) {
+        if (!(await press(p, name, label))) return false;
+        await sheets(p).catch((e: Error) => {
+          broken ||= e.message;
+          over = true;
+        });
         return true;
       }
-      const sheet = await word(padOf(p).locator(".mnx-who > span"));
-      const side = (await word(p.locator(".hls-answers"))) && (await p.locator(".hls-answers").getAttribute("aria-label"))!.includes("back") ? "back" : "front";
-      const wrong = / C1$/.test(sheet) ? (luck(name) % 2 ? [1, 2] : [2]) : / U1$/.test(sheet) ? (luck(name) % 3 ? [4] : [2, 5, 7]) : wrongs(name, sheet, side);
-      for (const q of wrong) await padOf(p).getByRole("button", { name: `Question ${q} is wrong` }).click({ timeout: 500 });
+      // After a red sheet: his own sheet, what is still wrong, right here.
+      const mine = names.includes(name) ? (await padOf(p).locator(".hls-squares button").allInnerTexts()).map(Number) : [];
+      for (const q of still(name, mine[0])) await padOf(p).getByRole("button", { name: `Question ${q} is still wrong` }).click({ timeout: 500 });
       return await press(p, name, await word(main(p)));
     }),
   ]);
   const seats = () => backend.t.run(async (ctx) => await ctx.db.query("sheetSeats").collect());
-  const finished = async () => (await seats()).every((x) => x.p === "other" && x.k === "U");
-  await until(finished, "everybody finished the unit and does other work", 240_000).catch(async (e: Error) => {
-    over = true;
-    await teachers;
-    for (const [post, p] of Object.entries(P)) await shot(p, `h3-stuck-${post}`);
-    throw new Error(`${e.message}: ${(await seats()).map((x) => `${x.name} ${x.k}${x.s} ${x.p}`).join(", ")}; refused: ${refused.join(" | ")}`);
-  });
+  const finished = async () => (await seats()).every((x) => x.p === "other" && x.k === "M");
+  await until(async () => over || (await finished()), "everybody finished the unit and does other work", 400_000).catch((e: Error) => void (broken ||= e.message));
   over = true;
   await teachers;
+  if (broken) {
+    for (const [post, p] of Object.entries(P)) await shot(p, `h3-stuck-${post}`);
+    throw new Error(`${broken}: ${(await seats()).map((x) => `${x.name} ${x.k}${x.s} ${x.p}`).join(", ")}; refused: ${refused.join(" | ")}`);
+  }
   console.log(`${taps} taps in ${Math.round((Date.now() - began) / 1000)} s; refused: ${refused.join(" | ") || "none"}`);
 
   // Nobody was refused for nothing: only a tap whose student another phone had just moved.
   for (const x of refused) expect(x).toMatch(/ by now /);
   await oneplace(P, names);
-  await contains(P.desk.locator(".hls-head"), "All 8 have work"); // (the next unit has no sheets yet: past papers)
+  await contains(P.desk.locator(".hls-head"), "All 8 have work"); // (the next unit is not ready for the halls: past papers)
   const runs = await backend.t.run(async (ctx) => await ctx.db.query("sheetRuns").collect());
-  const left = Object.fromEntries((await backend.t.run(async (ctx) => await ctx.db.query("sheetRack").collect())).map((r) => [`${r.k}${r.s || ""}`, r.have]));
   let reds = 0;
-  const used: Record<string, number> = { C: 8, U: 8, T1: 0, T2: 0, P1: 8, P2: 8 };
   for (const n of names) {
-    for (const s of [1, 2]) {
-      const r = runs.find((x) => x.sid === id[n] && x.k === "S" && x.s === s)!;
-      const front = wrongs(n, `7·05·${s} P1`, "front");
-      expect([n, s, r.front]).toEqual([n, s, front]);
-      expect([n, s, r.reds, !!r.sig1 || !!r.skip, !!r.done]).toEqual([n, s, r.reds, true, true]);
-      expect(!!r.sig2).toBe(front.length === 1 || (front.length > 1 && wrongs(n, `7·05·${s} P1`, "back").length > 0));
-      if (front.length > 1) reds++;
-      // His theory sheet left the desk's rack, unless the check signed the skill and no red sheet asked for it.
-      if (!r.skip || front.length > 1) used[`T${s}`]++;
+    for (const [s, from, to] of [[1, 1, 5], [2, 6, 10], [0, 11, 12]] as const) {
+      const r = runs.find((x) => x.sid === id[n] && x.k === (s ? "S" : "M") && x.s === s)!;
+      const x = wrongs(n, from, to);
+      const red = s > 0 && x.length > 2;
+      if (red) reds++;
+      const again = red ? still(n, from) : undefined;
+      // What Cora marked on his sheet is his, and no one else's; each signature is there when it was due.
+      expect([n, s, r.x, r.pct, r.reds, r.again]).toEqual([n, s, x, s ? [100, 82, 0, 45][x.length] : [100, 50, 0][x.length], red ? 1 : 0, again]);
+      expect([n, s, !!r.sig1, !!r.sig2, !!r.sig3, !!r.done]).toEqual([n, s, s > 0, s > 0, red ? again!.length > 0 : x.length > 0, true]);
     }
-    expect(runs.filter((x) => x.sid === id[n]).every((x) => x.done !== undefined)).toBe(true);
   }
   expect(reds).toBeGreaterThan(0); // the walk had red sheets in it
-  expect(Object.fromEntries(Object.entries(left).map(([k, have]) => [k, 20 - have]))).toEqual(used);
+  // Every sheet left its rack once: a red one's theory sheet and practice sheet are his own.
+  const left = await backend.t.run(async (ctx) => await ctx.db.query("sheetRack").collect());
+  expect(Object.fromEntries(left.map((r) => [`${r.k}${r.s || ""}`, 20 - r.have]))).toEqual({ T1: 8, T2: 8, P1: 8, P2: 8, M: 8 });
+  // The same saves are his workbook's marks: every level of the unit, with the marks that sent him on.
+  const books = await backend.t.run(async (ctx) => (await ctx.db.query("progress").collect()).filter((w) => w.unitId === u && w.stage === "master"));
+  for (const n of names) {
+    const lv = books.find((w) => w.studentId === id[n])!.m!.lv;
+    expect([n, ...["1", "2", "3"].map((k) => lv[k]?.got)]).toEqual([n, 11 - 2 * wrongs(n, 1, 5).length, 11 - 2 * wrongs(n, 6, 10).length, 6 - 3 * wrongs(n, 11, 12).length]);
+  }
   await shot(P.desk, "h3-everybody-finished");
   expect(problems).toEqual([]);
-});
+}, 480_000);
 
 // ---------------------------------------------------------------- weak data, two phones, Undo
 
@@ -857,14 +877,14 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   await D.locator(".hls-undo").getByRole("button", { name: "Undo" }).click();
   await placeOf(H1, "Chitra", "learn");
 
-  // The class begins: everybody new gets the check with one tap, and one Undo takes it back from all of them.
+  // The class begins: everybody new gets his first theory sheet with one tap, and one Undo takes it back from all of them.
   const more = await kids(backend, ["Deepa", "Hana", "Raj"]);
   await backend.push();
   await contains(who(D), "Deepa");
   await contains(alt(D), "All 3 given");
   await D.waitForTimeout(400);
   await alt(D).click();
-  for (const n of Object.keys(more)) await placeOf(D, n, "exam");
+  for (const n of Object.keys(more)) await placeOf(D, n, "learn");
   await contains(padOf(D).locator(".hls-last"), "3 students have their sheet");
   await padOf(D).getByRole("button", { name: "Undo" }).click();
   for (const n of Object.keys(more)) await placeOf(D, n, "desk");

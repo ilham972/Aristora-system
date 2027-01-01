@@ -98,12 +98,13 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
   // Somebody who is not in class (signed in meanwhile, here or on another phone: he is one of the names above).
   const other = folder && !rows?.some((r) => r.sid === folder.sid) ? folder : null;
   const shown = rows ? (rows.find((r) => r.sid === pick) ?? (other ? null : autoPick(post, rows, units ?? [], me, now))) : null;
-  // The pad went over to the next one by itself: a finger on its way must not hit him.
-  const seen = useRef<string | null>(null);
+  // The pad went over to the next one by itself, or another phone just moved him: a finger on its way must not hit the new button.
+  const seen = useRef({ sid: null as string | null, p: "" });
   const turned = useRef(0);
-  if ((shown?.sid ?? null) !== seen.current) {
-    seen.current = shown?.sid ?? null;
-    turned.current = pick === seen.current ? 0 : Date.now();
+  const [sid, p] = [shown?.sid ?? null, shown ? `${shown.p}${shown.s}` : ""];
+  if (sid !== seen.current.sid || p !== seen.current.p) {
+    turned.current = sid !== seen.current.sid && pick === sid ? 0 : Date.now();
+    seen.current = { sid, p };
   }
   const paper = usePapers(rows ?? [], post);
   const noMarks = post === "room2" && !props.onCorrect;
