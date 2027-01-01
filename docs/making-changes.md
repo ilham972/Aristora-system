@@ -1,6 +1,6 @@
 # Making a change: the loop, the checks, the gotchas
 
-The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means the skill's section N (0–4 his rules, 6 accounts, 7 status, 8 open questions, 12 decisions) or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
+The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means the skill's section N (0–4 his rules, 6 accounts; 7 status, 8 open questions and 12 decisions are its files `built.md`, `open.md`, `log.md` since 1 Jan 2027: ../CLAUDE.md says where) or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
 
 ## The loop
 
@@ -77,7 +77,7 @@ npx convex codegen --system-udfs --typecheck disable
 7. **Tell him:** what changed, then "reload system.aristora.org and check: 1… 2… 3…". If the deploy says
    success but the site didn't change, he goes to Vercel → Deployments → the newest one → ⋯ → Promote to
    Production, then Settings → Environments → Production → Branch Tracking = `main`.
-8. **Update these docs in the same commit**, then give him the updated skill on the save card (skill section 13).
+8. **Update these docs in the same commit**, then bring the skill up to date in his private repository (`ilham972/teach-stages`, `aristora-system/SKILL.md`, section 13: `./st app "…"`). No save card.
 
 **Data changes.** `setup.ensure()` runs on every phone but returns early unless `DATA_VERSION` rose. New optional
 fields need no data step: old rows simply don't have them.
@@ -338,22 +338,16 @@ node $TSX scripts/workbook.ts ship $B G9-U05             # saved whole + read ba
 - The tool is typechecked through its test (`tests/workbookTool.test.ts` imports it); the command in "Tag a unit's
   skills" also checks it alone.
 
-## A skill update from a chat that has no save card
+## The skill that belongs to this app
 
-A cloud session (claude.ai/code) has no `propose_skills`, and his rule is that skills come only on the save card. So a
-skill change made there is a script in `scripts/skill-updates/`: exact pieces of text, each found once (else nothing is
-written and it says which), and a proof that nothing else moved (past-paper-workbook: the engine's files byte for byte
-but the change named; aristora-system: every line of the brief still in it, in order). A claude.ai chat runs it on its
-own copy and gives him the card:
+Since 1 Jan 2027 the skill **aristora-system** (who he is, his rules, how the class runs, every change by area, what he decided, what waits for him; the web app and the Android app of the students too) is one copy on GitHub, in his
+private repository `ilham972/teach-stages`, folder `aristora-system/`, for all his Claude accounts (his words: "each and every single time I want to use updated version from GitHub repository as a skill, from any account"). Nothing of it
+stands here: this repository is public. What it means for a commit here:
 
-```bash
-python3 -I scripts/skill-updates/past-paper-workbook-skill-book.py /mnt/skills/<…>/past-paper-workbook/SKILL.md $SCR/ppw.md
-python3 -I scripts/skill-updates/aristora-system-2026-11-24.py /mnt/skills/<…>/aristora-system/SKILL.md $SCR/as.md
-```
-
-The scripts hold no engine code and none of his books (the repo is public). The 24 Nov 2026 ones: the skill-book flow
-(the workbook skill: steps 0b, 5 Skills, 6 Into the app with the cover drawing, 7 Tell him, the Edit rule; the cover
-step kept word for word, 25 Nov 2026; book.py: the engine's levels any size) and those nights' decisions (the brief).
+- `./st app` there reads this main and names every commit the skill does not know yet; nothing is saved there while one has no place. So a commit message says in plain words what changed, why, and what he said: the next chat, in another
+  account, learns it from that message alone.
+- After the push here: its area in `built.md`, his decision in `log.md`, then `./st app "what changed"`.
+- The save cards, and the scripts that patched an account's own copy (24 Nov 2026), are gone.
 
 ## Tag a unit's skills (through the Claude link)
 

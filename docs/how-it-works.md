@@ -1,6 +1,6 @@
 # How the class works: every screen and rule, as built
 
-The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means the skill's section N (0–4 his rules, 6 accounts, 7 status, 8 open questions, 12 decisions) or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
+The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means the skill's section N (0–4 his rules, 6 accounts; 7 status, 8 open questions and 12 decisions are its files `built.md`, `open.md`, `log.md` since 1 Jan 2027: ../CLAUDE.md says where) or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
 
 **Students.**
 - Each student has a grade (6–11), a term (1–3), a stage (`fighter|master|legend|sprint`) and a unit ("his book

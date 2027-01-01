@@ -1,7 +1,7 @@
 # The Android app (`mobile/`)
 
 The technical memory of the ARISTORA Android app, updated in the same commit as each change (the plan, his decisions
-and the session list are in the skill **aristora-android-app**). Started 3 Dec 2026, session 1: the speed test; live
+and the session list are in the skill aristora-system, `android-app.md`: ../CLAUDE.md). Started 3 Dec 2026, session 1: the speed test; live
 updates and the permanent key on 4 Dec 2026; Learn as Home, the Stage pictures and the Stage's 3D map on 5 Dec 2026; Race
 native on 6 Dec 2026.
 
