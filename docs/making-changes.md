@@ -826,10 +826,20 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   - **The Halls page (1 Jan 2027).** `hl-` is the home lane's class prefix, the halls' is `hls-`. **A rule of a seat lives in
     `convex/lib/halls.ts` once**: the server, the phone's own drawing of a tap (`played`) and the tests replay it; a tap added there
     needs its place in `FROM`, its words in `TAP_WORDS` and a button in `actsOf` (`tests/hallsData.test.ts` fails when a place has
-    none). A mutation that writes `students` needs nothing for the seats: `fn.ts` notes the write and `syncSeats` follows (a raw
-    `ctx.db` outside `lib/fn.ts`'s `mutation` would be missed). A run-through that acts out **real teachers in parallel** found
-    what the tidy ones never do (a finished student who hid the others at the desk; "came in" refused in the second the sheet was
-    given): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad.
+    none). A mutation that writes `students` needs nothing for the seats, one that writes a question book, its key, its tags, Teach's
+    plan or a theory sheet nothing for the units: `fn.ts` notes the write, `syncUnits` and `syncSeats` follow (a raw `ctx.db` outside
+    `lib/fn.ts`'s `mutation` would be missed; a test's own writes too: `internal.halls.fillUnits` makes the row).
+  - **A seat is moved by `doTap` alone** (`convex/lib/hallTap.ts`), also by Save on Correction: a second way to move him would forget the
+    rack, his story or Undo. Save passes `paper: true`: then he may come from any place before the correction.
+  - **Never read the seats in the class's board** (`state.his` runs on every phone for every student): a seat changes with every tap.
+    Correction has `hallMarks.seats`, live only while somebody of that class is here; `students.hall` is written when he enters another
+    unit, not at every tap.
+  - **A tap needs `from`** (where the phone saw him), in a test too; and a count of a rack at the same moment as a tap hides that copy:
+    let a minute pass between them.
+  - A run-through that acts out **real teachers in parallel** found what the tidy ones never do (a finished student who hid the others at
+    the desk; "came in" refused in the second the sheet was given; a big button that changed under the finger when another phone moved
+    him): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad. In it a teacher reads her button
+    before she taps, and waits for "Loading the answer…" to go: until then a question in parts stands there as one.
 - **A question book cut from Teach's list (31 Dec 2026; `convex/planCut.ts`, `convex/bookWork.ts`).**
   - **A question's number changes at every cut.** Anything new that is kept by a workbook's question number goes into `moveNumbers`
     (it stays with its question) or `clearWork` (it goes with the students' work), or it hangs on another question afterwards. A
