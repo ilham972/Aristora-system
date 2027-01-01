@@ -934,7 +934,7 @@ test("four papers wait: Hall 2's teacher comes to correct too; each has her own 
   await contains(open(R2), "Asha");
   await contains(open(H2), "Bala");
   await until(async () => /Hari is correcting/.test((await R2.locator(".fc-names .fc-nm", { hasText: "Bala" }).getAttribute("aria-label")) ?? ""), "Cora sees that Hari has Bala");
-  for (const p of [R2, H2]) await contains(p.locator(".fc-r2"), "Chitra");
+  for (const p of [R2, H2]) await contains(p.locator(".fc-r2"), "+1 Chitra"); // (and Deepa after her)
   await shot(R2, "h7-03-cora-corrects");
   // Cora is done first: Chitra is hers, so Hari's next one is Deepa.
   await marksSheet(R2, () => [], "100%: the next theory sheet.");
@@ -982,7 +982,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   const others = D.locator(".hls-others");
   await contains(others, "Vimal new");
   await others.locator('.mnx-p[data-name="Vimal"]').click();
-  await contains(padOf(D), "new: he starts with the skill check");
+  await contains(padOf(D), "new: he starts with his first theory sheet");
   await padOf(D).getByRole("button", { name: "Put him right", exact: true }).click();
   const S = D.locator(".hls-him");
   await contains(S, "not in class");
@@ -993,7 +993,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
     await shot(D, `h5-01-put-right-${w}`);
   }
   await D.setViewportSize(PHONE.viewport);
-  await S.getByRole("button", { name: "A mistake to explain" }).click();
+  await S.getByRole("button", { name: "Wrong questions to explain" }).click();
   await contains(others, "Vimal P4");
   // He comes after all: signed in from here, and he stands where his paper says.
   await others.locator('.mnx-p[data-name="Vimal"]').click();
@@ -1003,7 +1003,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await contains(D.locator(".hls-head"), "4 without work");
 
   // No sheet for him in the rack: other work, and he is nobody's red number until the shop has been.
-  await does(D, "Asha", "To Hall 2: 7·05 C1");
+  await does(D, "Asha", "Give 7·05·1 T");
   await pick(D, "Bala");
   await contains(alt(D), "Other work");
   await D.waitForTimeout(400);
@@ -1011,13 +1011,13 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await placeOf(D, "Bala", "other");
   await contains(D.locator(".hls-head"), "2 without work");
   await pick(D, "Bala");
-  await contains(main(D), "To Hall 2: 7·05 C1"); // the sheet came
+  await contains(main(D), "Give 7·05·1 T"); // the sheet came
 
   // Went home, by mistake: Undo, and he is where he was.
   await padOf(D).getByRole("button", { name: /^More about Bala/ }).click();
   await S.getByRole("button", { name: "Went home" }).click();
   await count(D.locator('.hls-grid .mnx-p[data-name="Bala"]'), 0);
-  await contains(others, "Bala C"); // his folder is with the others now
+  await contains(others, "Bala T1"); // his folder is with the others now
   await toast(D, "Bala went home. He starts here next time.").getByRole("button", { name: "Undo" }).click();
   await count(others.locator('.mnx-p[data-name="Bala"]'), 0);
   await placeOf(D, "Bala", "desk"); // other work was for then: a sheet comes first

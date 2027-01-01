@@ -1390,7 +1390,7 @@ function NameBar(props: {
 function Room2Chip(props: { list: InRoom2[]; openId: string | undefined; onPick: (p: HallPaper) => void }) {
   const { list, openId } = props;
   const next = nextInRoom2(list, openId) ?? null;
-  const more = list.filter((x) => x.p.sid !== openId && x !== next).length;
+  const more = list.filter((x) => !x.other && x.p.sid !== openId && x !== next).length;
   return (
     <button
       type="button"
