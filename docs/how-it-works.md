@@ -943,8 +943,8 @@ two errors: marks on the wrong question and on the wrong student. Meant for the 
   On a short phone the question (or the level's marks) scrolls itself into view between the pinned rows and the pad
   (`useCardInView`; a new student starts from the top).
 - **A student of the class of two halls** (31 Dec 2026): his practice sheets are the levels of his unit's question book, marked
-  here like any workbook's; the units of his grade stand where another's books are, no room takes his lost marks, and after Save what
-  she tells him stays on the screen ("Wrong: Q3, Q5. Hall 2 explains."): "The class of two halls", below.
+  here like any workbook's; his seat in the halls says which one his name opens, and Save moves him there and says what she tells him
+  ("78%: Hall 2 explains. Wrong: Q3."): "The class of two halls", below.
 - **Save → the next level opens** (`nextOpen`); after the last, `OverView` "Unit 8 finished": total, %, the marks
   table and one tap on (`nextBook`: the term's next workbook, else Legend, as Move). Summary: total, "?", lost
   marks → Evaluation | Theory (Evaluation unless picked), "Save <name> · 14 / 20"; no Undo toast.
@@ -4568,69 +4568,129 @@ skill, and every PDF is drawn from them at that moment: nothing is uploaded, not
   changed** unless the chat has read them (`base` = the row it read). The process and the text form of a sheet: the private repository `teach-stages`, `reference/theory.md`.
 - **Tables**: `theoryUnits` (one small row a unit: a line a skill, for lists), `theorySheets` (a row a skill: the words, his changes).
 
-## The class of two halls: its sheets, the Halls page and the Print page (31 Dec 2026, 1 Jan 2027)
+## The class of two halls: the road, the five posts, Correction, the Print page (31 Dec 2026, 1 Jan 2027)
 
-His SOPs and the plan are in the private repository `teach-stages` (`sop/`, `reference/hall.md`, `reference/app-plan.md`): every
-student learns alone from sheets of paper, each at his own speed. The app builds it in three parts: part 1 (31 Dec: the sheets
-in the app, who is in the class, the Print page), **part 2 (1 Jan 2027: the Halls page, below)**, part 3 his numbers (not built
-yet). The rules, pure and shared by the server, the phones, the tests and the chat's tool: `convex/lib/sheets.ts` (paper and
-print list), `convex/lib/halls.ts` (seats and taps); the server: `convex/sheets.ts` + `convex/sheetPdf.ts` (Node),
-`convex/halls.ts`.
+His SOPs are in the private repository `teach-stages` (`sop/`, `reference/hall.md`): every student learns alone from sheets of paper, each
+at his own speed, and the teachers stand at five posts. The paper is always right; the app says who goes where next. The rules, pure, one
+copy for the server, the phones and the tests: `convex/lib/sheets.ts` (names, road, what to print), `convex/lib/halls.ts` (a student's
+seat and every tap), `convex/lib/hallMarks.ts` (his practice sheets on Correction). Not built yet: his numbers (part 3).
 
-- **A unit's sheets**: for each skill a theory sheet **T** (4 pages) and a practice sheet **P** (2); for the unit the skill
-  check **C** and the unit test **U** (2 each); for the teachers the evaluation card **E** and the keys of Hall 2 (**KH**) and
-  Room 2 (**KR**). Ten skills = 25 files. The name printed on a sheet: `7·05·3 T1` = Grade 7, Unit 5, skill 3, theory, version 1.
-  - Their skills are the T page's (Teach), same names, same order, as many Types: `sheetsProblems` refuses a `sheets.json` whole,
-    in plain words (5 questions on the front, every Type at least once; 5 on the back in pairs with them: front 3 wrong = back 3;
-    nothing twice in a skill; A, B, C on the card; one question a skill in the check; 10 in the test, no Type named).
-  - **All or nothing.** A chat sends `sheets.json`, then each PDF in parts (the Claude link's `tell` "sheets", like the Fighter
-    book's; `scripts/sheets.ts`). They gather in a **set** beside the version in use (`sheetUnits.next`); the version takes over
-    in the moment its plan and every file are in (`takeOver`), then the old set's files leave the storage. A file is checked whole
-    when its last part comes: its sha256, a PDF, the right number of pages, every page an upright A4.
-  - **A version number is never used twice for different paper**: once copies of it were printed, counted or are at the shop
-    (`onPaper`), a changed sheet needs the next number, also after the sheets were taken off.
-- **Settings → Books → T → Sheets** (between Teach and Question book; `src/unitSheets.tsx`; Books people): each skill with its T
-  and P, then the whole unit's two, then the teachers' three; each 👁 on the phone (`openPdf`) and Share to the shop (the T page's
-  own sheet: copies, price). A version on its way says how many files are here and which are not. The owner can take them off.
+- **The road of a unit** (his "a last sheet, Mixed"): T1 P1 T2 P2 … to the last skill, then **Mixed** when the unit's question book has a
+  Mixed level. No skill check, no unit test. The names, the same on paper and on every screen: `7·05·3 T`, `7·05·3 P`, `7·05 Mixed`; on a pill
+  T3, P3, Mixed. T is the app's own theory sheet (the section above); **P is that skill's level of the question book** (a big skill's in
+  strips 3·1, 3·2), Mixed its last one. Nothing is uploaded, no key is printed: the answers are on the phones.
+- **A unit is in the halls by itself** once its three are one list: its skills on Teach, a theory sheet of each as it is now, the question
+  book cut from Teach. One small row a unit (`sheetUnits`, `convex/lib/sheetUnits.ts`) follows every save. Not so any more: the row says the
+  first thing in the way ("Skill 3 changed on Teach: its theory sheet is the old one"); nobody new gets the unit and nothing of it is
+  printed, and whoever is in it goes on.
 - **Who is in this class**: one tick a student (`students.sheet`), Settings → Students → a grade → **Class of two halls**
-  (`src/sheetClass.tsx`, the way the O/L map is ticked; `sheets.setClass`, the owner or Students). **Ticked = his practice sheets
-  are marked on Correction** (the next point) **and every other page of the old way leaves him alone**: his board carries no other
-  book (`hisBoard`), his row has no unit and no stage (`buildViews`: kind "none", tone "none", "In the class of two halls"), so he
-  is never red, quiet or waiting; his idle clock stops (`dryOf`); a room's call to him is dropped and a new one refused in words;
-  no check-in, no "no teacher yet", not in Consultation, not in a board lesson, no next book to print. He is not on Progress or its
-  poster. Attendance, the class fee, his phone and its Homework lane stay as they are. Unticked: his book, marks and place are back
-  as they were; his practice sheets keep their marks, and what he lost on them counts as explained (Hall 2 did: `leaveHalls`), so
-  no room finds it waiting.
-- **His practice sheets on Correction** (31 Dec 2026, his ask: "if you look at the correction tab, that's also sync with this
-  practice sheet. If not, you have to fix that"). His practice sheets **are** the levels of the unit's question book (the workbook
-  by skill: Level 3 = skill 3's sheet, a big skill's in strips 3·1, 3·2, the last level Mixed). The corrector in Room 2 marks them
-  on the Correction page as any workbook: the same paper, big answers, drafts, Save, Take back, one corrector a book, the AI check.
-  No key is printed. Rules `convex/lib/hall.ts` (pure), the board's part `convex/hall.ts`, the page's `src/focusData.ts` (its end).
-  - **The unit he is in**: his last tap on the Print page ("Unit finished" = the next one) or the unit he was marked in last
-    (`students.hall`), **the newer of the two** (he may start the next unit in the middle of a class; the Print page hears of it
-    that evening). Every sheet of it corrected: the next unit of his grade with a question book. Never tapped or marked since the
-    tick: the question book he was corrected in last, else his grade's first one. A unit that has none is said in words and nothing
-    opens by itself: marks would land in another unit.
-  - **Another unit = one tap**: the units of his grade that have a question book, by the number printed on his sheet, in one row where
-    another student's books are (`HallRow`; "OL 5" = an O/L topic, Grade 10 and 11). It moves him nowhere. An amber number = a
-    sheet there is marked part of the way.
-  - **The board** carries it as `hall` (`HallPart`), beside the other fields as the printed Sakarath book's `sk`, **never as `more`**: only
-    Correction reads it. Only while he is here, or a sheet of his is marked part of the way; one marked or opened after he went
-    home stays 3 hours (what she tells him is on her screen; a sheet he left). `hall.open` brings another unit's book along
-    (`students.hallSee`). His row in a book is made with his **first mark** there (a draft or a Save: `masterPlace` `first`), never by
-    looking.
-  - **After Save, what she tells him stays on the screen** (`hallSaid`): "100%: the next theory sheet." · "Wrong: Q3, Q5. Hall 2
-    explains." · "100%: now the Mixed sheet." · "100%: the unit is finished." Between the strips of one sheet the next strip opens by
-    itself, and the words come after the last, for the whole sheet (the strips corrected that day: another day's was explained then).
-    No other sheet opens by itself, he hasn't got it yet: **Next**, or his name again, opens the first one not corrected.
-  - **No room takes his lost marks**: no Evaluation | Theory, no E or T, no "waiting for Evaluation", no Later, no second tries (↻ pale), no
-    question sheet (pale), no Move. His name is plain; amber only while a sheet of his is marked part of the way; never red.
-  - **The Type of a question** stands on its card's top line ("Type 2"; a part's own under its name; on the Mixed sheet with its skill,
-    "S2 · Type 4"), so that Hall 2 can say "look at Type 2 on your theory sheet". The Mixed level is said "Mixed", never "S11".
-  - What his **phone** marked at home is not his practice sheet: he does that alone, with no help, like an exam. Such a level is still to
-    mark here, question by question; its marks of home stay until then, and Take back brings them back (`inClass`, `classOnly`).
-  - **"Done before the app"** is said only at his first sheet corrected in a book (he joined in the middle of a unit); later a sheet
-    passed over stays to mark (`hallBefore`).
+  (`src/sheetClass.tsx`; `sheets.setClass`, the owner or Students). **Ticked = the Halls page and Correction have him, and every page of the
+  old way leaves him alone**: his board carries no other book (`hisBoard`), his row has no unit and no stage (`buildViews`: "In the class of
+  two halls"), so he is never red, quiet or waiting there; no idle clock (`dryOf`), no call from a room, no check-in, no Consultation, no
+  board lesson, not on Progress. Attendance, the fee, his phone and its Homework lane stay. Unticked: his book, marks and place are back as
+  they were; his practice sheets keep their marks, and what he lost on them counts as explained (`leaveHalls`).
+
+### The five posts: the Halls page
+
+One page (id `halls`) for whom the owner picks in Settings → Roles (the extra `halls`: no money, no job of the old rooms); the owner also from
+his Dashboard → Management → Halls ›, and the Class page says "Two halls: 15 students · 3 without work" while somebody is there. `src/halls.tsx`;
+lists, buttons and words `src/hallsData.ts`. On top the posts, below them the names, at the bottom **two buttons that never move**: the big one =
+his usual next tap, the small one beside it. ⋯ = his own page: Put him right, anybody's last tap on him with Undo, Other work, Went home.
+
+| Post | The student | The big button, and where he goes | The small button |
+|---|---|---|---|
+| **Desk** | at the desk | **Give 7·05·4 T** → Hall 1, learning. After the last skill **To Hall 2: 7·05 Mixed** → Hall 2's door. Nothing left in the app: **Other work** | **Other work**; three or more at the desk: **All 15 given** |
+| | in Room 1 | **Say his name again** | **Not there** → on the list again, last |
+| | in Hall 1 | Hall 1's buttons, as below | |
+| **Hall 1** | learning | **Theory is done** → his guided questions, and Next for Room 1 | **Guided too** → First for Room 1 |
+| | at his guided questions | **Guided questions done** → First; signed already: Hall 2's door | **Into Room 1** |
+| | waits for Room 1 (First) | **Into Room 1 now** | **Guided done**, while they are open |
+| | repairs a Type (the card names it) | **Raised again** → First | |
+| | at the rescue table | **Sat with him** → repairs the Type alone | **Raised again** → First |
+| **Room 1** | on First or Next | **He is here** → on a free chair, out of turn | |
+| | on a chair | **Signature 1** → Hall 2's door, or first his guided questions | **Not there** |
+| | the "why" is not right yet | above the buttons: **✗ Type 1 … ✗ Type 4** = circle it → he repairs it; the 2nd time the rescue table. **Boxes empty** → he learns on | |
+| **Hall 2** | at the door | **Signature 2 · practice sheet given** → he writes, alone. **Mixed sheet given**. After a red sheet: **His sheet given back** | **More mistakes** → his guided questions again |
+| | with his wrong questions | **Explained** → he does them again | **Signed** = explained and signed in one → desk |
+| | did them again | **Practice sheet signed** → desk. **Mixed sheet signed** → the unit is finished | |
+| | with a red sheet | **Theory sheet back** → repairs those Types, then Room 1 and the door again | |
+| **Room 2** | still writes | a tap on his name = he came in | |
+| | here with his paper | **Correct ›** → his sheet on the Correction page | **Not here yet** |
+| | here again after a red sheet | tap what is still wrong, then **All right now** → desk, or **1 still wrong** → Hall 2 explains | **Not here yet** |
+
+A student whose next tap is elsewhere: the big button is dark and opens that post ("Hall 2 ›").
+
+- **Three signatures**: 1 = Room 1, he can say why (theory sheet); 2 = Hall 2's door, his guided questions are right (theory sheet, which stays
+  there); then his practice sheet once it was explained and done again. 100% needs no third one.
+- **What stands between the names and the buttons.** Desk: everybody A–Z as tiles that never move (red = minutes without work, violet = in
+  Room 1), Room 1's two chairs with First and Next, + Sign in, and who is signed in but was never ticked. Hall 1: the longest learning first, 20
+  minutes = amber. Room 1: a card a chair: who came last **writes** (his question), who came first **talks** (question, answer, the why, a good
+  answer and a wrong one); A · B · C, never the same for both, a new one first, after a circled Type that Type (`pickAsk`). Hall 2: at the door every
+  guided answer with its Type; then his wrong questions with their answers and Types, a question in parts line by line; of a red sheet what to
+  cross out and circle, and "don't explain". Room 2, after a red sheet: his wrong questions, big answers.
+- **Nobody picked: the pad shows the one who has waited longest for this post**, so most taps are one. When the pad goes over to another student, or
+  another phone moves this one, the buttons rest for 350 ms (`TAP_GUARD_MS`): a finger on its way hits nothing new.
+- **Without work** (`hasWork`, `waitsAt`) = at the desk, First with his guided questions done, the rescue table, Hall 2's door, Room 2, his wrong
+  questions, a red sheet. The red number on a post = who waits for it. The line under the posts: the number that matters there, or the SOP's
+  next move with its button ("3 papers wait in Room 2: correct too → Room 2 ›").
+- **Room 1's chairs fill by themselves** (`fillChairs`, after every tap, sign-in and sign-out): First before Next, the oldest first, never one who was
+  called and not there. **The desk's phone says the name** ("Kumar, Room 1."; two within four seconds: both), on whatever page it is: the phone that
+  works at the desk, an hour from its last tap there (`src/hallDesk.ts`); one that only looks, as the owner's at home, says nothing.
+- **Put him right**: any unit, any sheet, how far, from the paper; also for who is not in class (Desk → Not in class). "He has not got it yet" =
+  he stands at the desk for it. The copies between his last place and this one leave the racks.
+
+### Room 2 and the Correction page: one save
+
+His ask: "the correction tab ... sync with this practice sheet". Only the Correction page marks a practice sheet: **Correct ›** opens it, and **Save
+moves the student**, in the same save, by the same code as a tap (`seatMarks` → `doTap`), so the words and his place can't disagree. Who may not
+correct sees a pale button and who can. (`src/focusData.ts` its end, `convex/hallMarks.ts`.)
+
+| The whole sheet | What she tells him (it stays on the screen) | He goes |
+|---|---|---|
+| all right | "100%: the next theory sheet." · "100%: now the Mixed sheet." · "100%: the unit is finished." | to the desk |
+| something wrong | "78%: Hall 2 explains. Wrong: Q3." | to Hall 2, with these questions |
+| a skill's sheet, **60% or less** | "RED, 45%: write RED on his sheet. Wrong: Q1, Q2, Q4. To Hall 2." | to Hall 2 as a red sheet: not explained, his theory sheet back, Room 1 again, then these questions again, alone |
+| a strip of a big sheet | "All right. Now Level 2·2." The next strip opens by itself | he waits for the last one |
+
+- **Percent** = the marks of the whole sheet, rounded as the screen shows it. **Mixed is never red**: two skills in one question, explained.
+- **Which sheet opens** is his seat's: the skill he is on, its first strip not marked yet; one marked part of the way comes first. No other
+  sheet opens by itself after Save. Nobody tapped him since the desk, or since he learned: the paper is right, he counts as come in with it, and
+  the copies leave the racks. His seat is on another sheet: it stays, and a line says so ("In Halls he is at skill 3: put him right there.").
+- **Who waits in Room 2** stands in one place, left of the names: "Room 2 · 4m +1 / Raj" = the longest, and one more; a tap opens his sheet. After
+  Save, where Save was: "Next: Raj · 4 min in Room 2". Who comes with a red sheet's questions again: it leads to the Halls page, Room 2.
+- **Take back** (↶ Saved) puts his seat where that save found it. Undo on the Halls page leaves a corrected sheet alone. Other marks saved while that is
+  still his last tap: undone and done again; later his seat stays.
+- **Two correctors**: one a book, as in any workbook (she asks for it, and the other gives it); each page and pad shows whom the other one has (`halls.hold`,
+  `held`: until his next tap, four minutes at most), and the next one is somebody free.
+- **The rest is a workbook's paper**: big answers, drafts, the AI check. The Type stands on the card ("Type 2"; on Mixed "S2 · Type 4"). The units of
+  his grade with a question book stand in one row, one tap each, and move him nowhere. A unit that is not in the halls is marked as well, no
+  seat says anything. No room takes his lost marks: no E or T, no Later, no second tries; his name is plain, amber while a sheet of his is marked
+  part of the way. What only his **phone** marked at home is still to mark here (`inClass`). "Done before the app" is said at his first sheet
+  only (`hallBefore`).
+- **The board** brings his question book as `hall`, for Correction alone, never as `more`: while he is here, or a sheet of his is marked part of the
+  way, and 3 hours after one was marked when he is gone. Which unit: his seat's (`students.hall`, written when he enters another unit), else the one
+  he was marked in last, else his grade's first. His row in a book is made with his first mark, never by looking.
+
+### Under the posts: seats and taps
+
+- **A seat** (`sheetSeats`, a small row a student) is where he is; `step` in `convex/lib/halls.ts` moves it, and nothing else. It follows him by itself
+  (`syncSeats`, called by `convex/lib/fn.ts` after every mutation): signed in = here, where he stopped, his minutes from now; home = he keeps his
+  place (a chair is given up); unticked, renamed, another grade. `tests/halls.test.ts` walks 4,000 made-up students through a unit.
+- **A tap** (`halls.tap`) carries its own number, its minute and where the phone saw him. It shows at once (`played`: the same rules on the phone), is
+  kept there and sent in order when it can, also after the page was closed (`src/hallTaps.ts`, 12 hours): late it counts at its own minute, twice it
+  counts once. **He is somewhere else by now = refused in words** ("Kumar is at the rescue table by now (Dina, just now)."). Not refused: the same tap
+  from two phones; one as true where another phone put him within the last minute; "came in" after a Save that brought him in.
+- **Undo**, two minutes, whole: his seat, his story, the copy of the rack (`sheetUndo`, the last tap only). On the pad this phone's last tap ("All 15
+  given" as one), behind ⋯ anybody's.
+- **What stays** (part 3 reads it): `sheetRuns`, a row a student and sheet: every tap with its minute, tries, reds, the signatures, his wrong questions, the
+  percent, what was wrong the second time. `timesOf` = the minutes in each place; the hours at home are nobody's.
+- **The rehearsal** (the owner, nobody in class: the desk offers 5, 8 or 15): "Asha demo" and others at the desk, for all five posts and the Correction
+  page; in no number, no history, on no print list; End it = gone with everything they did.
+- **Its bill**: a post reads the seats in class and one skill's questions at a time; Correction reads the seats while somebody of the class is there;
+  the class's board never does.
+
+### The Print page
+
 - **The Print page** (id `print`; whom the owner picks in Settings → Roles; it brings Money, because Printed writes the shop's
   bill; the owner also from his Dashboard → Management → Print ›; `src/printPage.tsx`, its sums and words `src/printData.ts`):
   - **Before the first class** a class day before his tick (`students.sheetAt`), or before the app knew of any sheet (in a rack,
@@ -4662,75 +4722,6 @@ print list), `convex/lib/halls.ts` (seats and taps); the server: `convex/sheets.
   than another student's part of the board (his real Unit 5: 7 KB read for him, 10 KB for a student of the old class in the same
   book). The Print page reads small rows only (the ticked students by an index, their last visit and taps, the racks);
   `sheetPlans` (his questions) is read by no page yet.
-
-### The Halls page (1 Jan 2027)
-
-One page (id `halls`), whom the owner picks in Settings → Roles (it brings the extra `halls`: no money, no job of the old rooms;
-the owner also from his Dashboard → Management → Halls ›, and the Class page says "Two halls: 15 students · 3 without work" while
-somebody is there, `HallsLine`). His SOP's Queue and Marks pages in one. `src/halls.tsx`, its lists and words
-`src/hallsData.ts`, the taps on their way `src/hallTaps.ts`, the phone's post and the desk's voice `src/hallDesk.ts`.
-
-- **Five posts** in a row at the top: **Desk · Hall 1 · Room 1 · Hall 2 · Room 2**. A phone keeps its post; a teacher who helps
-  elsewhere taps the other one. Red number = who sits there without work and waits for that post (violet on Room 1: somebody is
-  in the room). The line under it: the number that matters there, or the move the SOP asks for, with a button ("3 papers wait in
-  Room 2: correct too → Room 2 ›"). Below: the names; at the bottom, always in the same two places, the small button and the big
-  one = the usual next tap for this student. **Nobody picked: the pad shows the one who has waited longest for this post**, so
-  most taps are one (a finger on its way to the student before does nothing for 350 ms, `TAP_GUARD_MS`).
-  - **Desk**: everybody A–Z as tiles three a line (no name ever moves; red = his minutes without work, T4 / P2 = his sheet,
-    violet = in Room 1), Room 1's two chairs with First and Next, + Sign in (Attendance). The big button gives the next sheet by its
-    name ("Give 7·05·4 T1", "To Hall 2: 7·05 C1"); three or more at the desk: "All 15 given". Nothing left for him in the app: the
-    big button is Other work, and whoever can get a sheet comes before him. "Signed in, but not in the class of two halls: Nila"
-    when a student of a grade with sheets was never ticked.
-  - **Hall 1**: the rescue table, learning (the longest first; 20 minutes = amber, "go and look"), repairing a Type (its name),
-    guided questions, done. Theory is done · Guided too · Raised again · Sat with him.
-  - **Room 1**: a card a chair, as they stand: who came last **writes** (his question, on top), who came first **talks** (question,
-    answer, the "why", a good answer and a wrong one). A · B · C: never the same for both on one skill, a new one before one he
-    had, after a circled Type that Type first (`pickAsk`). Signature 1 · ✗ Type 1–4 (always five places) · Boxes empty · Not there.
-  - **Hall 2**: a line each for the table, the back side, the exam (and who is coming). At the door every guided answer with its
-    Type; after the correction the wrong question, its answer and the same Type on the back; a red sheet: what to cross out and
-    circle, never explained; a unit test's wrong Types one by one.
-  - **Room 2**: he comes in = tap his name; the five answers of the side he brought, large (what is bold in the key is the answer,
-    the working stays small); tap the wrong ones, on the answer or on its square; nothing tapped = 100%. The button says what to
-    write and where he goes: 100% / 80% / RED: 2 of 5 / 7 of 10 signed.
-  - **⋯ = his own page**: Put him right, anybody's last tap on him with Undo, Went home.
-- **The road** (`step` in `convex/lib/halls.ts`; the table of the plan): desk → learn → next → first → room1 → door → exam → hand →
-  desk, with the ways round (a Type circled → fix, the 2nd time rescue; one mistake → repair → back → signature 2; 3 or fewer of 5 →
-  red → fix → … → the back is his exam; guided questions still open → guided). C and U go through exam and hand. The unit test: 8 of
-  10. `tests/halls.test.ts` walks 4,000 made-up students through it: everybody finishes, about 9 taps a skill.
-- **Without work** (`hasWork`, `waitsAt`): desk, first (guided questions finished), rescue, door, hand, repair, red. `dry` runs on
-  from one such place to the next: it is his minutes without work, not his minutes at this table.
-- **Room 1's chairs fill by themselves** (`fillChairs`, at the end of every tap, sign-in and sign-out): First before Next, the oldest
-  first, never one who was called and not there (he is sent by hand). **The desk's phone says the name** ("Kumar, Room 1."; two
-  within four seconds: both names), on whatever page she is. Which phone that is: the one that works at the desk (an hour from
-  its last tap there). A phone that only looks (the owner's, at home) says nothing, and a teacher who goes back to her post after
-  helping at the desk takes no voice with her: her next tap there ends it. An Undo after the next one is in leaves three in the
-  room for a moment, as in the room itself.
-- **Two teachers at one post** ("3 papers wait in Room 2: correct too"): each phone says whom it has in front of it (`halls.hold`, `held` on
-  the seat: a name she tapped, and the next one on the pad of whoever works there), the others show her name on him and go on
-  with the next one, so nobody's marks land on somebody else (the old class had two correctors fight over one student, 31 Oct).
-  A tapped name wins; it lasts until his next tap, four minutes at most; the owner's looking around takes nobody.
-- **A tap** (`halls.tap`) carries its own number, its minute and where the phone saw him. It shows at once (`played`: the same
-  rules over the server's seats), is kept on the phone and sent when it can, in order, also after the page was closed
-  (`aristora.hallTaps`, 12 hours): sent late it counts at its own minute, sent twice it counts once. **He is somewhere else by now
-  = refused in words** ("Kumar is at the rescue table by now (Dina, just now)."). Not refused: the same tap from two phones; a tap
-  that is as true where another phone put him within the last minute (came into Room 2 while Hall 2 taps his sheet out); guided
-  questions finished though the app called him into Room 1 meanwhile.
-- **Undo**, two minutes, whole: his seat, his story, the copy of the rack (`sheetUndo`: one row a student, the last tap only). On the
-  pad: this phone's last tap ("All 15 given" as one); behind ⋯ anybody's.
-- **Put him right** (`put`): any unit, any sheet, how far; from the paper, because the paper is always right. Also for who is not in
-  class ("Not in class: put somebody right").
-- **The seats follow the students by themselves** (`syncSeats`, called by `convex/lib/fn.ts` at the end of every mutation): signed in =
-  he is here, where he stopped, his minutes from now; home or the class ended = he keeps his place (Room 1's chair is given up);
-  unticked, archived, renamed, another grade.
-- **What a tap leaves behind** (part 3 reads it): `sheetRuns`, a row a skill, check or test of a student: every tap with its minute
-  (`home` / `here` = not in class between them), tries, reds, signatures, the wrong questions of front and back; `timesOf` = the
-  minutes in each place, with and without work.
-- **A version keeps its answers**: his theory sheet's and his practice sheet's version go with him (`tv`, `pv`); the last three
-  versions' questions are kept (`savePapers`), so a new version in the app never changes the key of a paper already in his hand.
-- **The rehearsal** (the owner, nobody in class: the desk offers 5, 8 or 15): made-up students "Asha demo" at the desk, for all five
-  posts; in no number, on no print list, no class goes on; End it = they are gone with everything they did.
-- **Its bill**: a post reads the seats in class (one small row each, by an index) and one skill's questions at a time; never the
-  class's board.
 
 ## Accounts and security (built 2026-10-28)
 
@@ -4784,10 +4775,10 @@ somebody is there, `HallsLine`). His SOP's Queue and Marks pages in one. `src/ha
   `money.absent` for another day, `money.setBook` price, `money.spend`, `money.unspend`, `money.setRate`,
   `money.business`.
 - **The class of two halls (31 Dec 2026, 1 Jan 2027):** the Halls page brings the extra `halls`: `halls.board`, `units`, `paper`,
-  `others`, `tap`, `undo`, `hold`, and Attendance (`students.setPresent` / `setPresentMany`, `attendance.day`, `attendance.setMode` on,
+  `others`, `correctors`, `tap`, `undo`, `hold`, and Attendance (`students.setPresent` / `setPresentMany`, `attendance.day`, `attendance.setMode` on,
   `sessions.end`); the owner's: `halls.rehearse`, `endRehearsal`. The Print page brings `money` too: `sheets.print`, `makePrint`,
   `printFile`, `sent`, `notPrinted`, `printed`, `unprint` (hers within 12 h), `count`, `throwAway`. `sheets.list` / `url` = Books.
-  `sheets.setClass` = Students. Owner only: `sheets.drop`. `hall.units`, `hall.open` (his practice sheets) = Correction or Evaluation.
+  `sheets.setClass` = Students. Owner only: `sheets.drop`. `hallMarks.units`, `open`, `seats` (his practice sheets) = Correction or Evaluation.
 - **Departments and her own app (8 Nov 2026):** `users.dept` (fighter / master / management), `users.lead`,
   `users.pages` (her bottom bar); set by the owner in Settings → Roles (`people.setRole`; `people.add` with them), sent
   to her phone by `auth.me` (`publicUser`: `dept`, `lead`, `pages`, and `photo` = her Us photo's key). The jobs stay the
