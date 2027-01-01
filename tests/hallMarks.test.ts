@@ -690,6 +690,10 @@ describe("Save on the Correction page moves his seat in the halls, in the same s
     min(1);
     expect((await save(1, { 1: 1 })).hall!.seat).toBe("In Halls he waits for 7·05·3 T: put him right there.");
     expect(await where()).toEqual([2, "desk", "T3"]);
+    // Other marks that mean the same for him: nothing in the halls is wrong, and nothing is said of it. Red now: that is news.
+    min(1);
+    expect((await save(1, { 1: 1, 2: 1 })).hall).toMatchObject({ text: "78%: Hall 2 explains. Wrong: Q1, Q2.", seat: "" });
+    expect((await save(1, { 1: 0, 2: 0 })).hall).toMatchObject({ red: true, seat: "In Halls he waits for 7·05·3 T: put him right there." });
   });
 
   test("gone home, his paper corrected after class: his seat moves all the same, and next class he starts there", async () => {

@@ -16,7 +16,7 @@ import { actor, viewer } from "./lib/auth";
 import { bookFor, fail, getStudent, lastVisit, masterState, progressFor } from "./lib/backend";
 import type { MasterData, MasterLevel } from "./lib/book";
 import { mutation } from "./lib/fn";
-import { bookDone, byRoad, forHall, hallMoved, hallSaid, inClass, isQuestionBook, sheetMarks, sheetOn, type HallSaid } from "./lib/hallMarks";
+import { bookDone, byRoad, forHall, hallMoved, hallSaid, inClass, isQuestionBook, sheetMarks, sheetMeans, sheetOn, type HallSaid } from "./lib/hallMarks";
 import { beforeMarks, placeWords, type On, type Place, type Seat } from "./lib/halls";
 import { fillChairs, seatOf, seatsHere, stateOf, undoOf, type SeatDoc } from "./lib/hallSeats";
 import { doTap, undoTap } from "./lib/hallTap";
@@ -221,9 +221,10 @@ export type HallAfter = HallSaid & { seat: string };
 /**
  * A level of his question book was saved (`m` = his marks with it). His whole sheet is corrected now: he counts as come in
  * with his paper, from wherever on this skill he was tapped last, and is corrected, by the same code as a tap. Saved again
- * while that is still his last tap: undone and done again. His seat is on another sheet, or past this one: it stays, in words.
+ * while that is still his last tap: undone and done again. His seat is on another sheet, or past this one: it stays, in words
+ * (none when a sheet corrected before means the same for him as it did, `meant`: then nothing in the halls is wrong).
  */
-export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit: Doc<"units">; book: MasterData; m: MState; l: MasterLevel; by: string; now: number }): Promise<HallAfter> {
+export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit: Doc<"units">; book: MasterData; m: MState; l: MasterLevel; meant: ReturnType<typeof sheetMeans>; by: string; now: number }): Promise<HallAfter> {
   const { s, m, book, l, now } = x;
   const r = sheetMarks(m, book, l);
   const said = hallSaid(m, book, l, r);
@@ -239,7 +240,7 @@ export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit:
     if (d.x.join() === r.wrong.join() && (!r.wrong.length || d.pct === r.pct)) return { ...said, seat: "" };
     d = await undoTap(ctx, d, mine, now);
   }
-  if (!beforeMarks(stateOf(d), on)) return { ...said, seat: seatSays(d, on, units) };
+  if (!beforeMarks(stateOf(d), on)) return { ...said, seat: x.meant === sheetMeans(m, book, l) ? "" : seatSays(d, on, units) };
   const out = await doTap(ctx, s, d, units, { t: { o: "marks", x: r.wrong, pct: r.pct, paper: true }, id: `save-${now.toString(36)}-${s._id}`, at: now, now, by: x.by });
   await fillChairs(ctx, now);
   return { ...said, seat: typeof out === "string" ? `In Halls ${out}: put him right there.` : "" };

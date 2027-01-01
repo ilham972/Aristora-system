@@ -33,7 +33,7 @@ import { levelOutOf, lvLabel, type MasterData } from "./lib/book";
 import { computeMaster, copyState, markBefore, type MQ, type MState } from "./lib/master";
 import { freeRow, isFree } from "./lib/free";
 import { markedIn, seatMarks, seatUnmarks } from "./hallMarks";
-import { hallBefore, inClass, rehearsed } from "./lib/hallMarks";
+import { hallBefore, inClass, rehearsed, sheetMeans } from "./lib/hallMarks";
 import { seatOf } from "./lib/hallSeats";
 import { actor } from "./lib/auth";
 import { closeClassPhotos } from "./lib/homeWork";
@@ -234,6 +234,8 @@ export const correct = mutation({
       if (got < l.max && !Object.values(rows).some((r) => r.lost)) fail("Which questions lost marks? Tap them.");
       if (got === l.max && Object.values(rows).some((r) => r.lost)) fail(`Full marks (${l.max}) can't have questions that lost marks.`);
     }
+    // (The class of two halls: what his sheet meant for him until now, before these marks.)
+    const meant = student.sheet && book.skills ? sheetMeans(m, book, l) : null;
     Object.assign(m.q, rows);
     const key = String(l.n);
     const lv = m.lv[key] ?? {};
@@ -258,7 +260,7 @@ export const correct = mutation({
     // The class of two halls: the unit he is in, for the board (an old sheet's marks changed say nothing of where he is). His
     // whole sheet corrected moves his seat with it, and what she tells him comes back from the same numbers.
     await ctx.db.patch(student._id, { lastActivityAt: now, ...(student.sheet && !again ? await markedIn(ctx, student, unit._id, now) : {}) });
-    const hall = student.sheet && book.skills ? await seatMarks(ctx, { s: (await ctx.db.get(student._id))!, unit, book, m, l, by: me.name, now }) : null;
+    const hall = student.sheet && book.skills ? await seatMarks(ctx, { s: (await ctx.db.get(student._id))!, unit, book, m, l, meant, by: me.name, now }) : null;
     // (A rehearsal's made-up student is in no number: nothing of him in the history.)
     if (!rehearsed(student)) await log(ctx, session, now, {
       kind: again ? "level-remarks" : "level-marks",

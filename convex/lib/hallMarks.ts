@@ -106,6 +106,14 @@ export function hallSaid(m: MState, book: Pick<MasterData, "levels">, l: MasterL
   return { good, text: then ? `100%: ${then}.` : "100%.", next: null };
 }
 
+/** What his corrected sheet means for him: on he goes, Hall 2 explains, or red (null: not corrected whole yet). */
+export function sheetMeans(m: MState, book: Pick<MasterData, "levels">, l: MasterLevel): "good" | "no" | "red" | null {
+  const r = sheetMarks(m, book, l);
+  if (r.next) return null;
+  const said = hallSaid(m, book, l, r);
+  return said.red ? "red" : said.good ? "good" : "no";
+}
+
 /**
  * A practice sheet is corrected: which sheets before it were done before the app counted (their numbers). Only his first
  * one here says so (he joined the class in the middle of a unit). Later on a sheet passed over is one still to be marked:
