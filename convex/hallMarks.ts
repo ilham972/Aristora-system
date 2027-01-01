@@ -1,18 +1,28 @@
 // The class of two halls on the Correction page (31 Dec 2026; the why and the pure rules: convex/lib/hallMarks.ts).
-// - `hallOf` (state.ts `hisBoard`): the book the board carries for a ticked student: the question book of the unit he is in.
-//   Small on purpose: every phone reads it again at every change of his. In class it is his last tap on the Print page, one
-//   book and one row of marks; his other rows are read only while nobody has marked or tapped him yet.
+// - `hallOf` (state.ts `hisBoard`): the book the board carries for a ticked student: the question book of the unit he is in
+//   (`students.hall`: his seat's unit, written as his seat enters one; without a seat the unit he was marked in last). Small on
+//   purpose: every phone reads it again at every change of his, so it never reads his seat, which changes with every tap.
+// - `seats`: for the Correction page alone, where each student of the halls is: who waits in Room 2, and whose sheet is which.
+// - `seatMarks` / `seatUnmarks` (convex/workbook.ts, Save and Take back): his whole practice sheet corrected moves his seat, in
+//   the same save and by the same code as a tap at a post (convex/lib/hallTap.ts); taken back, his seat goes back.
 // - `units`: the units of a grade that have a question book: Correction's row of units on his paper.
 // - `open`: she picks another unit on that row (or takes back a level of one): it comes along for a while. Nothing of his is
 //   written: his row in a book is made with his first mark there (`masterPlace`).
 
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
+import { query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { actor, viewer } from "./lib/auth";
 import { bookFor, fail, getStudent, lastVisit, masterState, progressFor } from "./lib/backend";
+import type { MasterData, MasterLevel } from "./lib/book";
 import { mutation } from "./lib/fn";
-import { bookDone, byRoad, forHall, inClass, isQuestionBook } from "./lib/hallMarks";
+import { bookDone, byRoad, forHall, hallMoved, hallSaid, inClass, isQuestionBook, sheetMarks, sheetOn, type HallSaid } from "./lib/hallMarks";
+import { beforeMarks, placeWords, type On, type Place, type Seat } from "./lib/halls";
+import { fillChairs, seatOf, seatsHere, stateOf, undoOf, type SeatDoc } from "./lib/hallSeats";
+import { doTap, undoTap } from "./lib/hallTap";
+import type { MState } from "./lib/master";
+import { unitsIn, type UnitIn } from "./lib/sheetRows";
+import { sheetName, unitName } from "./lib/sheets";
 import { gradeWords, OL } from "./lib/syllabus";
 
 type UnitId = Id<"units">;
@@ -41,9 +51,8 @@ async function unitsOf(ctx: QueryCtx, grade: number): Promise<Doc<"units">[]> {
  * last tapped, marked or opened when that is another (a paper open on a phone, a level to take back). Gone home: only a
  * book of his with a level half marked, so her marks don't wait for him to come back, and one opened or marked since he
  * went (a sheet he left here, a level to take back).
- * The unit he is in: his last tap on the Print page (the next sheet he gets; "finished" = the unit after it), or the unit he
- * was marked in last, whichever is newer: he may begin the next unit in the middle of a class, and the Print page hears of
- * it only that evening. Every level of it corrected: the unit after it. Neither: his grade's first unit with a question book.
+ * The unit he is in: `students.hall`. Every sheet of it corrected: the unit after it. Never marked and no seat yet: the newest
+ * level corrected in class in a question book of his grade, else his grade's first unit with one.
  */
 export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, bookOf: BookOf, now: () => number): Promise<{ part: HallPart; books: Doc<"books">[] } | null> {
   const book = async (u: UnitId) => {
@@ -61,10 +70,10 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
     const unit = await ctx.db.get(u);
     return !!unit && forHall(unit.grade, s.grade);
   };
-  /** The first unit with a question book on his road, after this one (null: from the start); not one he has had. */
-  const next = async (after: UnitId | null, had: readonly UnitId[]) => {
+  /** The first unit with a question book on his road, after this one (null: from the start). */
+  const next = async (after: UnitId | null) => {
     const all = s.grade === undefined ? [] : await unitsOf(ctx, s.grade);
-    for (const u of all.slice(after ? all.findIndex((x) => x._id === after) + 1 : 0)) if (!had.includes(u._id) && (await book(u._id))) return u._id;
+    for (const u of all.slice(after ? all.findIndex((x) => x._id === after) + 1 : 0)) if (await book(u._id)) return u._id;
     return null;
   };
 
@@ -76,20 +85,14 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
   let no: UnitId | null = null;
   const also = await recent(s.hallSee);
   if (here) {
-    const step = await ctx.db.query("sheetSteps").withIndex("by_sid", (q) => q.eq("sid", s._id)).order("desc").first();
-    const tap = step && (await his(step.u)) ? step : null;
-    const last = await lastMarked(ctx, s, !tap, async (u) => (await his(u)) && !!(await book(u)));
-    if (tap && (!last || tap.at >= last.at)) {
-      if (tap.k === "N") at = (await next(tap.u, tap.had)) ?? ((await book(tap.u)) ? tap.u : null);
-      else if (await book(tap.u)) at = tap.u;
-      else no = tap.u; // never another unit by itself: marks would land in the wrong one
-    } else if (last) {
-      const b = await book(last.u);
-      const row = await work(last.u);
-      at = b && row && bookDone(masterState(row), b.data) ? ((await next(last.u, tap?.had ?? [])) ?? last.u) : last.u;
-    } else at = await next(null, []);
-    if (tap) also.push(tap.u);
-    if (last) also.push(last.u);
+    const hall = s.hall && (await his(s.hall.u)) ? s.hall : s.hall ? null : await newestMarked(ctx, s, async (u) => (await his(u)) && !!(await book(u)));
+    const b = hall && (await book(hall.u));
+    if (hall && !b) no = hall.u; // never another unit by itself: marks would land in the wrong one
+    else if (hall && b) {
+      const row = await work(hall.u);
+      at = row && bookDone(masterState(row), b.data) ? ((await next(hall.u)) ?? hall.u) : hall.u;
+    } else at = await next(null);
+    if (hall) also.push(hall.u);
   } else {
     // His paper opens on what is half marked, else on what was marked or opened since he went.
     also.unshift(...(await halfMarked(ctx, s, book)), ...(await recent(s.hall)));
@@ -109,13 +112,8 @@ export async function hallOf(ctx: QueryCtx, s: Doc<"students">, here: boolean, b
   return no || books.length ? { part: { at, ...(no ? { no } : {}), units: books.map((b) => b.unitId), rows }, books } : null;
 }
 
-/**
- * The unit he was marked in last (`students.hall`, written with a mark). Not marked since he was ticked: the newest level
- * corrected in class in a question book of his grade (`look`: only while the Print page knows nothing of him either).
- */
-async function lastMarked(ctx: QueryCtx, s: Doc<"students">, look: boolean, ok: (u: UnitId) => Promise<boolean>): Promise<{ u: UnitId; at: number } | null> {
-  if (s.hall) return (await ok(s.hall.u)) ? s.hall : null;
-  if (!look) return null;
+/** Never marked nor seated since he was ticked: the newest level corrected in class in a question book of his grade. */
+async function newestMarked(ctx: QueryCtx, s: Doc<"students">, ok: (u: UnitId) => Promise<boolean>): Promise<{ u: UnitId; at: number } | null> {
   let best: { u: UnitId; at: number } | null = null;
   for (const p of await ctx.db.query("progress").withIndex("by_student", (q) => q.eq("studentId", s._id)).collect()) {
     if (p.stage !== "master") continue;
@@ -165,3 +163,100 @@ export const open = mutation({
     return true;
   },
 });
+
+// ---------------------------------------------------------------- his seat in the halls follows his marks
+
+/** A student of the halls as the Correction page needs him: on which sheet, where, since when; after a red sheet (`back`) his wrong ones again. */
+export type HallPaper = { sid: string; name: string; grade: number; u: string; k: On; s: number; p: Place; since: number; back: boolean; held?: { by: string; at: number } };
+
+/**
+ * Who of the halls is in class and on a sheet: Correction's line "In Room 2", and the sheet his name opens. Small rows by an
+ * index, read live only while a student of the halls is in class.
+ */
+export const seats = query({
+  args: { token: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<HallPaper[]> => {
+    await viewer(ctx, args.token, "correction", "evaluation");
+    return (await seatsHere(ctx))
+      .filter((d) => d.u && d.p !== "desk" && d.p !== "other")
+      .map((d) => ({ sid: d.sid, name: d.name, grade: d.grade, u: d.u as string, k: d.k, s: d.s, p: d.p, since: d.since, back: d.back, ...(d.held ? { held: d.held } : {}) }))
+      .sort((a, b) => a.since - b.since);
+  },
+});
+
+/**
+ * He was marked in this unit: what his row says of where he is. With a seat in the halls that is his seat's unit: the marked one
+ * only stays on the board a while (an old sheet, another corrector's paper). `null` = nothing to write.
+ */
+export async function markedIn(ctx: QueryCtx, s: Doc<"students">, u: UnitId, now: number): Promise<Pick<Doc<"students">, "hall" | "hallSee"> | null> {
+  const his = (await seatOf(ctx, s._id))?.u;
+  if (!his || his === u) return hallMoved(s, u, now);
+  if (s.hallSee?.u === u && now - s.hallSee.at < SEE_MS / 2) return null;
+  return { ...(s.hall?.u === his ? {} : { hall: { u: his, at: now } }), hallSee: { u, at: now } };
+}
+
+/** His last tap, when it is the correction of this very sheet by the Correction page (then his seat still follows its marks). */
+async function ownMarks(ctx: QueryCtx, d: SeatDoc, on: { u: string; k: On; s: number }) {
+  const row = await undoOf(ctx, d.sid);
+  const tap = row?.tap;
+  return row && tap && d.last?.id === tap.id && d.last.o === "marks" && !(tap.seat as Seat).back && d.u === on.u && d.k === on.k && d.s === on.s ? { ...row, tap } : null;
+}
+
+/** Where his seat is when it did not follow his marks, in one line for the corrector. */
+function seatSays(d: SeatDoc, on: { u: string; k: On; s: number }, units: readonly UnitIn[]): string {
+  const unit = (u: string | undefined) => units.find((x) => x.u === u);
+  const right = "put him right there.";
+  if (d.p === "desk" || d.p === "other") {
+    const to = d.to && unit(d.to.u);
+    return to ? `In Halls he waits for ${sheetName(to, d.to!)}: ${right}` : `In Halls he has finished ${d.u && unit(d.u) ? unitName(unit(d.u)!) : "his unit"}: ${right}`;
+  }
+  if (d.u === on.u && d.k === on.k && d.s === on.s) return `In Halls he is ${placeWords(d)}: ${right}`;
+  const where = d.k === "M" ? "the Mixed sheet" : `skill ${d.s}`;
+  return `In Halls he is at ${d.u === on.u || !unit(d.u) ? where : `${unitName(unit(d.u)!)}, ${where}`}: ${right}`;
+}
+
+/** What Save answers of a practice sheet: what she tells him, and his seat's line when it did not move (""). */
+export type HallAfter = HallSaid & { seat: string };
+
+/**
+ * A level of his question book was saved (`m` = his marks with it). His whole sheet is corrected now: he counts as come in
+ * with his paper, from wherever on this skill he was tapped last, and is corrected, by the same code as a tap. Saved again
+ * while that is still his last tap: undone and done again. His seat is on another sheet, or past this one: it stays, in words.
+ */
+export async function seatMarks(ctx: MutationCtx, x: { s: Doc<"students">; unit: Doc<"units">; book: MasterData; m: MState; l: MasterLevel; by: string; now: number }): Promise<HallAfter> {
+  const { s, m, book, l, now } = x;
+  const r = sheetMarks(m, book, l);
+  const said = hallSaid(m, book, l, r);
+  const sheet = sheetOn(l);
+  let d = r.next || !sheet ? null : await seatOf(ctx, s._id);
+  if (!d || !sheet) return { ...said, seat: "" };
+  const units = await unitsIn(ctx);
+  const on = { u: x.unit._id as string, ...sheet };
+  // A unit that is not in the halls: marked as before, no seat says anything of it.
+  if (!units.some((u) => u.u === on.u)) return { ...said, seat: "" };
+  const mine = await ownMarks(ctx, d, on);
+  if (mine) {
+    if (d.x.join() === r.wrong.join() && (!r.wrong.length || d.pct === r.pct)) return { ...said, seat: "" };
+    d = await undoTap(ctx, d, mine, now);
+  }
+  if (!beforeMarks(stateOf(d), on)) return { ...said, seat: seatSays(d, on, units) };
+  const out = await doTap(ctx, s, d, units, { t: { o: "marks", x: r.wrong, pct: r.pct, paper: true }, id: `save-${now.toString(36)}-${s._id}`, at: now, now, by: x.by });
+  await fillChairs(ctx, now);
+  return { ...said, seat: typeof out === "string" ? `In Halls ${out}: put him right there.` : "" };
+}
+
+/** That level was taken back (`was` = his marks before): his seat goes back to where that save found it, or says where it is. */
+export async function seatUnmarks(ctx: MutationCtx, x: { s: Doc<"students">; unit: Doc<"units">; book: MasterData; was: MState; l: MasterLevel; now: number }): Promise<string> {
+  const sheet = sheetOn(x.l);
+  const d = sheet && !sheetMarks(x.was, x.book, x.l).next ? await seatOf(ctx, x.s._id) : null;
+  if (!d || !sheet) return "";
+  const on = { u: x.unit._id as string, ...sheet };
+  const mine = await ownMarks(ctx, d, on);
+  if (mine) {
+    await undoTap(ctx, d, mine, x.now);
+    await fillChairs(ctx, x.now);
+    return "";
+  }
+  const units = await unitsIn(ctx);
+  return units.some((u) => u.u === on.u) && !beforeMarks(stateOf(d), on) ? seatSays(d, on, units) : "";
+}

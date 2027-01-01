@@ -5,7 +5,7 @@ import { busyHere, takeReopen, watchUpdates } from "./appVersion";
 import type { Link } from "./backend";
 import { CallsBand, ClassPage } from "./correction";
 import { buildViews, evalQueue, fmtClock, isWalking, liveSession, theoryGroups, theoryMembers, WALK_MS, waitingAll, type View } from "./derive";
-import { Focus } from "./focus";
+import { Focus, openHallPaper } from "./focus";
 import { EvaluationPage } from "./evalFocus";
 import { TheoryTab } from "./theoryFocus";
 import { BossPage } from "./boss";
@@ -24,7 +24,7 @@ import { FeesPage } from "./fees";
 import { BooksPage, redCopies, useBooksData } from "./books";
 import { PrintPage } from "./printPage";
 import { HallsLine, HallsPage } from "./halls";
-import { useHallDesk } from "./hallDesk";
+import { openHallsAt, useHallDesk } from "./hallDesk";
 import { resumeHallTaps } from "./hallTaps";
 import { barPages, isTeachDept, PAGE_LABEL, type PageId } from "../convex/lib/dept";
 import { correctionSends, leadSends } from "./callRoute";
@@ -570,7 +570,9 @@ export function App() {
   const preview = previewing();
   // On the Halls page the phone speaks for its post only: the old rooms' calls stay silent there.
   const inHalls = shown === "halls" || (shown === "board" && tab === "halls");
-  const halls = <HallsPage now={now} views={views} onAttendance={() => setAttOpen(true)} />;
+  // Room 2's "Correct ›" opens his practice sheet on the Correction page; that page's "his wrong ones again" comes back here.
+  const canOpenCorrection = canCorrect && tabs.some((t) => t.id === "correction");
+  const halls = <HallsPage now={now} views={views} onAttendance={() => setAttOpen(true)} onCorrect={canOpenCorrection ? (r) => (openHallPaper(r), openPage("correction")) : undefined} />;
 
   return (
     <div
@@ -830,7 +832,7 @@ export function App() {
           <ManagerPage board={board} views={views} now={now} canManage={isManager} meId={user._id} />
         </>
       ) : tab === "correction" ? (
-        <Focus board={board} views={views} now={now} />
+        <Focus board={board} views={views} now={now} onHalls={canHalls ? (sid) => (openHallsAt("room2", sid), openPage("halls")) : undefined} />
       ) : tab === "evaluation" ? (
         <EvaluationPage board={board} views={views} now={now} />
       ) : tab === "fighter" || tab === "master" ? (

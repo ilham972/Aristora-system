@@ -230,28 +230,33 @@ describe("Room 1", () => {
 
 describe("his whole sheet is corrected on the Correction page (the joint)", () => {
   const S4 = { u: "u5", k: "S" as const, s: 4 };
-  const paper = (s: Seat): Seat | string => {
-    const r = step(s, T("in", { paper: true }), U, 7, 500);
-    return "no" in r ? r.no : r.seat;
-  };
+  const save = (s: Seat, x: number[] = [], pct = x.length ? 90 : 100) => step(s, T("marks", { x, pct, paper: true }), U, 7, 500);
   test("anywhere on that skill before its correction he counts as come in: the paper is right", () => {
     for (const p of ["learn", "next", "first", "room1", "guided", "fix", "rescue", "door", "exam"] as const) {
       const s = at(4, { p, g: p === "door" || p === "exam", ty: p === "fix" ? [2] : [], lane: p === "room1" ? "next" : undefined });
       expect(beforeMarks(s, S4), p).toBe(true);
-      expect(paper(s), p).toMatchObject({ p: "hand", s: 4, g: true, ty: [], lane: undefined, since: 500 });
-      expect(walk(paper(s) as Seat, marks([24], 90)).p).toBe("repair");
+      const r = save(s, [24]);
+      if ("no" in r) throw new Error(`${p}: ${r.no}`);
+      // He came in and was corrected in one: the same road as two taps.
+      expect(r.came, p).toMatchObject({ p: "hand", s: 4, g: true, ty: [], lane: undefined, since: 500 });
+      expect(r.seat, p).toMatchObject({ p: "repair", x: [24], pct: 90, s: 4, since: 500, dry: 500 });
       // The copy nobody had tapped out leaves Hall 2's rack with it.
-      const r = step(s, T("in", { paper: true }), U, 7, 500);
-      expect("no" in r ? r.no : r.got).toEqual(p === "exam" ? undefined : { u: "u5", k: "P", s: 4 });
+      expect(r.got).toEqual(p === "exam" ? undefined : { u: "u5", k: "P", s: 4 });
+      const all = save(s);
+      expect("no" in all ? all.no : [all.seat.p, all.seat.to, all.done]).toEqual(["desk", { u: "u5", k: "T", s: 5 }, true]);
     }
+    // He sits in Room 2 already: only the marks.
+    const hand = save(at(4, { p: "hand", g: true }), [21, 22], 40);
+    expect("no" in hand ? hand.no : [hand.came, hand.got, hand.seat.p, hand.red]).toEqual([undefined, undefined, "red", true]);
     // At the desk, about to get that skill's theory sheet: nobody tapped him since. Both sheets left the racks.
     const desk = { ...at(3), p: "desk" as Place, to: { u: "u5", k: "T" as const, s: 4 } };
     expect(beforeMarks(desk, S4)).toBe(true);
-    const r = step(desk, T("in", { paper: true }), U, 7, 500);
-    expect("no" in r ? r.no : [r.seat.p, r.seat.s, r.seat.to, r.jump, r.got]).toEqual(["hand", 4, undefined, true, undefined]);
+    const r = save(desk, [24]);
+    expect("no" in r ? r.no : [r.seat.p, r.seat.s, r.seat.to, r.jump, r.got]).toEqual(["repair", 4, undefined, true, undefined]);
     const mixed = { ...at(10), p: "desk" as Place, to: { u: "u5", k: "M" as const, s: 0 } };
     expect(beforeMarks(mixed, { u: "u5", k: "M", s: 0 })).toBe(true);
-    expect(paper(mixed)).toMatchObject({ k: "M", s: 0, p: "hand" });
+    const m = save(mixed, [91], 10);
+    expect("no" in m ? m.no : m.seat).toMatchObject({ k: "M", s: 0, p: "repair" });
   });
   test("not on that sheet, or past its correction: it moves nobody", () => {
     expect(beforeMarks(at(5), S4)).toBe(false);
@@ -261,9 +266,11 @@ describe("his whole sheet is corrected on the Correction page (the joint)", () =
     // After a red sheet the second time is tapped in Room 2.
     expect(beforeMarks(at(4, { p: "exam", back: true }), S4)).toBe(false);
     expect(beforeMarks({ ...at(0), k: "M", p: "exam" }, S4)).toBe(false);
+    for (const p of ["repair", "back", "red"] as const) expect(save(at(4, { p }))).toMatchObject({ no: expect.stringContaining("by now") });
     // A tap at a post never brings him in from Hall 1.
     expect(mayTap(at(4), "in")).toBe(false);
     expect(step(at(4), T("in"), U, 7, 1)).toEqual({ no: "he is learning his theory sheet by now" });
+    expect(step(at(4), marks(), U, 7, 1)).toEqual({ no: "he is learning his theory sheet by now" });
   });
   test("marks without a percent are not a correction", () => {
     expect(step(at(4, { p: "hand", g: true }), T("marks", { x: [24] }), U, 7, 1)).toMatchObject({ no: expect.stringContaining("Correction page") });

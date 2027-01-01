@@ -85,11 +85,11 @@ export type StepDone = { id: Id<"sheetSteps"> | null; before: StepRow | null; to
  * - `got` = the one copy this tap put into his hand (a post's tap: it leaves its rack now).
  * - No `got`, `jump` = he was put right (the class ran on paper, or a tap went wrong), or his sheet was corrected before
  *   anybody had tapped it: the copies between his last place and this one leave the racks as if tapped; those of today that
- *   lie after it come back.
+ *   lie after it come back. `since` = he took them after this moment (unset: since he came today): a slot counted later is right.
  */
 export async function nextStep(
   ctx: MutationCtx,
-  a: { s: Doc<"students">; units: readonly UnitIn[]; to: Step; at: number; now: number; by: string; got?: { u: string; k: ClassKind; s: number }; jump?: boolean },
+  a: { s: Doc<"students">; units: readonly UnitIn[]; to: Step; at: number; now: number; by: string; got?: { u: string; k: ClassKind; s: number }; jump?: boolean; since?: number },
 ): Promise<StepDone | null> {
   const { to, at, now } = a;
   const u = to.u as UnitId;
@@ -125,7 +125,7 @@ export async function nextStep(
     used = used.filter((x) => !gave.includes(x));
     const has = new Set(used.map(key));
     // His first class: he may have begun before the app counted; one class's sheets at most left the racks today.
-    for (const x of prev ? all : firstClass(all)) if (!has.has(key(x))) await pull(x, visit?.inAt ?? now);
+    for (const x of prev ? all : firstClass(all)) if (!has.has(key(x))) await pull(x, a.since ?? visit?.inAt ?? now);
   }
   const days = prev
     ? new Set(

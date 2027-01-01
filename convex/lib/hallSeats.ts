@@ -13,7 +13,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { bookFor, keyRow, lastVisit } from "./backend";
 import { typesOfQ, typeWords } from "./hallMarks";
-import { backAgain, CHAIRS, leaveSeat, newSeat, nextForRoom1, pickAsk, seatNow, step, type Give, type On, type RunEv, type Seat } from "./halls";
+import { backAgain, CHAIRS, HOLD_MS, leaveSeat, newSeat, nextForRoom1, pickAsk, seatNow, step, type Give, type On, type RunEv, type Seat } from "./halls";
 import { placeOn, unitsFor } from "./sheets";
 import { stepsOf, unitsIn, type UnitIn } from "./sheetRows";
 import { skillId } from "./skills";
@@ -51,6 +51,21 @@ export async function writeSeat(ctx: MutationCtx, d: SeatDoc, seat: Seat, more: 
   const row = { sid: d.sid, name: d.name, grade: d.grade, demo: d.demo, here: d.here, inAt: d.inAt, last: d.last, ...(seat as Omit<SeatDoc, "_id" | "_creationTime" | "sid" | "name" | "grade" | "here">), ...more };
   await ctx.db.replace(d._id, row);
   return { ...row, _id: d._id, _creationTime: d._creationTime };
+}
+
+/**
+ * She has his paper in front of her (`halls.hold`; on the Correction page the book she opened): the other phones at Room 2 see it.
+ * Written again only when it is about to run out, and only while he sits there.
+ */
+export async function holdSeat(ctx: MutationCtx, sid: Id<"students">, by: string, now: number): Promise<void> {
+  const d = await seatOf(ctx, sid);
+  if (d?.here && d.p === "hand" && (d.held?.by !== by || now - d.held.at > HOLD_MS / 2)) await ctx.db.patch(d._id, { held: { by, at: now } });
+}
+
+/** She left it (another name, the page closed): he waits for whoever comes first again. */
+export async function letSeatGo(ctx: MutationCtx, sid: Id<"students">, by: string): Promise<void> {
+  const d = await seatOf(ctx, sid);
+  if (d?.held?.by === by) await ctx.db.patch(d._id, { held: undefined });
 }
 
 /**

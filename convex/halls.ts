@@ -66,6 +66,16 @@ export const paper = query({
   },
 });
 
+/** Who may correct a practice sheet, by name: said on a phone at Room 2 that may not. */
+export const correctors = query({
+  args: { token },
+  handler: async (ctx, args): Promise<string[]> => {
+    await viewer(ctx, args.token, "halls");
+    const all = await ctx.db.query("users").collect();
+    return all.filter((u) => u.active && (u.role === "owner" || u.tabs.includes("correction"))).map((u) => u.name).sort((a, b) => a.localeCompare(b));
+  },
+});
+
 export type HallOther = { sid: string; name: string; grade: number; seat: HallSeat | null };
 /** Ticked, and not in class now: the desk puts them right from their folders (the class ran on paper, or he went home). */
 export const others = query({
@@ -179,6 +189,8 @@ export const undo = mutation({
     if (row?.ids.includes(a.id)) return { ok: true };
     if (!d || !row?.tap || row.tap.id !== a.tap) fail(d ? `${elsewhere(d, now)} The desk can put him right.` : `${s.name} has no seat in the halls.`);
     if (now - row.tap.at > UNDO_MS + 60_000) fail(`${s.name}: Undo is for two minutes. The desk can put him right.`);
+    // (His marks are in his question book: taken back there, his seat comes back with them.)
+    if (d.last?.o === "marks" && !(row.tap.seat as Seat).back) fail(`${s.name}'s sheet was corrected on the Correction page: take it back there (Saved).`);
     await undoTap(ctx, d, { ...row, tap: row.tap }, now, a.id);
     await fillChairs(ctx, now);
     return { ok: true };

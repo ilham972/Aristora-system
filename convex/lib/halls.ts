@@ -237,7 +237,7 @@ export type Tap = {
   pct?: number;
   /** sign, type: the question she asked (0, 1, 2). */
   ask?: number;
-  /** in: the corrector has his whole paper corrected, so he was past everything no post had tapped (Correction's Save). */
+  /** marks: Save on the Correction page, his whole sheet corrected: he was past everything no post had tapped. */
   paper?: true;
   put?: Put;
 };
@@ -279,6 +279,8 @@ export type Stepped = {
   got?: Give;
   /** He took every sheet between his last place and this one (put right, or corrected before anybody tapped): they left the racks. */
   jump?: true;
+  /** Him as he came in with his paper, when this tap brought him in too (`marks` with `paper`): a line of its own in his story. */
+  came?: Seat;
   /** What he was on is finished: the skill, or the unit with its Mixed sheet. */
   done?: boolean;
   /** A red sheet, or the third time Room 1 sent him back (they count alike). */
@@ -302,7 +304,7 @@ export function beforeMarks(seat: Seat, on: { u: string; k: On; s: number }): bo
  * One tap: his seat after it, or `no` = why not, in words. `at` = when it was tapped. `units` = the units of the halls.
  */
 export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: number, at: number): Stepped | { no: string } {
-  if (!mayTap(seat, tap.o) && !(tap.o === "in" && tap.paper)) return { no: `he is ${placeWords(seat)} by now` };
+  if (!mayTap(seat, tap.o) && !(tap.o === "marks" && tap.paper)) return { no: `he is ${placeWords(seat)} by now` };
   const unit = units.find((x) => x.u === seat.u);
   const go = (p: Place, more: Partial<Seat> = {}): Seat => moveTo(seat, p, at, more);
   /** The skill is done, or the unit with its Mixed sheet: at the desk for the next sheet. */
@@ -313,6 +315,16 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
   };
   /** His practice sheet (or the Mixed one) leaves Hall 2's rack; after a red sheet he gets his own back. */
   const paper = (): Give | undefined => (seat.back ? undefined : { u: seat.u ?? "", k: seat.k === "M" ? "M" : "P", s: seat.s });
+  /** He sits down in Room 2 with his paper, whichever post he was last tapped at. */
+  const comesIn = (): Stepped | { no: string } => {
+    if (seat.p === "exam") return { seat: go("hand") };
+    // Nobody tapped him since the desk, and his paper is corrected: he got both sheets (or the Mixed one).
+    const to = seat.p === "desk" || seat.p === "other" ? giveOf(seat, units, grade) : undefined;
+    if (to) return { seat: go("hand", { ...EMPTY, u: to.u, k: to.k === "M" ? "M" : "S", s: to.s, to: undefined, g: true, had: seat.had.includes(to.u) ? seat.had : [...seat.had, to.u] }), jump: true };
+    if (!(onTheory(seat) || seat.p === "door")) return { no: `he is ${placeWords(seat)} by now` };
+    // Nobody tapped his practice sheet out: it is in the corrector's hand, so it was.
+    return { seat: go("hand", { g: true, ty: [], ask: undefined, lane: undefined, away: undefined }), got: paper() };
+  };
   const asked = whole(tap.ask, 0, 2) ? { asked: [...new Set([...seat.asked, tap.ask])] } : seat.ask !== undefined ? { asked: [...new Set([...seat.asked, seat.ask])] } : {};
 
   switch (tap.o) {
@@ -357,18 +369,16 @@ export function step(seat: Seat, tap: Tap, units: readonly SheetUnit[], grade: n
       return { seat: go("exam", { g: true }), got: paper() };
     case "more":
       return { seat: go("guided", { g: false }) };
-    case "in": {
-      if (seat.p === "exam") return { seat: go("hand") };
-      // Correction has the paper of a student nobody has tapped since the desk: he got both sheets.
-      const to = seat.p === "desk" || seat.p === "other" ? giveOf(seat, units, grade) : undefined;
-      if (to) return { seat: go("hand", { ...EMPTY, u: to.u, k: to.k === "M" ? "M" : "S", s: to.s, to: undefined, g: true, had: seat.had.includes(to.u) ? seat.had : [...seat.had, to.u] }), jump: true };
-      if (!(onTheory(seat) || seat.p === "door")) return { no: `he is ${placeWords(seat)} by now` };
-      // Nobody tapped his practice sheet out: it is in the corrector's hand, so it was.
-      return { seat: go("hand", { g: true, ty: [], ask: undefined, lane: undefined, away: undefined }), got: paper() };
-    }
+    case "in":
+      return comesIn();
     case "notyet":
       return { seat: go("exam") };
     case "marks": {
+      if (tap.paper && seat.p !== "hand") {
+        const came = comesIn();
+        const out = "no" in came ? came : step(came.seat, { ...tap, paper: undefined }, units, grade, at);
+        return "no" in came || "no" in out ? out : { ...out, got: came.got, jump: came.jump, came: came.seat };
+      }
       const x = [...new Set(tap.x ?? [])].sort((a, b) => a - b);
       if (x.some((q) => !whole(q, 1, Q_MOST)) || (seat.back && seat.x.length > 0 && x.some((q) => !seat.x.includes(q)))) return { no: "that question is not on his paper" };
       if (!x.length) return finished();

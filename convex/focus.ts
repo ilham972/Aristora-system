@@ -12,7 +12,9 @@ import { mutation } from "./lib/fn";
 import { actor, viewer } from "./lib/auth";
 import { asMaster, cleanBy, currentSession, fail, getStudent, masterPlace, masterState, mustHoldBook, touch } from "./lib/backend";
 import { claimLive } from "./lib/claims";
-import { hallMoved, inClass } from "./lib/hallMarks";
+import { markedIn } from "./hallMarks";
+import { inClass } from "./lib/hallMarks";
+import { holdSeat, letSeatGo } from "./lib/hallSeats";
 import { levelOutOf, lvLabel } from "./lib/book";
 import { draftMark } from "./schema";
 
@@ -119,9 +121,9 @@ export const mark = mutation({
     }
     // Marks on his questions mean he is working: not "quiet" (at most once a minute: each write wakes every phone). In the
     // class of two halls the unit he is marked in is written with its first mark: the board then brings that book.
-    const moved = !!student.sheet && args.set.length > 0 && student.hall?.u !== unit._id;
+    const moved = student.sheet && args.set.length > 0 && student.hall?.u !== unit._id ? await markedIn(ctx, student, unit._id, now) : null;
     if (moved || (args.set.length && now - (student.lastActivityAt ?? 0) >= 60_000)) {
-      await ctx.db.patch(student._id, { lastActivityAt: now, ...(moved ? hallMoved(student, unit._id, now) : {}) });
+      await ctx.db.patch(student._id, { lastActivityAt: now, ...moved });
     }
     await touch(ctx, await currentSession(ctx, now), now);
     return true;
@@ -192,6 +194,7 @@ export const claim = mutation({
     if (args.ping) {
       if (c && c.userId === me._id) {
         await ctx.db.patch(c._id, { seenAt: now });
+        await holdSeat(ctx, args.studentId, me.name, now);
         return { ok: true, by: null, took: null };
       }
       return { ok: false, by: c?.name ?? null, took: null };
@@ -205,6 +208,8 @@ export const claim = mutation({
     for (const o of await ctx.db.query("claims").withIndex("by_user", (q) => q.eq("userId", me._id)).collect()) {
       if (o.studentId !== args.studentId || o.unitId !== args.unitId) await ctx.db.delete(o._id);
     }
+    // The class of two halls: he waits in Room 2, and she has him: the other phones at that post go on with the next one.
+    await holdSeat(ctx, args.studentId, me.name, now);
     return { ok: true, by: null, took };
   },
 });
@@ -216,6 +221,7 @@ export const release = mutation({
     const me = await actor(ctx, args.token, ["correction", "evaluation"], args.by);
     const c = await claimOf(ctx, args.studentId, args.unitId);
     if (c && c.userId === me._id) await ctx.db.delete(c._id);
+    await letSeatGo(ctx, args.studentId, me.name);
     return true;
   },
 });

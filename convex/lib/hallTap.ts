@@ -6,6 +6,7 @@
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { hallMoved } from "./hallMarks";
 import { nextSheet, step, type RunEv, type Seat, type Tap } from "./halls";
 import { runOf, seatsHere, sendIn, stateOf, tell, undoOf, writeSeat, type RunPatch, type SeatDoc } from "./hallSeats";
 import { nextStep, undoStep, type StepDone, type UnitIn } from "./sheetRows";
@@ -27,7 +28,7 @@ export async function doTap(ctx: MutationCtx, s: Doc<"students">, d: SeatDoc, un
   const last = { id, o: t.o, at, by };
 
   // His skill's story: a sheet given or a place put right belongs to the new one, every other tap to the one he was on.
-  const on = t.o === "give" || t.o === "put" || (t.o === "in" && before.p !== "exam") ? after : before;
+  const on = t.o === "give" || t.o === "put" ? after : (out.came ?? before);
   let run: { id: Id<"sheetRuns">; before: Doc<"sheetRuns"> | null } | null;
   let seated: SeatDoc;
   if (t.o === "send") {
@@ -47,22 +48,34 @@ export async function doTap(ctx: MutationCtx, s: Doc<"students">, d: SeatDoc, un
       // (Put at the desk: the sheet he was on is done.)
       ...(out.done || (t.o === "put" && after.p === "desk") ? { done: at } : {}),
       // The first correction is the one that counts, and the first of the second time.
-      ...(t.o === "marks" ? await firstMarks(ctx, s._id, before, t) : {}),
+      ...(t.o === "marks" ? await firstMarks(ctx, s._id, out.came ?? before, t) : {}),
     };
-    run = await tell(ctx, d, on, units.find((u) => u.u === on.u)?.v ?? 0, ev, more);
+    const ver = units.find((u) => u.u === on.u)?.v ?? 0;
+    const came = out.came ? await tell(ctx, d, on, ver, { o: "in", p: "hand", at, by, g: true }) : null;
+    run = await tell(ctx, d, on, ver, ev, more);
+    if (came) run = came; // (Undo takes both lines: the story as it was before the first.)
     seated = await writeSeat(ctx, d, after);
   }
 
   // The copy he took and the next sheet he gets, for the racks and the print list. Never a made-up student's.
   const to = d.demo ? null : nextSheet(after, units, d.grade);
-  const done = to ? await nextStep(ctx, { s, units, to, at, now, by, got: out.got, jump: out.jump }) : null;
+  const done = to ? await nextStep(ctx, { s, units, to, at, now, by, got: out.got, jump: out.jump, ...(out.came ? { since: before.since } : {}) }) : null;
 
   const sat = await writeSeat(ctx, seated, stateOf(seated), { last });
+  await unitOfHis(ctx, s, sat, now);
   const undone = await undoOf(ctx, s._id);
   const kept = { sid: s._id, ids: [...(undone?.ids ?? []), id].slice(-IDS_KEPT), tap: { id, at, seat: { ...before, last: d.last }, ...(run ? { run } : {}), ...(done ? { step: done } : {}) } };
   if (undone) await ctx.db.replace(undone._id, kept);
   else await ctx.db.insert("sheetUndo", kept);
   return sat;
+}
+
+/**
+ * His row says which unit he is in (`students.hall`): the board brings that question book to Correction. Written only when he
+ * enters another unit: every phone of the class reads his row again.
+ */
+async function unitOfHis(ctx: MutationCtx, s: Doc<"students">, d: SeatDoc, now: number): Promise<void> {
+  if (d.u && s.hall?.u !== d.u) await ctx.db.patch(s._id, hallMoved(s, d.u, now));
 }
 
 async function firstMarks(ctx: MutationCtx, sid: Id<"students">, before: Seat, t: Tap): Promise<RunPatch> {
@@ -84,6 +97,8 @@ export async function undoTap(ctx: MutationCtx, d: SeatDoc, row: UndoRow & { tap
     }
   }
   if (row.tap.step) await undoStep(ctx, row.tap.step as StepDone, now);
+  const s = await ctx.db.get(d.sid);
+  if (s) await unitOfHis(ctx, s, sat, now);
   await ctx.db.replace(row._id, { sid: row.sid, ids: [...row.ids, ...(id ? [id] : [])].slice(-IDS_KEPT) });
   return sat;
 }

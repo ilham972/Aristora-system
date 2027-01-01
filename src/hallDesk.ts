@@ -35,6 +35,18 @@ let kept: Kept = load();
 const listeners = new Set<() => void>();
 /** This phone's post from now on. */
 export const setHallPost = (post: Post): void => keep({ ...kept, post });
+/** The Halls page opens at this post with him picked (Correction's way back to Room 2). */
+let picked: string | null = null;
+export function openHallsAt(post: Post, sid: string): void {
+  picked = sid;
+  workedAt(post);
+}
+/** Whom that page opens on, once. */
+export const takePicked = (): string | null => {
+  const sid = picked;
+  picked = null;
+  return sid;
+};
 /** Something was done at this post on this phone: at the desk, it speaks for the desk from now on; elsewhere, no longer. */
 export const workedAt = (post: Post): void => keep({ post, did: { post, at: now() } });
 const did = (post: Post, within: number): boolean => kept.did?.post === post && now() - kept.did.at < within;

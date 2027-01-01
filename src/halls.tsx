@@ -15,6 +15,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import type { HallPaper } from "../convex/hallMarks";
 import type { HallOther, HallSeat, HallUnit } from "../convex/halls";
 import { giveOf, POST_NAMES, POSTS, waitsAt, withOther, type Post, type Tap, type TapKind } from "../convex/lib/halls";
 import type { Paper, PaperQ } from "../convex/lib/hallSeats";
@@ -22,7 +23,7 @@ import { KIND_NAMES, type ClassKind } from "../convex/lib/sheets";
 import { fetchOnce, mutate } from "./backend";
 import { BigAnswer } from "./bigAnswer";
 import { TAP_GUARD_MS } from "./focusData";
-import { callToRoom1, setHallPost, useHallPost, workedAt, worksAt } from "./hallDesk";
+import { callToRoom1, setHallPost, takePicked, useHallPost, workedAt, worksAt } from "./hallDesk";
 import {
   actsOf,
   againWords,
@@ -73,8 +74,11 @@ const unitNo = (code: string) => code.replace(/\D/g, "") || code;
 /** A tap still on the phone after this long: she is told (weak data). It goes by itself when it can. */
 const UNSENT_MS = 2_500;
 
-/** `views`: everyone of the app (the class of before too), to say who is signed in and has no place here. */
-export function HallsPage(props: { now: number; views: View[]; onAttendance: () => void; onCorrect?: (r: Row) => void }) {
+/**
+ * `views`: everyone of the app (the class of before too), to say who is signed in and has no place here. `onCorrect`: his
+ * practice sheet on the Correction page (unset: this phone may not correct; Room 2 says who can).
+ */
+export function HallsPage(props: { now: number; views: View[]; onAttendance: () => void; onCorrect?: (p: HallPaper) => void }) {
   const { now } = props;
   const seats = useQuery<HallSeat[]>(api.halls.board, {});
   const units = useQuery<HallUnit[]>(api.halls.units, {});
@@ -84,7 +88,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
   const { post } = useHallPost();
   const stick = useDeskPage(`${post}:${!!rows}`);
   /** Whom she picked herself (null: the one who waits longest here). */
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(takePicked);
   const [folder, setOther] = useState<HallOther | null>(null);
   const [more, setMore] = useState(false);
   const [away, setAway] = useState(false);
@@ -102,6 +106,8 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
     turned.current = pick === seen.current ? 0 : Date.now();
   }
   const paper = usePapers(rows ?? [], post);
+  const noMarks = post === "room2" && !props.onCorrect;
+  const correctors = useQuery<string[]>(api.halls.correctors, {}, !noMarks);
   useArrivals(post, rows);
   useHold(post, shown, pick === shown?.sid, me);
 
@@ -143,7 +149,11 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
     if (!shown || Date.now() - turned.current < TAP_GUARD_MS) return;
     if (a.go) return open(a.go, shown.sid);
     if (a.say) return callToRoom1([shown.name]);
-    if (a.correct) return props.onCorrect ? props.onCorrect(shown) : toast("Only whoever has Correction marks his sheet. Call the corrector.");
+    if (a.correct) {
+      workedAt(post);
+      tone("tick");
+      return props.onCorrect?.({ sid: shown.sid, name: shown.name, grade: shown.grade, u: shown.u as string, k: shown.k, s: shown.s, p: shown.p, since: shown.since, back: shown.back });
+    }
     if (a.all) {
       const list = rows.filter((r) => r.p === "desk" && giveOf(seatOfRow(r), units, r.grade));
       tone("done");
@@ -249,6 +259,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
           <>
             <Rows lists={lists} pill={pill} at={shown?.sid} />
             {post === "hall2" && shown && <Hall2Card r={shown} units={units} paper={paper(shown)} />}
+            {noMarks && <p class="hls-none">A practice sheet is marked on the Correction page, not on this phone. Who can: <b>{correctors ? correctors.join(", ") : "…"}</b>.</p>}
             {post === "room2" && shown?.p === "hand" && shown.back && <Answers r={shown} paper={paper(shown)} x={wrong[stay] ?? []} onTap={mark} />}
           </>
         )}
@@ -283,6 +294,7 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
               paper={shown ? paper(shown) : undefined}
               x={wrong[stay] ?? []}
               ask={shown ? (asks[stay] ?? shown.ask ?? 0) : 0}
+              noMarks={noMarks}
               onX={mark}
               onAct={doAct}
               onMore={() => setMore(true)}
@@ -729,7 +741,7 @@ function Answers(props: { r: Row; paper: Paper | null | undefined; x: readonly n
 // ---------------------------------------------------------------- the pad
 
 /** Who, where he is, and the two buttons, always in the same places; Room 1's Types, and Room 2's squares after a red sheet, stand above them. */
-function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units: readonly HallUnit[]; now: number; paper: Paper | null | undefined; x: readonly number[]; ask: number; onX: (q: number) => void; onAct: (a: Act, t?: Partial<Tap>) => void; onMore: () => void }) {
+function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units: readonly HallUnit[]; now: number; paper: Paper | null | undefined; x: readonly number[]; ask: number; noMarks: boolean; onX: (q: number) => void; onAct: (a: Act, t?: Partial<Tap>) => void; onMore: () => void }) {
   const { post, r, units, now, x } = props;
   const acts = r ? actsOf(post, r, props.rows, units) : { main: null, alt: null };
   const qs = props.paper?.side === "P" ? props.paper.qs : null;
@@ -743,6 +755,8 @@ function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units
   const sheet = r ? sheetLong(r, units) : "";
   const extra = (o: TapKind): Partial<Tap> => (o === "marks" ? { x: [...x] } : o === "sign" ? { ask: props.ask } : o === "theoryback" ? { ty: qs && r ? typesIn(qs, r.x) : [] } : {});
   const main = marks ? { ...acts.main!, label: marks.label, sub: marks.sub } : acts.main;
+  /** His sheet is to be corrected, and this phone may not: the button stands there, pale. */
+  const cant = !!main?.correct && props.noMarks;
   return (
     <>
       <p class={`mnx-who${r ? "" : " idle"}`}>
@@ -781,9 +795,9 @@ function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units
         <button type="button" class="hls-alt" disabled={!acts.alt} onClick={() => acts.alt && props.onAct(acts.alt, acts.alt.o ? extra(acts.alt.o) : {})}>
           {acts.alt ? <b>{acts.alt.label}</b> : <b aria-hidden="true">–</b>}
         </button>
-        <button type="button" class={`hls-main${main?.go ? " go" : ""}${marks ? ` ${marks.tone}` : ""}`} disabled={!main} onClick={() => main && props.onAct(main, main.o ? extra(main.o) : {})}>
+        <button type="button" class={`hls-main${main?.go ? " go" : ""}${marks ? ` ${marks.tone}` : ""}`} disabled={!main || cant} onClick={() => main && props.onAct(main, main.o ? extra(main.o) : {})}>
           <b>{main ? main.label : r?.p === "other" ? "No sheet left for him" : "–"}</b>
-          <small>{main?.sub ?? (r?.p === "other" && !main ? "the next unit is not ready in the app" : "")}</small>
+          <small>{cant ? "not on this phone" : main?.sub ?? (r?.p === "other" && !main ? "the next unit is not ready in the app" : "")}</small>
         </button>
       </div>
     </>
