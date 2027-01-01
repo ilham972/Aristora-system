@@ -895,7 +895,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
 
 // ---------------------------------------------------------------- two teachers at one post
 
-test("three papers wait: Hall 2's teacher comes to correct too; each phone has its own paper and shows whom the other one has; nobody's marks land on somebody else", async () => {
+test("four papers wait: Hall 2's teacher comes to correct too; each has her own paper on the Correction page and sees whom the other one has; one is asked for and given; nobody's marks land on somebody else", async () => {
   problems.length = 0;
   const backend = await newClass();
   const names = ["Asha", "Bala", "Chitra", "Deepa"];
@@ -904,38 +904,65 @@ test("three papers wait: Hall 2's teacher comes to correct too; each phone has i
   for (const [i, n] of names.entries()) await place(backend, id[n], { u: backend.unit, k: "S", s: 1, p: "exam" }, 9 - i);
   const R2 = await at(backend, "room2");
   const H2 = await at(backend, "hall2");
+  const heldBy = (n: string, who: string | undefined) => until(async () => (await seatOf(backend, id[n])).held?.by === who, `${n} is ${who ?? "nobody"}'s`);
+  const open = (p: Page) => p.locator(".fc-names .fc-nm.on");
+  const next = async (p: Page, name: string) => {
+    await contains(p.locator(".fc-next"), `Next: ${name}`);
+    await p.waitForTimeout(800);
+    await p.locator(".fc-next").click();
+    await contains(open(p), name);
+  };
   // The four come in one after the other; Cora begins with the first, and her phone says so.
   for (const n of names) {
     await nameOf(R2, n).click();
     await placeOf(R2, n, "hand");
   }
   await contains(who(R2), "Asha");
-  await until(async () => (await seatOf(backend, id.Asha)).held?.by === "Cora", "Asha is Cora's");
+  await heldBy("Asha", "Cora");
   // Hari has nobody at his table: his line sends him over, and his pad has the next paper, not hers.
   await contains(H2.locator(".hls-head"), "4 papers wait in Room 2: correct too");
   await H2.locator(".hls-head").getByRole("button", { name: "Room 2 ›" }).click();
   await contains(who(H2), "Bala");
   await contains(nameOf(H2, "Asha"), "Cora");
-  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Hari", "Bala is Hari's");
+  await heldBy("Bala", "Hari");
   await contains(nameOf(R2, "Bala"), "Hari");
   await shot(R2, "h7-01-cora");
   await shot(H2, "h7-02-hari");
-  // Cora is done: her next one is Chitra, Bala is with Hari.
-  await does(R2, "Asha", "100%");
-  await contains(who(R2), "Chitra");
-  // Chitra went to Hari's chair all the same: he taps her name, she is his, and Bala whom he left goes on Cora's pad.
-  await until(async () => (await seatOf(backend, id.Chitra)).held?.by === "Cora", "Chitra is Cora's next");
-  await nameOf(H2, "Chitra").click();
-  await contains(who(R2), "Bala");
-  await contains(nameOf(R2, "Chitra"), "Hari");
-  await padOf(H2).getByRole("button", { name: "Question 2 is wrong" }).click();
-  await until(async () => (await seatOf(backend, id.Bala)).held?.by === "Cora", "Bala is Cora's now");
-  await does(H2, "Chitra", "80%");
-  await contains(who(H2), "Deepa");
-  await does(R2, "Bala", "100%");
-  await does(H2, "Deepa", "100%");
+  // Both open their papers; each page knows whom the other one has, and that Chitra is the next one free.
+  await does(R2, "Asha", "Correct ›");
+  await does(H2, "Bala", "Correct ›");
+  await contains(open(R2), "Asha");
+  await contains(open(H2), "Bala");
+  await until(async () => /Hari is correcting/.test((await R2.locator(".fc-names .fc-nm", { hasText: "Bala" }).getAttribute("aria-label")) ?? ""), "Cora sees that Hari has Bala");
+  for (const p of [R2, H2]) await contains(p.locator(".fc-r2"), "Chitra");
+  await shot(R2, "h7-03-cora-corrects");
+  // Cora is done first: Chitra is hers, so Hari's next one is Deepa.
+  await marksSheet(R2, () => [], "100%: the next theory sheet.");
+  await next(R2, "Chitra");
+  await heldBy("Chitra", "Cora");
+  await marksSheet(H2, () => [2], "82%: Hall 2 explains. Wrong: Q2.");
+  await contains(H2.locator(".fc-next"), "Next: Deepa");
+  // Chitra went to Hari's table all the same: he taps her name, asks Cora for her, and Cora gives her.
+  await H2.waitForTimeout(800);
+  await H2.locator(".fc-names .fc-nm", { hasText: "Chitra" }).click();
+  await contains(H2.locator(".sheet"), "Cora is correcting it now.");
+  await H2.locator(".sheet").getByRole("button", { name: "Ask Cora" }).click();
+  await contains(R2.locator(".sheet"), "Hari asks for Chitra's");
+  await shot(R2, "h7-04-asked");
+  await R2.locator(".sheet").getByRole("button", { name: /^Give/ }).click();
+  await contains(open(H2), "Chitra");
+  await heldBy("Chitra", "Hari");
+  // Cora's own next one stands in the same place as ever.
+  await contains(R2.locator(".fc-r2"), "Deepa");
+  await R2.locator(".fc-r2").click();
+  await contains(open(R2), "Deepa");
+  await heldBy("Deepa", "Cora");
+  await marksSheet(H2, () => [1, 3, 4], "RED, 45%: write RED on his sheet. Wrong: Q1, Q3, Q4. To Hall 2.");
+  await contains(H2.locator(".fc-next"), "Nobody else waits in Room 2");
+  await marksSheet(R2, () => [4], "82%: Hall 2 explains. Wrong: Q4.");
+  await contains(R2.locator(".fc-next"), "Nobody else waits in Room 2");
   const seen = async (n: string) => (await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id[n])).collect())[0].ev.filter((e) => e.o === "marks").map((e) => [e.by, (e.x ?? []).join()])));
-  expect(await Promise.all(names.map(seen))).toEqual([[["Cora", ""]], [["Cora", ""]], [["Hari", "2"]], [["Hari", ""]]]);
+  expect(await Promise.all(names.map(seen))).toEqual([[["Cora", ""]], [["Hari", "2"]], [["Hari", "1,3,4"]], [["Cora", "4"]]]);
   for (const p of [R2, H2]) await count(p.locator(".toast.error"), 0);
   expect(problems).toEqual([]);
 });
