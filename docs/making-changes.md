@@ -435,25 +435,6 @@ runs. Its commands import this repo's rules, page and print as they are (its `.a
 - **Paper is checked by measuring it**: the sheets stand in a shadow root, so a check that asks `document` finds nothing
   and passes. The first one did; `./st test` fails when it finds no sheet.
 
-## A unit's sheets into the app (through the Claude link)
-
-31 Dec 2026 (docs/how-it-works.md "The class of two halls"). The sheets themselves are made in the private repository
-`teach-stages` (`./st sheets <KEY>`: 25 PDFs and `sheets.json`; its `reference/sheets.md`), which sends them with `./st send <KEY>`;
-that calls this repo's tool. Their folder holds his past papers' questions: outside every repository.
-
-```bash
-cd /home/claude/aristora-system && export ARISTORA_LINK_FILE=~/stages-work/link-code   # his code, in a file outside the repo
-T="node node_modules/tsx/dist/cli.mjs scripts/sheets.ts"   # (or /opt/npm-tools/node_modules/tsx/dist/cli.mjs)
-$T what  G7-U05                              # the version in use, one on its way, what was refused
-$T check G7-U05 ../stages-work/G7-U05/sheets # everything the app will check, all at once; nothing is sent
-$T ship  G7-U05 ../stages-work/G7-U05/sheets # sheets.json, then every PDF; ends with "IN THE APP, read back the same"
-```
-
-- Stopped half way (a carrier run failed, "still storing"): run `ship` again; what is stored with the same sha is not sent twice.
-- A changed sheet after copies were printed = the next version, on the paper too (the app refuses the old number).
-- Changing `convex/lib/sheets.ts`'s checker or `convex/lib/stageText.ts`: run `./st test` in teach-stages too (its generator's
-  `sheets.json` must still pass).
-
 ## A skill's lesson: write, check, save, voice (4 Dec 2026)
 
 A lesson is a script saved in the app (docs/how-it-works.md "A skill's lesson"); his content, so its source lives in
@@ -686,6 +667,12 @@ threads link (20 Nov 2026) is inside them (`scope`), never a function of its own
 And `familyLessons.look` (4 Dec 2026, the owner's Preview of a lesson in the Android app): OPEN on purpose, its key is
 the sign-in (made on his phone by `lessons.look`, kept only as sha256, an hour; a wrong or old key answers null; tested
 in `tests/lessons.test.ts`). `familyLessons.stage`, `lesson`, `seen` call `familyViewer` / `familyActor`.
+And `sheetMade.paper` (1 Jan 2027, the Print page's files: an action has no sign-in, and nobody's token is ever kept or handed to
+a scheduled function): OPEN on purpose, its key is a **ticket**: 32 random bytes the action makes for one sheet (`sheetPdf.ts`, in Node:
+a mutation's random numbers are seeded), kept only as its hash (`lib/sheetTicket.ts`), handed to the PDF server alone. It answers
+that one sheet's print, never another's, for ten minutes at most, and nothing once the file is made or has failed: a practice sheet's own
+questions without their key, a theory sheet without the interview's answers, no student. Unknown, over, used up, malformed = null
+(`tests/sheetMade.test.ts` tries them all signed out, and looks that no ticket stands in the database or in a scheduled function).
 And `coins.shop`, `coins.buy`, `coins.cancel` (10 Nov 2026, the Shop: `familyViewer` / `familyActor`, which the
 script's lower-case match misses); `coins.payday` is internal. And `familyVideos.stage`, `links`, `seen` (23 Nov 2026,
 the videos: `familyViewer` / `familyActor`, tested signed out in `tests/videos.test.ts`); `videoHost.*` and the `host*`,
@@ -826,9 +813,16 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
   - **pdf-lib pauses** every 100 objects with a timer: under a test's fake clock `PDFDocument.load` never ends. The server's code
     opens with `ParseSpeeds.Fastest` and saves with `objectsPerTick: Infinity`; do the same in a test. A cut PDF loads fine and
     throws only when its pages are asked for: check pages inside the same try.
-  - **convex-test can't store two files at the same instant** ("Write outside of transaction"): in a test, run the scheduled
-    functions after each upload. The real server can.
+  - **convex-test can't store a file while another function runs** ("Write outside of transaction", or the file is lost with a
+    phone's query): an action that stores goes through `inTurnStores` (`tests/actionStore.ts`; the run-throughs' harness has it). The real
+    server can.
   - **`HRow`'s `data-u` is a colour** (red, amber or ""), not an id.
+  - **The sheets' files are kept (1 Jan 2027, `convex/lib/sheetMade.ts`): whatever changes what a sheet prints must change what `nowOf`
+    reads**, or the shop gets yesterday's file. Today: a theory sheet's line in `theoryUnits` (`at`), the question book's `updatedAt`
+    (whatever writes a printed question, the style or the shape of a book by skill sets it: a new writer must too), the unit's name,
+    and the print page's script (named by its content: a change of how sheets are drawn needs nothing).
+  - **A test never asks the live PDF server**: both vitest configs set `ARISTORA_SITE` to an address where nobody answers; a unit test
+    puts `pdfServer(t)` in its place, a run-through its own site.
   - **The Halls page (1 Jan 2027).** `hl-` is the home lane's class prefix, the halls' is `hls-`. **A rule of a seat lives in
     `convex/lib/halls.ts` once**: the server, the phone's own drawing of a tap (`played`) and the tests replay it; a tap added there
     needs its place in `FROM`, its words in `TAP_WORDS` and a button in `actsOf` (`tests/hallsData.test.ts` fails when a place has

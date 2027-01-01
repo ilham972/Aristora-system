@@ -4632,36 +4632,57 @@ print list), `convex/lib/halls.ts` (seats and taps); the server: `convex/sheets.
   - **"Done before the app"** is said only at his first sheet corrected in a book (he joined in the middle of a unit); later a sheet
     passed over stays to mark (`hallBefore`).
 - **The Print page** (id `print`; whom the owner picks in Settings → Roles; it brings Money, because Printed writes the shop's
-  bill; the owner also from his Dashboard → Management → Print ›; `src/printPage.tsx`, its sums and words `src/printData.ts`):
+  bill; the owner also from his Dashboard → Management → Print ›; `src/printPage.tsx`, its sums and words `src/printData.ts`; the
+  server `convex/sheets.ts`). Since 1 Jan 2027 nothing is uploaded: what it prints is made from what the app holds now.
   - **Before the first class** a class day before his tick (`students.sheetAt`), or before the app knew of any sheet (in a rack,
     at the shop, or a classmate tapped for that day), was one of the old kind (`here` in `sheets.print`): everybody starts with
-    the skill check and the first list is ready at once.
-  - **Each student's next sheet comes from the Halls page's taps** (its "Folders" tab, one tap a folder after class, went on 1
-    Jan 2027). One row a student and class day (`sheetSteps`, `nextStep` in `convex/lib/sheetRows.ts`): from it follow how many T
-    and P he did in a class and which copies left the racks. **A class that ran on paper** (no power, phones forgotten): when
-    three or more, and a quarter of who came, were never tapped (`untapped`), an amber line says so first, with a button to the
-    halls: Desk → Not in class → each folder **put right** (the copies between his last place and this one leave the racks with
-    it, `jump`; his first time one class's sheets at most, `firstClass`).
+    the first theory sheet and the first list is ready at once.
+  - **Each student's next sheet comes from the Halls page's taps.** One row a student and class day (`sheetSteps`, `nextStep` in
+    `convex/lib/sheetRows.ts`): from it follow how many T and P he did in a class and which copies left the racks. **A class that ran
+    on paper** (no power, phones forgotten): when three or more, and a quarter of who came, were never tapped (`untapped`), an amber
+    line says so first, with a button to the halls: Desk → Not in class → each folder **put right** (the copies between his last place
+    and this one leave the racks with it, `jump`; his first time one class's sheets at most, `firstClass`).
   - **To print** (`printList`, worked out on the phone): for everyone who came in the last 14 days (not tapped yet: in the last
-    60, or never: a class about to begin, with the holidays before it), from his next sheet on, T and P in turn: **his usual number in a class (the average of his last 3, rounded up; 6 when new) + 2**; up to the unit test, then
-    the next unit of his grade; less the racks, less what is at the shop. The skill checks and unit tests on the way come along,
-    one paper each, not counted in the "+ 2". It is the rule his SOP was run on in the computer (`lib/hall/print.py`:
-    `tests/sheets.test.ts` compares every class of 12 terms). − and + on each sheet. Where the sheets end within 3 classes: a red
-    line names the unit to make, how many students get there and when.
+    60, or never: a class about to begin, with the holidays before it), from his next sheet on, T and P in turn: **his usual number in
+    a class (the average of his last 3, rounded up; 6 when new) + 2**, then the next unit of his grade; less the racks, less what is at
+    the shop. A Mixed sheet on the way comes along, not counted in the "+ 2". It is the rule his SOP was run on in the computer
+    (`lib/hall/print.py`: `tests/sheets.test.ts` compares every class of 12 terms). − and + on each sheet. Where the sheets end within
+    3 classes: a red line names the unit to make (the one that has begun first, with what it still lacks), how many students get there
+    and when. A unit that is not one list just now stays on the list with its reason, and nothing of it is printed.
+  - **Each sheet's own file is made by the server when a print needs it, and kept while nothing on it changes** (table `sheetMade`, a row a
+    sheet; rules `convex/lib/sheetMade.ts`, steps `convex/sheetMade.ts`, the Node action `convex/sheetPdf.ts`).
+    - **What makes a file old** (`nowOf`): a theory sheet = its own last change (a word he changed, a sheet a chat sent); P and Mixed = the
+      question book's last change (a cut, a question put right, its style); all of them = the unit's name, and how the sheets are drawn
+      (the name the build gives the print page's script: the action reads it on the site, nobody has to remember anything).
+    - **The page starts them by itself** as it opens, and again when he changes a word meanwhile (`sheetMade.warm`): one job a sheet,
+      never twice, whoever else has the page open; three at a time. So Share is quick in the shop. Sharing before they are all there
+      works too: "Making 3 of 12 sheets …", then "Putting all the copies into one file …".
+    - What can't be made is said in red with its reason ("7·05·3 P: the PDF server took too long."), with **Try again**; it is tried once
+      more by itself and by the next Share, not over and over. A file with letters or a question missing is never kept. A skill all of
+      whose questions stand on Mixed has no practice sheet: − takes it off the list.
+    - **How the PDF server may read them**: a **ticket** (docs/making-changes.md "Security audit"), nobody's sign-in.
+  - **Papers and rupees** come from each sheet's real pages (Unit 5: six theory sheets of 4 sides and four of 6, practice 2, Mixed 6).
+    Never made yet: what a phone counted of a theory sheet, else 4 for T and 2 for P and Mixed, and then it says "about". The file's
+    own pages are the bill.
   - **Share**: one PDF with every copy inside, all copies of a sheet together, in the racks' order (the desk's T first, then Hall
-    2's), made by `sheetPdf.make` (pdf-lib in Node; fifteen copies weigh about as much as one), kept a day (`sheets.sweep`). Its
-    message: print it once, A4, both sides, papers × Rs. Then it is **at the shop**: never asked for twice. **Printed** = the
-    copies in the racks (`sheetRack`) and the bill in `cash` (a print with `sheets`: beside the books on Business, never in their
-    profit). Not printed, Send again, Take back (hers within 12 hours; the owner any time). "Printed already" = without sending.
-    **Printed forgotten**: a sheet a student got that no rack has comes out of the file still at the shop (`take`; `t` on its
-    line), so the next list is right all the same; that file is said in red ("Students have 5 of these copies already") until
-    Printed, which puts only the rest into the racks and the whole bill into the books. The Racks tab asks for it before a count.
+    2's), each copy from the front of a paper (`lib/printFile.ts`; the copies share their drawing: 15 new students of Unit 5 = 390
+    pages, 2.4 MB), kept a day (`sheets.sweep`). Its message: print it once, A4, both sides, papers × Rs. Then it is **at the shop**:
+    never asked for twice. **Printed** = the copies in the racks (`sheetRack`) and the bill in `cash` (a print with `sheets`: beside
+    the books on Business, never in their profit). Not printed, Send again, Take back (hers within 12 hours; the owner any time).
+    "Printed already" = without sending. **Printed forgotten**: a sheet a student got that no rack has comes out of the file still at
+    the shop (`take`; `t` on its line), so the next list is right all the same; that file is said in red ("Students have 5 of these
+    copies already") until Printed, which puts only the rest into the racks and the whole bill into the books. The Racks tab asks for
+    it before a count.
   - **Racks**: one number a slot, saved as it is typed; "All is right" for a rack that is. Asked for on Mondays, or after a week.
-    A new version starts at none; the old copies are said until "Thrown away".
+    **Which copies stay good** (`versionOf`, the number on a rack's row): a word mended on a theory sheet or in a question = the copies stay
+    good. The question book made again = the P and Mixed copies are wrong (other questions or other numbers), the theory copies stay good;
+    another skill in its place on Teach (its name, or how many Types) = that theory sheet's copies are wrong too. Said in red, which ones
+    and why, until "Thrown away".
+  - **Its bill**: small rows only (the ticked students by an index, their last visit and taps, the racks), and for the units on the list the
+    question book's row, the theory sheets' line and one row a sheet. No question, no sheet's words.
 - **The bill**: of all this a class phone's board carries one thing, a ticked student's question book and his one row in it (`hall`): less
   than another student's part of the board (his real Unit 5: 7 KB read for him, 10 KB for a student of the old class in the same
-  book). The Print page reads small rows only (the ticked students by an index, their last visit and taps, the racks);
-  `sheetPlans` (his questions) is read by no page yet.
+  book).
 
 ### The Halls page (1 Jan 2027)
 
@@ -4786,8 +4807,8 @@ somebody is there, `HallsLine`). His SOP's Queue and Marks pages in one. `src/ha
 - **The class of two halls (31 Dec 2026, 1 Jan 2027):** the Halls page brings the extra `halls`: `halls.board`, `units`, `paper`,
   `others`, `tap`, `undo`, `hold`, and Attendance (`students.setPresent` / `setPresentMany`, `attendance.day`, `attendance.setMode` on,
   `sessions.end`); the owner's: `halls.rehearse`, `endRehearsal`. The Print page brings `money` too: `sheets.print`, `makePrint`,
-  `printFile`, `sent`, `notPrinted`, `printed`, `unprint` (hers within 12 h), `count`, `throwAway`. `sheets.list` / `url` = Books.
-  `sheets.setClass` = Students. Owner only: `sheets.drop`. `hall.units`, `hall.open` (his practice sheets) = Correction or Evaluation.
+  `printFile`, `sent`, `notPrinted`, `printed`, `unprint` (hers within 12 h), `count`, `throwAway`, and `sheetMade.warm`.
+  `sheetMade.paper` is open with a ticket (the PDF server's). `sheets.setClass` = Students. `hall.units`, `hall.open` (his practice sheets) = Correction or Evaluation.
 - **Departments and her own app (8 Nov 2026):** `users.dept` (fighter / master / management), `users.lead`,
   `users.pages` (her bottom bar); set by the owner in Settings → Roles (`people.setRole`; `people.add` with them), sent
   to her phone by `auth.me` (`publicUser`: `dept`, `lead`, `pages`, and `photo` = her Us photo's key). The jobs stay the
