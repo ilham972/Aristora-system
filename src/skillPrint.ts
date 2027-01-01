@@ -229,6 +229,8 @@ export type PrintPlan = {
   /** The app's question number → its printed card (`bookCard`: the book's number). */
   cards: Map<number, string>;
   year: number;
+  /** The Preview shows this level alone (31 Dec 2026: a student's practice sheet); none = the whole book. */
+  only?: number | null;
 };
 
 /**
@@ -1264,7 +1266,7 @@ export async function printSkillBook(plan: PrintPlan, css: string | null, fileNa
  * dot stays where the PDF has it). Gone with `clearPrint` (the viewer's close, or the next book laid out).
  */
 export async function previewSkillBook(plan: PrintPlan, css: string | null, into: HTMLElement): Promise<BookResult & { host: HTMLElement }> {
-  const r = await layoutSkillBook(plan, css, null);
+  const r = await layoutSkillBook(plan, css, plan.only ?? null);
   const host = document.getElementById("sb-print");
   if (!host) throw new Error("the book wasn't laid out");
   host.shadowRoot?.querySelector(".sbx")?.classList.add("sbx-show");
