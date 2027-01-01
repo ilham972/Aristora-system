@@ -5,8 +5,8 @@
 //
 // One page (30 Oct 2026, after a real class: students on different stages, units and levels). Every row is ONE line
 // that scrolls sideways (src/hrow.tsx), so nothing below it ever moves:
-// 1. Names on top: one grade at a time, + first (that grade's Attendance, full page), then tiny pills A–Z (the open
-//    one dark, kept in view by itself). Under them the grades 6–11, always in the same places (no All), each with
+// 1. Names on top: one grade at a time, tiny pills A–Z (the open one dark, kept in view by itself; signing in is
+//    Attendance's, from the top bar's count, since 12 Nov 2026). Under them the grades 6–11, always in the same places (no All), each with
 //    "here/total" and what waits there. Tapping another name keeps every mark of the open paper (a level marked to
 //    the end saves itself) and opens his. No Stop.
 // 2. His paper: the name huge; his stage and unit (tap: Fighter or Master, then every unit of his grade by number and

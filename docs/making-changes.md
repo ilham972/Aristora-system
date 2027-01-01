@@ -13,7 +13,7 @@ The technical memory of the app, kept with the code and updated in the same comm
 ```bash
 cd /home/claude/aristora-system
 npm run typecheck                    # both tsconfigs (check the exit code: a pipe hides it)
-npx vitest run                       # ~10 s
+npx vitest run                       # ~90 s (1,337 tests, 1 Jan 2027)
 # UI changes also:
 CONVEX_URL=https://qualified-fish-602.convex.cloud npm run build
 SHOTS=<scratchpad>/shots timeout 580 npx vitest run -c vitest.e2e.config.ts   # ~4 min; -t "Theory" for one
@@ -77,7 +77,7 @@ npx convex codegen --system-udfs --typecheck disable
 7. **Tell him:** what changed, then "reload system.aristora.org and check: 1… 2… 3…". If the deploy says
    success but the site didn't change, he goes to Vercel → Deployments → the newest one → ⋯ → Promote to
    Production, then Settings → Environments → Production → Branch Tracking = `main`.
-8. **Update these docs in the same commit**, then bring the skill up to date in his private repository (`ilham972/teach-stages`, `aristora-system/SKILL.md`, section 13: `./st app "…"`). No save card.
+8. **Update these docs in the same commit**, then bring the skill up to date in his private repository (`ilham972/teach-stages`, `app-skill/SKILL.md`, section 13: `./st app "…"`). No save card.
 
 **Data changes.** `setup.ensure()` runs on every phone but returns early unless `DATA_VERSION` rose. New optional
 fields need no data step: old rows simply don't have them.
@@ -341,7 +341,7 @@ node $TSX scripts/workbook.ts ship $B G9-U05             # saved whole + read ba
 ## The skill that belongs to this app
 
 Since 1 Jan 2027 the skill **aristora-system** (who he is, his rules, how the class runs, every change by area, what he decided, what waits for him; the web app and the Android app of the students too) is one copy on GitHub, in his
-private repository `ilham972/teach-stages`, folder `aristora-system/`, for all his Claude accounts (his words: "each and every single time I want to use updated version from GitHub repository as a skill, from any account"). Nothing of it
+private repository `ilham972/teach-stages`, folder `app-skill/`, for all his Claude accounts (his words: "each and every single time I want to use updated version from GitHub repository as a skill, from any account"). Nothing of it
 stands here: this repository is public. What it means for a commit here:
 
 - `./st app` there reads this main and names every commit the skill does not know yet; nothing is saved there while one has no place. So a commit message says in plain words what changed, why, and what he said: the next chat, in another
