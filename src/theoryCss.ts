@@ -37,7 +37,7 @@ export const THEORY_CSS = `
 .th-rd { width: 5mm; height: 5mm; line-height: 5.4mm; text-align: center; font-size: 7.6pt; font-weight: 700; border: .7pt solid #000; border-radius: 50%; }
 .th-rd.on { color: #fff; border: 0; width: 6.6mm; height: 6.6mm; line-height: 7mm; font-size: 10pt; }
 .th-nm { display: flex; align-items: flex-end; } .th-nm i { display: inline-block; border-bottom: .9pt solid #000; height: 5mm; margin: 0 2mm 0 1mm; } .th-nm .l1 { width: var(--nm, 38mm); } .th-nm .l2 { width: 13mm; margin-right: 0; }
-.th-help b { display: inline-block; background: #000; color: #fff; width: 4.4mm; height: 4.4mm; line-height: 4.8mm; border-radius: 1mm; text-align: center; font-size: 8pt; margin: 0 1mm 0 2.4mm; }
+.th-fd { font-weight: 700; display: flex; align-items: center; gap: 1.2mm; } .th-fd > .th-em { height: 4.6mm; } .th-help b { display: inline-block; background: #000; color: #fff; width: 4.4mm; height: 4.4mm; line-height: 4.8mm; border-radius: 1mm; text-align: center; font-size: 8pt; margin: 0 1mm 0 2.4mm; }
 .th-main { flex: 1; min-height: 0; padding-top: 2.4mm; font-size: calc(var(--z, 1) * 12.6pt); }
 
 .th-title { display: flex; align-items: center; gap: 4.5mm; }
@@ -73,7 +73,7 @@ export const THEORY_CSS = `
 .th-q { display: inline-flex; align-items: baseline; font-size: 1.12em; line-height: 1.85; font-weight: 600; margin-right: 12mm !important; max-width: 100%; } .th-q > span { min-width: 0; } .th-l { flex: none; font-size: 10.6pt; font-weight: 800; width: 5.4mm; } .th-l::after { content: ")"; }
 .th-q.ck { display: flex; align-items: center; margin: 0 0 1mm !important; line-height: 1.4; } .th-tick { flex: none; display: inline-block; width: 6.6mm; height: 6.4mm; margin-right: 3mm !important; } .th-say { font-size: 10.6pt; font-weight: 600; margin-bottom: 1.4mm !important; line-height: 1.4; }
 .th-no { display: flex; gap: 4mm; align-items: center; } .th-lab { font-weight: 600; } .th-bad .x { font-size: 1.12em; font-weight: 700; } .th-no > div:last-child { flex: 1; min-width: 0; }
-.th-ask { font-size: 1.2em; font-weight: 700; line-height: 1.45; }
+.th-ask { font-size: 1.2em; font-weight: 700; line-height: 1.45; } .th-p.lk { font-size: .95em; } .th-p.lk b { display: inline-block; width: 5.8mm; height: 5.8mm; line-height: 6.3mm; text-align: center; font-size: 10pt; margin: 0 .8mm !important; }
 .th-up { display: flex; align-items: center; gap: 4mm; border-top: 1.6pt solid #000; border-bottom: 1.6pt solid #000; padding: 2mm 3mm 1.4mm !important; } .th-up > .th-em { flex: none; height: 11mm; } .th-up b { display: block; font-size: 1.3em; font-weight: 800; line-height: 1.25; } .th-up span { display: block; font-size: .95em; line-height: 1.4; }
 
 .gd .th-gn { display: block; width: 7.4mm; height: 7.4mm; line-height: 8mm; margin: 0 auto !important; background: #000; color: #fff; border-radius: 1.6mm; font-size: 12pt; font-weight: 800 !important; }

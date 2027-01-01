@@ -37,6 +37,8 @@ export function em(ch: string): string {
   used.add(ch);
   return `<svg class="th-em" viewBox="0 -1900 ${EMOJI[ch].w} 2400"><use href="#e${ch.codePointAt(0)!.toString(16)}"/></svg>`;
 }
+/** "Fold here": a page whose foot goes behind it. (Scissors stood here: a boy cuts the answers off.) */
+const FOLD = `<svg class="th-em" viewBox="0 0 30 26"><path d="M4 2h17v13H4z" fill="none" stroke="#000" stroke-width="2.2"/><path d="M4 15v4h17v-4" fill="none" stroke="#000" stroke-width="1.6" stroke-dasharray="2.4 2"/><path d="M24 20c4.6-1 4.6-9.6 0-10.6" fill="none" stroke="#000" stroke-width="2.2"/><path d="M26 5.6l-5.4 3.2 5 3.6z"/></svg>`;
 /** The outlines the page points at. */
 export const emojiDefs = () => `<svg class="th-defs" width="0" height="0" style="position:absolute"><defs>${[...used].map((c) => `<path id="e${c.codePointAt(0)!.toString(16)}" d="${EMOJI[c].d}"/>`).join("")}</defs></svg>`;
 
@@ -107,7 +109,7 @@ function piece(b: SheetBlock, at: string): string {
       return `<div class="th-steps${b.s.some((x) => x.w) ? "" : " one"}">${b.s.map((x, i) => `<div class="th-m"><div data-at="${at}.s.${i}.m">${words(x.m)}</div></div><div class="th-y">${x.w ? `<div data-at="${at}.s.${i}.w">${words(x.w)}</div>` : ""}</div>`).join("")}</div>`;
     case "chain": {
       const op = `<span class="th-op">${esc(b.op ?? "×")}</span>`;
-      const items = b.c.map((x, i) => `<span class="th-tok"><span>${words(`$${x}$`)}</span><i data-ring="0.95">${i + 1}</i></span>`).join(op);
+      const items = b.c.map((x, i) => `<span class="th-tok"><span>${words(`$${x}$`)}</span><i>${i + 1}</i></span>`).join(op);
       return `<div class="th-chain" data-at="${at}">${items}${b.to ? `<span class="th-op">=</span><span class="th-to">${words(`$${b.to}$`)}</span>` : ""}</div>`;
     }
     case "cols": {
@@ -156,13 +158,13 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
   const circle = Array.from({ length: types }, (_, t) => `<i>${t + 1}</i>`).join("");
   out.push({
     el: el(
-      `<div class="th-title"><div class="th-no1" data-disc>${no}</div><div class="th-tt"><h1 data-ul><span data-at="${at}.say">${words(s.say)}</span></h1><div class="th-ex">${words(p.skills[i]?.ta ?? "")}</div></div><div class="th-tm"><div>${em("✂")} மொதல்ல கீழ மடிங்க ${em("👇")}</div><div>${em("⏱")} <b data-at="${at}.min">${s.min}</b> நிமிஷம்</div></div></div>`,
+      `<div class="th-title"><div class="th-no1" data-disc>${no}</div><div class="th-tt"><h1 data-ul><span data-at="${at}.say">${words(s.say)}</span></h1><div class="th-ex">${words(p.skills[i]?.ta ?? "")}</div></div><div class="th-tm"><div>${FOLD} மொதல்ல கீழ மடிங்க</div><div>${em("⏱")} <b data-at="${at}.min">${s.min}</b> நிமிஷம்</div></div></div>`,
     ),
     head: true,
   });
   out.push({
     el: el(
-      `<div class="th-strip" data-box="thin"><div><b>${em("⏱")} நேரம்</b><span>தொடங்கினது<i></i></span><span>theory முடிச்சது<i></i></span></div><div class="sg"><b>1 · Interview teacher</b><span class="ty">திரும்ப பாருங்க: Type ${circle}</span><span>${em("✍" in EMOJI ? "✍" : "✏")} கையொப்பம்<i></i></span></div><div class="sg"><b>2 · Guided questions</b><span class="ty">எல்லாம் சரியா? பிழை திருத்தியாச்சா?</span><span>${em("✏")} கையொப்பம்<i></i></span></div></div>`,
+      `<div class="th-strip" data-box="thin"><div><b>${em("⏱")} நேரம்</b><span>தொடங்கினது<i></i></span><span>theory முடிச்சது<i></i></span></div><div class="sg"><b>1 · Interview teacher</b><span class="ty">திரும்ப பாருங்க: Type ${circle}</span><span>Teacher கையொப்பம்<i></i></span></div><div class="sg"><b>2 · Guided questions</b><span class="ty">எல்லாம் சரியா? பிழை திருத்தியாச்சா?</span><span>Teacher கையொப்பம்<i></i></span></div></div>`,
     ),
     head: true,
   });
@@ -195,7 +197,10 @@ function skillBlocks(p: TheoryPrint, i: number): Block[] {
     ),
     key: `<span><b>${n}</b> ${s.check.map((c, k) => `<i>${k + 1}</i> ${c.ok ? em("✔") : `${em("✖")} ${words(c.fix ?? "")}`}`).join(" &ensp;")}</span>`,
   });
-  out.push({ el: el(stopHtml(++n, "why", em("🗣"), `<p class="th-p"><b>Interview-ல teacher இத கேப்பாங்க.</b> இப்பவே சத்தமா சொல்லிப் பாருங்க:</p><p class="th-ask" data-at="${at}.why">${words(s.why)}</p>`)) });
+  // (Nobody says whether what he said aloud was right: so it says where the reason stands. A stop he took out has no number.)
+  const stops = s.types.flatMap((t) => t.stops);
+  const reason = s.whyAt && !stops[s.whyAt - 1]?.off ? stops.slice(0, s.whyAt).filter((x) => !x.off).length : 0;
+  out.push({ el: el(stopHtml(++n, "why", em("🗣"), `<p class="th-p"><b>Interview-ல teacher இத கேப்பாங்க.</b> இப்பவே சத்தமா சொல்லிப் பாருங்க:</p><p class="th-ask" data-at="${at}.why">${words(s.why)}</p>${reason ? `<p class="th-p lk">தெரியலையா? <b data-ring="1.1">${reason}</b> ஐ திரும்ப பாருங்க ${em("👀")}</p>` : ""}`)) });
   out.push({ el: el(`<div class="th-up">${em("✋")}<div><b>இப்ப sheet-ஐ தூக்குங்க!</b><span>Interview-க்கு கூப்பிடுவாங்க. அது வரைக்கும் சும்மா இருக்க வேணாம்: guided questions-ஐ தொடங்குங்க.</span></div></div>`) });
   out.push({
     el: el(`<header class="th-type guided"><b class="th-tn" data-disc>${em("✏")}</b><div><h2>Guided questions: இப்ப நீங்களே செய்யுங்க</h2><p>ஒவ்வொண்ணும் செஞ்சதும் கீழ மடிச்ச விடைய பாருங்க. சரின்னா ${em("✔")}, பிழைன்னா ${em("✖")} போடுங்க. பிழையா? அந்த Type-ஐ இன்னொரு தடவை பாருங்க. அப்பவும் விளங்கலைன்னா கை தூக்குங்க ${em("✋")}</p></div></header>`),
@@ -231,9 +236,9 @@ function side(p: TheoryPrint, i: number, n: number, sides: number): HTMLElement 
   const top =
     n === 1
       ? `<span class="th-road">${road}</span><span class="th-nm"${many}>பெயர்<i class="l1"></i>இல.<i class="l2"></i></span>`
-      : `<span class="th-help">விளங்கலையா? <b>1</b> திரும்ப பாருங்க ${em("👀")} <b>2</b> கை தூக்குங்க ${em("✋")}</span>`;
+      : `<span class="th-fd">${FOLD} ${n % 2 ? "மொதல்ல கீழ மடிங்க" : "மடிப்பை மாத்தி மடிங்க"}</span><span class="th-help">விளங்கலையா? <b>1</b> திரும்ப பாருங்க <b>2</b> கை தூக்குங்க ${em("✋")}</span>`;
   return el(
-    `<div class="sbx-page thp" data-skill="${i + 1}" data-side="${n}"><div class="th-top"><span class="th-code"><b>${code}</b> Theory sheet · ${n}/${sides}</span>${top}</div><div class="th-main"></div><div class="th-fold"><div class="th-fl">${em("✂")} தொடங்க முன்னாடி இந்தக் கோட்டுல பின்னுக்கு மடிங்க. விடை கீழ இருக்கு ${em("🙈")}<span>© ${p.year} ${esc(p.brand?.short ?? "ARISTORA")} · தரம் ${p.unit.grade} · ${esc(p.unit.ta)}</span></div><div class="th-key-s"></div></div></div>`,
+    `<div class="sbx-page thp" data-skill="${i + 1}" data-side="${n}"><div class="th-top"><span class="th-code"><b>${code}</b> ${n === 1 ? "Theory sheet · " : ""}${n}/${sides}</span>${top}</div><div class="th-main"></div><div class="th-fold"><div class="th-fl">${FOLD} தொடங்க முன்னாடி இந்தக் கோட்டுல பின்னுக்கு மடிங்க. விடை கீழ இருக்கு ${em("🙈")}<span>© ${p.year} ${esc(p.brand?.short ?? "ARISTORA")} · தரம் ${p.unit.grade} · ${esc(p.unit.ta)}</span></div><div class="th-key-s"></div></div></div>`,
   );
 }
 
