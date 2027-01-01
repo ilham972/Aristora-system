@@ -653,7 +653,7 @@ test("A ticked student on the old pages: out of work and red before the tick; af
   expect(await pill("Kumar").getAttribute("class")).not.toMatch(/red|amber|nb/);
   await pill("Kumar").click();
   await contains(C.locator(".fc-paper"), "No question book for Grade 7 yet");
-  await contains(C.locator(".fc-paper"), "His practice sheets are its levels. The owner makes it: Settings → Books → T.");
+  await contains(C.locator(".fc-paper"), "His practice sheets are its levels. The owner makes it: Settings → Books\u00a0→\u00a0T.");
   expect(await C.getByRole("button", { name: "Choose his stage and unit" }).count()).toBe(0);
   await count(C.locator(".fc-bk, .fc-lb, .fc-tries.has"), 0);
   for (const w of [390, 320]) {

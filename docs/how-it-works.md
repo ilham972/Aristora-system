@@ -942,6 +942,9 @@ two errors: marks on the wrong question and on the wrong student. Meant for the 
   (`TeachLine`).
   On a short phone the question (or the level's marks) scrolls itself into view between the pinned rows and the pad
   (`useCardInView`; a new student starts from the top).
+- **A student of the class of two halls** (31 Dec 2026): his practice sheets are the levels of his unit's question book, marked
+  here like any workbook's; the units of his grade stand where another's books are, no room takes his lost marks, and after Save what
+  she tells him stays on the screen ("Wrong: Q3, Q5. Hall 2 explains."): "The class of two halls", below.
 - **Save → the next level opens** (`nextOpen`); after the last, `OverView` "Unit 8 finished": total, %, the marks
   table and one tap on (`nextBook`: the term's next workbook, else Legend, as Move). Summary: total, "?", lost
   marks → Evaluation | Theory (Evaluation unless picked), "Save <name> · 14 / 20"; no Undo toast.
@@ -4514,13 +4517,44 @@ server: `convex/sheets.ts` + `convex/sheetPdf.ts` (Node).
   and P, then the whole unit's two, then the teachers' three; each 👁 on the phone (`openPdf`) and Share to the shop (the T page's
   own sheet: copies, price). A version on its way says how many files are here and which are not. The owner can take them off.
 - **Who is in this class**: one tick a student (`students.sheet`), Settings → Students → a grade → **Class of two halls**
-  (`src/sheetClass.tsx`, the way the O/L map is ticked; `sheets.setClass`, the owner or Students). **Ticked = the old pages leave
-  him alone**: his board carries no book (`hisBoard`), his row has no unit and no stage (`buildViews`: kind "none", tone "none",
-  "In the class of two halls"), so he is never red, quiet or waiting; his idle clock stops (`dryOf`); a room's call to him is
-  dropped and a new one refused in words; no check-in, no "no teacher yet", not in Consultation, not in a board lesson, no next
-  book to print; on Correction his name is there to sign him in and out, and his paper says there is nothing to mark. He is not on
-  Progress or its poster (his class work is on paper: he would look as if he did nothing). Attendance, the class fee, his phone and
-  its Homework lane stay as they are. Unticked: his book, marks and place are back as they were.
+  (`src/sheetClass.tsx`, the way the O/L map is ticked; `sheets.setClass`, the owner or Students). **Ticked = his practice sheets
+  are marked on Correction** (the next point) **and every other page of the old way leaves him alone**: his board carries no other
+  book (`hisBoard`), his row has no unit and no stage (`buildViews`: kind "none", tone "none", "In the class of two halls"), so he
+  is never red, quiet or waiting; his idle clock stops (`dryOf`); a room's call to him is dropped and a new one refused in words;
+  no check-in, no "no teacher yet", not in Consultation, not in a board lesson, no next book to print. He is not on Progress or its
+  poster. Attendance, the class fee, his phone and its Homework lane stay as they are. Unticked: his book, marks and place are back
+  as they were; his practice sheets keep their marks, and what he lost on them counts as explained (Hall 2 did: `leaveHalls`), so
+  no room finds it waiting.
+- **His practice sheets on Correction** (31 Dec 2026, his ask: "if you look at the correction tab, that's also sync with this
+  practice sheet. If not, you have to fix that"). His practice sheets **are** the levels of the unit's question book (the workbook
+  by skill: Level 3 = skill 3's sheet, a big skill's in strips 3·1, 3·2, the last level Mixed). The corrector in Room 2 marks them
+  on the Correction page as any workbook: the same paper, big answers, drafts, Save, Take back, one corrector a book, the AI check.
+  No key is printed. Rules `convex/lib/hall.ts` (pure), the board's part `convex/hall.ts`, the page's `src/focusData.ts` (its end).
+  - **The unit he is in**: his last tap on the Print page ("Unit finished" = the next one) or the unit he was marked in last
+    (`students.hall`), **the newer of the two** (he may start the next unit in the middle of a class; the Print page hears of it
+    that evening). Every sheet of it corrected: the next unit of his grade with a question book. Never tapped or marked since the
+    tick: the question book he was corrected in last, else his grade's first one. A unit that has none is said in words and nothing
+    opens by itself: marks would land in another unit.
+  - **Another unit = one tap**: the units of his grade that have a question book, by the number printed on his sheet, in one row where
+    another student's books are (`HallRow`; "OL 5" = an O/L topic, Grade 10 and 11). It moves him nowhere. An amber number = a
+    sheet there is marked part of the way.
+  - **The board** carries it as `hall` (`HallPart`), beside the other fields as the printed Sakarath book's `sk`, **never as `more`**: only
+    Correction reads it. Only while he is here, or a sheet of his is marked part of the way; one marked or opened after he went
+    home stays 3 hours (what she tells him is on her screen; a sheet he left). `hall.open` brings another unit's book along
+    (`students.hallSee`). His row in a book is made with his **first mark** there (a draft or a Save: `masterPlace` `first`), never by
+    looking.
+  - **After Save, what she tells him stays on the screen** (`hallSaid`): "100%: the next theory sheet." · "Wrong: Q3, Q5. Hall 2
+    explains." · "100%: now the Mixed sheet." · "100%: the unit is finished." Between the strips of one sheet the next strip opens by
+    itself, and the words come after the last, for the whole sheet (the strips corrected that day: another day's was explained then).
+    No other sheet opens by itself, he hasn't got it yet: **Next**, or his name again, opens the first one not corrected.
+  - **No room takes his lost marks**: no Evaluation | Theory, no E or T, no "waiting for Evaluation", no Later, no second tries (↻ pale), no
+    question sheet (pale), no Move. His name is plain; amber only while a sheet of his is marked part of the way; never red.
+  - **The Type of a question** stands on its card's top line ("Type 2"; a part's own under its name; on the Mixed sheet with its skill,
+    "S2 · Type 4"), so that Hall 2 can say "look at Type 2 on your theory sheet". The Mixed level is said "Mixed", never "S11".
+  - What his **phone** marked at home is not his practice sheet: he does that alone, with no help, like an exam. Such a level is still to
+    mark here, question by question; its marks of home stay until then, and Take back brings them back (`inClass`, `classOnly`).
+  - **"Done before the app"** is said only at his first sheet corrected in a book (he joined in the middle of a unit); later a sheet
+    passed over stays to mark (`hallBefore`).
 - **The Print page** (id `print`; whom the owner picks in Settings → Roles; it brings Money, because Printed writes the shop's
   bill; the owner also from his Dashboard → Management → Print ›; `src/printPage.tsx`, its sums and words `src/printData.ts`):
   - **Before the first class** nobody has a folder: a class day before his tick (`students.sheetAt`), or before the app knew of any
@@ -4548,8 +4582,10 @@ server: `convex/sheets.ts` + `convex/sheetPdf.ts` (Node).
     Printed, which puts only the rest into the racks and the whole bill into the books. The Racks tab asks for it before a count.
   - **Racks**: one number a slot, saved as it is typed; "All is right" for a rack that is. Asked for on Mondays, or after a week.
     A new version starts at none; the old copies are said until "Thrown away".
-- **The bill**: nothing of this is on a class phone's board. The Print page reads small rows only (the ticked students by an index,
-  their last visit and taps, the racks); `sheetPlans` (his questions) is read by no page yet.
+- **The bill**: of all this a class phone's board carries one thing, a ticked student's question book and his one row in it (`hall`): less
+  than another student's part of the board (his real Unit 5: 7 KB read for him, 10 KB for a student of the old class in the same
+  book). The Print page reads small rows only (the ticked students by an index, their last visit and taps, the racks);
+  `sheetPlans` (his questions) is read by no page yet.
 
 ## Accounts and security (built 2026-10-28)
 
@@ -4604,7 +4640,7 @@ server: `convex/sheets.ts` + `convex/sheetPdf.ts` (Node).
   `money.business`.
 - **The class of two halls (31 Dec 2026):** the Print page brings `money` too: `sheets.print`, `setNext`, `makePrint`,
   `printFile`, `sent`, `notPrinted`, `printed`, `unprint` (hers within 12 h), `count`, `throwAway`. `sheets.list` / `url` = Books.
-  `sheets.setClass` = Students. Owner only: `sheets.drop`.
+  `sheets.setClass` = Students. Owner only: `sheets.drop`. `hall.units`, `hall.open` (his practice sheets) = Correction or Evaluation.
 - **Departments and her own app (8 Nov 2026):** `users.dept` (fighter / master / management), `users.lead`,
   `users.pages` (her bottom bar); set by the owner in Settings → Roles (`people.setRole`; `people.add` with them), sent
   to her phone by `auth.me` (`publicUser`: `dept`, `lead`, `pages`, and `photo` = her Us photo's key). The jobs stay the

@@ -2304,10 +2304,10 @@ function NoBookView(props: { v: View; head: ComponentChildren; onUnit: () => voi
         {props.head}
         {no ? (
           <Empty title={`Unit ${unitNo(no.code)} has no question book yet`}>
-            {none ? "The owner makes it: Settings → Books → T." : "Is his sheet from another unit? Tap its number above."}
+            {none ? "The owner makes it: Settings → Books\u00a0→\u00a0T." : "Is his sheet from another unit? Tap its number above."}
           </Empty>
         ) : none ? (
-          <Empty title={`No question book for Grade ${v.s.grade ?? "?"} yet`}>His practice sheets are its levels. The owner makes it: Settings → Books → T.</Empty>
+          <Empty title={`No question book for Grade ${v.s.grade ?? "?"} yet`}>{"His practice sheets are its levels. The owner makes it: Settings → Books\u00a0→\u00a0T."}</Empty>
         ) : v.where === "absent" ? (
           <Empty title={TWO_HALLS}>To mark a sheet he left here, tap its unit above.</Empty>
         ) : (
