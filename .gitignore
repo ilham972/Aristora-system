@@ -10,12 +10,12 @@ playwright-report/
 .DS_Store
 __pycache__/
 
-# The app's skill lives in the founder's PRIVATE repository teach-stages (app-skill/): none of its files ever here, this one is public.
+# The app's skill lives in the founder's PRIVATE repository system-skill: none of its files ever here, this one is public.
 app-skill/
+system-skill/
+/parts/
 /SKILL.md
-/built.md
-/open.md
-/log.md
+/scores.md
 /family-app.md
 /android-app.md
 history/accounts/

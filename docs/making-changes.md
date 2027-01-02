@@ -1,6 +1,6 @@
 # Making a change: the loop, the checks, the gotchas
 
-The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means the skill's section N (0–4 his rules, 6 accounts; 7 status, 8 open questions and 12 decisions are its files `built.md`, `open.md`, `log.md` since 1 Jan 2027: ../CLAUDE.md says where) or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
+The technical memory of the app, kept with the code and updated in the same commit as the change it describes (moved here from the aristora-system skill on 31 Oct 2026). "Section N" means a section of the skill as it was until 1 Jan 2027: 0–4 = his rules (there still), 6 = accounts, 7 = status, 8 = open questions, 12 = decisions (since then in the page of each part: ../CLAUDE.md says where); or these files: 5 = `how-it-works.md`, 9 = `map.md`, 10–11 = `making-changes.md`.
 
 ## The loop
 
@@ -77,7 +77,7 @@ npx convex codegen --system-udfs --typecheck disable
 7. **Tell him:** what changed, then "reload system.aristora.org and check: 1… 2… 3…". If the deploy says
    success but the site didn't change, he goes to Vercel → Deployments → the newest one → ⋯ → Promote to
    Production, then Settings → Environments → Production → Branch Tracking = `main`.
-8. **Update these docs in the same commit**, then bring the skill up to date in his private repository (`ilham972/teach-stages`, `app-skill/SKILL.md`, section 13: `./st app "…"`). No save card.
+8. **Update these docs in the same commit**, then bring the skill up to date in his private repository (`ilham972/system-skill`, `SKILL.md`, section 11: the page of the part, then `./skill save "…"`). No save card.
 
 **Data changes.** `setup.ensure()` runs on every phone but returns early unless `DATA_VERSION` rose. New optional
 fields need no data step: old rows simply don't have them.
@@ -340,14 +340,13 @@ node $TSX scripts/workbook.ts ship $B G9-U05             # saved whole + read ba
 
 ## The skill that belongs to this app
 
-Since 1 Jan 2027 the skill **aristora-system** (who he is, his rules, how the class runs, every change by area, what he decided, what waits for him; the web app and the Android app of the students too) is one copy on GitHub, in his
-private repository `ilham972/teach-stages`, folder `app-skill/`, for all his Claude accounts (his words: "each and every single time I want to use updated version from GitHub repository as a skill, from any account"). Nothing of it
-stands here: this repository is public. What it means for a commit here:
+Since 1 Jan 2027 the skill **aristora-system** is one copy on GitHub for all his Claude accounts, in his private repository `ilham972/system-skill`: who he is, his rules, how the class runs, and **one page for each part of the app** (the web app and the
+Android app of the students too). His words: "the skill is going to be the brain of the application ... whatever or whenever I change the app, this skill is auto sync with that". Nothing of it stands here: this repository is public. What it means for a commit here:
 
-- `./st app` there reads this main and names every commit the skill does not know yet; nothing is saved there while one has no place. So a commit message says in plain words what changed, why, and what he said: the next chat, in another
-  account, learns it from that message alone.
-- After the push here: its area in `built.md`, his decision in `log.md`, then `./st app "what changed"`.
-- The save cards, and the scripts that patched an account's own copy (24 Nov 2026), are gone.
+- `./skill` there reads this main and names every commit the skill does not know yet, with the parts whose files it touched; nothing is saved there while the page of such a part was not looked at, or while a file under `src`, `convex`, `mobile`, `api` or `scripts`, or a table, has no page.
+  So a commit message says in plain words what changed, why, and what he said: the next chat, in another account, learns it from that message alone.
+- `./skill where "his words"` answers with this repository's files, functions, lines, tables, styles, tests and the lines of these docs: read from the code each time. So **names are its signposts**: a component or function renamed here is renamed there in the same job (`./skill save` refuses a name that is gone).
+- A change rewrites its lines in these docs; it adds only what is new.
 
 ## Tag a unit's skills (through the Claude link)
 
