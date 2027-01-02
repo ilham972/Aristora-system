@@ -1,0 +1,236 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+[90mstdout[2m | tests/e2e/class.e2e.ts[2m > [22m[2mTeacher card: a real day (working, free, free while students waited, the others, her week) on one screen; her own only
+[22m[39mCARD [33m390[39m [33m473[39m [33m473[39m [33m556.9375[39m [33m844[39m
+
+[90mstdout[2m | tests/e2e/class.e2e.ts[2m > [22m[2mTeacher card: a real day (working, free, free while students waited, the others, her week) on one screen; her own only
+[22m[39mCARD [33m360[39m [33m423[39m [33m423[39m [33m506.328125[39m [33m640[39m
+
+[90mstdout[2m | tests/e2e/class.e2e.ts[2m > [22m[2mTeacher card: a real day (working, free, free while students waited, the others, her week) on one screen; her own only
+[22m[39mCARD [33m320[39m [33m468[39m [33m468[39m [33m551.734375[39m [33m640[39m
+
+ [31m❯[39m tests/e2e/class.e2e.ts [2m([22m[2m41 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 553789[2mms[22m[39m
+   [33m[2m✓[22m[39m the register: a whole class on three phones[33m 54816[2mms[22m[39m
+   [33m[2m✓[22m[39m Master: workbook levels corrected, lost marks explained, re-teach, Exam Sprint and back[33m 35361[2mms[22m[39m
+   [33m[2m✓[22m[39m Progress: one grade's race per unit, who finished what, and the poster for the parents[33m 8795[2mms[22m[39m
+   [33m[2m✓[22m[39m accounts: the owner sets up, adds a teacher, her phone signs in with the link and is signed out again[33m 6592[2mms[22m[39m
+   [33m[2m✓[22m[39m a phone without the screen wake lock (iPhone 7 Plus) keeps the screen on with the silent video[33m 361[2mms[22m[39m
+   [33m[2m✓[22m[39m Correction: one page (one grade's names in one line, attendance from the count, the level bar, his unit), one question at a time, ? on a part, Take back[33m 80668[2mms[22m[39m
+   [33m[2m✓[22m[39m AI check: the ✦ on Correction's workbook card, a photo, the AI's marks and its Tamil words in a thread, Use these marks[33m 7704[2mms[22m[39m
+   [33m[2m✓[22m[39m Attendance: sign in all / sign out all for one grade, everyone for the whole class (the count), Undo, attendance mode[33m 5843[2mms[22m[39m
+   [33m[2m✓[22m[39m Theory: one screen like Evaluation: grade, stage, unit and lesson rows; her room box with Call, Arrived and Done; Taught for everyone with her; Correction's 3 minutes; the owl[33m 28582[2mms[22m[39m
+   [33m[2m✓[22m[39m Evaluation: one screen: grade, stage, unit and questions the most urgent first; her room box with Call, Arrived and Done; one question for everyone with her[33m 18113[2mms[22m[39m
+   [33m[2m✓[22m[39m Several books at once: every book stays on Evaluation and Theory, one book per call, keep him for the next, given books mean work[33m 13992[2mms[22m[39m
+   [33m[2m✓[22m[39m Owner page: now, today, team, business, money; one student's sheet for his parents[33m 16983[2mms[22m[39m
+   [33m[2m✓[22m[39m Simulation: the owner starts it, a teacher joins from the banner, the app sends whom she calls, the Owner page shows her numbers[33m 9830[2mms[22m[39m
+   [33m[2m✓[22m[39m Theory and Evaluation in every situation (the old test class's students, a fixture); only a phone showing the simulation sees them[33m 10994[2mms[22m[39m
+   [33m[2m✓[22m[39m Topic tute: one zip = the unit's theory book and workbook, both answer keys, every question as printed[33m 8352[2mms[22m[39m
+   [33m[2m✓[22m[39m OL: the O/L books by paper part; a tute filed under its topic; a Grade 11 student given one, or the whole OL[33m 5407[2mms[22m[39m
+   [33m[2m✓[22m[39m OL: a tute an older upload left on Grade 11 goes to OL with its students: by uploading it again, or Move on its sheet[33m 5246[2mms[22m[39m
+   [33m[2m✓[22m[39m Class tab: everyone's, the manager acts (arrived / went, send any student: one tap, tap-tap, drag); her phone calls her until Arrived; his day; check-ins; each teacher's card[33m 39300[2mms[22m[39m
+   [33m[2m✓[22m[39m Teacher card: a real day (working, free, free while students waited, the others, her week) on one screen; her own only[33m 3371[2mms[22m[39m
+   [33m[2m✓[22m[39m Whole class: the top bar's whiteboard; any grade, book, section or level; ticked = saved for them; Taught for all at once, Undo; teaching mode; a corrector doesn't see it[33m 11932[2mms[22m[39m
+   [33m[2m✓[22m[39m Consultation: the top bar's icon left of the whiteboard (the owner, the Consultation tick); his order with counts; Today and All; Call to herself (Correction says her name); Arrived; each tap saved at once; Theory in the same sitting; Done; a check-in[33m 13192[2mms[22m[39m
+   [33m[2m✓[22m[39m Departments: Settings → Roles gives each teacher her own app; Preview looks only; Fighter and Master save each tap at once with no Call; her dashboard; Homework | Class; a Master consultation rings on the Master lead's phone, not Correction's[33m 20265[2mms[22m[39m
+   [33m[2m✓[22m[39m Owner's own app: Fighter and Master on his bar, not Theory and Evaluation; he works in a department (Management: the Correction dashboard; Fighter as its lead: its consultation rings on his phone); his own pages leave the top bar[33m 12347[2mms[22m[39m
+   [33m[2m✓[22m[39m Fees and books: one screen each, no pop-up to take money; the owner starts the fees; a name then Paid; Give his next book and take its money with today's class; Didn't come; free students; one book given to many; what to print, the stock and its price; the Business tab is his[33m 12804[2mms[22m[39m
+   [33m[2m✓[22m[39m Skills: Correction marks his second try and the try after his lesson (the number to write beside it); the skill teacher's one card and Done; one-to-one[33m 7348[2mms[22m[39m
+   [33m[2m✓[22m[39m Skill book: Books → T on a tagged unit; Level n = skill n (S1+S2 inside Level 2); move a question; the PDF as the engine's pages, whole or one level[33m 19637[2mms[22m[39m
+   [33m[2m✓[22m[39m Teach (22 Dec 2026): Books → T with three dots opens the unit's three stages: notes and an example of every type, what they try, the practice with only the parts asked; answers behind taps; a stage's sheet as a PDF; the question book beside it unchanged; 390/360/320 px[33m 9050[2mms[22m[39m
+   [33m[2m✓[22m[39m A skill's lesson on the T page (4 Dec 2026): its card above the videos, its lines, his Edit (feelings, words, the screen's words kept), Shown / Hidden, the Preview into the Android app[33m 3027[2mms[22m[39m
+   [33m[2m✓[22m[39m Fighter book: F lights on Books, T opens, F on the T page: each academy's files to preview, download and share; the government book's Preview[33m 5497[2mms[22m[39m
+   [33m[2m✓[22m[39m Sakarath: Books → S shows a unit's Sakarath book (gold when it is in the app); exam mode per grade, two taps, only a grade with a book[33m 4155[2mms[22m[39m
+   [33m[2m✓[22m[39m Sakarath book in class: Books → Stock → S gives the whole book to the ticked; on Correction its units in a row, a unit he never opened, marked and saved; Take back[33m 13628[2mms[22m[39m
+   [33m[2m✓[22m[39m Progress → Sakarath: the grade's Sakarath book as one race and by term; who holds the printed book; fits 320 px[33m 3467[2mms[22m[39m
+   [33m[2m✓[22m[39m the AI marks by itself: the owner's switch in Settings → Photos, the teacher of its threads, today's numbers (16 Nov 2026)[33m 1938[2mms[22m[39m
+[31m   [31m×[31m Settings → Bookings (26 Nov 2026; the steps since 28 Nov): website bookings on the gear; each family's next message filled in for WhatsApp; the family's own link (details, what to pay); Paid, Posted, labels; who brought them; 390/360/320 px[39m[33m 15589[2mms[22m[39m
+[31m   [31m×[31m The family's page after the exam (18 Dec): 3 gift passes with WhatsApp buttons, the thank-you card, the younger brother's app; a pass makes a cousin's app[39m[32m 46[2mms[22m[39m
+[31m   [31m×[31m The family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and friends' children; the draft kept on reload; Sent → MD with the app; Delivered; the gifts' codes to send; 390/360/320 px[39m[33m 20293[2mms[22m[39m
+[31m   [31m×[31m The book in the app (29 Nov 2026 afternoon): the app way first, the app opens at Confirm (its first parts), the slip's photo from the page, his Paid opens everything, Close the app; 390/360/320 px[39m[33m 6324[2mms[22m[39m
+[31m   [31m×[31m The onboarding with the app alone (29 Nov 2026 evening, his audit): 7 product cards, 3 steps, the steps on top to tap, one Add a child (nothing picked for them), the order as 4 points (the app third, paying last), no emoji; 390/360/320 px[39m[33m 6153[2mms[22m[39m
+   [33m[2m✓[22m[39m Update: an older copy of the app says so at the upload, and Update opens Settings → Books again[33m 1276[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings → Owl (8 Dec 2026): who sees the owl (testers first), its voice, the limits, today's numbers, a worrying line; 390/320 px[33m 2020[2mms[22m[39m
+   [33m[2m✓[22m[39m Settings → Owl → Understanding test (9 Dec 2026): both brains' answers, the judge, his ✓, lines added, a real line + Test, ⭐ and ✎ teach Aristoo; 390/320 px[33m 2735[2mms[22m[39m
+[90mstdout[2m | tests/e2e/family.e2e.ts[2m > [22m[2mMe, his profile: a camera photo made small with its bar, the OK, the race; a name asked; his birthday; the map of 12 weeks; the report; a certificate
+[22m[39m[profile] a 6.1 MB photo was sent as 2 KB (image/webp)
+
+ [32m✓[39m tests/e2e/family.e2e.ts [2m([22m[2m38 tests[22m[2m)[22m[33m 467229[2mms[22m[39m
+   [33m[2m✓[22m[39m the family app: join, a level on the pad, Check once, the reveal, XP and the board; Correction's ⌂ and Checked[33m 27998[2mms[22m[39m
+   [33m[2m✓[22m[39m index and code: the Family sheet shows them (the code made on the phone); a family phone signs in with them[33m 2580[2mms[22m[39m
+   [33m[2m✓[22m[39m the new look: class hours and Home, the map, the questions as printed, feedback the owner reads, two children on one phone, the race and Me[33m 20139[2mms[22m[39m
+   [33m[2m✓[22m[39m the O/L map: the owner ticks Grade 11 for the O/L syllabus and gives today's topic; the phone shows the paper parts and goes to it[33m 5467[2mms[22m[39m
+   [33m[2m✓[22m[39m a level holds still: → never makes the page wider than the phone or moves the pad; a new question starts at the top[33m 4693[2mms[22m[39m
+   [33m[2m✓[22m[39m Check after every question: the answer at once, the level's XP on top, a wrong one stays as he typed it; his other phone; the level ends by itself[33m 17028[2mms[22m[39m
+   [33m[2m✓[22m[39m a sub-question's own Check: a long question answers him at each sub-question, and the rest of it stays his[33m 3006[2mms[22m[39m
+   [33m[2m✓[22m[39m an app, not a web page: two fingers never zoom (Home, the map, a Level's pad and question); one finger still scrolls[33m 6088[2mms[22m[39m
+   [33m[2m✓[22m[39m photos from home: a drawing photographed in the level, marked by a person he picks (never his working on a wrong answer); her answer on his phone; the unit gate and its redo[33m 27787[2mms[22m[39m
+   [33m[2m✓[22m[39m a printed question opens full screen: two fingers zoom only it, one finger moves it, ✕ and Back close it; words can't be selected[33m 4058[2mms[22m[39m
+   [33m[2m✓[22m[39m answer kinds: the question's own blanks, an option, ✓ / ✗, words to underline, cards to order, pairs; Check marks them exactly[33m 13604[2mms[22m[39m
+   [33m[2m✓[22m[39m names and reasons: names to tap under the question; ஆம் / இல்லை and his own words; a wrong pick is 0, a right one waits for the teacher[33m 13919[2mms[22m[39m
+   [33m[2m✓[22m[39m typed words and equations: an equation on the pad with =, a name in letters, his own words for a teacher, two answers under one sub-question; no photo anywhere[33m 7847[2mms[22m[39m
+   [33m[2m✓[22m[39m the Claude link: the owner turns it on in Settings → Books, the code is shown once; a request sealed with it is answered; Turn off ends it[33m 3635[2mms[22m[39m
+   [33m[2m✓[22m[39m a tute's ladder on the phone: one road numbered as printed; a teacher question asks, Learn shows it a step a tap; Check sets the circles[33m 7980[2mms[22m[39m
+   [33m[2m✓[22m[39m Me, his profile: a camera photo made small with its bar, the OK, the race; a name asked; his birthday; the map of 12 weeks; the report; a certificate[33m 27947[2mms[22m[39m
+   [33m[2m✓[22m[39m the race for everyone: this week, all time and the GOAT, not started yet, the grade cup, 👑, a profile, a cheer, the weekly coins[33m 15745[2mms[22m[39m
+   [33m[2m✓[22m[39m Us: closed until the owner opens it; the owl's guide; no welcome note; the owl's lines, a shout-out and a post; one tap each; a teacher's 👏[33m 16088[2mms[22m[39m
+   [33m[2m✓[22m[39m Us posts and doubts: a teacher's question with a photo for Grade 8; her answer hidden until marked; ✓ shows it; her doubt to seniors; a teacher's reply[33m 14858[2mms[22m[39m
+   [33m[2m✓[22m[39m Us talk: a birthday opened; one-tap words and her own (+1 XP); a reply and a 👏 in her bell; her 💡 post shown by a teacher[33m 28707[2mms[22m[39m
+   [33m[2m✓[22m[39m Us people: her photo on her lines; the owl writes the automatic lines; a face opens the profile; a wrong answer saved, shared and asked again without the name[33m 8989[2mms[22m[39m
+   [33m[2m✓[22m[39m Us groups and chats: his grade's group with a reply, a tag and a reaction; two boys message, a girl can't; Members; a teacher's chat and her number; a group she makes; the owner reads every chat[33m 21824[2mms[22m[39m
+   [33m[2m✓[22m[39m the owner's Preview: Settings → Books → a unit → every level open on the phone's own screen, look only; nobody else[33m 9737[2mms[22m[39m
+   [33m[2m✓[22m[39m free marks: the owner gives a question's marks from his Preview; a student meets a gift and gets them; Correction too[33m 10466[2mms[22m[39m
+   [33m[2m✓[22m[39m Sakarath on the phone: the app's own question, never the printed page (no section letter or black pill, the story clean, tables, pairs and side-by-side parts inside the card)[33m 3118[2mms[22m[39m
+   [33m[2m✓[22m[39m Exam mode OL: a student ticked for the O/L map sees the O/L Sakarath book's own map (its parts as Worlds, its units, all open)[33m 1930[2mms[22m[39m
+   [33m[2m✓[22m[39m the Shop: the owner's things with a photo; last week's pay; the coin on the top row; PAYDAY; buying, the gold card, Cancel; Coins back and Given; 320 px[33m 17314[2mms[22m[39m
+   [33m[2m✓[22m[39m Home's day and the road: today's quests and their chest, the flame shield, one more?; the owl with its body on Home, the map and the road; classmates ahead, a road chest, FINAL[33m 9469[2mms[22m[39m
+   [33m[2m✓[22m[39m online and studying: the green dot and the pencil, Studying now and Online, a classmate's state, his study bars and day totals; his own day with its times; the owner's switch[33m 12964[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: the pill on a wrong question after Check; her photo and a teacher; the thread with what she typed; the teacher's voice note and Understood on both sides; the next student joins; a name hidden; Consultation's icon[33m 45108[2mms[22m[39m
+   [33m[2m✓[22m[39m Explain online: a typed "show that" shows his words under each sub-question (never "photo deleted"); no photo asked by itself; her 📷 and ✓ Understood on his row[33m 8377[2mms[22m[39m
+   [33m[2m✓[22m[39m The Thread page at scale: Pending · Follow-up · Understood · Closed, Mine | All, the students' rail, one row per thread with its faces; the cards tap and step ‹ ›; a student sees his classmates' answers, never their marks[33m 16916[2mms[22m[39m
+   [33m[2m✓[22m[39m Dark is his own switch: a phone set to dark still opens light; Me → Dark mode; it stays, the printed question turns, the teachers' frame never[33m 6837[2mms[22m[39m
+   [33m[2m✓[22m[39m A chat shows his words at once: pale until the server has them, several in a row, a refusal gives them back to the box[33m 11277[2mms[22m[39m
+   [33m[2m✓[22m[39m his fees: never on Home; one quiet line in Me → Your details (what he owes, or paid ahead); nothing once paid[33m 5137[2mms[22m[39m
+   [33m[2m✓[22m[39m Videos on the road (23 Nov 2026): a skill's video right before its Level, nothing without one; the player as a sheet; START after it[33m 3716[2mms[22m[39m
+   [33m[2m✓[22m[39m Lessons on the road (4 Dec 2026): only inside the Android app, where the skill's video stop was; a tap asks the app[33m 2213[2mms[22m[39m
+   [33m[2m✓[22m[39m a skill workbook on the phone (23 Nov 2026, "make everything synced pipeline"): Home, the Stage and the Level say the printed names[33m 2152[2mms[22m[39m
+[90mstdout[2m | tests/e2e/halls.e2e.ts[2m > [22m[2ma class of eight through a whole unit, all five phones tapped by their own teachers at the same moment: everybody finishes, no tap is lost, the racks are right
+[22m[39m205 taps in 189 s; refused: none
+
+ [32m✓[39m tests/e2e/halls.e2e.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 388191[2mms[22m[39m
+   [33m[2m✓[22m[39m every post with fifteen students in class, on four sizes of phone[33m 27543[2mms[22m[39m
+   [33m[2m✓[22m[39m the walks of the SOPs on five phones at once: a new student through a whole unit with its Mixed sheet, wrong ones explained and signed, a red sheet, one who stopped in the middle last time[33m 77736[2mms[22m[39m
+   [33m[2m✓[22m[39m a class of eight through a whole unit, all five phones tapped by their own teachers at the same moment: everybody finishes, no tap is lost, the racks are right[33m 193279[2mms[22m[39m
+   [33m[2m✓[22m[39m weak data: a tap shows at once, is kept over a closed page and counts at its own minute; two phones on one student; Undo of one tap, of all at once, of somebody else's[33m 41176[2mms[22m[39m
+   [33m[2m✓[22m[39m four papers wait: Hall 2's teacher comes to correct too; each has her own paper on the Correction page and sees whom the other one has; one is asked for and given; nobody's marks land on somebody else[33m 23561[2mms[22m[39m
+   [33m[2m✓[22m[39m the desk: put right from a folder of someone who is not here, sign in, other work, went home and back; the voice and the red number while she takes fees; the old rooms' calls are not hers[33m 12078[2mms[22m[39m
+   [33m[2m✓[22m[39m the owner: Halls from the Dashboard, a rehearsal with made-up students, the page given to a teacher in Settings → Roles[33m 12512[2mms[22m[39m
+ [32m✓[39m tests/e2e/sheets.e2e.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 83690[2mms[22m[39m
+   [33m[2m✓[22m[39m Print: the class ticked in Settings; what 15 new students need; the sheets' files are made by themselves as the page opens; one PDF with every copy in the racks' order; at the shop, printed, taken back; the next class asks only for what is missing; a word changed makes that file anew[33m 25477[2mms[22m[39m
+   [33m[2m✓[22m[39m Print, weeks later: two grades and two units, who was not there, where the sheets end and what the next unit lacks; the PDF server down, then up; the racks counted slot by slot; the book made again: old copies thrown away; a unit that can't be printed now; a person with this page alone[33m 18697[2mms[22m[39m
+   [33m[2m✓[22m[39m A ticked student on the old pages: out of work and red before the tick; after it never red, never waiting, no question book said; signing out and in stay; unticked, he is back[33m 33269[2mms[22m[39m
+   [33m[2m✓[22m[39m Where the owner finds the Print page: Dashboard → Management → Print ›, no place on his bar needed; Settings → Roles puts it there (six at most: one goes first)[33m 5978[2mms[22m[39m
+ [32m✓[39m tests/e2e/hallMarks.e2e.ts [2m([22m[2m1 test[22m[2m)[22m[33m 71808[2mms[22m[39m
+   [33m[2m✓[22m[39m An afternoon of a ticked student: his seat opens his sheet; after Save, Hall 2 or the next theory sheet, and his seat with it; two strips, the Mixed level, the Types; half marked = amber; the wrong student taken back; two correctors; another unit; unticked; 390/360/320 px[33m 71680[2mms[22m[39m
+ [32m✓[39m tests/e2e/book.e2e.ts [2m([22m[2m1 test[22m[2m)[22m[33m 12338[2mms[22m[39m
+   [33m[2m✓[22m[39m One list: Teach's three skills become the question book with one tap; Types as headings, our new questions, Mixed last; each level a practice sheet (Look, PDF, Share); 390/360/320 px[33m 12172[2mms[22m[39m
+ [31m❯[39m tests/e2e/online.e2e.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 217[2mms[22m[39m
+[31m   [31m×[31m A trial family: the prediction paper and the first unit open, the rest locked with Pay; paid = all open and the PDF downloaded with its bar (Android, a cut line, Dark, an iPhone); time over = the closed app[39m[32m 91[2mms[22m[39m
+ [32m✓[39m tests/e2e/theory.e2e.ts [2m([22m[2m1 test[22m[2m)[22m[33m 20047[2mms[22m[39m
+   [33m[2m✓[22m[39m Teach | Sheets | Interview | Question book: the sheets as they print, words changed with a tap, Undo, preview, PDF and Share; 390/360/320 px[33m 19925[2mms[22m[39m
+ [32m✓[39m tests/e2e/familyOpen.e2e.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 15745[2mms[22m[39m
+   [33m[2m✓[22m[39m the open: the kept copy when the network is slow or gone, always whole; a newer version at once or at the next open[33m 11884[2mms[22m[39m
+   [33m[2m✓[22m[39m the living owl leaves the phone alone: at rest, no animation is worked out on the main thread[33m 3744[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/class.e2e.ts[2m > [22mSettings → Bookings (26 Nov 2026; the steps since 28 Nov): website bookings on the gear; each family's next message filled in for WhatsApp; the family's own link (details, what to pay); Paid, Posted, labels; who brought them; 390/360/320 px
+[31m[1mError[22m: Timed out waiting for: nothing to send until it is posted[39m
+[36m [2m❯[22m until tests/e2e/class.e2e.ts:[2m138:9[22m[39m
+    [90m136|[39m     await new Promise((r) => setTimeout(r, 40));
+    [90m137|[39m   }
+    [90m138|[39m   throw new Error(`Timed out waiting for: ${what}${last ? ` (${String(…
+    [90m   |[39m         [31m^[39m
+    [90m139|[39m }
+    [90m140|[39m const visible = (l: L) => l.first().waitFor({ state: "visible", timeou…
+[90m [2m❯[22m tests/e2e/class.e2e.ts:[2m6762:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/class.e2e.ts[2m > [22mThe family's page after the exam (18 Dec): 3 gift passes with WhatsApp buttons, the thank-you card, the younger brother's app; a pass makes a cousin's app
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/e2e/class.e2e.ts:[2m6800:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/class.e2e.ts[2m > [22mThe family's page (29 Nov 2026): 4 steps, cash on delivery, cousins' and friends' children; the draft kept on reload; Sent → MD with the app; Delivered; the gifts' codes to send; 390/360/320 px
+[31m[1mError[22m: Timed out waiting for: each gifted child's code, ready to send[39m
+[36m [2m❯[22m until tests/e2e/class.e2e.ts:[2m138:9[22m[39m
+    [90m136|[39m     await new Promise((r) => setTimeout(r, 40));
+    [90m137|[39m   }
+    [90m138|[39m   throw new Error(`Timed out waiting for: ${what}${last ? ` (${String(…
+    [90m   |[39m         [31m^[39m
+    [90m139|[39m }
+    [90m140|[39m const visible = (l: L) => l.first().waitFor({ state: "visible", timeou…
+[90m [2m❯[22m tests/e2e/class.e2e.ts:[2m6976:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/class.e2e.ts[2m > [22mThe book in the app (29 Nov 2026 afternoon): the app way first, the app opens at Confirm (its first parts), the slip's photo from the page, his Paid opens everything, Close the app; 390/360/320 px
+[31m[1mError[22m: Timed out waiting for: 2 of getByRole('radio')[39m
+[36m [2m❯[22m until tests/e2e/class.e2e.ts:[2m138:9[22m[39m
+    [90m136|[39m     await new Promise((r) => setTimeout(r, 40));
+    [90m137|[39m   }
+    [90m138|[39m   throw new Error(`Timed out waiting for: ${what}${last ? ` (${String(…
+    [90m   |[39m         [31m^[39m
+    [90m139|[39m }
+    [90m140|[39m const visible = (l: L) => l.first().waitFor({ state: "visible", timeou…
+[90m [2m❯[22m tests/e2e/class.e2e.ts:[2m7040:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/class.e2e.ts[2m > [22mThe onboarding with the app alone (29 Nov 2026 evening, his audit): 7 product cards, 3 steps, the steps on top to tap, one Add a child (nothing picked for them), the order as 4 points (the app third, paying last), no emoji; 390/360/320 px
+[31m[1mError[22m: Timed out waiting for: O/L Prediction Paper 2026, O/L ஸகராத் புத்தகம், நாங்களே திருத்துவோம், விளக்க videos, App-க்குள்ளே ஆசிரியர் உதவி, ARISTORA self-learning app, குடும்பப் பிள்ளைகளுக்கு இலவசம் in locator('.prod b'); on screen: [][39m
+[36m [2m❯[22m textsAre tests/e2e/class.e2e.ts:[2m150:11[22m[39m
+    [90m148|[39m     await until(async () => JSON.stringify((seen = (await l.allInnerTe…
+    [90m149|[39m   } catch (e) {
+    [90m150|[39m     throw new Error(`${(e as Error).message}; on screen: ${JSON.string…
+    [90m   |[39m           [31m^[39m
+    [90m151|[39m   }
+    [90m152|[39m };
+[90m [2m❯[22m tests/e2e/class.e2e.ts:[2m7225:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/e2e/online.e2e.ts[2m > [22mA trial family: the prediction paper and the first unit open, the rest locked with Pay; paid = all open and the PDF downloaded with its bar (Android, a cut line, Dark, an iPhone); time over = the closed app
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/e2e/online.e2e.ts:[2m114:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m7 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m90 passed[39m[22m[90m (96)[39m
+[2m   Start at [22m 21:57:28
+[2m   Duration [22m 1619.40s[2m (tests 100%)[22m
+
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/tests/e2e/class.e2e.ts,title=tests/e2e/class.e2e.ts > Settings → Bookings (26 Nov 2026; the steps since 28 Nov)%3A website bookings on the gear; each family's next message filled in for WhatsApp; the family's own link (details%2C what to pay); Paid%2C Posted%2C labels; who brought them; 390/360/320 px,line=138,column=9::Error: Timed out waiting for: nothing to send until it is posted%0A ❯ until tests/e2e/class.e2e.ts:138:9%0A ❯ tests/e2e/class.e2e.ts:6762:3%0A%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/e2e/class.e2e.ts > The family's page after the exam (18 Dec)%3A 3 gift passes with WhatsApp buttons%2C the thank-you card%2C the younger brother's app; a pass makes a cousin's app,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/e2e/class.e2e.ts:6800:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/tests/e2e/class.e2e.ts,title=tests/e2e/class.e2e.ts > The family's page (29 Nov 2026)%3A 4 steps%2C cash on delivery%2C cousins' and friends' children; the draft kept on reload; Sent → MD with the app; Delivered; the gifts' codes to send; 390/360/320 px,line=138,column=9::Error: Timed out waiting for: each gifted child's code, ready to send%0A ❯ until tests/e2e/class.e2e.ts:138:9%0A ❯ tests/e2e/class.e2e.ts:6976:3%0A%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/tests/e2e/class.e2e.ts,title=tests/e2e/class.e2e.ts > The book in the app (29 Nov 2026 afternoon)%3A the app way first%2C the app opens at Confirm (its first parts)%2C the slip's photo from the page%2C his Paid opens everything%2C Close the app; 390/360/320 px,line=138,column=9::Error: Timed out waiting for: 2 of getByRole('radio')%0A ❯ until tests/e2e/class.e2e.ts:138:9%0A ❯ tests/e2e/class.e2e.ts:7040:3%0A%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/tests/e2e/class.e2e.ts,title=tests/e2e/class.e2e.ts > The onboarding with the app alone (29 Nov 2026 evening%2C his audit)%3A 7 product cards%2C 3 steps%2C the steps on top to tap%2C one Add a child (nothing picked for them)%2C the order as 4 points (the app third%2C paying last)%2C no emoji; 390/360/320 px,line=150,column=11::Error: Timed out waiting for: O/L Prediction Paper 2026, O/L ஸகராத் புத்தகம், நாங்களே திருத்துவோம், விளக்க videos, App-க்குள்ளே ஆசிரியர் உதவி, ARISTORA self-learning app, குடும்பப் பிள்ளைகளுக்கு இலவசம் in locator('.prod b'); on screen: []%0A ❯ textsAre tests/e2e/class.e2e.ts:150:11%0A ❯ tests/e2e/class.e2e.ts:7225:3%0A%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/e2e/online.e2e.ts > A trial family%3A the prediction paper and the first unit open%2C the rest locked with Pay; paid = all open and the PDF downloaded with its bar (Android%2C a cut line%2C Dark%2C an iPhone); time over = the closed app,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/e2e/online.e2e.ts:114:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A

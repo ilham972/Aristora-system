@@ -1,0 +1,470 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/runner/work/Aristora-system/Aristora-system[39m
+
+ [32m✓[39m tests/owl.test.ts [2m([22m[2m32 tests[22m[2m)[22m[33m 2461[2mms[22m[39m
+   [32m✓[39m the owl on the server [2m(12)[22m
+     [33m[2m✓[22m[39m the owner's switch: the testers first, then everyone or nobody; a teacher can't see or change it[33m 465[2mms[22m[39m
+     [33m[2m✓[22m[39m Aristoo remembers (10 Dec 2026): a fact kept from his words, read by the next call, asked about on its day, the owner sees it; private never; forget empties[33m 313[2mms[22m[39m
+ [32m✓[39m tests/photos.test.ts [2m([22m[2m29 tests[22m[2m)[22m[33m 3935[2mms[22m[39m
+   [32m✓[39m photos from home [2m(26)[22m
+     [33m[2m✓[22m[39m Check: the book shows the key's working only where he lost marks, and the photos it asks for[33m 610[2mms[22m[39m
+     [33m[2m✓[22m[39m no limit inside a unit (10 Nov 2026): levels go on with photos owed and wrong answers unexplained; the owner's switch stops asking[33m 332[2mms[22m[39m
+     [33m[2m✓[22m[39m the unit gate (10 Nov 2026): finished below 75 %, the next Stage waits; the redo (half marks, explained) or the class opens it[33m 647[2mms[22m[39m
+ [32m✓[39m tests/family.test.ts [2m([22m[2m29 tests[22m[2m)[22m[33m 2322[2mms[22m[39m
+   [32m✓[39m the family app on the server [2m(17)[22m
+     [33m[2m✓[22m[39m a family link: made by the owner or a Students teacher, opened once, sees only its child[33m 338[2mms[22m[39m
+     [33m[2m✓[22m[39m the O/L map: ticked Grade 10–11 students see the O/L topics by paper part; today's topic opens for the ticked; the other syllabus follows[33m 303[2mms[22m[39m
+ [32m✓[39m tests/hallMarks.test.ts [2m([22m[2m48 tests[22m[2m)[22m[33m 2673[2mms[22m[39m
+   [32m✓[39m the board carries his practice sheets' book, for Correction only [2m(15)[22m
+     [33m[2m✓[22m[39m ticked and here: his grade's first unit with a question book; nothing of his is written by looking; not ticked or not here: nothing[33m 332[2mms[22m[39m
+ [32m✓[39m tests/halls.test.ts [2m([22m[2m43 tests[22m[2m)[22m[33m 7830[2mms[22m[39m
+   [32m✓[39m the plan's own walk, on the real rules (teach-stages lib/hall/seats.py) [2m(1)[22m
+     [33m[2m✓[22m[39m 4,000 made-up students: everybody finishes, no place without a next tap, about eleven taps a skill[33m 4710[2mms[22m[39m
+   [32m✓[39m the seats on the server [2m(17)[22m
+     [33m[2m✓[22m[39m signed in he has a seat: at the desk, for his first theory sheet; signed out it waits for him; nobody else is on the page[33m 410[2mms[22m[39m
+     [33m[2m✓[22m[39m the copies leave the racks with the taps, and the print list knows his next sheet and his pace[33m 304[2mms[22m[39m
+     [33m[2m✓[22m[39m Undo takes a tap back whole: his place and minutes, his story, the copy; for two minutes, the last tap only[33m 539[2mms[22m[39m
+ [31m❯[39m tests/bookings.test.ts [2m([22m[2m32 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 690[2mms[22m[39m
+   [32m✓[39m what a booking may hold (lib/bookings.ts) [2m(4)[22m
+     [32m✓[39m Sri Lankan mobile numbers in their usual forms; anything else is refused[32m 3[2mms[22m[39m
+     [32m✓[39m names: single spaces, no control characters, at most 60 letters[32m 1[2mms[22m[39m
+     [32m✓[39m a booking is checked field by field[32m 2[2mms[22m[39m
+     [32m✓[39m who brought how many: spellings counted together, confirmed ones apart, nobody apart[32m 1[2mms[22m[39m
+   [32m✓[39m bookings on the server [2m(5)[22m
+     [32m✓[39m the website books with no sign-in; the owner sees it, the count on the gear, and confirms it[32m 111[2mms[22m[39m
+     [32m✓[39m the same number and name book once (the first code comes back); a sister on the same phone is her own booking[32m 14[2mms[22m[39m
+     [32m✓[39m bad fields are refused; a robot (the hidden field) is told all went well and nothing is kept[32m 11[2mms[22m[39m
+     [32m✓[39m at most BOOK_DAY_CAP bookings in a day[32m 208[2mms[22m[39m
+     [32m✓[39m only the owner reads, counts, confirms or removes them: not a teacher, not a signed-out phone[32m 13[2mms[22m[39m
+   [32m✓[39m after the booking: the rules (lib/bookings.ts) [2m(9)[22m
+     [32m✓[39m details: every field checked; the address only for the post; younger ones in grade 6 to 11[32m 3[2mms[22m[39m
+     [32m✓[39m two ways to pay (29 Nov 2026): bank + post until its day, cash on delivery until its own; what each costs[32m 1[2mms[22m[39m
+     [32m✓[39m the step and the next message follow the family's progress and the date[32m 1[2mms[22m[39m
+     [32m✓[39m a message filled in: braces, a line with an empty brace left out, tagged lines for that family only[32m 2[2mms[22m[39m
+     [32m✓[39m each family sees only its own way's messages: the app's when post and cash on delivery are off (his ask, 29 Nov 2026 evening)[32m 2[2mms[22m[39m
+     [32m✓[39m every message the steps give a family is among its way's (a sweep over ways, taps and days)[32m 36[2mms[22m[39m
+     [32m✓[39m M9 (too late): the book in the app says the paying time is over; a printed book's words stay the post's[32m 1[2mms[22m[39m
+     [32m✓[39m the free time ends on the last day of February 2027 (his: "not April 30, let's make February 30"); M8 says that day[32m 1[2mms[22m[39m
+     [32m✓[39m settings read safely: missing or odd values are the defaults[32m 1[2mms[22m[39m
+   [32m✓[39m families write first (30 Nov 2026: WhatsApp restricted his number for starting chats with families who never wrote) [2m(3)[22m
+     [32m✓[39m on WhatsApp with him = they wrote first, booked on WhatsApp, or a WhatsApp message already went; an SMS is not one[32m 0[2mms[22m[39m
+     [32m✓[39m his list: an SMS first, once, then nothing on WhatsApp until they write; then the next message as before[32m 0[2mms[22m[39m
+     [32m✓[39m the SMS: their name, code and link, short (an SMS in Tamil letters goes in paid parts of 67)[32m 0[2mms[22m[39m
+   [31m❯[39m after the booking: on the server [2m(11)[22m
+[31m     [31m×[31m the family's link: a secret per booking made on the phone, kept for good; the page sees only its own booking and saves its details[39m[32m 57[2mms[22m[39m
+     [32m✓[39m paid, posted, arrived, refunded; collected with the cash; the take-backs; messages marked sent[32m 39[2mms[22m[39m
+     [32m✓[39m the website's last step (1 Dec 2026): add hands it his number and their own words; the press is kept, and it is not a message[32m 13[2mms[22m[39m
+     [32m✓[39m families write first (30 Nov 2026): their page's WhatsApp button marks it once; his "They wrote"; the SMS marked like a message[32m 20[2mms[22m[39m
+     [32m✓[39m a helper with the Bookings extra works the whole page, settings and Remove too; her changes carry her name; a teacher without it can't[32m 38[2mms[22m[39m
+     [32m✓[39m settings (the owner): bad values refused, his words kept and reset, the taste picture is an image[32m 25[2mms[22m[39m
+[31m     [31m×[31m cash on delivery (29 Nov 2026): only when offered and before its day; sent before it is paid; the app at Sent; delivered = paid; or it came back[39m[32m 55[2mms[22m[39m
+[31m     [31m×[31m the children they name (29 Nov 2026): their apps when it is paid; a gifted child's app thanks the family; the apps follow the names; the 3 links stay 3[39m[32m 6[2mms[22m[39m
+[31m     [31m×[31m the book in the app (29 Nov 2026): the app at Confirm with its first parts (24 free hours), the same end again; Paid opens everything; Close and Open again; refunded = closed[39m[32m 7[2mms[22m[39m
+[31m     [31m×[31m the slip's photo from the family's link (29 Nov 2026): a picture only, the old one replaced, 5 at most, not after Paid; only his helpers see it[39m[32m 6[2mms[22m[39m
+     [32m✓[39m a booking typed in by hand (a WhatsApp one): checked like the website's, the same person once[32m 6[2mms[22m[39m
+ [32m✓[39m tests/help.test.ts [2m([22m[2m19 tests[22m[2m)[22m[33m 2803[2mms[22m[39m
+   [32m✓[39m online explanations [2m(17)[22m
+     [33m[2m✓[22m[39m the pill: only on a question he lost marks on; a photo and a teacher first; the thread shows the question and what he typed[33m 399[2mms[22m[39m
+ [32m✓[39m tests/tute.test.ts [2m([22m[2m25 tests[22m[2m)[22m[33m 1395[2mms[22m[39m
+ [32m✓[39m tests/sheets.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 3054[2mms[22m[39m
+   [32m✓[39m what to print [2m(11)[22m
+     [33m[2m✓[22m[39m 15 made-up students over 24 classes: the same list as the run behind the SOP, every class[33m 661[2mms[22m[39m
+   [32m✓[39m the Print page on the server [2m(13)[22m
+     [33m[2m✓[22m[39m the sheet he gets next: how fast he is, what left the racks; a wrong place put right[33m 330[2mms[22m[39m
+     [33m[2m✓[22m[39m 15 students: the list in the racks' order; sent, printed, and tomorrow only what is missing[33m 732[2mms[22m[39m
+ [32m✓[39m tests/master.test.ts [2m([22m[2m29 tests[22m[2m)[22m[33m 2005[2mms[22m[39m
+ [32m✓[39m tests/planBook.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 189[2mms[22m[39m
+ [32m✓[39m tests/money.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 1141[2mms[22m[39m
+ [32m✓[39m tests/chat.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 1621[2mms[22m[39m
+   [32m✓[39m chats on Us [2m(11)[22m
+     [33m[2m✓[22m[39m boy / girl is set by the owner and the Students tick only, and the race row keeps it[33m 302[2mms[22m[39m
+ [32m✓[39m tests/backend.test.ts [2m([22m[2m37 tests[22m[2m)[22m[33m 2946[2mms[22m[39m
+   [32m✓[39m test students (the simulation's class; the old test class's cases as a fixture): only phones showing the simulation see them [2m(3)[22m
+     [33m[2m✓[22m[39m the extra test students: one for each situation; their calls never count; deleting them leaves the class[33m 325[2mms[22m[39m
+ [32m✓[39m tests/hallsData.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 75[2mms[22m[39m
+ [32m✓[39m tests/theoryFocus.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m✓[39m tests/desk.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 1079[2mms[22m[39m
+ [32m✓[39m tests/sakarath.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1693[2mms[22m[39m
+   [32m✓[39m the Sakarath book and exam mode [2m(11)[22m
+     [33m[2m✓[22m[39m the link saves a unit's whole book on a unit of its own, checked, all or nothing[33m 640[2mms[22m[39m
+ [32m✓[39m tests/planCut.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1057[2mms[22m[39m
+ [32m✓[39m tests/consult.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 906[2mms[22m[39m
+   [32m✓[39m who may hold a consultation [2m(2)[22m
+     [33m[2m✓[22m[39m the Consultation tick alone: call anyone here to herself, Arrived, Done; nothing else of the rooms[33m 325[2mms[22m[39m
+ [32m✓[39m tests/answerKinds.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 101[2mms[22m[39m
+ [32m✓[39m tests/profile.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 959[2mms[22m[39m
+   [32m✓[39m the profile on the server [2m(7)[22m
+     [33m[2m✓[22m[39m a photo: his phone shows it at once; his classmates only after the OK; No tells him once[33m 386[2mms[22m[39m
+ [32m✓[39m tests/evalFocus.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/link.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1307[2mms[22m[39m
+   [32m✓[39m the Claude link [2m(7)[22m
+     [33m[2m✓[22m[39m off: nothing answers; only the owner turns it on; the status never holds the key[33m 342[2mms[22m[39m
+     [33m[2m✓[22m[39m skills: a unit's skills and each question's skill, saved whole; another unit carries one; nothing half[33m 347[2mms[22m[39m
+ [32m✓[39m tests/focus.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+ [32m✓[39m tests/lessons.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1135[2mms[22m[39m
+   [32m✓[39m a skill's lesson on the server [2m(8)[22m
+     [33m[2m✓[22m[39m signed out: the students' functions answer nobody; the Preview answers only its key[33m 392[2mms[22m[39m
+ [32m✓[39m tests/boss.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 471[2mms[22m[39m
+ [31m❯[39m tests/trial.test.ts [2m([22m[2m10 tests[22m[2m | [22m[31m9 failed[39m[2m)[22m[32m 291[2mms[22m[39m
+   [31m❯[39m a trial family (not paid yet): the product with its locks [2m(2)[22m
+[31m     [31m×[31m the prediction paper first (Level 1 open), the first Sakarath unit open, the rest locked; the server refuses what is locked; paid = all open[39m[32m 132[2mms[22m[39m
+[31m     [31m×[31m online, it is the buyer's own (never his younger brother's); in the hall it is free for the grade it is written for, and never a Sakarath Stage twice[39m[32m 20[2mms[22m[39m
+   [31m❯[39m the prediction paper: its taste and its exam clock (29 Nov 2026) [2m(3)[22m
+[31m     [31m×[31m a trial family gets its first three questions and no more, and its Level is never finished (so nothing is lost when they pay)[39m[32m 18[2mms[22m[39m
+[31m     [31m×[31m paid, his typed reason reaches the teachers like a class student's (30 Nov 2026: before, an online student's stayed on his phone)[39m[32m 26[2mms[22m[39m
+[31m     [31m×[31m the clock: each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class[39m[32m 16[2mms[22m[39m
+   [31m❯[39m his list: was the family's app opened? (29 Nov 2026: for a book in the app, who to call) [2m(1)[22m
+[31m     [31m×[31m opened once a phone signs in; not opened yet without one; the numbers line counts the opened ones[39m[32m 10[2mms[22m[39m
+   [31m❯[39m a closed app (until passed: not paid in time, or closed by the class) [2m(2)[22m
+[31m     [31m×[31m every call, the index + code and a join link say why; signing out still works; paying (until moved) opens it again[39m[32m 13[2mms[22m[39m
+     [32m✓[39m a class student is never closed, whatever is stored[32m 5[2mms[22m[39m
+   [31m❯[39m the prediction paper's PDF (a paid buyer's own copy) [2m(2)[22m
+[31m     [31m×[31m his name, code and index on every page (Latin letters only); made once, again when the master changes; trial, class and not-ready refused[39m[32m 40[2mms[22m[39m
+[31m     [31m×[31m the phone's download (30 Nov 2026): his copy's address, its exact bytes and the file's own name; refused like the address[39m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/teachStages.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 626[2mms[22m[39m
+ [32m✓[39m tests/goat.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 883[2mms[22m[39m
+   [32m✓[39m all time, the GOAT and the weekly coins on the server [2m(8)[22m
+     [33m[2m✓[22m[39m Monday: each grade's #1 wins the coins (kept with the week), paid with Monday's pay; the owl names them[33m 342[2mms[22m[39m
+ [32m✓[39m tests/usPosts.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1001[2mms[22m[39m
+   [32m✓[39m posts and doubts on Us [2m(7)[22m
+     [33m[2m✓[22m[39m a teacher's post: photos, the grades she chose (one, several, everyone); a question tells those students' phones[33m 362[2mms[22m[39m
+ [32m✓[39m tests/usTalk.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 1435[2mms[22m[39m
+   [32m✓[39m the talk on Us [2m(9)[22m
+     [33m[2m✓[22m[39m every line opens: comments with names, a reply under one, 👏 on a message; who cheered; the line's student is told[33m 410[2mms[22m[39m
+     [33m[2m✓[22m[39m XP from Us: +1 a comment in his words (20 a day; never one-tap words, one word or the same words), +5 an answer ✓, +10 help ✓[33m 343[2mms[22m[39m
+ [32m✓[39m tests/videos.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 637[2mms[22m[39m
+ [32m✓[39m tests/us.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 1298[2mms[22m[39m
+   [32m✓[39m Us on the server [2m(11)[22m
+     [33m[2m✓[22m[39m closed until the owner opens it; no welcome note (5 Dec 2026, his ask); a phone sees the tab once it is open[33m 301[2mms[22m[39m
+ [32m✓[39m tests/sim.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 2284[2mms[22m[39m
+   [32m✓[39m the simulation on the server (convex/sim.ts) [2m(6)[22m
+     [33m[2m✓[22m[39m the steps: students hand levels in, the app corrects them (as Correction, named Simulation), answers are marked[33m 731[2mms[22m[39m
+     [33m[2m✓[22m[39m +5 students, the level from now on; time up ends it; everyone goes home, the scoreboard is kept[33m 468[2mms[22m[39m
+ [32m✓[39m tests/owlTest.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 508[2mms[22m[39m
+ [32m✓[39m tests/aiAuto.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1288[2mms[22m[39m
+   [32m✓[39m the AI on the ⌂ lane [2m(7)[22m
+     [33m[2m✓[22m[39m Use on a one-part card (his report): saved on the server as hers; lost = his thread opens with her, no AI words[33m 494[2mms[22m[39m
+ [32m✓[39m tests/wholeUnit.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 526[2mms[22m[39m
+ [32m✓[39m tests/race.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 690[2mms[22m[39m
+ [32m✓[39m tests/sheetMade.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 3416[2mms[22m[39m
+   [32m✓[39m the sheets' files on the server [2m(13)[22m
+     [33m[2m✓[22m[39m a print makes each of its sheets once, then one file with every copy; its papers, rupees and bill are those of the real pages[33m 400[2mms[22m[39m
+     [33m[2m✓[22m[39m a file is kept while nothing on it changes: a word on a theory sheet makes that one anew, a question put right every practice sheet, the unit's name or another look of the sheets all of them; the old files go[33m 459[2mms[22m[39m
+     [33m[2m✓[22m[39m one job a sheet, never twice: two phones open the page, a print asks meanwhile and waits for them[33m 1589[2mms[22m[39m
+ [32m✓[39m tests/quests.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 716[2mms[22m[39m
+ [32m✓[39m tests/helpUs.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1601[2mms[22m[39m
+   [32m✓[39m Ask help in Us [2m(7)[22m
+     [33m[2m✓[22m[39m his choices are kept; a call from before Ask help stays private (only its students and the teachers)[33m 331[2mms[22m[39m
+     [33m[2m✓[22m[39m a helper writes words only, 20 a day; the students who chose only the teachers are never shown to him[33m 326[2mms[22m[39m
+ [32m✓[39m tests/coins.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 624[2mms[22m[39m
+ [32m✓[39m tests/manager.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 67[2mms[22m[39m
+ [32m✓[39m tests/ai.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 695[2mms[22m[39m
+   [32m✓[39m the AI check [2m(4)[22m
+     [33m[2m✓[22m[39m a photo → the AI's marks only (16 Nov 2026: no Tamil words); a question in the sheet → its answer in Tamil[33m 331[2mms[22m[39m
+ [32m✓[39m tests/theory.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 756[2mms[22m[39m
+ [32m✓[39m tests/tries.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 440[2mms[22m[39m
+   [32m✓[39m in class (convex/tries.ts) [2m(2)[22m
+     [33m[2m✓[22m[39m second try, the lesson, the try after it, one-to-one; the marks; who may[33m 323[2mms[22m[39m
+ [32m✓[39m tests/attendance.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 944[2mms[22m[39m
+ [31m❯[39m tests/onlineStudents.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[32m 238[2mms[22m[39m
+   [31m❯[39m online students: the O/L book's paid families in the family app [2m(8)[22m
+     [32m✓[39m first name and initial only[32m 3[2mms[22m[39m
+[31m     [31m×[31m Paid → the app: an online student (grade 11, the O/L map, free till FREE_UNTIL), his index and code on the list and the family's link; again = a new link, the same code[39m[32m 133[2mms[22m[39m
+[31m     [31m×[31m never in the class: not on the roster, not on the removed list, can't be brought back into the class[39m[32m 24[2mms[22m[39m
+[31m     [31m×[31m his phone: in by the join link (or index + code); paid = every part of the app like a class student (30 Nov 2026, his answer: "give all the features to the paid students")[39m[32m 16[2mms[22m[39m
+[31m     [31m×[31m a trial family: its own map only (the race, Us and the Shop ask for the Rs 500); paying puts him in the race at once[39m[32m 20[2mms[22m[39m
+[31m     [31m×[31m Settings → Students: each grade's online students after its class list, a trial family's "not paid"; never in its numbers[39m[32m 9[2mms[22m[39m
+[31m     [31m×[31m paid, he sends the photo of a drawing like any student: the upload address is his, and “gone from ARISTORA” never means him[39m[32m 10[2mms[22m[39m
+[31m     [31m×[31m not paid yet, the camera asks for the Rs 500 in Tamil — never "this is for the class's students" in English[39m[32m 12[2mms[22m[39m
+   [31m❯[39m after the exam (from 18 Dec): gift passes, the younger children's accounts, the family thanked [2m(1)[22m
+[31m     [31m×[31m 3 passes with secrets from their phone; a pass used once, by a new number, makes the child's app; his first Level gives the family a pass and a month[39m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/auth.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 654[2mms[22m[39m
+ [32m✓[39m tests/deskData.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/teach.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 408[2mms[22m[39m
+ [32m✓[39m tests/linkThreads.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 937[2mms[22m[39m
+   [32m✓[39m the threads link [2m(4)[22m
+     [33m[2m✓[22m[39m its own code: the books code never reads a thread, the threads code never a book; one of each at a time[33m 395[2mms[22m[39m
+ [32m✓[39m tests/printData.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m tests/consultData.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/managerServer.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1015[2mms[22m[39m
+ [32m✓[39m tests/ownQuestion.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 52[2mms[22m[39m
+ [32m✓[39m tests/skillBook.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 62[2mms[22m[39m
+ [32m✓[39m tests/lessonCore.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m tests/uncorrect.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 804[2mms[22m[39m
+ [32m✓[39m tests/fighterFiles.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 672[2mms[22m[39m
+   [32m✓[39m a Fighter book's files through the Claude link [2m(6)[22m
+     [33m[2m✓[22m[39m a file goes up in parts, is checked whole, and only then counts[33m 378[2mms[22m[39m
+ [32m✓[39m tests/owlVoice.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 534[2mms[22m[39m
+ [32m✓[39m tests/moneyData.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m✓[39m tests/printLines.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 152[2mms[22m[39m
+ [32m✓[39m tests/duty.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 786[2mms[22m[39m
+ [32m✓[39m tests/workbookTool.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 180[2mms[22m[39m
+ [32m✓[39m tests/free.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 814[2mms[22m[39m
+ [32m✓[39m tests/online.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 448[2mms[22m[39m
+ [32m✓[39m tests/usPeople.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 597[2mms[22m[39m
+   [32m✓[39m the people of Us [2m(3)[22m
+     [33m[2m✓[22m[39m a teacher's photo: hers only, a real small photo; on her post, her reply and her face; gone with her[33m 316[2mms[22m[39m
+ [32m✓[39m tests/gov.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 768[2mms[22m[39m
+   [32m✓[39m a government book through the Claude link [2m(7)[22m
+     [33m[2m✓[22m[39m a book goes up in parts, and only the last part makes it count[33m 308[2mms[22m[39m
+ [32m✓[39m tests/answerKey.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 558[2mms[22m[39m
+ [32m✓[39m tests/skillWorkbook.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 200[2mms[22m[39m
+ [32m✓[39m tests/skills.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m tests/sheetUnits.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 852[2mms[22m[39m
+   [32m✓[39m a unit gets into the halls by itself, and out again [2m(8)[22m
+     [33m[2m✓[22m[39m step by step: what is still missing stands in its row, in words; with the last piece it is in, with the cut's own stamp[33m 347[2mms[22m[39m
+ [32m✓[39m tests/workbookFile.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 221[2mms[22m[39m
+ [32m✓[39m tests/drafts.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 402[2mms[22m[39m
+ [32m✓[39m tests/ladder.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 787[2mms[22m[39m
+   [32m✓[39m a topic tute's ladder on the phone [2m(4)[22m
+     [33m[2m✓[22m[39m one road numbered as printed: the ladder's sections first (A = Level 1), then each paper; the papers wait[33m 380[2mms[22m[39m
+ [32m✓[39m tests/status.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m tests/boardSplit.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 725[2mms[22m[39m
+   [32m✓[39m the board in two parts [2m(2)[22m
+     [33m[2m✓[22m[39m live + each student's his = get (the demo class: in class, at home, a book given)[33m 627[2mms[22m[39m
+ [32m✓[39m tests/progress.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 453[2mms[22m[39m
+ [32m✓[39m tests/roomRows.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/hosting.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/preview.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 494[2mms[22m[39m
+ [32m✓[39m tests/lessonEditData.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/pathData.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/pdfDownload.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/appVersion.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/theme.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m tests/familyMotion.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/orderPage.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/derive.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m tests/answerText.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m tests/fractions.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/announce.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/cropFrame.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/stats.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/timeline.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m tests/taps.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m tests/roomDecisions.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/evalPace.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/chime.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 146[2mms[22m[39m
+ [32m✓[39m tests/levelNames.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/hrow.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/usStaff.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/sha256.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 115[2mms[22m[39m
+ [32m✓[39m tests/printCost.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m tests/scale.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 18703[2mms[22m[39m
+   [32m✓[39m ready for 200 students [2m(8)[22m
+     [33m[2m✓[22m[39m a tap on one student re-reads only his part on a teacher's phone[33m 2653[2mms[22m[39m
+     [33m[2m✓[22m[39m the class list follows a new student, a removal, the simulation, and a write that skipped fn.ts[33m 643[2mms[22m[39m
+     [33m[2m✓[22m[39m a phone's own row (every query of it reads it) moves once a day; Settings → People shows the 10-minute time[33m 562[2mms[22m[39m
+     [33m[2m✓[22m[39m Me reads his grade's race rows and the GOAT's, never the whole ARISTORA's; the GOAT is the same[33m 3408[2mms[22m[39m
+     [33m[2m✓[22m[39m the beat reads who is online only when a screen shows the dots[33m 2545[2mms[22m[39m
+     [33m[2m✓[22m[39m a group's member count comes from the grades' counts, and follows a new student, a move and a removal[33m 2071[2mms[22m[39m
+     [33m[2m✓[22m[39m the phones' busiest reads stay as small at 3× the students[33m 6615[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 22 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/bookings.test.ts[2m > [22mafter the booking: on the server[2m > [22mthe family's link: a secret per booking made on the phone, kept for good; the page sees only its own booking and saves its details
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/bookings.test.ts:[2m453:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/bookings.test.ts[2m > [22mafter the booking: on the server[2m > [22mcash on delivery (29 Nov 2026): only when offered and before its day; sent before it is paid; the app at Sent; delivered = paid; or it came back
+[31m[1mAssertionError[22m: expected [Function] to throw error matching /App-ல/ but got 'நேரம் முடிஞ்சுது (ஜனவரி 2, சனி இரவு 9…'[39m
+
+[32m- Expected:[39m
+/App-ல/
+
+[31m+ Received:[39m
+"நேரம் முடிஞ்சுது (ஜனவரி 2, சனி இரவு 9.56 மணி). (Too late.)"
+
+[36m [2m❯[22m tests/bookings.test.ts:[2m664:101[22m[39m
+    [90m662|[39m     await owner.mutation(api.bookings.setKeys, { items: [{ id: other.i…
+    [90m663|[39m     await owner.mutation(api.bookings.setCfg, { lastAt: Date.now() - 1…
+    [90m664|[39m     await expect(raw.mutation(api.bookings.orderSave, { key: KEY.repla…
+    [90m   |[39m                                                                                                     [31m^[39m
+    [90m665|[39m     await raw.mutation(api.bookings.orderSave, { key: KEY.replace("000…
+    [90m666|[39m   });
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/bookings.test.ts[2m > [22mafter the booking: on the server[2m > [22mthe children they name (29 Nov 2026): their apps when it is paid; a gifted child's app thanks the family; the apps follow the names; the 3 links stay 3
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/bookings.test.ts:[2m678:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/bookings.test.ts[2m > [22mafter the booking: on the server[2m > [22mthe book in the app (29 Nov 2026): the app at Confirm with its first parts (24 free hours), the same end again; Paid opens everything; Close and Open again; refunded = closed
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/bookings.test.ts:[2m724:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/bookings.test.ts[2m > [22mafter the booking: on the server[2m > [22mthe slip's photo from the family's link (29 Nov 2026): a picture only, the old one replaced, 5 at most, not after Paid; only his helpers see it
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m tests/bookings.test.ts:[2m771:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mPaid → the app: an online student (grade 11, the O/L map, free till FREE_UNTIL), his index and code on the list and the family's link; again = a new link, the same code
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mnever in the class: not on the roster, not on the removed list, can't be brought back into the class
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mhis phone: in by the join link (or index + code); paid = every part of the app like a class student (30 Nov 2026, his answer: "give all the features to the paid students")
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22ma trial family: its own map only (the race, Us and the Shop ask for the Rs 500); paying puts him in the race at once
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mSettings → Students: each grade's online students after its class list, a trial family's "not paid"; never in its numbers
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mpaid, he sends the photo of a drawing like any student: the upload address is his, and “gone from ARISTORA” never means him
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22monline students: the O/L book's paid families in the family app[2m > [22mnot paid yet, the camera asks for the Rs 500 in Tamil — never "this is for the class's students" in English
+[41m[1m FAIL [22m[49m tests/onlineStudents.test.ts[2m > [22mafter the exam (from 18 Dec): gift passes, the younger children's accounts, the family thanked[2m > [22m3 passes with secrets from their phone; a pass used once, by a new number, makes the child's app; his first Level gives the family a pass and a month
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m paidBooking tests/onlineStudents.test.ts:[2m27:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/22]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22ma trial family (not paid yet): the product with its locks[2m > [22mthe prediction paper first (Level 1 open), the first Sakarath unit open, the rest locked; the server refuses what is locked; paid = all open
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22ma trial family (not paid yet): the product with its locks[2m > [22monline, it is the buyer's own (never his younger brother's); in the hall it is free for the grade it is written for, and never a Sakarath Stage twice
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mthe prediction paper: its taste and its exam clock (29 Nov 2026)[2m > [22ma trial family gets its first three questions and no more, and its Level is never finished (so nothing is lost when they pay)
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mthe prediction paper: its taste and its exam clock (29 Nov 2026)[2m > [22mpaid, his typed reason reaches the teachers like a class student's (30 Nov 2026: before, an online student's stayed on his phone)
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mthe prediction paper: its taste and its exam clock (29 Nov 2026)[2m > [22mthe clock: each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mhis list: was the family's app opened? (29 Nov 2026: for a book in the app, who to call)[2m > [22mopened once a phone signs in; not opened yet without one; the numbers line counts the opened ones
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22ma closed app (until passed: not paid in time, or closed by the class)[2m > [22mevery call, the index + code and a join link say why; signing out still works; paying (until moved) opens it again
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mthe prediction paper's PDF (a paid buyer's own copy)[2m > [22mhis name, code and index on every page (Latin letters only); made once, again when the master changes; trial, class and not-ready refused
+[41m[1m FAIL [22m[49m tests/trial.test.ts[2m > [22mthe prediction paper's PDF (a paid buyer's own copy)[2m > [22mthe phone's download (30 Nov 2026): his copy's address, its exact bytes and the file's own name; refused like the address
+[31m[1mConvexError[22m: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)[39m
+[36m [2m❯[22m fail convex/lib/backend.ts:[2m25:9[22m[39m
+    [90m 23|[39m
+    [90m 24|[39m export function fail(message: string): never {
+    [90m 25|[39m   throw new ConvexError(message);
+    [90m   |[39m         [31m^[39m
+    [90m 26|[39m }
+    [90m 27|[39m
+[90m [2m❯[22m handler convex/bookings.ts:[2m1218:7[22m[39m
+[90m [2m❯[22m run convex/lib/fn.ts:[2m102:19[22m[39m
+[90m [2m❯[22m invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:[2m90:14[22m[39m
+[90m [2m❯[22m invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:[2m70:18[22m[39m
+[90m [2m❯[22m runMutationWithHandler node_modules/convex-test/dist/index.js:[2m2254:31[22m[39m
+[90m [2m❯[22m Object.mutationFromPath node_modules/convex-test/dist/index.js:[2m2397:32[22m[39m
+[90m [2m❯[22m mutation node_modules/convex-test/dist/index.js:[2m2445:20[22m[39m
+[90m [2m❯[22m setup tests/trial.test.ts:[2m65:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/22]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m104 passed[39m[22m[90m (107)[39m
+[2m      Tests [22m [1m[31m22 failed[39m[22m[2m | [22m[1m[32m1320 passed[39m[22m[90m (1342)[39m
+[2m   Start at [22m 21:56:11
+[2m   Duration [22m 49.24s[2m (tests 75%, import 12%, transform 7%, environment 6%, worker 1%)[22m
+
+[2m    Isolate [22m [33m107 workers spawned[39m[2m · ~205ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~7.11s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/bookings.test.ts > after the booking%3A on the server > the family's link%3A a secret per booking made on the phone%2C kept for good; the page sees only its own booking and saves its details,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/bookings.test.ts:453:5%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/tests/bookings.test.ts,title=tests/bookings.test.ts > after the booking%3A on the server > cash on delivery (29 Nov 2026)%3A only when offered and before its day; sent before it is paid; the app at Sent; delivered = paid; or it came back,line=664,column=101::AssertionError: expected [Function] to throw error matching /App-ல/ but got 'நேரம் முடிஞ்சுது (ஜனவரி 2, சனி இரவு 9…'%0A%0A- Expected:%0A/App-ல/%0A%0A+ Received:%0A"நேரம் முடிஞ்சுது (ஜனவரி 2, சனி இரவு 9.56 மணி). (Too late.)"%0A%0A ❯ tests/bookings.test.ts:664:101%0A%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/bookings.test.ts > after the booking%3A on the server > the children they name (29 Nov 2026)%3A their apps when it is paid; a gifted child's app thanks the family; the apps follow the names; the 3 links stay 3,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/bookings.test.ts:678:5%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/bookings.test.ts > after the booking%3A on the server > the book in the app (29 Nov 2026)%3A the app at Confirm with its first parts (24 free hours)%2C the same end again; Paid opens everything; Close and Open again; refunded = closed,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/bookings.test.ts:724:5%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/bookings.test.ts > after the booking%3A on the server > the slip's photo from the family's link (29 Nov 2026)%3A a picture only%2C the old one replaced%2C 5 at most%2C not after Paid; only his helpers see it,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ tests/bookings.test.ts:771:5%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > Paid → the app%3A an online student (grade 11%2C the O/L map%2C free till FREE_UNTIL)%2C his index and code on the list and the family's link; again = a new link%2C the same code,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > never in the class%3A not on the roster%2C not on the removed list%2C can't be brought back into the class,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > his phone%3A in by the join link (or index + code); paid = every part of the app like a class student (30 Nov 2026%2C his answer%3A "give all the features to the paid students"),line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > a trial family%3A its own map only (the race%2C Us and the Shop ask for the Rs 500); paying puts him in the race at once,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > Settings → Students%3A each grade's online students after its class list%2C a trial family's "not paid"; never in its numbers,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > paid%2C he sends the photo of a drawing like any student%3A the upload address is his%2C and “gone from ARISTORA” never means him,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > online students%3A the O/L book's paid families in the family app > not paid yet%2C the camera asks for the Rs 500 in Tamil — never "this is for the class's students" in English,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/onlineStudents.test.ts > after the exam (from 18 Dec)%3A gift passes%2C the younger children's accounts%2C the family thanked > 3 passes with secrets from their phone; a pass used once%2C by a new number%2C makes the child's app; his first Level gives the family a pass and a month,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ paidBooking tests/onlineStudents.test.ts:27:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > a trial family (not paid yet)%3A the product with its locks > the prediction paper first (Level 1 open)%2C the first Sakarath unit open%2C the rest locked; the server refuses what is locked; paid = all open,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > a trial family (not paid yet)%3A the product with its locks > online%2C it is the buyer's own (never his younger brother's); in the hall it is free for the grade it is written for%2C and never a Sakarath Stage twice,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > the prediction paper%3A its taste and its exam clock (29 Nov 2026) > a trial family gets its first three questions and no more%2C and its Level is never finished (so nothing is lost when they pay),line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > the prediction paper%3A its taste and its exam clock (29 Nov 2026) > paid%2C his typed reason reaches the teachers like a class student's (30 Nov 2026%3A before%2C an online student's stayed on his phone),line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > the prediction paper%3A its taste and its exam clock (29 Nov 2026) > the clock%3A each Level its share of the paper's minutes by marks; only the paper has one; how long he took reaches the class,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > his list%3A was the family's app opened? (29 Nov 2026%3A for a book in the app%2C who to call) > opened once a phone signs in; not opened yet without one; the numbers line counts the opened ones,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > a closed app (until passed%3A not paid in time%2C or closed by the class) > every call%2C the index + code and a join link say why; signing out still works; paying (until moved) opens it again,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > the prediction paper's PDF (a paid buyer's own copy) > his name%2C code and index on every page (Latin letters only); made once%2C again when the master changes; trial%2C class and not-ready refused,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
+
+::error file=/home/runner/work/Aristora-system/Aristora-system/convex/lib/backend.ts,title=tests/trial.test.ts > the prediction paper's PDF (a paid buyer's own copy) > the phone's download (30 Nov 2026)%3A his copy's address%2C its exact bytes and the file's own name; refused like the address,line=25,column=9::ConvexError: நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)%0A ❯ fail convex/lib/backend.ts:25:9%0A ❯ handler convex/bookings.ts:1218:7%0A ❯ run convex/lib/fn.ts:102:19%0A ❯ invokeFunction node_modules/convex/src/server/impl/registration_impl.ts:90:14%0A ❯ invokeMutation node_modules/convex/src/server/impl/registration_impl.ts:70:18%0A ❯ runMutationWithHandler node_modules/convex-test/dist/index.js:2254:31%0A ❯ Object.mutationFromPath node_modules/convex-test/dist/index.js:2397:32%0A ❯ mutation node_modules/convex-test/dist/index.js:2445:20%0A ❯ setup tests/trial.test.ts:65:3%0A%0A⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯%0ASerialized Error: { data: 'நேரம் முடிஞ்சுது (டிசம்பர் 13, ஞாயிறு இரவு 9 மணி). (Too late.)', ConvexErrorSymbol: 'Symbol(ConvexError)' }%0A
