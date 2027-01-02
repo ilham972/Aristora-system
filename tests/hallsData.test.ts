@@ -2,18 +2,23 @@
 // (The rules themselves: tests/halls.test.ts; the page on five phones: tests/e2e/halls.e2e.ts.)
 import { describe, expect, test } from "vitest";
 import type { HallUnit } from "../convex/halls";
-import { hasWork, mayTap, moveTo, newSeat, PLACES, PLACES_ON, POSTS, postOf, step, waitsAt, type Place, type Seat, type Tap } from "../convex/lib/halls";
+import { CHAIRS, hasWork, mayTap, moveTo, newSeat, PLACES, PLACES_ON, POSTS, postOf, step, waitsAt, type Place, type Post, type Seat, type Tap } from "../convex/lib/halls";
 import { newcomers, room1Phrase } from "../src/hallDesk";
 import {
   actsOf,
   againWords,
   autoPick,
+  boardOf,
+  columnOf,
+  columnsOf,
   deskWords,
+  dotsOf,
   dryMin,
   firstList,
   giveName,
   groupsOf,
   headline,
+  heatOf,
   hisQs,
   lastWords,
   minShort,
@@ -27,7 +32,9 @@ import {
   sheetNow,
   sheetShort,
   stateWords,
+  tileWords,
   tryWords,
+  turnsOf,
   typesIn,
   undoable,
   unitsForHim,
@@ -54,9 +61,8 @@ const unsigned: Partial<Seat> = { g: true, g2: undefined };
 const names = (xs: readonly { name: string }[]) => xs.map((x) => x.name).join(" ");
 
 describe("the lists", () => {
-  test("the desk A–Z and never otherwise; a post's list by who came first; Room 1's by who was written up first, the one who was not there last", () => {
+  test("a post's list by who came first; Room 1's by who was written up first, the one who was not there last", () => {
     const rows = [him("vimal", "learn", 3), him("Asha", "desk", 1), him("Kumar", "learn", 12), him("Bala", "hand", 2)];
-    expect(names(groupsOf("desk", rows)[0].rows)).toBe("Asha Bala Kumar vimal");
     expect(groupsOf("hall1", rows).filter((g) => g.rows.length).map((g) => `${g.key}: ${names(g.rows)}`)).toEqual(["learn: Kumar vimal"]);
     const wait = [him("A", "first", 1, { q: 30 }), him("B", "first", 9, { q: 10, away: true }), him("C", "first", 2, { q: 20 }), him("D", "next", 1, { q: 5 })];
     expect([names(firstList(wait)), names(nextList(wait))]).toEqual(["C A B", "D"]);
@@ -120,6 +126,11 @@ describe("the pad's two buttons", () => {
             if (!a) continue;
             expect(a.label.length, `${post} ${p}`).toBeGreaterThan(0);
             if (a.o) expect(mayTap(seatOfRow(r), a.o), `${post}: ${a.o} while ${p}`).toBe(true);
+            // The place in the button's colour is the one the rules send him to.
+            if (a.to && a.o) {
+              const out = step(seatOfRow(r), { o: a.o }, U, 7, NOW);
+              expect("seat" in out && columnOf(out.seat), `${post}: ${a.o} while ${p} goes to`).toBe(a.to);
+            }
             // (At the desk, who is at his practice sheet goes on writing in Hall 2: his next tap is in Room 2.)
             if (a.go) expect([a.go, a.go !== post]).toEqual([post === "desk" && p === "exam" ? "hall2" : postOf(p), true]);
           }
@@ -206,11 +217,91 @@ describe("the pad's two buttons", () => {
     expect(at(him("K", "hand"))).toEqual(["Correct ›", "7·05·1 P", null, "Not here yet"]);
     expect(at(him("K", "hand", 0, { k: "M", s: 0 }))).toEqual(["Correct ›", "7·05 Mixed", null, "Not here yet"]);
     expect(at(him("K", "hand", 0, { back: true, x: [3, 5] }))).toEqual(["Save", undefined, "marks", "Not here yet"]);
-    expect([againWords([]), againWords([3])].map((w) => Object.values(w).join(" | "))).toEqual(["All right now | to the desk | green", "1 still wrong | to Hall 2 | amber"]);
+    expect([againWords([]), againWords([3])].map((w) => Object.values(w).join(" | "))).toEqual(["All right now | to the desk | green | desk", "1 still wrong | to Hall 2 | amber | hall2"]);
     // His questions: the wrong ones; nobody said which (put right from the paper) = the whole sheet's. Their Types, for the red sheet.
     const qs = [{ q: 3, ty: "Type 1", t: [1] }, { q: 4, ty: "Type 2", t: [2] }, { q: 5, ty: "Types 1, 2", t: [1, 2] }];
     expect([hisQs({ x: [5, 3] }, qs).map((q) => q.q), hisQs({ x: [] }, qs).map((q) => q.q)]).toEqual([[3, 5], [3, 4, 5]]);
     expect([typesIn(qs, [4]), typesIn(qs, [5, 4]), typesIn(qs, [])]).toEqual([[2], [1, 2], []]);
+  });
+});
+
+describe("the desk's board: the whole class in one view", () => {
+  /** Who stands where on the board: "post line,col name" (a free chair: "-"). */
+  const where = (rows: Row[], most: number) =>
+    boardOf(rows, most)
+      .spots.map((x) => `${x.post} ${x.line},${x.col} ${x.r?.name ?? "-"}`)
+      .sort();
+
+  test("every name under the post that has him; who has no work on top, the longest first; Room 1: its chairs, then First", () => {
+    const rows = [him("Asha", "desk", 1), him("Bala", "learn", 30), him("Chitra", "learn", 4), him("Deepa", "guided", 6, unsigned), him("Esa", "room1", 3), him("Fazil", "first", 2, { q: 5 }), him("Gopi", "exam", 7), him("Hari", "door", 2), him("Ira", "hand", 1)];
+    const c = columnsOf(rows);
+    expect(Object.fromEntries(POSTS.map((p) => [p, c[p].map((r) => r?.name ?? "-").join(" ")]))).toEqual({
+      desk: "Asha",
+      // Deepa waits for signature 2: she is on top, above who learns, the longest learner first.
+      hall1: "Deepa Bala Chitra",
+      room1: "Esa - Fazil",
+      // Who writes sits in Hall 2; Room 2 only waits for him.
+      hall2: "Hari Gopi",
+      room2: "Ira",
+    });
+    expect(columnOf({ p: "exam" })).toBe("hall2");
+    for (const p of PLACES) if (p !== "exam") expect(columnOf({ p })).toBe(postOf(p));
+    // Nobody lost, nobody twice.
+    expect(boardOf(rows, 8).spots.filter((x) => x.r).map((x) => x.r!.name).sort()).toEqual(rows.map((r) => r.name).sort());
+  });
+
+  test("the columns hang from the heads; a column longer than the phone's room goes on below, over the free width, on its own ground", () => {
+    const few = [him("A", "desk"), him("B", "learn", 2)];
+    const b = boardOf(few, 6);
+    // Two lines at least: Room 1's two chairs are always there.
+    expect([b.lines, where(few, 6)]).toEqual([CHAIRS, ["desk 0,0 A", "hall1 0,1 B", "room1 0,2 -", "room1 1,2 -"]]);
+    expect(b.grounds.map((g) => `${g.post} ${g.col}+${g.w} ${g.line}+${g.h}`)).toEqual(POSTS.map((p, i) => `${p} ${i}+1 0+2`));
+    // The start of a class: fifteen in Hall 1, room for six lines. Not fifteen lines: the rest goes on below, five a line.
+    const start = Array.from({ length: 15 }, (_, i) => him(`N${String(i).padStart(2, "0")}`, "learn", 20 - i));
+    const s = boardOf(start, 6);
+    expect(s.lines).toBeLessThanOrEqual(6);
+    expect(s.spots.length).toBe(15 + CHAIRS);
+    const below = s.grounds.filter((g) => g.line >= s.grounds[0].h);
+    expect(below.length).toBeGreaterThan(0);
+    for (const g of below) expect([g.post, g.h, g.w <= POSTS.length]).toEqual(["hall1", 1, true]);
+    // No two names on one place, and every name on a ground of its own post.
+    const seen = new Set(s.spots.map((x) => `${x.line},${x.col}`));
+    expect(seen.size).toBe(s.spots.length);
+    for (const x of s.spots) expect(s.grounds.some((g) => g.post === x.post && x.col >= g.col && x.col < g.col + g.w && x.line >= g.line && x.line < g.line + g.h), `${x.r?.name}`).toBe(true);
+    // A line that isn't full stays under its own column (Hall 1 = column 1).
+    const three = boardOf(Array.from({ length: 6 }, (_, i) => him(`M${i}`, "learn", i)), 4);
+    expect(three.grounds.filter((g) => g.line >= three.grounds[0].h).map((g) => [g.col, g.w])).toEqual([[0, 3]]);
+    // Room enough: nothing is spread.
+    expect(boardOf(start, 20).lines).toBe(15);
+  });
+
+  test("red by the minutes without work: just begun, 2 minutes, 5; the small class on a teacher's page the same", () => {
+    const d = (min: number | null) => ({ ...him("K", "desk"), dry: min === null ? undefined : NOW - min * MIN }) as Row;
+    expect([null, 0, 1, 2, 4, 5, 30].map((m) => heatOf(d(m), NOW))).toEqual([0, 1, 1, 2, 2, 3, 3]);
+    const rows = [d(6), { ...d(1), sid: "s-L", name: "L" } as Row, him("Bala", "learn", 30), him("Esa", "room1", 3)];
+    const dots = dotsOf(rows, NOW);
+    // The reddest first; a free chair is no dot.
+    expect(dots).toEqual({ desk: [3, 1], hall1: [0], room1: [0], hall2: [], room2: [] });
+  });
+
+  test("whose turn for Room 1: First before Next, who was called and not there has none", () => {
+    const rows = [him("A", "next", 1, { q: 1 }), him("B", "first", 3, { q: 20 }), him("C", "first", 1, { q: 10 }), him("D", "first", 9, { q: 5, away: true }), him("E", "learn")];
+    expect([...turnsOf(rows)].map(([sid, n]) => `${sid}:${n}`)).toEqual(["s-C:1", "s-B:2", "s-A:3"]);
+  });
+
+  test("under his name: his sheet, or in a word what he waits for", () => {
+    const w = (r: Row, post: Post = "desk") => tileWords(r, post, U);
+    // At the desk: the sheet he gets, so she takes it from the rack first.
+    expect(w(him("K", "desk"))).toBe("T2");
+    expect(tileWords(him("K", "desk"), "desk", [])).toBe("no sheet");
+    expect([w(him("K", "learn")), w(him("K", "hand"), "room2"), w(him("K", "learn", 0, { k: "M", s: 0 }))]).toEqual(["T1", "P1", "Mix"]);
+    expect([w(him("K", "guided", 0, unsigned)), w(him("K", "guided", 0, unsigned), "hall2")]).toEqual(["sign 2", "coming"]);
+    expect([w(him("K", "rescue")), w(him("K", "red")), w(him("K", "back"))]).toEqual(["rescue", "RED", "again"]);
+    expect([w(him("K", "fix", 0, { ty: [2, 3] })), w(him("K", "repair", 0, { x: [3, 5] }), "room2")]).toEqual(["Type 2·3", "2 ✗"]);
+    expect([w(him("K", "door"), "hall2"), w(him("K", "door", 0, { back: true }), "hall2"), w(him("K", "exam"), "hall2")]).toEqual(["give T1", "sheet back", "P1 writes"]);
+    expect([w(him("K", "next"), "hall1"), w(him("K", "first"), "hall1")]).toEqual(["T1 guided", "Room 1"]);
+    // Short enough for a name on the board of a 320 px phone.
+    for (const p of PLACES) for (const post of POSTS) expect(w(him("K", p), post).length, `${p} at ${post}`).toBeLessThanOrEqual(16);
   });
 });
 
@@ -251,7 +342,9 @@ describe("in words", () => {
     // Signature 2: her own line first; whoever has nobody in front of her helps there.
     const raised = him("C", "guided", 2, unsigned);
     expect(say("desk", raised)).toBe("1 without work · C 2 min, Hall 1 (red)");
-    expect([say("hall1", him("A", "learn", 21), raised), say("hall1", raised, him("B", "first", 1, unsigned))]).toEqual(["C waits for signature 2", "C and 1 more wait for signature 2"]);
+    expect([say("hall1", him("A", "learn", 21), raised), say("hall1", raised, him("B", "first", 1, unsigned))]).toEqual(["C waits for signature 2 · 2 min (red)", "C and 1 more wait for signature 2 · 2 min (red)"]);
+    // Under two minutes: no number yet, no red.
+    expect(say("hall1", him("C", "guided", 1, unsigned))).toBe("C waits for signature 2 · 1 min");
     expect([say("room1", raised), say("hall2", raised), say("room2", raised, him("D", "exam", 1))]).toEqual(Array(3).fill("1 waits for signature 2: help there → hall1"));
     // (Not for one who has raised his sheet this moment; not from a room with somebody in it, nor out of an exam.)
     expect(say("room2", him("C", "guided", 0, unsigned), him("D", "exam", 1))).toBe("1 still writing: tap his name when he comes in");

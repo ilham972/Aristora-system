@@ -4631,9 +4631,23 @@ A student whose next tap is elsewhere: the big button is dark and opens that pos
 - **Waiting for signature 2 is waiting** (`toSign`): he raised his sheet again, the manager tapped it (or nobody did: **Signature 2** counts all the same), he has no work.
   Hall 1's page has him first, with the longest on the pad; the posts with nobody in front of them are sent there ("1 waits for signature 2: help there →
   Hall 1 ›"; Room 2 after a minute). Without that help Hall 1 is the slowest post: teach-stages `lib/hall/class.cpp`.
-- **What stands between the names and the buttons.** Desk: everybody A–Z as tiles that never move (red = minutes without work, violet = in
-  Room 1), Room 1's two chairs with First and Next, + Sign in, and who is signed in but was never ticked. Hall 1: who waits for signature 2, then the
-  longest learning first, 20 minutes = amber; of the one at his guided questions every answer with its Type. Room 1: a card a chair: who came last **writes** (his question), who came first **talks** (question, answer, the why, a good
+- **The desk sees the whole class in one view** (his drawing, 2 Jan 2027; `src/hallBoard.tsx`, `boardOf` in `src/hallsData.ts`): the five
+  posts are the heads of five columns, each name hangs under the post that has him (`columnOf`: who writes stands in Hall 2), who has no work on
+  top, the longest first. Room 1's column = its two chairs (a dashed **free** when one is empty), then First; the number in Room 1's colour on a
+  name's corner = his turn for the next free chair (`turnsOf`: First before Next, nobody who was called and not there). A column longer than the
+  phone's room (the start of a class: nearly all in Hall 1) goes on below over the free width, five a line, on its own ground, under its own
+  column when the line isn't full: nobody is off the screen. **A name's colour = does he need somebody** (`heatOf`): white has work, light red
+  has just begun to wait, red 2 minutes, wholly red 5 (his SOP's pass line), amber 20 minutes at his theory; a line under the board says so. Under
+  the name: the sheet he gets next (at the desk), else his sheet or in a word what he waits for (`tileWords`: sign 2, rescue, RED, again,
+  Type 2·3, 2 ✗). **Each post has one colour** (`.at-desk` … in `src/styles.css`): its head, its ground, the hint's button, and on the big button
+  the place he walks to after the tap (`Act.to`, the place `step` sends him: tested). **A name that changes its place walks there** (300 ms,
+  none with reduced motion); for 350 ms after, a tap on it picks nobody. + Sign in, and who is signed in but was never ticked, stand as before.
+  The A–Z list and Room 1's box are gone: both are inside the board (needs his yes, 2 Jan 2027).
+- **What stands between the names and the buttons on a teacher's page.** On top, the five posts: hers filled, each other one with its class in
+  small, a dot a student (red = waits there, `dotsOf`); under them her own students as the same tiles, four a line on her post's ground (two lines
+  always, so the answers under them stand still; the rooms a list a line). Hall 1: who waits for signature 2 (its line says for how many minutes,
+  red from 2), then the longest learning first, 20 minutes = amber; of the one at his guided questions every answer under its Type, short ones
+  sharing a line, all on the first screen. Room 1: a card a chair: who came last **writes** (his question), who came first **talks** (question, answer, the why, a good
   answer and a wrong one); A · B · C, never the same for both, a new one first, after a circled Type that Type (`pickAsk`). Hall 2: one
   sheet for the other at the door; then his wrong questions with their answers and Types, a question in parts line by line; of a red sheet what to
   cross out and circle, and "don't explain". Room 2, after a red sheet: his wrong questions, big answers.

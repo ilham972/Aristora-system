@@ -204,11 +204,27 @@ const padOf = (p: Page) => p.locator(".hls-pad");
 const who = (p: Page) => padOf(p).locator(".mnx-who > b");
 const main = (p: Page) => padOf(p).locator(".hls-main");
 const alt = (p: Page) => padOf(p).locator(".hls-alt");
-const nameOf = (p: Page, name: string) => p.locator(`.hls-page .mnx-p[data-name="${name}"]`);
+const nameOf = (p: Page, name: string) => p.locator(`.hls-page [data-name="${name}"]`);
+/** A name that has just walked to another place takes no tap for a moment: tapped again, as a finger does. */
 const pick = async (p: Page, name: string) => {
   await until(async () => (await nameOf(p, name).count()) === 1, `${name} once on the page`);
-  if ((await nameOf(p, name).getAttribute("aria-pressed")) !== "true") await nameOf(p, name).click();
+  await until(async () => {
+    if ((await nameOf(p, name).getAttribute("aria-pressed")) === "true") return true;
+    await nameOf(p, name).click();
+    await p.waitForTimeout(120);
+    return (await nameOf(p, name).getAttribute("aria-pressed")) === "true";
+  }, `${name} picked`);
   await contains(who(p), name);
+};
+const placeOf = (p: Page, name: string, place: Place) => until(async () => (await nameOf(p, name).getAttribute("data-place")) === place, `${name}: ${place}`);
+/** In Room 2 a tap on a name that writes = he came in. */
+const comesIn = async (p: Page, name: string) => {
+  await until(async () => {
+    if ((await nameOf(p, name).getAttribute("data-place")) === "hand") return true;
+    await nameOf(p, name).click();
+    await p.waitForTimeout(120);
+    return (await nameOf(p, name).getAttribute("data-place")) === "hand";
+  }, `${name} came in`);
 };
 /** The big button for him: it says this, and is tapped (after the pad has stood still a moment, as a finger does). */
 const does = async (p: Page, name: string, label: string) => {
@@ -220,10 +236,13 @@ const does = async (p: Page, name: string, label: string) => {
 
 /** Nothing runs off the side; the pad is whole above the tabs; every button on it is big enough for a thumb. */
 async function fits(p: Page): Promise<string> {
-  return await p.evaluate(() => {
-    const w = window.innerWidth;
+  // (The phone's own width: `innerWidth` grows with whatever sticks out, and then nothing ever does.)
+  return await p.evaluate((w) => {
     const bad: string[] = [];
-    if (document.documentElement.scrollWidth > w) bad.push(`the page is ${document.documentElement.scrollWidth} wide`);
+    if (document.documentElement.scrollWidth > w) {
+      const out = [...document.querySelectorAll<HTMLElement>(".hls-page *")].filter((x) => x.getBoundingClientRect().right > w + 0.5 && !x.closest(".hrow"));
+      bad.push(`the page is ${document.documentElement.scrollWidth} wide: ${out.slice(-3).map((x) => `${x.className || x.tagName} "${x.textContent?.slice(0, 20)}"`).join(", ")}`);
+    }
     for (const x of document.querySelectorAll<HTMLElement>(".hls-page button, .hls-page input, .hls-page .hls-card, .hls-him button")) {
       if (x.closest(".hrow, .prt-units")) continue;
       const r = x.getBoundingClientRect();
@@ -245,10 +264,49 @@ async function fits(p: Page): Promise<string> {
       if (room < 140) bad.push(`only ${Math.round(room)} px between the posts and the pad`);
     }
     // The five posts stand on one line, whole.
-    for (const x of document.querySelectorAll<HTMLElement>(".hls-seg .segc-b")) if (x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().height > 46) bad.push(`post cut: ${x.textContent}`);
+    for (const x of document.querySelectorAll<HTMLElement>(".hls-heads > button")) if (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1 || x.getBoundingClientRect().height > 46) bad.push(`post cut: ${x.textContent}`);
+    // A name and what stands under it: whole, and big enough for a thumb.
+    for (const x of document.querySelectorAll<HTMLElement>(".hls-t")) {
+      const r = x.getBoundingClientRect();
+      if (r.width < 48 || r.height < 35) bad.push(`small name: ${x.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      for (const y of x.querySelectorAll<HTMLElement>("b, b > span, small, small > em")) if (y.scrollWidth > y.clientWidth + 1) bad.push(`name cut: ${y.textContent}`);
+    }
     return bad.join(" | ");
-  });
+  }, p.viewportSize()!.width);
 }
+
+/**
+ * The desk's board: every name once; each under the head of the post that has him, or on that post's ground below the columns;
+ * no two on one place; `all` = everybody above the pad, without a scroll.
+ */
+const boardIsRight = (p: Page, all: boolean): Promise<string> =>
+  p.evaluate((all) => {
+    const bad: string[] = [];
+    const POST: Record<string, string> = { desk: "desk", other: "desk", learn: "hall1", next: "hall1", guided: "hall1", fix: "hall1", rescue: "hall1", first: "room1", room1: "room1", door: "hall2", exam: "hall2", repair: "hall2", back: "hall2", red: "hall2", hand: "room2" };
+    const mid = (r: DOMRect) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+    const inside = (r: DOMRect, m: { x: number; y: number }) => m.x > r.left && m.x < r.right && m.y > r.top && m.y < r.bottom;
+    const tiles = [...document.querySelectorAll<HTMLElement>(".hls-board .hls-t")];
+    const pad = document.querySelector(".hls-pad")!.getBoundingClientRect().top;
+    const seen = new Set<string>();
+    for (const t of tiles) {
+      const r = t.getBoundingClientRect();
+      const name = t.dataset.name ?? "free";
+      const post = t.dataset.place ? POST[t.dataset.place] : "room1";
+      const on = [...document.querySelectorAll<HTMLElement>(".hls-ground")].filter((g) => inside(g.getBoundingClientRect(), mid(r)));
+      if (on.length !== 1 || !on[0].classList.contains(`at-${post}`)) bad.push(`${name} (${t.dataset.place}) stands on ${on.map((g) => g.className).join(", ") || "nothing"}`);
+      if (t.dataset.name && seen.has(name)) bad.push(`${name} twice`);
+      if (t.dataset.name) seen.add(name);
+      if (all && r.bottom > pad + 0.5) bad.push(`${name} under the pad`);
+      for (const o of tiles) if (o !== t && inside(o.getBoundingClientRect(), mid(r))) bad.push(`${name} on ${o.dataset.name ?? "free"}`);
+    }
+    // Each column's ground hangs right under its own head.
+    for (const h of document.querySelectorAll<HTMLElement>(".hls-heads > button")) {
+      const r = h.getBoundingClientRect();
+      const g = document.querySelector<HTMLElement>(`.hls-ground.${[...h.classList].find((c) => c.startsWith("at-"))}`)!.getBoundingClientRect();
+      if (Math.abs(g.left - r.left) > 1 || Math.abs(g.right - r.right) > 1 || Math.abs(g.top - r.bottom) > 1) bad.push(`${h.textContent}: its column hangs ${Math.round(g.left - r.left)} px aside, ${Math.round(g.top - r.bottom)} px below`);
+    }
+    return bad.join(" | ");
+  }, all);
 
 const NAMES = ["Asha", "Bala", "Deepa", "Fathima", "Hana", "Ilham K", "Kumar", "Mala", "Nila", "Priya", "Raj", "Sana", "Tharun", "Vimal", "Zara"];
 
@@ -288,6 +346,7 @@ test("every post with fifteen students in class, on four sizes of phone", async 
       await shot(p, `${name}-${w}`);
       if (w === 390 || w === 320) await shot(p, `${name}-${w}-full`, true);
       expect.soft(await fits(p), `${name} at ${w}`).toBe("");
+      if (name === "h1-desk") expect.soft(await boardIsRight(p, h > 600), `the board at ${w}`).toBe("");
     }
     await p.setViewportSize(PHONE.viewport);
   };
@@ -346,10 +405,12 @@ async function oneplace(P: Five, names: string[]) {
   const seen = async () => {
     const all: Record<string, string[]> = {};
     for (const [post, p] of Object.entries(P)) {
-      const here = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => [(x as HTMLElement).dataset.name!, (x as HTMLElement).dataset.place!] as const));
+      const here = await p.locator(".hls-page .hls-t[data-name]").evaluateAll((xs) => xs.map((x) => [(x as HTMLElement).dataset.name!, (x as HTMLElement).dataset.place!] as const));
       const twice = here.map((x) => x[0]).filter((n, i, a) => a.indexOf(n) !== i);
       if (twice.length) return `${twice.join(", ")} twice on ${post}`;
-      if (post === "desk" && JSON.stringify(here.map((x) => x[0])) !== JSON.stringify([...names].sort())) return `the desk shows ${here.map((x) => x[0]).join(", ")}`;
+      if (post === "desk" && JSON.stringify(here.map((x) => x[0]).sort()) !== JSON.stringify([...names].sort())) return `the desk shows ${here.map((x) => x[0]).join(", ")}`;
+      const wrong = post === "desk" ? await boardIsRight(p, false) : "";
+      if (wrong) return wrong;
       for (const [n, place] of here) (all[n] ??= []).push(place);
     }
     const bad = Object.entries(all).filter(([, places]) => new Set(places).size > 1);
@@ -365,13 +426,15 @@ const hears = async (p: Page, words: string | RegExp) => {
     throw new Error(`${e.message}; it said ${JSON.stringify(await said(p))}`);
   });
 };
-const row = (p: Page, title: string) => p.locator(`.hls-page [aria-label^="${title}"]`);
-const namesIn = async (l: L, list: string[]) => {
+/** One of her lists, by its key (`groupsOf`): who is on it, in its order. */
+const namesIn = async (p: Page, key: string, list: string[]) => {
   let seen: string[] = [];
-  await until(async () => JSON.stringify((seen = await l.locator(".mnx-p").evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!)))) === JSON.stringify(list), `${list.join(", ")} in ${l}`).catch((e: Error) => {
+  await until(async () => JSON.stringify((seen = await p.locator(`.hls-page .hls-t[data-list="${key}"]`).evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.name!)))) === JSON.stringify(list), `${list.join(", ")} on the list ${key}`).catch((e: Error) => {
     throw new Error(`${e.message}; on screen: ${seen.join(", ")}`);
   });
 };
+/** Whose turn it is for Room 1, as the number on his name says. */
+const turnOf = (p: Page, name: string) => nameOf(p, name).locator(".hls-turn");
 /** The Correction page with his sheet open: every question has its full marks but these (nothing right), saved; what she reads then. */
 const marksSheet = async (p: Page, wrong: (from: number, to: number) => number[], words: string | ((x: number[], mixed: boolean) => string)) => {
   const line = await until1(p.locator(".fc-lvline"), /Q\d+/);
@@ -405,8 +468,7 @@ const toHalls = async (p: Page) => {
 };
 /** Room 2: he comes in, "Correct ›", his sheet on the Correction page, saved, and back to the post. */
 const corrects = async (p: Page, name: string, wrong: number[], words: string, sheet: string) => {
-  await nameOf(p, name).click();
-  await visible(row(p, "Here with their papers").locator(`.mnx-p[data-name="${name}"]`));
+  await comesIn(p, name);
   await contains(main(p), sheet);
   await does(p, name, "Correct ›");
   await contains(p.locator(".fc-names .fc-nm.on"), name);
@@ -441,7 +503,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await shot(D, "h2-01-desk-start");
   await does(D, "Asha", "Give 7·05·1 T");
   await contains(padOf(D).locator(".hls-last"), "Asha: sheet given · learning his theory sheet");
-  await namesIn(row(H1, "Learning"), ["Asha"]);
+  await namesIn(H1, "learn", ["Asha"]);
 
   // Bala and Chitra came with a sheet from the paper days: put right, once each.
   for (const n of ["Bala", "Chitra"]) {
@@ -481,17 +543,18 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await shot(R1, "h2-04-room1");
   await pick(H1, "Asha");
   await does(H1, "Asha", "Theory is done");
-  await contains(D.locator(".hls-r1"), "Next Asha");
+  await contains(turnOf(D, "Asha"), "1"); // both chairs are taken: hers is the next one free
   await oneplace(P, ["Asha", "Bala", "Chitra", "Deepa"]);
 
   // Room 1: Bala is signed; Asha gets his chair. Chitra: Type 2 circled.
   await does(R1, "Bala", "Signature 1");
   await hears(D, /\bAsha, Room 1\.$/);
-  await contains(D.locator(".hls-r1"), "Next –");
+  await placeOf(D, "Asha", "room1");
+  await count(D.locator(".hls-turn:visible").and(D.locator(".hls-t *")), 0); // nobody waits for a chair
   await contains(who(R1), "Chitra");
   await R1.waitForTimeout(400);
   await padOf(R1).getByRole("button", { name: /^Not yet: circle Type 2/ }).click();
-  await namesIn(row(H1, "Repairing a Type"), ["Chitra"]);
+  await namesIn(H1, "fix", ["Chitra"]);
   await contains(who(R1), "Asha");
   await contains(main(R1), "first his guided questions");
   await does(R1, "Asha", "Signature 1");
@@ -501,7 +564,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   // Hall 2's door: both signatures are on Bala's theory sheet, one sheet for the other.
   await contains(H2.locator(".hls-head"), "1 at your table");
   await contains(H2.locator(".hls-card"), "Are both signatures on his theory sheet, 1 and 2?");
-  await namesIn(row(H2, "Signed by Room 1"), ["Deepa", "Asha"]);
+  await namesIn(H2, "coming", ["Deepa", "Asha"]);
   await shot(H2, "h2-05-door");
   await contains(main(H2), "both signatures are there");
   await does(H2, "Bala", "Give 7·05·1 P");
@@ -512,7 +575,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await shot(H1, "h2-05-signature-2");
   await does(H1, "Deepa", "Signature 2");
   await does(H2, "Deepa", "Give 7·05·2 P");
-  await namesIn(row(H2, "In the exam"), ["Bala", "Deepa"]);
+  await namesIn(H2, "exam", ["Bala", "Deepa"]);
   // Asha raises her sheet again: the manager taps it, she waits without work, and Hall 1 has her at once. A mistake is left:
   // she goes on with it, raises it once more, and it is signed.
   await pick(D, "Asha");
@@ -521,7 +584,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await contains(H1.locator(".hls-head"), "Asha waits for signature 2");
   await contains(R1.locator(".hls-head"), "1 waits for signature 2: help there");
   await contains(who(H1), "Asha");
-  await namesIn(row(H1, "Guided questions done"), ["Asha"]);
+  await namesIn(H1, "sign", ["Asha"]);
   await contains(alt(H1), "Still mistakes");
   await H1.waitForTimeout(400);
   await alt(H1).click();
@@ -534,7 +597,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await contains(R2.locator(".hls-head"), "3 still writing: tap his name when he comes in");
 
   // Walk 2: one wrong. He comes in, his sheet opens on the Correction page, its save sends him to Hall 2.
-  await nameOf(R2, "Bala").click();
+  await comesIn(R2, "Bala");
   await contains(main(R2), "7·05·1 P");
   await shot(R2, "h2-06-room2-correct");
   await does(R2, "Bala", "Correct ›");
@@ -548,7 +611,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await shot(H2, "h2-08-wrong");
   // Deepa comes to Room 2 meanwhile, tapped in at the other phone: the corrector stays on her page, the next one a tap away.
   await posts(H2).getByRole("button", { name: /^Room 2/ }).click();
-  await nameOf(H2, "Deepa").click();
+  await comesIn(H2, "Deepa");
   await contains(R2.locator(".fc-r2"), "Deepa");
   await contains(R2.locator(".fc-next"), "Next: Deepa");
   await shot(R2, "h2-09-next-in-room2");
@@ -604,7 +667,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await contains(H2.locator(".hls-card"), "Signature 1 is new");
   await contains(H2.locator(".hls-card"), "Q1, Q2, Q4 again, alone");
   await does(H2, "Chitra", "His sheet given back");
-  await nameOf(R2, "Chitra").click();
+  await comesIn(R2, "Chitra");
   await visible(R2.getByRole("list", { name: "Chitra's wrong questions again" }));
   await count(padOf(R2).locator(".hls-squares button"), 3);
   await contains(main(R2), "All right now");
@@ -640,7 +703,7 @@ test("the walks of the SOPs on five phones at once: a new student through a whol
   await shot(H2, "h2-12-mixed-door");
   await does(H2, "Asha", "Give 7·05 Mixed");
   await contains(nameOf(H2, "Asha"), "Mix");
-  await nameOf(R2, "Asha").click();
+  await comesIn(R2, "Asha");
   await does(R2, "Asha", "Correct ›");
   await contains(R2.locator(".fc-lvline"), "Level 4 · Q16–17 · Mixed");
   // Both of its questions have nothing right: explained one by one, never red.
@@ -724,7 +787,7 @@ test("a class of eight through a whole unit, all five phones tapped by their own
   };
   /** Somebody in her lists, picked by hand (moved by another phone meanwhile: the button leads to that post, and she stays at hers). */
   const take = async (p: Page, places: Place[]): Promise<boolean> => {
-    const all = await p.locator(".hls-page .mnx-p").evaluateAll((xs) => xs.map((x) => ({ n: (x as HTMLElement).dataset.name!, p: (x as HTMLElement).dataset.place! })));
+    const all = await p.locator(".hls-page .hls-t[data-name]").evaluateAll((xs) => xs.map((x) => ({ n: (x as HTMLElement).dataset.name!, p: (x as HTMLElement).dataset.place! })));
     const one = all.find((x) => places.includes(x.p as Place));
     if (!one) return false;
     await nameOf(p, one.n).click({ timeout: 500 });
@@ -835,7 +898,6 @@ const signal = (p: Page, on: boolean) =>
     b.mutation = ok ? w.__send : (n, a) => new Promise((res, rej) => w.__held!.push(() => void w.__send!(n, a).then(res, rej)));
     if (ok) for (const f of w.__held.splice(0)) f();
   }, on);
-const placeOf = (p: Page, name: string, place: Place) => until(async () => (await nameOf(p, name).getAttribute("data-place")) === place, `${name}: ${place}`);
 
 test("weak data: a tap shows at once, is kept over a closed page and counts at its own minute; two phones on one student; Undo of one tap, of all at once, of somebody else's", async () => {
   problems.length = 0;
@@ -859,7 +921,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   const kept = Date.now();
   // The page closed and opened again: both go, in their order, at their own minutes; a chair was free: she is called.
   await H1.reload();
-  await contains(D.locator(".hls-r1"), "Asha");
+  await placeOf(D, "Asha", "room1");
   await count(H1.locator(".hls-wait"), 0);
   await until(async () => (await H1.evaluate(() => localStorage.getItem("aristora.hallTaps"))) === null, "nothing waits on the phone any more");
   const run = await backend.t.run(async (ctx) => (await ctx.db.query("sheetRuns").withIndex("by_sid", (q) => q.eq("sid", id.Asha)).collect()).find((r) => r.k === "S")!);
@@ -900,7 +962,7 @@ test("weak data: a tap shows at once, is kept over a closed page and counts at i
   await placeOf(D, "Chitra", "learn");
   await placeOf(H1, "Chitra", "learn");
   expect(await nameOf(H1, "Chitra").getAttribute("aria-label")).toContain("10 min"); // her minutes go on where they were
-  await contains(D.locator(".hls-r1"), "free");
+  await contains(D.locator(".hls-t.free"), "free");
   // … somebody else's, behind ⋯, with who it was.
   await pick(H1, "Chitra");
   await does(H1, "Chitra", "Theory is done");
@@ -948,8 +1010,7 @@ test("four papers wait: Hall 2's teacher comes to correct too; each has her own 
   };
   // The four come in one after the other; Cora begins with the first, and her phone says so.
   for (const n of names) {
-    await nameOf(R2, n).click();
-    await placeOf(R2, n, "hand");
+    await comesIn(R2, n);
   }
   await contains(who(R2), "Asha");
   await heldBy("Asha", "Cora");
@@ -1050,7 +1111,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   // Went home, by mistake: Undo, and he is where he was.
   await padOf(D).getByRole("button", { name: /^More about Bala/ }).click();
   await S.getByRole("button", { name: "Went home" }).click();
-  await count(D.locator('.hls-grid .mnx-p[data-name="Bala"]'), 0);
+  await count(D.locator('.hls-board [data-name="Bala"]'), 0);
   await contains(others, "Bala T1"); // his folder is with the others now
   await toast(D, "Bala went home. He starts here next time.").getByRole("button", { name: "Undo" }).click();
   await count(others.locator('.mnx-p[data-name="Bala"]'), 0);
@@ -1064,7 +1125,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await contains(D.locator(".tabs .tab.halls"), "2");
   // The owner looks from home, at the desk too: his phone is not the desk's, it says nothing.
   const O = await phone(backend, "halls", OWNER_TOKEN);
-  await count(O.locator(".hls-grid .mnx-p"), 4);
+  await count(O.locator(".hls-board [data-name]"), 4);
   const H1 = await at(backend, "hall1");
   await pick(H1, "Chitra");
   await does(H1, "Chitra", "Theory is done");
@@ -1078,7 +1139,7 @@ test("the desk: put right from a folder of someone who is not here, sign in, oth
   await posts(D).getByRole("button", { name: /^Hall 1/ }).click();
   await pick(D, "Asha");
   await does(D, "Asha", "Raised again");
-  await contains(O.locator(".hls-r1"), "Asha");
+  await placeOf(O, "Asha", "room1");
   await D.waitForTimeout(1500);
   expect(await said(D)).toEqual(["Chitra, Room 1."]);
   expect(await said(O)).toEqual([]);
@@ -1118,7 +1179,7 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   await shot(O, "h6-01-rehearse");
   await O.getByRole("button", { name: "5 students", exact: true }).click();
   await contains(O.locator(".hls-reh.on"), "Rehearsal. The demo students count nowhere.");
-  await count(O.locator(".hls-grid .mnx-p"), 5);
+  await count(O.locator(".hls-board [data-name]"), 5);
   await contains(O.locator(".top"), "0"); // in class: nobody
   await O.waitForTimeout(400);
   await contains(alt(O), "All 5 given");
@@ -1139,7 +1200,7 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   await padOf(O).getByRole("button", { name: /^More about Asha demo/ }).click();
   await O.locator(".hls-him").getByRole("button", { name: "Practice sheet, skill 1" }).click();
   await O.locator(".hls-him").getByRole("button", { name: "Writing it" }).click();
-  await nameOf(R2, "Asha demo").click();
+  await comesIn(R2, "Asha demo");
   await does(R2, "Asha demo", "Correct ›");
   // Her name is in the row, as in a real class; nobody can sign her in from here, and Grade 7 counts only the real ones.
   await contains(R2.locator(".fc-names .fc-nm.on"), "Asha demo");
@@ -1169,7 +1230,7 @@ test("the owner: Halls from the Dashboard, a rehearsal with made-up students, th
   await O.waitForTimeout(600);
   await O.getByRole("button", { name: "Sure? Tap again" }).click();
   await contains(O.locator(".mnx-empty"), "Nobody is in class.");
-  await count(R2.locator(".mnx-p"), 0);
+  await count(R2.locator(".hls-t"), 0);
   // Nothing of the made-up students stays: no seat, no story, no marks, no line of history (Kumar's own are still there).
   const stays = await backend.t.run(async (ctx) => {
     const of = async (x: { studentId?: Id<"students"> }) => (x.studentId ? ((await ctx.db.get(x.studentId))?.name ?? "somebody who is gone") : "nobody");

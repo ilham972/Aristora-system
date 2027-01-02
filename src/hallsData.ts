@@ -1,13 +1,14 @@
 // The Halls page's lists, words and buttons (1 Jan 2027, src/halls.tsx), from the seats the server sends (convex/halls.ts
 // `board`) and the rules everyone shares (convex/lib/halls.ts). No screen here: tests/hallsData.test.ts reads it.
-// - A post's lists: who is there, who came first goes first. The Desk's names stand A–Z and never move.
+// - The Desk sees the whole class at once (`boardOf`): every name under the place that has him, who has no work on top.
+// - A post's lists: who is there, who came first goes first.
 // - The pad has two buttons, always in the same two places: the usual next tap (big), and the one other thing that happens
 //   (small). What they say follows the picked student's place at this post; a student who is somebody else's: the big one
 //   opens that post.
 // - Taps not sent yet are played over the server's seats by the same rules, so a tap shows at once and stays on weak data.
 
 import type { HallOther, HallSeat, HallUnit } from "../convex/halls";
-import { afterSkill, giveOf, mayTap, onTheory, placeWords, POST_NAMES, postOf, step, tapWords, toSign, UNDO_MS, waitsAt, withOther, type Give, type On, type Place, type Post, type Put, type Seat, type Tap, type TapKind } from "../convex/lib/halls";
+import { afterSkill, CHAIRS, giveOf, mayTap, onTheory, placeWords, POST_NAMES, POSTS, postOf, step, tapWords, toSign, UNDO_MS, waitsAt, withOther, type Give, type On, type Place, type Post, type Put, type Seat, type Tap, type TapKind } from "../convex/lib/halls";
 import type { PaperQ } from "../convex/lib/hallSeats";
 import { KIND_NAMES, sheetName, sheetPill, unitName, type ClassKind } from "../convex/lib/sheets";
 
@@ -16,7 +17,6 @@ export const seatOfRow = (r: Row): Seat => r as Seat;
 
 const bySince = (a: Row, b: Row) => a.since - b.since || a.name.localeCompare(b.name);
 const byQueue = (a: Row, b: Row) => a.q - b.q || a.name.localeCompare(b.name);
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
 // ---------------------------------------------------------------- minutes
 
@@ -29,6 +29,14 @@ export const minWords = (m: number): string => (m < 1 ? "just now" : `${m} min`)
 export const dryMin = (r: Row, now: number): number | null => (r.dry === undefined ? null : minutesOf(r.dry, now));
 /** A theory sheet takes a middle student ten to fourteen minutes: longer than this and Hall 1 goes and looks. */
 export const SLOW_MIN = 20;
+/** From these minutes without work on a name is red, and then wholly red: nobody sits longer than five (his SOP's pass line). */
+export const WAIT_MIN = 2;
+export const LONG_MIN = 5;
+/** How red his name is: 1 he has just begun to wait, 2 red, 3 wholly red (0: he has work). */
+export const heatOf = (r: Row, now: number): 0 | 1 | 2 | 3 => {
+  const dry = dryMin(r, now);
+  return dry === null ? 0 : dry < WAIT_MIN ? 1 : dry < LONG_MIN ? 2 : 3;
+};
 
 // ---------------------------------------------------------------- who is where
 
@@ -54,10 +62,9 @@ export const signList = (rows: readonly Row[]): Row[] => rows.filter(toSign).sor
 
 /** `short`: its name beside a list that stands on one line. `extra`: only there when somebody is on it. */
 export type Group = { key: string; title: string; short?: string; extra?: true; rows: Row[] };
-/** A post's lists, in the order she works through them. (The Desk has one: everybody, A–Z.) */
-export function groupsOf(post: Post, rows: readonly Row[]): Group[] {
+/** A post's lists, in the order she works through them. (The Desk has the board: `boardOf`.) */
+export function groupsOf(post: Exclude<Post, "desk">, rows: readonly Row[]): Group[] {
   const g = (key: string, title: string, list: Row[], more: Partial<Group> = {}): Group => ({ key, title, rows: list, ...more });
-  if (post === "desk") return [g("all", "In class", [...rows].sort(byName))];
   if (post === "hall1")
     return [
       g("sign", "Guided questions done: signature 2", signList(rows)),
@@ -79,6 +86,93 @@ export function groupsOf(post: Post, rows: readonly Row[]): Group[] {
     g("hand", "Here with their papers, first come first", at(rows, "hand").sort(bySince), { short: "Here" }),
     g("exam", "Writing in Hall 2: tap the name when he comes in", [...at(rows, "exam").sort(bySince), ...at(rows, "door").sort(bySince)], { short: "Writing" }),
   ];
+}
+
+// ---------------------------------------------------------------- the whole class in one view: the desk's board (2 Jan 2027, his drawing)
+
+/** Where his name hangs: under the post that has him, or that takes him next. (Who writes sits in Hall 2; Room 2 only waits for him.) */
+export const columnOf = (r: Pick<Row, "p">): Post => (r.p === "exam" ? "hall2" : postOf(r.p));
+/** Without work first, whoever waits longest on top; under them the others, whoever is there longest first. */
+const byNeed = (a: Row, b: Row) => Number(a.dry === undefined) - Number(b.dry === undefined) || (a.dry ?? a.since) - (b.dry ?? b.since) || a.name.localeCompare(b.name);
+/** Each post's names, top down. Room 1: its two chairs (null = a free one), then First in the order they go in. */
+export function columnsOf(rows: readonly Row[]): Record<Post, (Row | null)[]> {
+  const of = (post: Post) => rows.filter((r) => columnOf(r) === post).sort(byNeed);
+  const inside = inRoom1(rows);
+  const free = Array.from({ length: Math.max(0, CHAIRS - inside.length) }, () => null);
+  return { desk: of("desk"), hall1: of("hall1"), room1: [...inside, ...free, ...firstList(rows)], hall2: of("hall2"), room2: of("room2") };
+}
+
+/** A name on the board (r null: a free chair), and a piece of a post's ground under the names: from 0, in columns and lines. */
+export type Spot = { post: Post; r: Row | null; col: number; line: number };
+export type Ground = { post: Post; col: number; w: number; line: number; h: number };
+export type Board = { spots: Spot[]; grounds: Ground[]; lines: number };
+
+/**
+ * Where every name stands. Five columns, as he drew them; `most` = the lines this phone has room for. Half the class sits in
+ * Hall 1, and at the start nearly all of it: a column longer than that goes on below, over the free width, on its own ground. So
+ * nobody is off the screen while four columns stand empty. As little of a column as possible is spread.
+ */
+export function boardOf(rows: readonly Row[], most: number): Board {
+  const wide = POSTS.length;
+  const cols = columnsOf(rows);
+  const n = POSTS.map((p) => cols[p].length);
+  /** The lines it takes when every column is cut after `h`. */
+  const lines = (h: number) => h + n.reduce((sum, x) => sum + Math.ceil(Math.max(0, x - h) / wide), 0);
+  let high = Math.max(CHAIRS, ...n);
+  for (let h = high - 1; h >= CHAIRS && lines(high) > most; h--) if (lines(h) < lines(high)) high = h;
+  const out: Board = { spots: [], grounds: [], lines: high };
+  POSTS.forEach((post, col) => {
+    out.grounds.push({ post, col, w: 1, line: 0, h: high });
+    cols[post].slice(0, high).forEach((r, line) => out.spots.push({ post, r, col, line }));
+  });
+  POSTS.forEach((post, col) => {
+    const more = cols[post].slice(high);
+    for (let i = 0; i < more.length; i += wide) {
+      const part = more.slice(i, i + wide);
+      // A line that isn't full stays under its own column.
+      const from = Math.min(Math.max(0, col - Math.floor((part.length - 1) / 2)), wide - part.length);
+      out.grounds.push({ post, col: from, w: part.length, line: out.lines, h: 1 });
+      part.forEach((r, j) => out.spots.push({ post, r, col: from + j, line: out.lines }));
+      out.lines++;
+    }
+  });
+  return out;
+}
+
+/** Whose turn it is for Room 1's next free chair: 1, 2, 3 … (First before Next; who was called and not there has none). */
+export function turnsOf(rows: readonly Row[]): Map<string, number> {
+  const line = [...firstList(rows), ...nextList(rows)].filter((r) => !r.away);
+  return new Map(line.map((r, i) => [r.sid as string, i + 1]));
+}
+
+/** How many names hang under each post, for the small class on top of a teacher's page: each one how red he is. */
+export function dotsOf(rows: readonly Row[], now: number): Record<Post, (0 | 1 | 2 | 3)[]> {
+  const cols = columnsOf(rows);
+  const of = (p: Post) => cols[p].filter((r): r is Row => !!r).map((r) => heatOf(r, now)).sort((a, b) => b - a);
+  return { desk: of("desk"), hall1: of("hall1"), room1: of("room1"), hall2: of("hall2"), room2: of("room2") };
+}
+
+/**
+ * What stands under his name: his sheet, or in a word what he waits for. On the board ("desk") the place says the rest; on a
+ * post's own page it is what she does for him. At the desk: the sheet he gets, so she takes it out of the rack before she taps.
+ */
+export function tileWords(r: Row, post: Post, units: readonly HallUnit[]): string {
+  const pill = sheetShort(r).replace("Mixed", "Mix");
+  if (r.p === "desk") {
+    const to = giveOf(seatOfRow(r), units, r.grade);
+    return to ? sheetPill(to).replace("Mixed", "Mix") : "no sheet";
+  }
+  if (r.p === "other") return "other";
+  // (At Hall 2's door she looks for signature 2 herself.)
+  if (toSign(r) && post !== "hall2") return "sign 2";
+  if (r.p === "rescue") return "rescue";
+  if (r.p === "fix") return r.ty.length ? `Type ${r.ty.join("·")}` : pill;
+  if (r.p === "red") return "RED";
+  if (r.p === "back") return "again";
+  if (post === "hall1") return r.p === "next" || r.p === "guided" ? `${pill} guided` : r.p === "first" ? "Room 1" : pill;
+  if (post === "hall2") return r.p === "door" ? (r.back ? "sheet back" : `give ${pill}`) : r.p === "repair" ? "explain" : r.p === "exam" ? `${pill} writes` : r.p === "guided" ? "coming" : pill;
+  if (r.p === "repair") return r.x.length ? `${r.x.length} ✗` : "✗";
+  return pill;
 }
 
 /**
@@ -147,8 +241,11 @@ export const tryWords = (tries: number): string => (tries <= 0 ? "first try" : `
 
 // ---------------------------------------------------------------- the pad's two buttons
 
-/** A button: a tap, another post to open, the name said once more, or his sheet on the Correction page. */
-export type Act = { o?: TapKind; go?: Post; say?: boolean; all?: boolean; correct?: boolean; label: string; sub?: string };
+/**
+ * A button: a tap, another post to open, the name said once more, or his sheet on the Correction page. `to` = the place he walks
+ * to after it: its words stand in that place's colour (the same rule as `step`: tests/hallsData.test.ts).
+ */
+export type Act = { o?: TapKind; go?: Post; say?: boolean; all?: boolean; correct?: boolean; label: string; sub?: string; to?: Post };
 
 /** The big button (the usual next tap) and the small one. null = nothing to tap: it stays there, pale. */
 export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly HallUnit[]): { main: Act | null; alt: Act | null } {
@@ -183,7 +280,7 @@ export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly
   }
   if (post === "hall1") {
     // His guided questions are right: signed on his sheet, whether or not anybody tapped that he had finished them.
-    const sign: Act | null = mayTap(s, "checked") ? { o: "checked", label: "Signature 2", sub: r.p === "guided" ? "to Hall 2" : "his guided questions are right" } : null;
+    const sign: Act | null = mayTap(s, "checked") ? { o: "checked", label: "Signature 2", ...(r.p === "guided" ? { sub: "to Hall 2", to: "hall2" } : { sub: "his guided questions are right" }) } : null;
     const not: Act | null = mayTap(s, "more") ? { o: "more", label: "Still mistakes" } : null;
     if (r.p === "rescue") return { main: { o: "sat", label: "Sat with him", sub: "he does one alone now" }, alt: { ...raised } };
     if (r.p === "learn") return { main: theory, alt: sign };
@@ -194,7 +291,7 @@ export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly
     return { main: other, alt: null };
   }
   if (post === "room1") {
-    if (r.p === "room1") return { main: { o: "sign", label: "Signature 1", sub: r.g2 ? "to Hall 2" : r.g ? "then signature 2 in Hall 1" : "first his guided questions" }, alt: { o: "notin", label: "Not there" } };
+    if (r.p === "room1") return { main: { o: "sign", label: "Signature 1", sub: r.g2 ? "to Hall 2" : r.g ? "then signature 2 in Hall 1" : "first his guided questions", to: r.g2 ? "hall2" : "hall1" }, alt: { o: "notin", label: "Not there" } };
     if (r.p === "first" || r.p === "next") return { main: { o: "send", label: "He is here", sub: "on the free chair" }, alt: null };
     return { main: other, alt: null };
   }
@@ -203,10 +300,10 @@ export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly
     const out: Act = { o: "out", label: `Give ${giveName({ u: r.u ?? "", k: r.k === "M" ? "M" : "P", s: r.s }, units)}`, sub: r.k === "M" ? "alone, like an exam" : "both signatures are there" };
     if (r.p === "door") return { main: r.back ? { o: "out", label: "His sheet given back", sub: "his wrong ones again, alone" } : out, alt: mayTap(s, "more") ? { o: "more", label: "No signature 2" } : null };
     if (r.p === "guided") return { main: out, alt: null };
-    const signed: Act = { o: "sign2", label: r.k === "M" ? "Mixed sheet signed" : "Practice sheet signed", sub: r.k === "M" ? "the unit is finished" : "to the desk" };
+    const signed: Act = { o: "sign2", label: r.k === "M" ? "Mixed sheet signed" : "Practice sheet signed", sub: r.k === "M" ? "the unit is finished" : "to the desk", to: "desk" };
     if (r.p === "repair") return { main: { o: "explained", label: "Explained", sub: "he does them again" }, alt: { ...signed, label: "Signed" } };
     if (r.p === "back") return { main: signed, alt: null };
-    if (r.p === "red") return { main: { o: "theoryback", label: "Theory sheet back", sub: "Hall 1 and Room 1 again" }, alt: null };
+    if (r.p === "red") return { main: { o: "theoryback", label: "Theory sheet back", sub: "Hall 1 and Room 1 again", to: "hall1" }, alt: null };
     return { main: other, alt: null };
   }
   // His sheet is corrected on the Correction page; the second time, after a red sheet, what is still wrong is tapped here.
@@ -217,7 +314,7 @@ export function actsOf(post: Post, r: Row, rows: readonly Row[], units: readonly
 const skillAt = (to: Give, units: readonly HallUnit[]): string => units.find((x) => x.u === to.u)?.skills[to.s - 1] ?? "";
 
 /** Room 2's Save the second time, after a red sheet: how many are still wrong, and where he goes. */
-export const againWords = (x: readonly number[]): { label: string; sub: string; tone: "green" | "amber" } => (x.length ? { label: `${x.length} still wrong`, sub: "to Hall 2", tone: "amber" } : { label: "All right now", sub: "to the desk", tone: "green" });
+export const againWords = (x: readonly number[]): { label: string; sub: string; tone: "green" | "amber"; to: Post } => (x.length ? { label: `${x.length} still wrong`, sub: "to Hall 2", tone: "amber", to: "hall2" } : { label: "All right now", sub: "to the desk", tone: "green", to: "desk" });
 /** The questions that are his: the ones that were wrong; nobody said which (put right from the paper) = every one of the sheet. */
 export const hisQs = (r: Pick<Row, "x">, qs: readonly PaperQ[]): PaperQ[] => (r.x.length ? qs.filter((q) => r.x.includes(q.q)) : [...qs]);
 /** The Types of these questions, each once: what Hall 2 circles on his theory sheet. */
@@ -245,7 +342,10 @@ export function headline(post: Post, rows: readonly Row[], now: number): { text:
     const here = learning;
     const slow = at(rows, "learn").sort(bySince)[0];
     if (!here) return n("hand") >= 2 ? correct : { text: "Nobody in Hall 1" };
-    if (sign.length) return { text: `${sign[0].name}${sign.length > 1 ? ` and ${sign.length - 1} more wait` : " waits"} for signature 2` };
+    if (sign.length) {
+      const min = dryMin(sign[0], now) ?? 0;
+      return { text: `${sign[0].name}${sign.length > 1 ? ` and ${sign.length - 1} more wait` : " waits"} for signature 2${min ? ` · ${min} min` : ""}`, ...(min >= WAIT_MIN ? { red: true } : {}) };
+    }
     return slow && minutesOf(slow.since, now) >= SLOW_MIN ? { text: `${slow.name} has learned for ${minutesOf(slow.since, now)} min: go and look` } : { text: `${here} in Hall 1` };
   }
   if (post === "room1") {

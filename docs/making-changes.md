@@ -829,6 +829,17 @@ SIZE=200 NAMES=family:me,chat:room npx vitest run -c vitest.scale.config.ts test
     unit, not at every tap.
   - **A tap needs `from`** (where the phone saw him), in a test too; and a count of a rack at the same moment as a tap hides that copy:
     let a minute pass between them.
+  - **The desk's board** (2 Jan 2027, `src/hallBoard.tsx`): a name is a grid item placed by `boardOf`; its grounds are separate
+    items under them (`.hls-ground`). `linesHere()` counts lines with the same heights as `--hls-line` (48/44/40 px by the phone's
+    height): change both together. The board's columns are ~60 px: its words are a size smaller than a post's tiles, and the turn
+    number sits on the name's corner, not in its line (in the line it cut "sign 2" and "rescue"). `fits()` checks every word of a
+    name whole; `boardIsRight()` that each name stands on its own post's ground. A name that just walked takes no tap for 350 ms:
+    the run-throughs' `pick`/`comesIn` tap again, as a finger does.
+  - **No browser in the chat?** (`Executable doesn't exist at /opt/pw-browsers/…`, downloads refused): the app's own
+    `@sparticuz/chromium` unpacks one: `node -e "require('@sparticuz/chromium').default.executablePath().then(console.log)"`
+    (→ `/tmp/chromium`), then `mkdir -p /tmp/pwb/chromium_headless_shell-<n>/chrome-headless-shell-linux64 && ln -sf /tmp/chromium
+    …/chrome-headless-shell` (`<n>` = the number in the error) and run the run-throughs with `PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb`.
+    The Halls run-throughs pass with it; the Print ones' PDF pages do not (GitHub judges those).
   - A run-through that acts out **real teachers in parallel** found what the tidy ones never do (a finished student who hid the others at
     the desk; "came in" refused in the second the sheet was given; a big button that changed under the finger when another phone moved
     him): `works()` in `tests/e2e/halls.e2e.ts`; use it after every change of the rules or the pad. In it a teacher reads her button

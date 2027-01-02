@@ -1,15 +1,18 @@
 // The Halls page (1 Jan 2027, part 2 of the class of two halls; his SOP's Queue and Marks pages in one). A row of posts at the
 // top, Desk · Hall 1 · Room 1 · Hall 2 · Room 2; a phone keeps its post, and any teacher helps at another by one tap. Built
-// like Fees (src/moneyDesk.tsx): the names as pills, a tap picks one, nothing opens; at the bottom, always in the same two
-// places, the small button and the big one: the usual next tap for this student at this post. Red = no work, with his
-// minutes. When she has picked nobody the pad shows the one who has waited longest, so most taps are one.
-// - Desk: everybody A–Z (names never move), Room 1's chairs and its two lists; the next sheet by its name; + = Attendance.
-// - Hall 1: who waits for signature 2, with every guided answer; who learns, the longest first; the rescue table.
-// - Room 1: the two students, each with his own question, its answer, the "why", a good answer and a wrong one.
-// - Hall 2: who came first goes first: both signatures there, his practice sheet; his wrong questions with their Types and answers.
-// - Room 2: who is here with his paper; "Correct ›" opens his sheet on the Correction page, whose Save moves him on. After a
+// like Fees (src/moneyDesk.tsx): a tap picks a name, nothing opens; at the bottom, always in the same two places, the small
+// button and the big one: the usual next tap for this student at this post. When she has picked nobody the pad shows the one who
+// has waited longest, so most taps are one.
+// - Desk: the whole class in one view, every name under the place that has him (his drawing, 2 Jan 2027: src/hallBoard.tsx).
+// - The four other posts: her own students on top, and under them, on the first screen, what she needs for the one she has. The
+//   rest of the class stands as dots on the other posts' buttons.
+//   Hall 1: who waits for signature 2, with every guided answer by its Type; who learns, the longest first; the rescue table.
+//   Room 1: the two students, each with his own question, its answer, the "why", a good answer and a wrong one.
+//   Hall 2: who came first goes first: both signatures there, his practice sheet; his wrong questions with their Types and answers.
+//   Room 2: who is here with his paper; "Correct ›" opens his sheet on the Correction page, whose Save moves him on. After a
 //   red sheet his wrong questions stand here, big answers: what is still wrong is tapped.
-// Its lists, words and buttons: src/hallsData.ts; the taps on their way: src/hallTaps.ts; the desk's voice: src/hallDesk.ts.
+// Its lists, words and buttons: src/hallsData.ts; the names: src/hallBoard.tsx; the taps on their way: src/hallTaps.ts; the desk's
+// voice: src/hallDesk.ts.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -17,38 +20,31 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { HallPaper } from "../convex/hallMarks";
 import type { HallOther, HallSeat, HallUnit } from "../convex/halls";
-import { giveOf, mayTap, POST_NAMES, POSTS, waitsAt, withOther, type Post, type Tap, type TapKind } from "../convex/lib/halls";
+import { giveOf, mayTap, POST_NAMES, waitsAt, withOther, type Post, type Tap, type TapKind } from "../convex/lib/halls";
 import type { Paper, PaperQ } from "../convex/lib/hallSeats";
 import { KIND_NAMES, type ClassKind } from "../convex/lib/sheets";
 import { fetchOnce, mutate } from "./backend";
 import { BigAnswer } from "./bigAnswer";
 import { TAP_GUARD_MS } from "./focusData";
+import { Board, Heads, Legend, Lines, Tiles } from "./hallBoard";
 import { callToRoom1, setHallPost, takePicked, useHallPost, workedAt, worksAt } from "./hallDesk";
 import {
   actsOf,
   againWords,
   autoPick,
   deskWords,
-  dryMin,
-  firstList,
   groupsOf,
   headline,
   hisQs,
   inRoom1,
   lastOn,
-  minShort,
-  minutesOf,
-  nextList,
   otherWords,
   played,
   putChoices,
-  redByPost,
   seatOfRow,
   sheetLong,
   sheetNow,
-  sheetShort,
   signList,
-  SLOW_MIN,
   stateWords,
   tryWords,
   typesIn,
@@ -121,7 +117,6 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
     );
   }
 
-  const red = redByPost(rows);
   const head = headline(post, rows, now);
   const stay = shown ? `${shown.sid}:${shown.since}` : "";
   const mixed = new Set(rows.map((r) => r.grade)).size > 1;
@@ -180,25 +175,25 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
     setWrong((m) => ({ ...m, [stay]: flip(m[stay] ?? [], q) }));
     if (shown) setPick(shown.sid);
   };
-  const pill = (r: Row) => <Pill key={r.sid} r={r} post={post} on={shown?.sid === r.sid} grade={mixed && post === "hall1"} me={me} now={now} onPick={() => onName(r)} />;
-  const lists = groupsOf(post, rows);
+  const lists = post === "desk" ? [] : groupsOf(post, rows);
   const inside = inRoom1(rows);
+  /** What every name on the page is drawn from. (Two grades in class: each name says his.) */
+  const look = { post, units, now, me, on: shown?.sid ?? null, grades: mixed, onPick: onName };
+
+  /** A room's list on one line; the picked one stays in view. */
+  const line = (g: Group, names: ComponentChildren) => (
+    <HRow class="hls-line" list={g.key} at={g.rows.some((r) => r.sid === shown?.sid) ? shown?.sid : null}>
+      {names}
+    </HRow>
+  );
 
   return (
     <main class="page mn-page mnx-page hls-page" data-mode={post}>
       <div class="stick mnx-stick" ref={stick}>
-        <nav class="segc plain mn-seg hls-seg" aria-label="Posts">
-          {POSTS.map((p) => (
-            <button key={p} type="button" class={`segc-b${p === post ? " on" : ""}`} aria-pressed={p === post} aria-label={`${POST_NAMES[p]}${red[p] ? `: ${red[p]} without work` : ""}`} onClick={() => open(p)}>
-              {POST_NAMES[p]}
-              {red[p] > 0 ? <em aria-hidden="true">{red[p]}</em> : p === "room1" && post !== "room1" && inside.length > 0 && <em class="in" aria-hidden="true">{inside.length}</em>}
-            </button>
-          ))}
-        </nav>
         <p class={`hls-head${head.red ? " red" : ""}`}>
           <span>{head.text}</span>
           {head.go && (
-            <button type="button" class="hls-go" onClick={() => (workedAt(head.go!), open(head.go!))}>
+            <button type="button" class={`hls-go at-${head.go}`} onClick={() => (workedAt(head.go!), open(head.go!))}>
               {POST_NAMES[head.go]} ›
             </button>
           )}
@@ -208,21 +203,22 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
             </button>
           )}
         </p>
+        <Heads post={post} rows={rows} now={now} onOpen={open} />
       </div>
       <div class="mnx-body hls-body">
         {rehearsal && <Rehearsal />}
         {units.length === 0 && <p class="boss-say t-amber">No unit is ready yet: its skills on Teach, a theory sheet for each, and the question book made from Teach (Settings → Books → T).</p>}
         {post === "desk" ? (
           <>
-            <Chairs rows={rows} now={now} on={shown?.sid ?? null} onPick={onName} />
             {rows.length === 0 ? (
               <p class="mnx-empty">
                 Nobody is in class. Tap <b>+ Sign in</b>. Who learns from the sheets: {may("students") ? "" : "whoever has the students' list opens "}Settings → Students → a grade → Class of two halls.
               </p>
             ) : (
-              <div class="hls-grid" role="group" aria-label="Everyone in class">
-                {lists[0].rows.map(pill)}
-              </div>
+              <>
+                <Board {...look} rows={rows} />
+                <Legend />
+              </>
             )}
             <NotTicked views={props.views} units={units} />
             <Others open={away} units={units} picked={other?.sid ?? null} onOpen={() => setAway(!away)} onPick={(o) => (setPick(null), setOther(other?.sid === o.sid ? null : o))} />
@@ -250,20 +246,24 @@ export function HallsPage(props: { now: number; views: View[]; onAttendance: () 
                 />
               );
             })}
-            <Rows lists={lists} pill={pill} at={shown?.sid} />
+            <Lines {...look} lists={lists} row={line} />
           </>
         ) : post === "hall1" ? (
           <>
-            <Lists lists={lists} pill={pill} none="Nobody is in Hall 1." />
+            <Tiles {...look} lists={lists} rows={rows} none="Nobody is in Hall 1." />
             {shown && (shown.p === "fix" || shown.p === "rescue") ? shown.ty.length > 0 && <TypeCard r={shown} units={units} paper={paper(shown)} /> : shown && signsNow(shown) && <GuidedCard r={shown} units={units} paper={paper(shown)} />}
+          </>
+        ) : post === "hall2" ? (
+          <>
+            <Tiles {...look} lists={lists} rows={rows} none="Nobody is at your table, and nobody writes." />
+            {shown && <Hall2Card r={shown} units={units} paper={paper(shown)} />}
           </>
         ) : (
           <>
-            <Rows lists={lists} pill={pill} at={shown?.sid} />
-            {post === "hall2" && shown && <Hall2Card r={shown} units={units} paper={paper(shown)} />}
+            <Lines {...look} lists={lists} row={line} />
             {noMarks && <p class="hls-none">A practice sheet is marked on the Correction page, not on this phone. Who can: <b>{correctors ? correctors.join(", ") : "…"}</b>.</p>}
-            {post === "room2" && !noMarks && shown?.p === "hand" && !shown.back && <p class="hls-none">Correct › opens his sheet with its answers. Save there sends him on.</p>}
-            {post === "room2" && shown?.p === "hand" && shown.back && <Answers r={shown} paper={paper(shown)} x={wrong[stay] ?? []} onTap={mark} />}
+            {!noMarks && shown?.p === "hand" && !shown.back && <p class="hls-none">Correct › opens his sheet with its answers. Save there sends him on.</p>}
+            {shown?.p === "hand" && shown.back && <Answers r={shown} paper={paper(shown)} x={wrong[stay] ?? []} onTap={mark} />}
           </>
         )}
         <DeskPad label={shown ? `${shown.name}: his next step` : "The next step"} cls="hls-pad">
@@ -406,104 +406,7 @@ function useArrivals(post: Post, rows: readonly Row[] | null) {
   }, [rows, post]);
 }
 
-// ---------------------------------------------------------------- names
-
-/** A made-up student's name without its "demo": the strip above says that a rehearsal is on. */
-const shortName = (r: Row) => (r.demo ? r.name.replace(/ demo$/, "") : r.name);
-/**
- * A name. At the desk a tile that never moves: the paper he works on (T theory, P practice), or, red, his minutes without
- * work. At a post: the paper and his minutes there.
- */
-function Pill(props: { r: Row; post: Post; on: boolean; grade: boolean; me: string; now: number; onPick: () => void }) {
-  const { r, post, now } = props;
-  const min = minutesOf(r.since, now);
-  /** Another teacher at this post has him in front of her. */
-  const taken = post !== "desk" && waitsAt(r) === post && withOther(r, props.me, now) ? r.held!.by : null;
-  // (At the door of Hall 2 he waits, but not for Room 2.)
-  const dry = taken || (post === "room2" && r.p === "door") ? null : dryMin(r, now);
-  const look = dry !== null ? "red" : post === "desk" && r.p === "room1" ? "room" : r.p === "learn" && min >= SLOW_MIN ? "slow" : r.p === "other" || (post === "room2" && r.p === "door") || r.away || taken ? "far" : "";
-  const sheet = post === "desk" && dry !== null ? "" : sheetShort(r);
-  return (
-    <button type="button" class={`mnx-p hls-p${look ? ` hls-${look}` : ""}${shortName(r).length > 9 ? " long" : ""}${props.on ? " on" : ""}`} data-name={r.name} data-place={r.p} data-u={dry !== null ? "red" : ""} aria-pressed={props.on} aria-label={`${r.name}: ${stateWords(r, now)}`} onClick={props.onPick}>
-      <span>{shortName(r)}</span>
-      {props.grade && <i>{r.grade}</i>}
-      {sheet && <em class={`k-${sheet[0]}`}>{sheet === "Mixed" ? "Mix" : sheet}</em>}
-      {taken ? <small>{taken}</small> : dry !== null ? <small>{minShort(dry)}</small> : post === "desk" ? r.p === "other" && <small>other</small> : <small>{minShort(min)}</small>}
-    </button>
-  );
-}
-
-/** Hall 1: a list under its name; the names go on in the next line. */
-function Lists(props: { lists: Group[]; pill: (r: Row) => ComponentChildren; none: string }) {
-  const some = props.lists.filter((g) => g.rows.length > 0);
-  if (!some.length) return <p class="hls-none">{props.none}</p>;
-  return (
-    <>
-      {some.map((g) => (
-        <section key={g.key} class="hls-list" aria-label={g.title}>
-          <h3>{g.title}</h3>
-          <div class="mnx-names">{g.rows.map(props.pill)}</div>
-        </section>
-      ))}
-    </>
-  );
-}
-/** The rooms and Hall 2: a list a line, always in the same place, so the answers under them never jump. */
-function Rows(props: { lists: Group[]; pill: (r: Row) => ComponentChildren; at: string | undefined }) {
-  return (
-    <div class="hls-rows">
-      {props.lists
-        .filter((g) => !g.extra || g.rows.length > 0)
-        .map((g) => (
-          <section key={g.key} class="hls-row" aria-label={g.title}>
-            <h3>{g.short}</h3>
-            {g.rows.length > 0 ? (
-              <HRow class="hls-line" list={g.key} at={g.rows.some((r) => r.sid === props.at) ? props.at : null}>
-                {g.rows.map(props.pill)}
-              </HRow>
-            ) : (
-              <span>nobody</span>
-            )}
-          </section>
-        ))}
-    </div>
-  );
-}
-
-/** The desk: who sits in Room 1, and who goes in next. The app fills a free chair by itself; the phone says the name. */
-function Chairs(props: { rows: readonly Row[]; now: number; on: string | null; onPick: (r: Row) => void }) {
-  const inside = inRoom1(props.rows);
-  const first = firstList(props.rows);
-  const next = nextList(props.rows);
-  const names = (list: Row[]) => list.map(shortName).join(", ") || "–";
-  return (
-    <section class="hls-r1" aria-label="Room 1">
-      <b>Room 1</b>
-      <div>
-        {[0, 1].map((i) => {
-          const r = inside[i];
-          return r ? (
-            <button key={i} type="button" class={`hls-chair${props.on === r.sid ? " on" : ""}`} aria-label={`${r.name} is in Room 1, ${minShort(minutesOf(r.since, props.now))}`} onClick={() => props.onPick(r)}>
-              <span>{shortName(r)}</span>
-              <small>{minShort(minutesOf(r.since, props.now))}</small>
-            </button>
-          ) : (
-            <span key={i} class="hls-chair free">
-              free
-            </span>
-          );
-        })}
-      </div>
-      <p class={first.some((r) => r.dry !== undefined) ? "red" : ""}>
-        <b>First</b> {names(first)}
-        {inside.length > 2 ? ` · also in the room: ${names(inside.slice(2))}` : ""}
-      </p>
-      <p>
-        <b>Next</b> {names(next)}
-      </p>
-    </section>
-  );
-}
+// ---------------------------------------------------------------- the desk: who is not on the board
 
 /** Signed in, of a grade that learns from the sheets, and never ticked for this class: else she looks for him here in vain. */
 function NotTicked(props: { views: View[]; units: readonly HallUnit[] }) {
@@ -691,26 +594,35 @@ const KeyAns = (props: { q: PaperQ }) =>
     <BigAnswer text={props.q.a || "—"} max={32} maxH={90} />
   );
 
-/** Hall 1: his guided questions, every answer with its Type: what signature 2 says is right. */
+/**
+ * Hall 1: his guided questions, every answer under its Type: what signature 2 says is right. She stands beside him with this, so
+ * all of them fit on the first screen: short answers share a line. (More than one small mistake: he reads that Type again.)
+ */
 function GuidedCard(props: { r: Row; units: readonly HallUnit[]; paper: Paper | null | undefined }) {
-  const { paper } = props;
+  const all = props.paper?.side === "T" ? props.paper.guided.map((g, i) => ({ ...g, no: i + 1 })) : null;
   return (
-    <section class="hls-card" aria-label="Guided questions: every answer">
+    <section class="hls-card hls-guided" aria-label="Guided questions: every answer">
       <h3>
         Guided questions: every answer <small>{sheetLong(props.r, props.units)}</small>
       </h3>
-      {paper?.side !== "T" ? (
-        <Missing paper={paper} />
+      {!all ? (
+        <Missing paper={props.paper} />
       ) : (
-        <ol class="hls-keys">
-          {paper.guided.map((g, i) => (
-            <li key={i}>
-              <b>{i + 1}</b>
-              <Ans t={g.a} />
-              <TypeTag n={g.type} />
-            </li>
-          ))}
-        </ol>
+        [...new Set(all.map((g) => g.type))].map((t) => (
+          <div key={t} class="hls-ty">
+            <TypeTag n={t} />
+            <ol class="hls-keys">
+              {all
+                .filter((g) => g.type === t)
+                .map((g) => (
+                  <li key={g.no}>
+                    <b>{g.no}</b>
+                    <Ans t={g.a} />
+                  </li>
+                ))}
+            </ol>
+          </div>
+        ))
       )}
       <p class="hls-say">All done, and every wrong one put right? Sign at 2 on his theory sheet. One small mistake: he puts it right at once. More: he reads that Type again.</p>
     </section>
@@ -775,7 +687,7 @@ function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units
   const nTypes = (r && r.k === "S" ? units.find((u) => u.u === r.u)?.types[r.s - 1] : undefined) ?? 4;
   const sheet = r ? sheetLong(r, units) : "";
   const extra = (o: TapKind): Partial<Tap> => (o === "marks" ? { x: [...x] } : o === "sign" ? { ask: props.ask } : o === "theoryback" ? { ty: qs && r ? typesIn(qs, r.x) : [] } : {});
-  const main = marks ? { ...acts.main!, label: marks.label, sub: marks.sub } : acts.main;
+  const main = marks ? { ...acts.main!, label: marks.label, sub: marks.sub, to: marks.to } : acts.main;
   /** His sheet is to be corrected, and this phone may not: the button stands there, pale. */
   const cant = !!main?.correct && props.noMarks;
   return (
@@ -816,9 +728,10 @@ function PostPad(props: { post: Post; r: Row | null; rows: readonly Row[]; units
         <button type="button" class="hls-alt" disabled={!acts.alt} onClick={() => acts.alt && props.onAct(acts.alt, acts.alt.o ? extra(acts.alt.o) : {})}>
           {acts.alt ? <b>{acts.alt.label}</b> : <b aria-hidden="true">–</b>}
         </button>
-        <button type="button" class={`hls-main${main?.go ? " go" : ""}${marks ? ` ${marks.tone}` : ""}`} disabled={!main || cant} onClick={() => main && props.onAct(main, main.o ? extra(main.o) : {})}>
+        <button type="button" class={`hls-main${main?.go ? ` go at-${main.go}` : ""}${marks ? ` ${marks.tone}` : ""}`} disabled={!main || cant} onClick={() => main && props.onAct(main, main.o ? extra(main.o) : {})}>
           <b>{main ? main.label : r?.p === "other" ? "No sheet left for him" : "–"}</b>
-          <small>{cant ? "not on this phone" : main?.sub ?? (r?.p === "other" && !main ? "the next unit is not ready in the app" : "")}</small>
+          {/* Where he walks to after this tap: in that place's colour. */}
+          <small class={main?.to && !cant ? `to at-${main.to}` : ""}>{cant ? "not on this phone" : main?.sub ?? (r?.p === "other" && !main ? "the next unit is not ready in the app" : "")}</small>
         </button>
       </div>
     </>
